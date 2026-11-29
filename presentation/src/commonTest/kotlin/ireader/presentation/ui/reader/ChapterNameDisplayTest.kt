@@ -28,4 +28,11 @@ class ChapterNameDisplayTest {
         assertEquals("Previous Chapter", previousChapterTitle(null).text)
         assertTrue(previousChapterTitle(longName).maxLines > 1)
     }
+
+    @Test
+    fun `next chapter title keeps a long name and has a fallback`() {
+        assertEquals(longName, nextChapterTitle(longName).text)
+        assertEquals("Next Chapter", nextChapterTitle(null).text)
+        assertTrue(nextChapterTitle(longName).maxLines > 1)
+    }
 }

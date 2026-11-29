@@ -486,6 +486,7 @@ internal fun PagedReaderContent(
                             // Previous Chapter Transition Page
                             StartChapterTransitionPage(
                                 prevChapter = prevChapter,
+                                currentChapter = chapter,
                                 textColor = vm.textColorCompose.value,
                                 backgroundColor = vm.backgroundColor.value.toComposeColor(),
                                 onNavigatePrev = { safeNavigatePrev() }
@@ -736,6 +737,7 @@ private fun PagedParagraphView(
 @Composable
 private fun StartChapterTransitionPage(
     prevChapter: Chapter?,
+    currentChapter: Chapter?,
     textColor: Color,
     backgroundColor: Color,
     onNavigatePrev: () -> Unit
@@ -802,6 +804,28 @@ private fun StartChapterTransitionPage(
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 maxLines = prevChapterTitle.maxLines
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "NEXT CHAPTER",
+                color = textColor.copy(alpha = 0.5f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val currentChapterTitle = nextChapterTitle(currentChapter?.name)
+            Text(
+                text = currentChapterTitle.text,
+                color = textColor,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = currentChapterTitle.maxLines
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -966,13 +990,13 @@ private fun EndChapterCompletionPage(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    val nextChapterTitle = chapterNameForDisplay(nextChapter?.name.orEmpty())
+                    val nextTitleDisplay = nextChapterTitle(nextChapter?.name)
                     Text(
-                        text = nextChapterTitle.text,
+                        text = nextTitleDisplay.text,
                         color = textColor.copy(alpha = 0.6f),
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
-                        maxLines = nextChapterTitle.maxLines
+                        maxLines = nextTitleDisplay.maxLines
                     )
                 }
             } else {
