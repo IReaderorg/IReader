@@ -42,6 +42,9 @@ sealed interface ReaderState {
         val isRefreshing: Boolean = false,
         val isPreloading: Boolean = false,
         val isNavigating: Boolean = false,
+
+        // True when the current chapter came from memory/DB and needs no wait
+        val isInstantTransition: Boolean = false,
         
         // Translation state
         val isTranslating: Boolean = false,
