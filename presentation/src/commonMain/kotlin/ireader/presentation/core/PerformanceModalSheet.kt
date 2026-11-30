@@ -27,6 +27,14 @@ import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.AnimationPolicy
 
 /**
+ * Whether the instant (max performance) sheet draws its content. Material3's sheet calls
+ * [SheetState.show] on entry, so callers compose it only when they want it visible. The
+ * instant replacement skips Material3 entirely, so no `show()` runs and [SheetState.isVisible]
+ * stays false - caller composition is the only visibility gate.
+ */
+fun shouldRenderInstantSheet(sheetStateVisible: Boolean): Boolean = true
+
+/**
  * Drop-in replacement for Material3's [ModalBottomSheet].
  *
  * When max performance mode is enabled we skip Material3's sheet entirely. That is important
@@ -72,7 +80,7 @@ fun ModalBottomSheet(
         return
     }
 
-    if (!sheetState.isVisible) return
+    if (!shouldRenderInstantSheet(sheetState.isVisible)) return
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(

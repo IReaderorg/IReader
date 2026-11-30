@@ -5,6 +5,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween as composeTween
+import ireader.presentation.core.shouldRenderInstantSheet
 import ireader.presentation.ui.component.animations.fadeIn
 import ireader.presentation.ui.component.animations.infiniteRepeatable
 import ireader.presentation.ui.component.animations.slideInVertically
@@ -88,5 +89,14 @@ class MaxPerformanceAnimationTest {
             assertEquals(ExitTransition.None, ireader.presentation.ui.component.animations.fadeOut())
             assertEquals(EnterTransition.None, slideInVertically(initialOffsetY = { it }))
         }
+    }
+
+    @Test
+    fun `instant sheet renders when composed even though sheet state stays hidden`() {
+        // Material3 calls SheetState.show() itself, so callers only compose a sheet when
+        // they want it visible. The instant path skips Material3: no show() runs, so
+        // isVisible never flips and must not gate the content (e.g. reader settings).
+        assertTrue(shouldRenderInstantSheet(sheetStateVisible = false))
+        assertTrue(shouldRenderInstantSheet(sheetStateVisible = true))
     }
 }
