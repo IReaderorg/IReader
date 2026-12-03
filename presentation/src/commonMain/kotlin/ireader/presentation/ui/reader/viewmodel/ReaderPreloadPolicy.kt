@@ -1,9 +1,11 @@
 package ireader.presentation.ui.reader.viewmodel
 
 import ireader.domain.preferences.prefs.ReadingMode
+import ireader.presentation.ui.reader.ReaderConstants
+import kotlinx.coroutines.delay
 
 /**
- * Pure decisions for reader preload and chapter-transition delays.
+ * Reader preload and chapter-transition delays.
  *
  * Keeping these decisions free of ViewModel/Compose state makes the "instant
  * chapter change" behaviour testable without standing up the whole reader.
@@ -37,4 +39,13 @@ object ReaderPreloadPolicy {
         mode: ReadingMode,
         instantTransition: Boolean,
     ): Boolean = mode != ReadingMode.InfiniteScroll && !instantTransition
+
+    internal suspend fun awaitTransition(onSpinnerVisibilityChanged: (Boolean) -> Unit) {
+        onSpinnerVisibilityChanged(true)
+        try {
+            delay(ReaderConstants.TRANSITION_DELAY_MS)
+        } finally {
+            onSpinnerVisibilityChanged(false)
+        }
+    }
 }

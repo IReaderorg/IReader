@@ -145,13 +145,9 @@ fun ReaderText(
 
         // Show loading only when the chapter is not already available locally.
         // Infinite scroll has its own bottom loading indicator.
-        val instantTransition =
-            (vm.state.value as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success)
-                ?.isInstantTransition == true
+        val instantTransition = successState?.isInstantTransition == true
         if (ReaderPreloadPolicy.shouldShowTransitionSpinner(mode, instantTransition)) {
-            isTransitioning = true
-            kotlinx.coroutines.delay(ReaderConstants.TRANSITION_DELAY_MS)
-            isTransitioning = false
+            ReaderPreloadPolicy.awaitTransition { isTransitioning = it }
         }
 
         if (mode != ReadingMode.Continues) return@LaunchedEffect
@@ -171,7 +167,6 @@ fun ReaderText(
         }
 
         if (totalItems == 0) {
-            isTransitioning = false
             hasRestoredInitialPosition = true
             return@LaunchedEffect
         }
@@ -196,7 +191,6 @@ fun ReaderText(
         }
 
         hasRestoredInitialPosition = true
-        isTransitioning = false
     }
 
     // Separate LaunchedEffect for scrollToEnd changes (when navigating to previous chapter in Continuous mode)

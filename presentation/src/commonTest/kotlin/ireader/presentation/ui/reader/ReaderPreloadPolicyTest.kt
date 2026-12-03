@@ -2,11 +2,27 @@ package ireader.presentation.ui.reader
 
 import ireader.domain.preferences.prefs.ReadingMode
 import ireader.presentation.ui.reader.viewmodel.ReaderPreloadPolicy
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ReaderPreloadPolicyTest {
+
+    @Test
+    fun `cancelling an uncached transition clears the spinner`() = runTest {
+        var spinnerVisible = false
+        val transition = launch(start = CoroutineStart.UNDISPATCHED) {
+            ReaderPreloadPolicy.awaitTransition { spinnerVisible = it }
+        }
+
+        assertTrue(spinnerVisible)
+        transition.cancelAndJoin()
+        assertFalse(spinnerVisible)
+    }
 
     @Test
     fun `preload delay is skipped when chapter is in memory cache`() {
