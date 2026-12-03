@@ -183,6 +183,8 @@ class AudioStudioViewModel(
         val defaultEngine = when {
             useLocal -> AudioEngineType.LOCAL_SERVER
             useAI -> AudioEngineType.GRADIO_AI
+            platform == PlatformType.DESKTOP && appPreferences.selectedTTSEngine().get() == EngineType.KOKORO.name ->
+                AudioEngineType.KOKORO_NEURAL
             platform == PlatformType.DESKTOP -> AudioEngineType.PIPER_NEURAL
             else -> AudioEngineType.DEVICE_TTS
         }
@@ -242,6 +244,9 @@ class AudioStudioViewModel(
                         controller.dispatch(TTSCommand.SetGradioConfig(gradioConfig))
                     }
                     controller.dispatch(TTSCommand.SetEngine(EngineType.GRADIO))
+                }
+                AudioEngineType.KOKORO_NEURAL -> {
+                    controller.dispatch(TTSCommand.SetEngine(EngineType.KOKORO))
                 }
                 else -> {
                     controller.dispatch(TTSCommand.SetEngine(EngineType.NATIVE))
@@ -314,6 +319,11 @@ class AudioStudioViewModel(
         appPreferences.useAITTS().set(isAI)
         appPreferences.useGradioTTS().set(isAI)
         appPreferences.useLocalTTS().set(isLocal)
+        when (engine) {
+            AudioEngineType.KOKORO_NEURAL -> appPreferences.selectedTTSEngine().set(EngineType.KOKORO.name)
+            AudioEngineType.PIPER_NEURAL -> appPreferences.selectedTTSEngine().set("PIPER")
+            else -> Unit
+        }
         updateState { it.copy(selectedEngine = engine) }
         syncEngineToController(engine)
     }

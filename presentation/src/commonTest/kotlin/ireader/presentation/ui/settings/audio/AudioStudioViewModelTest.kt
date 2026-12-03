@@ -118,6 +118,26 @@ class AudioStudioViewModelTest {
     }
 
     @Test
+    fun `desktop reload restores the chosen Kokoro engine until Piper is selected`() {
+        val prefStore = MockPreferenceStore()
+        val readerPrefs = ReaderPreferences(prefStore)
+        val appPrefs = AppPreferences(prefStore)
+        val viewModel = AudioStudioViewModel(readerPrefs, appPrefs)
+
+        viewModel.setEngine(AudioEngineType.KOKORO_NEURAL)
+
+        assertEquals("KOKORO", appPrefs.selectedTTSEngine().get())
+        val restored = AudioStudioViewModel(readerPrefs, appPrefs)
+        assertEquals(AudioEngineType.KOKORO_NEURAL, restored.state.value.selectedEngine)
+
+        restored.setEngine(AudioEngineType.PIPER_NEURAL)
+
+        assertEquals("PIPER", appPrefs.selectedTTSEngine().get())
+        val restoredPiper = AudioStudioViewModel(readerPrefs, appPrefs)
+        assertEquals(AudioEngineType.PIPER_NEURAL, restoredPiper.state.value.selectedEngine)
+    }
+
+    @Test
     fun testSpeedAndPitchClamping() {
         val prefStore = MockPreferenceStore()
         val readerPrefs = ReaderPreferences(prefStore)
