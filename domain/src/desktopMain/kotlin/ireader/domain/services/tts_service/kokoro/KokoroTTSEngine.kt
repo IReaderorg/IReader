@@ -229,8 +229,7 @@ class KokoroTTSEngine(
             inputFile = File(tempDir, "input_${timestamp}_${threadId}.txt")
             outputFile = File(tempDir, "output_${timestamp}_${threadId}.wav")
             
-            // Write text to input file with UTF-8 BOM to ensure proper encoding on Windows
-            // The BOM (0xEF, 0xBB, 0xBF) tells Python to read the file as UTF-8
+            // Write the input as UTF-8. The subprocess is also forced to read text as UTF-8.
             inputFile.outputStream().use { out ->
                 out.write(0xEF) // UTF-8 BOM byte 1
                 out.write(0xBB) // UTF-8 BOM byte 2
@@ -260,6 +259,7 @@ class KokoroTTSEngine(
             process = ProcessBuilder(command)
                 .directory(File(kokoroScriptPath!!))
                 .redirectErrorStream(true)
+                .apply { environment()["PYTHONUTF8"] = "1" }
                 .start()
             
             // Register process
