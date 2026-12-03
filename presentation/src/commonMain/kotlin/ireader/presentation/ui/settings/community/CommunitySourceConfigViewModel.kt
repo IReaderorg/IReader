@@ -10,7 +10,6 @@ import kotlinx.coroutines.launch
 
 @Stable
 data class CommunitySourceConfigState(
-    val communitySourceEnabled: Boolean = true,
     val communitySourceUrl: String = "",
     val communitySourceApiKey: String = "",
     val contributorName: String = "",
@@ -49,7 +48,6 @@ class CommunitySourceConfigViewModel(
     private fun loadConfiguration() {
         scope.launch {
             updateState { it.copy(
-                communitySourceEnabled = communityPreferences.communitySourceEnabled().get(),
                 communitySourceUrl = communityPreferences.communitySourceUrl().get(),
                 communitySourceApiKey = communityPreferences.communitySourceApiKey().get(),
                 contributorName = communityPreferences.contributorName().get(),
@@ -69,13 +67,6 @@ class CommunitySourceConfigViewModel(
                 checkCommunityFirst = communityPreferences.checkCommunityFirst().get(),
                 isCloudflareConfigured = communityPreferences.isCloudflareConfigured()
             )}
-        }
-    }
-    
-    fun setCommunitySourceEnabled(enabled: Boolean) {
-        updateState { it.copy(communitySourceEnabled = enabled) }
-        scope.launch {
-            communityPreferences.communitySourceEnabled().set(enabled)
         }
     }
     

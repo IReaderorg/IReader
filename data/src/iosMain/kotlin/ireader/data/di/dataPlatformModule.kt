@@ -36,11 +36,11 @@ actual val dataPlatformModule: Module = module {
     single<ireader.data.core.DatabasePreloader> { ireader.data.core.DatabasePreloader(get(), get(), get()) }
     
     // Catalog management
-    single<CatalogLoader> { IosCatalogLoader(get(), get(), get()) }
+    single<CatalogLoader> { IosCatalogLoader(get()) }
     single<IosCatalogInstallationChanges> { IosCatalogInstallationChanges() }
-    single<CatalogInstallationChanges> { IosCatalogInstallationChanges() }
+    single<CatalogInstallationChanges> { get<IosCatalogInstallationChanges>() }
     single<InstallCatalog> { IosInstallCatalog(get()) }
-    single<CatalogInstaller> { IosCatalogInstaller(get(), get(), get()) }
+    single<CatalogInstaller> { get<IosCatalogInstaller>() }
     single<IosCatalogInstaller> { IosCatalogInstaller(get(), get(), get()) }
     single<UninstallCatalogs> { IosUninstallCatalogs(get()) }
     

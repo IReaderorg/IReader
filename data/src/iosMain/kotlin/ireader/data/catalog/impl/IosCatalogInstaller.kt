@@ -1,9 +1,8 @@
 package ireader.data.catalog.impl
 
-import io.ktor.client.call.*
 import io.ktor.client.request.*
+import io.ktor.client.statement.*
 import io.ktor.http.*
-import io.ktor.utils.io.*
 import ireader.core.http.HttpClients
 import ireader.core.io.saveTo
 import ireader.core.os.InstallStep
@@ -12,6 +11,7 @@ import ireader.domain.models.entities.CatalogRemote
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.UiText
 import ireader.i18n.asString
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.encodeToString
@@ -40,13 +40,13 @@ class IosCatalogInstaller(
     override fun install(catalog: CatalogRemote): Flow<InstallStep> = flow {
         emit(InstallStep.Downloading)
 
-        val download = resolveDownload(catalog)
-        if (download == null) {
-            emit(InstallStep.Error("This extension is only published as an Android APK. iOS can install the JavaScript sources from the IReader repository."))
-            return@flow
-        }
-
         try {
+            val download = resolveDownload(catalog)
+            if (download == null) {
+                emit(InstallStep.Error("This extension is only published as an Android APK. iOS can install the JavaScript sources from the IReader repository."))
+                return@flow
+            }
+
             val fileSystem = FileSystem.SYSTEM
             val dirPath = iosJsPluginsDir()
             fileSystem.createDirectories(dirPath)
@@ -55,10 +55,14 @@ class IosCatalogInstaller(
             val jsFilePath = dirPath / fileName
             val metadataFilePath = dirPath / "${catalog.pkgName}.meta.json"
 
-            val jsResponse: ByteReadChannel = client.get(download.url) {
+            val response = client.get(download.url) {
                 headers.append(HttpHeaders.CacheControl, "no-store")
-            }.body()
-            jsResponse.saveTo(jsFilePath, fileSystem)
+            }
+            if (!response.status.isSuccess()) {
+                emit(InstallStep.Error("Extension download failed (HTTP ${response.status.value})."))
+                return@flow
+            }
+            response.bodyAsChannel().saveTo(jsFilePath, fileSystem)
 
             val metadata = json.encodeToString(
                 InstalledJsSourceMeta(
@@ -81,7 +85,9 @@ class IosCatalogInstaller(
             installationChanges.notifyAppInstall(catalog.pkgName)
             emit(InstallStep.Idle)
             emit(InstallStep.Success)
-        } catch (e: Throwable) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             emit(InstallStep.Error(UiText.ExceptionString(e).asString(localizeHelper)))
         }
     }
@@ -120,16 +126,22 @@ class IosCatalogInstaller(
     }
 
     private suspend fun resolveDownload(catalog: CatalogRemote): ResolvedJsDownload? {
-        val pkgUrl = catalog.pkgUrl
-        if (pkgUrl.substringBefore('?').endsWith(".js")) return ResolvedJsDownload(pkgUrl, "")
-        if (!pkgUrl.contains("IReader-extensions")) return null
-        val indexUrl = pkgUrl.substringBefore("/apk/") + "/js/js-index.min.json"
-        val index = client.get(indexUrl).body<String>()
-        val match = json.decodeFromString<List<JsRepoEntry>>(index)
+        val pkgUrl = catalog.pkgUrl.substringBefore('?')
+        val isJavaScript = pkgUrl.endsWith(".js")
+        if (!pkgUrl.contains("/IReader-extensions/")) {
+            return if (isJavaScript) ResolvedJsDownload(catalog.pkgUrl, "") else null
+        }
+
+        val sourceDirectory = if (isJavaScript) pkgUrl.substringBeforeLast('/') else pkgUrl.substringBefore("/apk/") + "/js"
+        val index = client.get("$sourceDirectory/js-index.min.json")
+        if (!index.status.isSuccess()) {
+            return if (isJavaScript) ResolvedJsDownload(catalog.pkgUrl, "") else null
+        }
+        val match = json.decodeFromString<List<JsRepoEntry>>(index.bodyAsText())
             .firstOrNull { it.pkg == catalog.pkgName }
-            ?: return null
-        val url = indexUrl.substringBefore("/js-index.min.json") + "/" + match.file
-        return ResolvedJsDownload(url, match.initFunction)
+        if (isJavaScript) return ResolvedJsDownload(catalog.pkgUrl, match?.initFunction.orEmpty())
+        if (match == null) return null
+        return ResolvedJsDownload("$sourceDirectory/${match.file}", match.initFunction)
     }
 }
 

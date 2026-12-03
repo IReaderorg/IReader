@@ -12,7 +12,6 @@ import ireader.domain.catalogs.interactor.UpdateCatalog
 import ireader.domain.community.CommunityPreferences
 import ireader.domain.community.CommunityRepository
 import ireader.domain.community.CommunityRepositoryImpl
-import ireader.domain.community.CommunitySource
 import ireader.domain.community.cloudflare.communityTranslationModule
 import ireader.domain.preferences.prefs.ReaderPreferences
 import ireader.domain.services.extensions_insstaller_service.GetDefaultRepo
@@ -28,7 +27,6 @@ val CatalogModule = module {
     // This depends on CommunityPreferences, so it must come after
     includes(communityTranslationModule)
     single<CommunityRepository> { CommunityRepositoryImpl(get(), get(),get()) }
-    single<CommunitySource> { CommunitySource(getOrNull(), get()) }
     single<CatalogPreferences> { CatalogPreferences(get()) }
 
     // CatalogStore - now lazy-initialized internally, safe as singleton

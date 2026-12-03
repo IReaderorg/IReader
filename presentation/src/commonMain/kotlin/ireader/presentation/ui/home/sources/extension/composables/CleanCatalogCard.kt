@@ -54,7 +54,6 @@ fun CleanCatalogCard(
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val lang = when (catalog) {
         is CatalogBundled -> null
-        is ireader.domain.models.entities.CommunityCatalog -> catalog.source.lang
         is CatalogInstalled -> catalog.source?.lang
         is CatalogRemote -> catalog.lang
         is ireader.domain.models.entities.UserSourceCatalog -> catalog.source?.lang

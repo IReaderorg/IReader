@@ -2475,6 +2475,7 @@
     <string name="common_selectors">Common selectors:</string>
     <string name="community_reviews_and_ratings">Community reviews and ratings</string>
     <string name="community_source">Community Source</string>
+    <string name="community_translation_settings">Community Translation Settings</string>
     <string name="complete_setup">Complete Setup</string>
     <string name="configure_how_to_get_book">Configure how to get book details from the book's page. These selectors find the title, author, description, etc.</string>
     <string name="configure_how_to_get_the">Configure how to get the chapter list. The 'Chapter List' selector finds each chapter item.</string>

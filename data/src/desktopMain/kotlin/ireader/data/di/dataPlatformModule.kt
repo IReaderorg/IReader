@@ -37,7 +37,7 @@ actual val dataPlatformModule: Module = module {
     
     // Database preloader - warms up cache during app startup
     single<ireader.data.core.DatabasePreloader> { ireader.data.core.DatabasePreloader(get(), get(), get()) }
-    single<CatalogLoader> { DesktopCatalogLoader(get(), get(), get(), get(), getOrNull()) }
+    single<CatalogLoader> { DesktopCatalogLoader(get(), get(), get(), getOrNull()) }
     single<DesktopCatalogInstallationChanges> { DesktopCatalogInstallationChanges() }
     single<CatalogInstallationChanges> { DesktopCatalogInstallationChanges() }
     single<InstallCatalog> { DesktopInstallCatalog(get()) }

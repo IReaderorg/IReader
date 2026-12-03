@@ -87,7 +87,7 @@ class CatalogGithubApi(
 
             return when {
                 trimmedResponse.contains("\"initFunction\"") -> {
-                    parseJsIndexFormat(response, repo)
+                    parseJsIndexFormat(response, repo, indexUrl)
                 }
                 repo.isLNReaderRepository() || repo.key.contains("lnreader-plugins") || repo.key.contains("plugins.min.json") -> {
                     parseLNReaderFormat(response, repo)
@@ -126,17 +126,15 @@ class CatalogGithubApi(
     private fun parseJsIndexFormat(
         response: String,
         repo: ireader.domain.models.entities.ExtensionSource,
+        indexUrl: String,
     ): List<CatalogRemote> {
         val entries = json.decodeFromString<List<JsIndexEntry>>(response)
         if (entries.isEmpty()) {
             throw CatalogNotFoundException("No JavaScript sources found in repository")
         }
-        val repoUrl = repo.key
-            .substringBefore("index.min.json")
-            .substringBefore("index.json")
-            .trimEnd('/')
+        val indexDirectory = indexUrl.substringBefore('?').substringBeforeLast('/')
         return entries.map { entry ->
-            val jsUrl = "$repoUrl/js/${entry.file}"
+            val jsUrl = "$indexDirectory/${entry.file}"
             CatalogRemote(
                 name = entry.name,
                 description = entry.description,

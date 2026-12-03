@@ -17,7 +17,6 @@ import ireader.core.log.Log
 import ireader.core.prefs.PreferenceStoreFactory
 import ireader.core.prefs.PrefixedPreferenceStore
 import ireader.core.source.Source
-import ireader.core.source.TestSource
 import ireader.data.catalog.impl.tsundoku.ChildFirstPathClassLoader
 import ireader.data.catalog.impl.tsundoku.TsundokuCatalogSource
 import ireader.data.catalog.impl.tsundoku.TsundokuExtensionLoader
@@ -30,7 +29,6 @@ import ireader.domain.models.entities.CatalogLocal
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.usecases.files.GetSimpleStorage
 import ireader.domain.utils.extensions.withIOContext
-import ireader.i18n.BuildKonfig
 import ireader.i18n.LocalizeHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -73,7 +71,6 @@ class AndroidCatalogLoader(
     val simpleStorage: GetSimpleStorage,
     val localizeHelper: LocalizeHelper,
     private val preferenceStore: PreferenceStoreFactory,
-    private val communitySource: ireader.domain.community.CommunitySource,
     private val pluginManager: ireader.domain.plugins.PluginManager
 ) : CatalogLoader, ireader.domain.catalogs.service.AsyncPluginLoader {
 
@@ -128,32 +125,11 @@ class AndroidCatalogLoader(
      */
     @SuppressLint("QueryPermissionsNeeded")
     override suspend fun loadAll(): List<CatalogLocal> {
-        val bundled = mutableListOf<CatalogLocal>()
-
-        // Add Local Source for reading local novels
         val localSourceCatalog = CatalogBundled(
             source = ireader.core.source.LocalSource(),
             description = "Read novels from local storage",
             name = "Local Source"
         )
-        bundled.add(localSourceCatalog)
-        
-        // Add Community Source for community-translated content
-        communitySource?.let { source ->
-            val communityCatalog = ireader.domain.models.entities.CommunityCatalog(
-                source = source,
-                description = "Browse and read community-translated novels"
-            )
-            bundled.add(communityCatalog)
-        }
-
-        if (BuildKonfig.DEBUG) {
-            val testCatalog = CatalogBundled(
-                TestSource(),
-                "Source used for testing"
-            )
-            bundled.add(testCatalog)
-        }
 
         val systemPkgs = try {
             pkgManager.getInstalledPackages(PACKAGE_FLAGS).filter(::isPackageAnExtension)
@@ -247,7 +223,7 @@ class AndroidCatalogLoader(
             emptyList()
         }
 
-        val result = (bundled + deduplicated + tsundokuCatalogs + jsPlugins).distinctBy {
+        val result = (listOf(localSourceCatalog) + deduplicated + tsundokuCatalogs + jsPlugins).distinctBy {
             if (it.sourceId > 0) "id_${it.sourceId}" else "pkg_${(it as? CatalogInstalled)?.pkgName ?: it.name}"
         }.toList()
         

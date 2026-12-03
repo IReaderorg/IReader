@@ -11,8 +11,28 @@ class CommunityPreferences(
     private val preferenceStore: PreferenceStore
 ) {
     companion object {
-        // Community Source enable/disable
-        const val COMMUNITY_SOURCE_ENABLED = "community_source_enabled"
+        val SUPPORTED_LANGUAGES = listOf(
+            "" to "All Languages",
+            "en" to "English",
+            "es" to "Spanish",
+            "fr" to "French",
+            "de" to "German",
+            "pt" to "Portuguese",
+            "ru" to "Russian",
+            "ja" to "Japanese",
+            "ko" to "Korean",
+            "zh" to "Chinese",
+            "ar" to "Arabic",
+            "hi" to "Hindi",
+            "it" to "Italian",
+            "nl" to "Dutch",
+            "pl" to "Polish",
+            "tr" to "Turkish",
+            "vi" to "Vietnamese",
+            "th" to "Thai",
+            "id" to "Indonesian",
+            "fil" to "Filipino"
+        )
         
         // Custom Community Source URL (separate from main Supabase)
         const val COMMUNITY_SOURCE_URL = "community_source_url"
@@ -46,13 +66,6 @@ class CommunityPreferences(
         
         // Check community first before translating
         const val CHECK_COMMUNITY_FIRST = "check_community_first"
-    }
-    
-    /**
-     * Whether Community Source is enabled.
-     */
-    fun communitySourceEnabled(): Preference<Boolean> {
-        return preferenceStore.getBoolean(COMMUNITY_SOURCE_ENABLED, true)
     }
     
     /**

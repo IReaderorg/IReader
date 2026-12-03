@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
@@ -53,7 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import ireader.domain.community.CommunitySource
+import ireader.domain.community.CommunityPreferences
 import ireader.presentation.core.LocalNavigator
 import ireader.presentation.ui.component.components.Toolbar
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
@@ -73,7 +72,7 @@ class CommunitySourceConfigScreen {
         Scaffold(
             topBar = {
                 Toolbar(
-                    title = { Text(localizeHelper.localize(Res.string.community_source)) },
+                    title = { Text(localizeHelper.localize(Res.string.community_translation_settings)) },
                     navigationIcon = {
                         IconButton(onClick = { navController.safePopBackStack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizeHelper.localize(Res.string.back))
@@ -89,175 +88,76 @@ class CommunitySourceConfigScreen {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Info Card
                 item {
-                    CommunityInfoCard()
-                }
-                
-                // Enable/Disable Toggle
-                item {
-                    EnableToggleCard(
-                        enabled = state.communitySourceEnabled,
-                        onToggle = { viewModel.setCommunitySourceEnabled(it) }
+                    UrlConfigCard(
+                        url = state.communitySourceUrl,
+                        apiKey = state.communitySourceApiKey,
+                        onUrlChanged = { viewModel.setCommunitySourceUrl(it) },
+                        onApiKeyChanged = { viewModel.setCommunitySourceApiKey(it) },
+                        onSave = { viewModel.saveConfiguration() },
+                        onReset = { viewModel.resetToDefaultServer() },
+                        onTest = { viewModel.testConnection() },
+                        isTesting = state.isTesting,
+                        testResult = state.testResult
                     )
                 }
                 
-                // Custom URL Configuration
-                if (state.communitySourceEnabled) {
-                    item {
-                        UrlConfigCard(
-                            url = state.communitySourceUrl,
-                            apiKey = state.communitySourceApiKey,
-                            onUrlChanged = { viewModel.setCommunitySourceUrl(it) },
-                            onApiKeyChanged = { viewModel.setCommunitySourceApiKey(it) },
-                            onSave = { viewModel.saveConfiguration() },
-                            onReset = { viewModel.resetToDefaultServer() },
-                            onTest = { viewModel.testConnection() },
-                            isTesting = state.isTesting,
-                            testResult = state.testResult
-                        )
-                    }
-                    
-                    // Contributor Settings
-                    item {
-                        ContributorSettingsCard(
-                            contributorName = state.contributorName,
-                            autoShareTranslations = state.autoShareTranslations,
-                            autoShareAiOnly = state.autoShareAiOnly,
-                            showContributorBadge = state.showContributorBadge,
-                            checkCommunityFirst = state.checkCommunityFirst,
-                            onContributorNameChanged = { viewModel.setContributorName(it) },
-                            onAutoShareChanged = { viewModel.setAutoShareTranslations(it) },
-                            onAutoShareAiOnlyChanged = { viewModel.setAutoShareAiOnly(it) },
-                            onShowBadgeChanged = { viewModel.setShowContributorBadge(it) },
-                            onCheckCommunityFirstChanged = { viewModel.setCheckCommunityFirst(it) }
-                        )
-                    }
-                    
-                    // Cloudflare D1 + R2 Configuration
-                    item {
-                        CloudflareConfigCard(
-                            accountId = state.cloudflareAccountId,
-                            apiToken = state.cloudflareApiToken,
-                            d1DatabaseId = state.cloudflareD1DatabaseId,
-                            r2BucketName = state.cloudflareR2BucketName,
-                            r2PublicUrl = state.cloudflareR2PublicUrl,
-                            compressionEnabled = state.cloudflareCompressionEnabled,
-                            isConfigured = state.isCloudflareConfigured,
-                            isTesting = state.isTestingCloudflare,
-                            testResult = state.cloudflareTestResult,
-                            onAccountIdChanged = { viewModel.setCloudflareAccountId(it) },
-                            onApiTokenChanged = { viewModel.setCloudflareApiToken(it) },
-                            onD1DatabaseIdChanged = { viewModel.setCloudflareD1DatabaseId(it) },
-                            onR2BucketNameChanged = { viewModel.setCloudflareR2BucketName(it) },
-                            onR2PublicUrlChanged = { viewModel.setCloudflareR2PublicUrl(it) },
-                            onCompressionEnabledChanged = { viewModel.setCloudflareCompressionEnabled(it) },
-                            onSave = { viewModel.saveCloudflareConfiguration() },
-                            onTest = { viewModel.testCloudflareConnection() }
-                        )
-                    }
-                    
-                    // Content Preferences
-                    item {
-                        ContentPreferencesCard(
-                            preferredLanguage = state.preferredLanguage,
-                            showNsfwContent = state.showNsfwContent,
-                            minimumRating = state.minimumRating,
-                            onLanguageChanged = { viewModel.setPreferredLanguage(it) },
-                            onNsfwChanged = { viewModel.setShowNsfwContent(it) },
-                            onRatingChanged = { viewModel.setMinimumRating(it) }
-                        )
-                    }
+                // Contributor Settings
+                item {
+                    ContributorSettingsCard(
+                        contributorName = state.contributorName,
+                        autoShareTranslations = state.autoShareTranslations,
+                        autoShareAiOnly = state.autoShareAiOnly,
+                        showContributorBadge = state.showContributorBadge,
+                        checkCommunityFirst = state.checkCommunityFirst,
+                        onContributorNameChanged = { viewModel.setContributorName(it) },
+                        onAutoShareChanged = { viewModel.setAutoShareTranslations(it) },
+                        onAutoShareAiOnlyChanged = { viewModel.setAutoShareAiOnly(it) },
+                        onShowBadgeChanged = { viewModel.setShowContributorBadge(it) },
+                        onCheckCommunityFirstChanged = { viewModel.setCheckCommunityFirst(it) }
+                    )
                 }
                 
+                // Cloudflare D1 + R2 Configuration
+                item {
+                    CloudflareConfigCard(
+                        accountId = state.cloudflareAccountId,
+                        apiToken = state.cloudflareApiToken,
+                        d1DatabaseId = state.cloudflareD1DatabaseId,
+                        r2BucketName = state.cloudflareR2BucketName,
+                        r2PublicUrl = state.cloudflareR2PublicUrl,
+                        compressionEnabled = state.cloudflareCompressionEnabled,
+                        isConfigured = state.isCloudflareConfigured,
+                        isTesting = state.isTestingCloudflare,
+                        testResult = state.cloudflareTestResult,
+                        onAccountIdChanged = { viewModel.setCloudflareAccountId(it) },
+                        onApiTokenChanged = { viewModel.setCloudflareApiToken(it) },
+                        onD1DatabaseIdChanged = { viewModel.setCloudflareD1DatabaseId(it) },
+                        onR2BucketNameChanged = { viewModel.setCloudflareR2BucketName(it) },
+                        onR2PublicUrlChanged = { viewModel.setCloudflareR2PublicUrl(it) },
+                        onCompressionEnabledChanged = { viewModel.setCloudflareCompressionEnabled(it) },
+                        onSave = { viewModel.saveCloudflareConfiguration() },
+                        onTest = { viewModel.testCloudflareConnection() }
+                    )
+                }
+                
+                // Content Preferences
+                item {
+                    ContentPreferencesCard(
+                        preferredLanguage = state.preferredLanguage,
+                        showNsfwContent = state.showNsfwContent,
+                        minimumRating = state.minimumRating,
+                        onLanguageChanged = { viewModel.setPreferredLanguage(it) },
+                        onNsfwChanged = { viewModel.setShowNsfwContent(it) },
+                        onRatingChanged = { viewModel.setMinimumRating(it) }
+                    )
+                }
+
                 // Database Schema Info
                 item {
                     DatabaseSchemaCard()
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun CommunityInfoCard() {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.People,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(40.dp)
-            )
-            
-            Spacer(modifier = Modifier.width(16.dp))
-            
-            Column {
-                Text(
-                    text = localizeHelper.localize(Res.string.community_source),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = localizeHelper.localize(Res.string.browse_and_read_novels_translated),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EnableToggleCard(
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit
-) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = localizeHelper.localize(Res.string.enable_community_source),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = localizeHelper.localize(Res.string.show_community_source_in_your_catalog_list),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            
-            Spacer(modifier = Modifier.width(16.dp))
-            
-            Switch(
-                checked = enabled,
-                onCheckedChange = onToggle
-            )
         }
     }
 }
@@ -595,7 +495,7 @@ private fun ContentPreferencesCard(
             Spacer(modifier = Modifier.height(16.dp))
             
             Text(
-                text = "Preferred Language: ${CommunitySource.SUPPORTED_LANGUAGES.find { it.first == preferredLanguage }?.second ?: preferredLanguage}",
+                text = "Preferred Language: ${CommunityPreferences.SUPPORTED_LANGUAGES.find { it.first == preferredLanguage }?.second ?: preferredLanguage}",
                 style = MaterialTheme.typography.bodyMedium
             )
             

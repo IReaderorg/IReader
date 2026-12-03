@@ -10,7 +10,6 @@ import ireader.domain.models.entities.Catalog
 import ireader.domain.models.entities.CatalogInstalled
 import ireader.domain.models.entities.CatalogLocal
 import ireader.domain.models.entities.CatalogRemote
-import ireader.domain.models.entities.CommunityCatalog
 import ireader.domain.models.entities.JSPluginCatalog
 
 class CatalogRemoteMapper : Mapper<Catalog, Uri> {
@@ -39,9 +38,6 @@ class CatalogRemoteMapper : Mapper<Catalog, Uri> {
                     null
                 }
             }
-            is CommunityCatalog -> {
-                CommunityCatalog.ICON_URL.toUri()
-            }
             else -> null
         }
     }
@@ -52,9 +48,6 @@ class CatalogKeyer : Keyer<Catalog> {
         return when (data) {
             is CatalogRemote -> {
                 data.iconUrl.ifBlank { "catalog-remote-${data.pkgName}" }
-            }
-            is CommunityCatalog -> {
-                "community-source-${CommunityCatalog.ICON_URL}"
             }
             is CatalogLocal -> data.sourceId.toString()
             else -> null

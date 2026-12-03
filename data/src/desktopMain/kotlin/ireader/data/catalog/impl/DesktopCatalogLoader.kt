@@ -33,7 +33,6 @@ class DesktopCatalogLoader(
     private val httpClients: HttpClients,
     val uiPreferences: UiPreferences,
     preferences: PreferenceStoreFactory,
-    private val communitySource: ireader.domain.community.CommunitySource,
     private val pluginManager: ireader.core.http.cloudflare.CloudflareBypassPluginManager? = null
 ) : CatalogLoader, ireader.domain.catalogs.service.AsyncPluginLoader {
     private val catalogPreferences = preferences.create("catalogs_data")
@@ -93,22 +92,11 @@ class DesktopCatalogLoader(
     }
     
     override suspend fun loadAll(): List<CatalogLocal> {
-        val bundled = mutableListOf<CatalogLocal>()
-        
-        // Add Local Source for reading local novels
         val localSourceCatalog = ireader.domain.models.entities.CatalogBundled(
             source = ireader.core.source.LocalSource(),
             description = "Read novels from local storage",
             name = "Local Source"
         )
-        bundled.add(localSourceCatalog)
-        
-        // Add Community Source for community-translated content
-        val communityCatalog = ireader.domain.models.entities.CommunityCatalog(
-            source = communitySource,
-            description = "Browse and read community-translated novels"
-        )
-        bundled.add(communityCatalog)
         
         val localPkgs = ExtensionDir.listFiles()
 
@@ -149,7 +137,7 @@ class DesktopCatalogLoader(
             emptyList()
         }
 
-        return (bundled + installedCatalogs + tsundokuCatalogs + jsPlugins).distinctBy {
+        return (listOf(localSourceCatalog) + installedCatalogs + tsundokuCatalogs + jsPlugins).distinctBy {
             if (it.sourceId > 0) "id_${it.sourceId}" else "pkg_${(it as? CatalogInstalled)?.pkgName ?: it.name}"
         }.toList()
     }

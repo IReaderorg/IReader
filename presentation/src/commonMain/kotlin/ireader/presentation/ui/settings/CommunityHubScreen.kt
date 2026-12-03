@@ -201,7 +201,7 @@ fun CommunityHubScreen(
             
             item {
                 SettingsItem(
-                    title = localizeHelper.localize(Res.string.community_source),
+                    title = localizeHelper.localize(Res.string.community_translation_settings),
                     description = "Share and download AI translations with the community",
                     icon = Icons.Filled.CloudSync,
                     onClick = onCommunitySource

@@ -66,10 +66,74 @@ object JsRuntimeHost {
             return headers;
         }
 
+        if (typeof globalThis.AbortController !== 'function') {
+            globalThis.AbortController = function() {
+                var listeners = new Set();
+                this.signal = {
+                    aborted: false,
+                    reason: undefined,
+                    addEventListener: function(type, listener) {
+                        if (type === 'abort') listeners.add(listener);
+                    },
+                    removeEventListener: function(type, listener) {
+                        if (type === 'abort') listeners.delete(listener);
+                    }
+                };
+                this.abort = function(reason) {
+                    if (this.signal.aborted) return;
+                    this.signal.aborted = true;
+                    this.signal.reason = reason === undefined ? ireaderAbortError() : reason;
+                    var signal = this.signal;
+                    listeners.forEach(function(listener) { listener.call(signal, { type: 'abort', target: signal }); });
+                    listeners.clear();
+                };
+            };
+        }
+
+        function ireaderAbortError() {
+            var error = new Error('The operation was aborted');
+            error.name = 'AbortError';
+            return error;
+        }
+
+        function ireaderUtf8Bytes(text) {
+            var encoded = unescape(encodeURIComponent(text || ''));
+            return Uint8Array.from(encoded, function(character) { return character.charCodeAt(0); });
+        }
+
+        if (typeof globalThis.TextDecoder !== 'function') {
+            globalThis.TextDecoder = function(label) {
+                var encoding = String(label || 'utf-8').toLowerCase();
+                if (encoding !== 'utf-8' && encoding !== 'utf8') throw new RangeError('Unsupported encoding: ' + label);
+                this.decode = function(input) {
+                    if (!input) return '';
+                    var bytes = ArrayBuffer.isView(input)
+                        ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
+                        : new Uint8Array(input);
+                    var encoded = '';
+                    for (var i = 0; i < bytes.length; i++) {
+                        encoded += '%' + ('0' + bytes[i].toString(16)).slice(-2);
+                    }
+                    return decodeURIComponent(encoded).replace(/^\uFEFF/, '');
+                };
+            };
+        }
+
         globalThis.fetch = function(url, init) {
             return new Promise(function(resolve, reject) {
+                var signal = init && init.signal;
+                if (signal && signal.aborted) {
+                    reject(signal.reason === undefined ? ireaderAbortError() : signal.reason);
+                    return;
+                }
                 var id = ++globalThis.__fetchSeq;
-                globalThis.__pendingFetches[id] = { resolve: resolve, reject: reject };
+                function abort() {
+                    delete globalThis.__pendingFetches[id];
+                    globalThis.__fetchQueue = globalThis.__fetchQueue.filter(function(request) { return request.id !== id; });
+                    reject(signal.reason === undefined ? ireaderAbortError() : signal.reason);
+                }
+                if (signal) signal.addEventListener('abort', abort);
+                globalThis.__pendingFetches[id] = { resolve: resolve, reject: reject, signal: signal, abort: abort };
                 globalThis.__fetchQueue.push({
                     id: id,
                     url: String(url || ''),
@@ -84,6 +148,7 @@ object JsRuntimeHost {
             var pending = globalThis.__pendingFetches[id];
             if (!pending) return;
             delete globalThis.__pendingFetches[id];
+            if (pending.signal) pending.signal.removeEventListener('abort', pending.abort);
             if (!status) {
                 pending.reject(new Error('fetch failed'));
                 return;
@@ -94,6 +159,22 @@ object JsRuntimeHost {
                 status: status,
                 statusText: String(status),
                 url: url,
+                body: {
+                    getReader: function() {
+                        var done = !body;
+                        return {
+                            read: function() {
+                                if (done) return Promise.resolve({ done: true });
+                                done = true;
+                                return Promise.resolve({ done: false, value: ireaderUtf8Bytes(body) });
+                            },
+                            cancel: function() {
+                                done = true;
+                                return Promise.resolve();
+                            }
+                        };
+                    }
+                },
                 headers: {
                     get: function(name) {
                         var wanted = String(name).toLowerCase();
@@ -115,7 +196,7 @@ object JsRuntimeHost {
                 },
                 text: function() { return Promise.resolve(body || ''); },
                 json: function() { return Promise.resolve(JSON.parse(body || '{}')); },
-                arrayBuffer: function() { return Promise.resolve(new ArrayBuffer(0)); }
+                arrayBuffer: function() { return Promise.resolve(ireaderUtf8Bytes(body).buffer); }
             };
             pending.resolve(response);
         };

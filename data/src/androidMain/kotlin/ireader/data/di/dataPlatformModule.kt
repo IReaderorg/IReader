@@ -56,7 +56,6 @@ actual val dataPlatformModule = module {
             get(),
             get(),
             get(),
-            get(),
             get() // PluginManager for loading engine plugins
         )
     }
