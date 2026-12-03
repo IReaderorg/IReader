@@ -102,6 +102,8 @@ import ireader.i18n.resources.continue_reading
 import ireader.i18n.resources.image
 import ireader.i18n.resources.loading_1
 import ireader.i18n.resources.next_chapter
+import ireader.i18n.resources.next_chapter_1
+import ireader.i18n.resources.next_chapter_2
 import ireader.i18n.resources.the_end
 import ireader.i18n.resources.view_comments
 import ireader.presentation.core.toComposeColor
@@ -536,6 +538,7 @@ internal fun PagedReaderContent(
                             // Previous Chapter Transition Page
                             StartChapterTransitionPage(
                                 prevChapter = prevChapter,
+                                currentChapter = chapter,
                                 textColor = vm.textColorCompose.value,
                                 backgroundColor = vm.backgroundColor.value.toComposeColor(),
                                 onNavigatePrev = { safeNavigatePrev() }
@@ -824,10 +827,12 @@ private fun PagedParagraphView(
 @Composable
 private fun StartChapterTransitionPage(
     prevChapter: Chapter?,
+    currentChapter: Chapter?,
     textColor: Color,
     backgroundColor: Color,
     onNavigatePrev: () -> Unit
 ) {
+    val localizeHelper = LocalLocalizeHelper.current
     val infiniteTransition = rememberInfiniteTransition(label = "prevTransition")
     val arrowOffset by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -891,6 +896,31 @@ private fun StartChapterTransitionPage(
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 maxLines = prevChapterTitle.maxLines
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = localizeHelper?.localize(Res.string.next_chapter_2) ?: "NEXT CHAPTER",
+                color = textColor.copy(alpha = 0.5f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val currentChapterTitle = nextChapterTitle(
+                currentChapter?.name,
+                localizeHelper?.localize(Res.string.next_chapter_1) ?: "Next Chapter",
+            )
+            Text(
+                text = currentChapterTitle.text,
+                color = textColor,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = currentChapterTitle.maxLines
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -1057,13 +1087,13 @@ private fun EndChapterCompletionPage(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    val nextChapterTitle = chapterNameForDisplay(nextChapter?.name.orEmpty())
+                    val nextTitleDisplay = chapterNameForDisplay(nextChapter?.name.orEmpty())
                     Text(
-                        text = nextChapterTitle.text,
+                        text = nextTitleDisplay.text,
                         color = textColor.copy(alpha = 0.6f),
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
-                        maxLines = nextChapterTitle.maxLines
+                        maxLines = nextTitleDisplay.maxLines
                     )
                 }
             } else {
