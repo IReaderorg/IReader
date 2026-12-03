@@ -485,84 +485,50 @@ class KokoroTTSEngine(
      * Kokoro requires Python 3.8 to 3.12 (not 3.13+)
      */
     private fun findPythonExecutable(): String? {
-        // User-configured override (Settings -> TTS -> Kokoro Python path). When set and
-        // runnable, it wins over auto-discovery so users whose interpreter lives somewhere
-        // non-standard (pyenv, conda, a venv, a system package) can point Kokoro at it.
         pythonPathOverride?.takeIf { it.isNotBlank() }?.let { override ->
-            try {
-                val p = ProcessBuilder(override, "--version").redirectErrorStream(true).start()
-                if (p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 0) {
-                    Log.info { "Using configured Kokoro Python: $override" }
-                    return override
-                }
-            } catch (_: Exception) {
-                Log.warn { "Configured Kokoro Python '$override' not runnable; falling back to auto-discovery" }
+            val version = getCompatiblePythonVersion(override)
+            if (version != null) {
+                Log.info { "Using configured Kokoro Python: $override ($version)" }
+                return override
             }
+            Log.warn { "Configured Kokoro Python '$override' was unavailable or incompatible; trying auto-discovery" }
         }
 
-        // First, try specific Python installations in AppData
         val userProfile = System.getenv("USERPROFILE") ?: System.getProperty("user.home")
         val pythonBaseDir = File(userProfile, "AppData/Local/Programs/Python")
-        
-        if (pythonBaseDir.exists()) {
-            // Try Python 3.12, 3.11, 3.10, 3.9, 3.8 in order
-            val preferredVersions = listOf("Python312", "Python311", "Python310", "Python39", "Python38")
-            
-            for (versionDir in preferredVersions) {
-                val pythonExe = File(pythonBaseDir, "$versionDir/python.exe")
-                if (pythonExe.exists()) {
-                    try {
-                        val process = ProcessBuilder(pythonExe.absolutePath, "--version")
-                            .redirectErrorStream(true)
-                            .start()
-                        
-                        val completed = process.waitFor(5, TimeUnit.SECONDS)
-                        if (completed && process.exitValue() == 0) {
-                            val versionOutput = process.inputStream.bufferedReader().readText().trim()
-                            Log.info { "Found compatible Python: ${pythonExe.absolutePath} ($versionOutput)" }
-                            return pythonExe.absolutePath
-                        }
-                    } catch (e: Exception) {
-                        // Try next version
-                    }
-                }
-            }
+        val installed = listOf("Python312", "Python311", "Python310", "Python39", "Python38")
+            .map { File(pythonBaseDir, "$it/python.exe") }
+            .filter { it.isFile }
+            .map { it.absolutePath }
+        for (candidate in installed + listOf("python3", "python", "py")) {
+            val version = getCompatiblePythonVersion(candidate) ?: continue
+            Log.info { "Found compatible Python: $candidate ($version)" }
+            return candidate
         }
-        
-        // Fallback to system PATH
-        val candidates = listOf("python3", "python", "py")
-        
-        for (candidate in candidates) {
-            try {
-                val process = ProcessBuilder(candidate, "--version")
-                    .redirectErrorStream(true)
-                    .start()
-                
-                val completed = process.waitFor(5, TimeUnit.SECONDS)
-                if (completed && process.exitValue() == 0) {
-                    val versionOutput = process.inputStream.bufferedReader().readText().trim()
-                    
-                    // Extract version number (e.g., "Python 3.12.0" -> "3.12")
-                    val versionMatch = Regex("""Python (\d+)\.(\d+)""").find(versionOutput)
-                    if (versionMatch != null) {
-                        val major = versionMatch.groupValues[1].toInt()
-                        val minor = versionMatch.groupValues[2].toInt()
-                        
-                        // Kokoro requires Python 3.8 to 3.12
-                        if (major == 3 && minor in 8..12) {
-                            Log.info { "Found compatible Python: $candidate ($versionOutput)" }
-                            return candidate
-                        } else if (major == 3 && minor >= 13) {
-                            Log.warn { "Found Python $major.$minor but Kokoro requires Python 3.8-3.12: $versionOutput" }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                // Try next candidate
-            }
-        }
-        
         return null
+    }
+
+    private fun getCompatiblePythonVersion(executable: String): String? {
+        val process = try {
+            ProcessBuilder(executable, "--version").redirectErrorStream(true).start()
+        } catch (_: Exception) {
+            return null
+        }
+        try {
+            if (!process.waitFor(5, TimeUnit.SECONDS) || process.exitValue() != 0) return null
+            val output = process.inputStream.bufferedReader().use { it.readText().trim() }
+            val version = Regex("""Python (\d+)\.(\d+)""").find(output) ?: return null
+            val major = version.groupValues[1].toIntOrNull()
+            val minor = version.groupValues[2].toIntOrNull() ?: return null
+            return output.takeIf { major == 3 && minor in 8..12 }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return null
+        } catch (_: Exception) {
+            return null
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
+        }
     }
     
     /**
