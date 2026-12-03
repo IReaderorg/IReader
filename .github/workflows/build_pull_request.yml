@@ -1,4 +1,4 @@
-name: Verify Kokoro desktop runtime
+name: Verify IReader Kokoro integration
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   kokoro:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,22 +24,64 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run the upstream command used by IReader
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: false
+      - name: Run synthesis with IReader's production engine
         env:
           CUDA_VISIBLE_DEVICES: ''
           HF_HUB_DISABLE_TELEMETRY: '1'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y espeak-ng
-          kokoro="$RUNNER_TEMP/kokoro"
+          export IREADER_KOKORO_DATA="$RUNNER_TEMP/ireader-kokoro-smoke"
+          export IREADER_KOKORO_PYTHON=$(command -v python)
+          kokoro="$IREADER_KOKORO_DATA/kokoro/kokoro-tts"
+          mkdir -p "$kokoro"
           git init "$kokoro"
           git -C "$kokoro" remote add origin https://github.com/hexgrad/kokoro.git
           git -C "$kokoro" fetch --depth=1 origin dfb907a02bba8152ca444717ca5d78747ccb4bec
           git -C "$kokoro" checkout --detach FETCH_HEAD
           python -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
-          python -m pip install -e "$kokoro"
-          cd "$kokoro"
-          python -m kokoro --help | grep -E -- '--voice|--output-file'
-          printf '\357\273\277IReader is reading this short test.\n' > smoke.txt
-          timeout 180 python -m kokoro -m af_bella -i smoke.txt -s 1.0 -o smoke.wav
-          python -c 'import wave; w=wave.open("smoke.wav"); assert (w.getnchannels(),w.getsampwidth(),w.getframerate()) == (1,2,24000); assert w.getnframes()>0 and any(w.readframes(w.getnframes())); print("Valid Kokoro WAV")'
+          dir=domain/src/desktopTest/kotlin/ireader/domain/services/tts_service/kokoro
+          mkdir -p "$dir"
+          cat > "$dir/KokoroHostedSynthesisTest.kt" <<'KOTLIN'
+          package ireader.domain.services.tts_service.kokoro
+
+          import java.io.ByteArrayInputStream
+          import java.io.File
+          import javax.sound.sampled.AudioSystem
+          import kotlinx.coroutines.runBlocking
+          import kotlin.test.Test
+          import kotlin.test.assertEquals
+          import kotlin.test.assertTrue
+
+          class KokoroHostedSynthesisTest {
+              @Test
+              fun synthesizeAudioWithConfiguredInterpreter() = runBlocking {
+                  val engine = KokoroTTSEngine(
+                      appDataDir = File(checkNotNull(System.getenv("IREADER_KOKORO_DATA"))),
+                      pythonPathOverride = checkNotNull(System.getenv("IREADER_KOKORO_PYTHON")),
+                  )
+                  try {
+                      engine.initialize().getOrThrow()
+                      val wav = engine.synthesize("IReader is reading this test.").getOrThrow()
+                      AudioSystem.getAudioInputStream(ByteArrayInputStream(wav)).use { audio ->
+                          assertEquals(24_000f, audio.format.sampleRate)
+                          assertEquals(1, audio.format.channels)
+                          assertTrue(audio.frameLength > 0)
+                          assertTrue(audio.readAllBytes().any { it != 0.toByte() })
+                      }
+                  } finally {
+                      engine.shutdown()
+                  }
+              }
+          }
+          KOTLIN
+          ./.github/scripts/SetupClUnix.sh
+          ./gradlew :domain:desktopTest --tests '*KokoroHostedSynthesisTest*' --console=plain
