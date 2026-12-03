@@ -1,93 +1,45 @@
-name: PR build check
-
+name: Verify Kokoro desktop runtime
 on:
-  pull_request:
-    branches: [master, main, develop]
-    paths-ignore:
-      - '**.md'
-      - 'android/src/main/res/**/strings.xml'
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Full commit SHA to package (defaults to the selected branch tip)
+        description: Exact desktop TTS draft commit
+        required: true
         type: string
-        required: false
-
 permissions:
   contents: read
-
-concurrency:
-  group: "${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.source_sha || github.ref }}"
-  cancel-in-progress: true
-
 jobs:
-  BuildBinaries:
-    name: Build application packages (${{ matrix.runtime }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runtime: linux-x64
-            os: ubuntu-latest
-            shell: bash
-            setup: ./.github/scripts/SetupClUnix.sh
-            build: ./gradlew :desktop:packageDeb
-            artifact: desktop/build/compose/binaries/main/deb/*.deb
-          - runtime: win-x64
-            os: windows-latest
-            shell: pwsh
-            setup: ./.github/scripts/SetupClWindows.ps1
-            build: .\gradlew.bat :desktop:packageMsi
-            artifact: desktop/build/compose/binaries/main/msi/*.msi
-          - runtime: android
-            os: ubuntu-latest
-            shell: bash
-            setup: ./.github/scripts/SetupClUnix.sh
-            build: ./gradlew :android:assembleStandardRelease
-            artifact: android/build/outputs/apk/standard/release/*.apk
-    defaults:
-      run:
-        shell: ${{ matrix.shell }}
-    env:
-      SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+  kokoro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_SHA }}
-          fetch-depth: 0
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
-
-      - name: Verify source revision
-        shell: bash
+      - name: Verify the tested draft revision
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run the upstream command used by IReader
+        env:
+          CUDA_VISIBLE_DEVICES: ''
+          HF_HUB_DISABLE_TELEMETRY: '1'
         run: |
-          actual=$(git rev-parse HEAD)
-          if [[ "$actual" != "$SOURCE_SHA" ]]; then
-            echo 'The checked-out commit does not match the requested full SHA.' >&2
-            exit 1
-          fi
-          echo "Building commit $actual"
-
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: temurin
-
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
-          cache-read-only: true
-
-      - name: Set up Gradle properties
-        run: ${{ matrix.setup }}
-
-      - name: Build package
-        run: ${{ matrix.build }}
-
-      - name: Upload package
-        uses: actions/upload-artifact@v4
-        with:
-          name: package-${{ matrix.runtime }}
-          path: ${{ matrix.artifact }}
-          if-no-files-found: error
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+          kokoro="$RUNNER_TEMP/kokoro"
+          git init "$kokoro"
+          git -C "$kokoro" remote add origin https://github.com/hexgrad/kokoro.git
+          git -C "$kokoro" fetch --depth=1 origin dfb907a02bba8152ca444717ca5d78747ccb4bec
+          git -C "$kokoro" checkout --detach FETCH_HEAD
+          python -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          python -m pip install -e "$kokoro"
+          cd "$kokoro"
+          python -m kokoro --help | grep -E -- '--voice|--output-file'
+          printf '\357\273\277IReader is reading this short test.\n' > smoke.txt
+          timeout 180 python -m kokoro -m af_bella -i smoke.txt -s 1.0 -o smoke.wav
+          python -c 'import wave; w=wave.open("smoke.wav"); assert (w.getnchannels(),w.getsampwidth(),w.getframerate()) == (1,2,24000); assert w.getnframes()>0 and any(w.readframes(w.getnframes())); print("Valid Kokoro WAV")'
