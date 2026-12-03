@@ -608,13 +608,9 @@ class DesktopKokoroTTSEngineV2(
 
     private fun currentVoice(): String = appPreferences.selectedKokoroVoice().get()
 
-    private fun cacheGet(utteranceId: String): AudioData? {
-        val key = CacheKey(utteranceId, currentVoice(), speed)
-        return synchronized(cacheLock) { audioCache[key] }
-    }
+    private fun cacheGet(key: CacheKey): AudioData? = synchronized(cacheLock) { audioCache[key] }
 
-    private fun cachePut(utteranceId: String, data: AudioData) {
-        val key = CacheKey(utteranceId, currentVoice(), speed)
+    private fun cachePut(key: CacheKey, data: AudioData) {
         synchronized(cacheLock) { audioCache[key] = data }
     }
 
@@ -644,22 +640,22 @@ class DesktopKokoroTTSEngineV2(
             }
         }
 
-        val voice = currentVoice()
+        val key = CacheKey(utteranceId, currentVoice(), speed)
         playbackJob = scope.launch {
             try {
                 _events.tryEmit(EngineEvent.Started(utteranceId))
 
                 // Fast path: if the paragraph was precached, play without re-synthesising.
-                val cached = cacheGet(utteranceId)
+                val cached = cacheGet(key)
                 val audioData = cached ?: run {
-                    val r = adapter.synthesize(text, voice, speed)
+                    val r = adapter.synthesize(text, key.voice, key.speed)
                     val data = r.getOrElse { error ->
                         if (currentUtteranceId == utteranceId && !wasStopped) {
                             _events.tryEmit(EngineEvent.Error(utteranceId, error.message ?: "Kokoro synthesis failed"))
                         }
                         return@launch
                     }
-                    cachePut(utteranceId, data)
+                    cachePut(key, data)
                     data
                 }
 
@@ -695,16 +691,14 @@ class DesktopKokoroTTSEngineV2(
             if (text.isBlank()) continue
             // Skip if already cached or another precache job is already running for this id.
             val key = CacheKey(utteranceId, voice, currentSpeed)
-            val alreadyCached = synchronized(cacheLock) { audioCache[key] != null }
-            if (alreadyCached) continue
+            if (cacheGet(key) != null) continue
             if (inflightPrecache.containsKey(utteranceId)) continue
 
             val job = scope.launch {
                 try {
-                    val r = adapter.synthesize(text, voice, currentSpeed)
+                    val r = adapter.synthesize(text, key.voice, key.speed)
                     r.onSuccess { data ->
-                        // Voice/speed may have changed while we were synthesising; re-check key.
-                        cachePut(utteranceId, data)
+                        cachePut(key, data)
                     }.onFailure { error ->
                         Log.warn { "$TAG: precache $utteranceId failed: ${error.message}" }
                     }
