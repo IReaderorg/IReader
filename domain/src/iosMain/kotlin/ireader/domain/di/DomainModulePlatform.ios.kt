@@ -21,8 +21,6 @@ import ireader.domain.js.engine.JSEngine
 import ireader.domain.js.update.JSPluginUpdateScheduler
 import ireader.domain.js.update.JSPluginUpdateNotifier
 import ireader.domain.plugins.PluginClassLoader
-import ireader.core.prefs.PreferenceStore
-import ireader.core.prefs.PreferenceStoreFactory
 import ireader.core.source.LocalCatalogSource
 import ireader.domain.usecases.local.LocalSourceImpl
 import ireader.domain.preferences.prefs.IosUiPreferences
