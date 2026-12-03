@@ -2,10 +2,11 @@ package ireader.presentation.ui.reader
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
+import ireader.presentation.ui.component.animations.animateFloat
+import ireader.presentation.ui.component.animations.infiniteRepeatable
+import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,11 +30,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Battery0Bar
+import androidx.compose.material.icons.filled.Battery1Bar
+import androidx.compose.material.icons.filled.Battery2Bar
+import androidx.compose.material.icons.filled.Battery3Bar
+import androidx.compose.material.icons.filled.Battery4Bar
+import androidx.compose.material.icons.filled.Battery5Bar
+import androidx.compose.material.icons.filled.Battery6Bar
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Replay
@@ -53,14 +64,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -70,10 +82,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.request.CachePolicy
@@ -91,10 +103,16 @@ import ireader.i18n.resources.continue_reading
 import ireader.i18n.resources.image
 import ireader.i18n.resources.loading_1
 import ireader.i18n.resources.next_chapter
+import ireader.i18n.resources.next_chapter_1
+import ireader.i18n.resources.next_chapter_2
 import ireader.i18n.resources.the_end
 import ireader.i18n.resources.view_comments
 import ireader.presentation.core.toComposeColor
 import ireader.presentation.core.toComposeTextAlign
+import ireader.presentation.core.util.batteryBarLevel
+import ireader.presentation.core.util.currentBatteryLevel
+import ireader.presentation.core.util.formatBatteryLevel
+import ireader.presentation.core.util.formatPageProgress
 import ireader.presentation.imageloader.IImageLoader
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.core.theme.formatSystemTime
@@ -102,21 +120,28 @@ import coil3.compose.LocalPlatformContext
 import ireader.presentation.ui.reader.components.BilingualMode
 import ireader.presentation.ui.reader.components.BilingualText
 import ireader.presentation.ui.reader.components.SelectableTranslatableText
-import ireader.presentation.ui.reader.viewmodel.PlatformReaderSettingReader
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
 import ireader.presentation.ui.reader.viewmodel.ReaderState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
 
-/** Time insets must stay unchanged before the first pager frame is painted. */
-internal const val PAGED_LAYOUT_SETTLE_MS = 300L
+/** System-bar insets used for paged text layout. */
+internal data class PagedLayoutInsets(val top: Dp, val bottom: Dp)
 
-internal fun pagedLayoutReady(
-    stableForMs: Long,
-    insetsPrimed: Boolean,
-    settleMs: Long = PAGED_LAYOUT_SETTLE_MS,
-): Boolean = insetsPrimed && stableForMs >= settleMs
+/**
+ * Immersive reading uses the whole screen: no space is reserved for system
+ * bars above the text or below the footer. Non-immersive readers keep the live
+ * insets because their bars are permanently visible.
+ */
+internal fun pagedLayoutInsets(
+    immersiveMode: Boolean,
+    liveTop: Dp,
+    liveBottom: Dp,
+): PagedLayoutInsets = if (immersiveMode) {
+    PagedLayoutInsets(0.dp, 0.dp)
+} else {
+    PagedLayoutInsets(liveTop, liveBottom)
+}
 
 /**
  * Height available for text on one paged-reader page, in pixels.
@@ -144,6 +169,18 @@ internal fun pagedContentUsableHeightPx(
     return (screenHeightPx - topMarginPx - bottomMarginPx - topInsetPx - bottomInsetPx
         - bottomIndicatorPx - indicatorPaddingPx - safetyPaddingPx).coerceAtLeast(200)
 }
+
+/**
+ * A real [Text] measures with fallback metrics until an async font (the default
+ * reader font is a Google Font) has loaded. The resolved font can change line
+ * width even when the height stays the same.
+ */
+internal fun fontMetricsKeyChanged(previous: IntSize, current: IntSize): Boolean =
+    previous != current
+
+/** Y offset that keeps the footer glued to the bottom of the page slot. */
+internal fun pagedFooterTop(viewportHeightPx: Int, footerHeightPx: Int): Int =
+    (viewportHeightPx - footerHeightPx).coerceAtLeast(0)
 
 /**
  * Model representing an indexed paragraph on a page with clean pre-formatted display text.
@@ -181,6 +218,10 @@ internal fun PagedReaderContent(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
+    // Size of a real Text measured with the resolved font. Async fonts (the
+    // default reader font is a Google Font) make TextMeasurer use fallback
+    // metrics on cold start; this key forces re-pagination once they change.
+    var fontMetricsKey by remember { mutableStateOf(IntSize.Zero) }
 
     val currentIndex = vm.currentChapterIndex
     val chapters = vm.stateChapters
@@ -207,38 +248,34 @@ internal fun PagedReaderContent(
             delay(30_000L)
         }
     }
+    val batteryLevel by produceState<Int?>(
+        initialValue = null,
+        key1 = platformContext
+    ) {
+        while (true) {
+            value = currentBatteryLevel(platformContext)
+            delay(60_000L)
+        }
+    }
 
     val topMarginVal = vm.topMargin.lazyValue
     val bottomMarginVal = vm.bottomMargin.lazyValue
     val leftMarginVal = vm.leftMargin.lazyValue
     val rightMarginVal = vm.rightMargin.lazyValue
 
-    // Warm up before painting the pager. Waiting alone is not enough: on a cold
-    // start the bars are already hidden, so Compose never dispatches a real
-    // inset change. Drive one show/hide cycle (the same thing the menu toggle
-    // does), then wait for insets to settle and compose the pager exactly once.
-    val platformReader: PlatformReaderSettingReader = koinInject()
+    // Immersive reading has no system-bar padding on either end of the page,
+    // and the same zero insets drive pagination, so cold and warm resumes agree.
+    // Non-immersive readers still use the live system-bar insets.
     val systemBarPadding = WindowInsets.systemBars.asPaddingValues()
     val topInsetDp = systemBarPadding.calculateTopPadding()
     val bottomInsetDp = systemBarPadding.calculateBottomPadding()
-    var hasWarmedUp by rememberSaveable { mutableStateOf(false) }
-    var insetsPrimed by remember { mutableStateOf(hasWarmedUp) }
-    var layoutReady by remember { mutableStateOf(hasWarmedUp) }
-    var lastInsetsChangeMs by remember { mutableStateOf(0L) }
-    LaunchedEffect(Unit) {
-        if (hasWarmedUp) return@LaunchedEffect
-        platformReader.warmUpReaderInsets(platformContext)
-        insetsPrimed = true
-    }
-    LaunchedEffect(topInsetDp, bottomInsetDp, insetsPrimed) {
-        if (layoutReady) return@LaunchedEffect
-        lastInsetsChangeMs = currentTimeToLong()
-        delay(PAGED_LAYOUT_SETTLE_MS)
-        if (pagedLayoutReady(currentTimeToLong() - lastInsetsChangeMs, insetsPrimed)) {
-            layoutReady = true
-            hasWarmedUp = true
-        }
-    }
+    val layoutInsets = pagedLayoutInsets(
+        immersiveMode = vm.immersiveMode.value,
+        liveTop = topInsetDp,
+        liveBottom = bottomInsetDp,
+    )
+    val layoutTopInsetDp = layoutInsets.top
+    val layoutBottomInsetDp = layoutInsets.bottom
 
     // Navigation guard to prevent race conditions during rapid tapping/swiping
     var isNavigatingChapter by remember { mutableStateOf(false) }
@@ -290,6 +327,27 @@ internal fun PagedReaderContent(
         )
     }
 
+    // Measure once with a real Text so the async font is resolved. Without this,
+    // cold-start pagination uses fallback metrics and the rendered text overflows
+    // once the real font arrives; warm resume is fine because the font is cached.
+    Layout(
+        content = {
+            Text(
+                text = "Ag",
+                style = styleParams.textStyle,
+                onTextLayout = { layoutResult ->
+                    val measuredSize = layoutResult.size
+                    if (fontMetricsKeyChanged(fontMetricsKey, measuredSize)) {
+                        fontMetricsKey = measuredSize
+                    }
+                }
+            )
+        }
+    ) { measurables, constraints ->
+        measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        layout(0, 0) {}
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val screenWidthPx = constraints.maxWidth
         val screenHeightPx = constraints.maxHeight
@@ -305,10 +363,11 @@ internal fun PagedReaderContent(
             bottomMarginVal,
             leftMarginVal,
             rightMarginVal,
-            topInsetDp,
-            bottomInsetDp,
+            layoutTopInsetDp,
+            layoutBottomInsetDp,
             screenHeightPx,
             screenWidthPx,
+            fontMetricsKey,
             density.density
         ) {
             partitionContentWithMeasurer(
@@ -322,8 +381,8 @@ internal fun PagedReaderContent(
                 bottomMarginDp = bottomMarginVal,
                 leftMarginDp = leftMarginVal,
                 rightMarginDp = rightMarginVal,
-                topInsetDp = topInsetDp,
-                bottomInsetDp = bottomInsetDp,
+                topInsetDp = layoutTopInsetDp,
+                bottomInsetDp = layoutBottomInsetDp,
                 viewportHeightPx = screenHeightPx,
                 viewportWidthPx = screenWidthPx,
                 densityDpi = density.density
@@ -379,14 +438,14 @@ internal fun PagedReaderContent(
                 when (event) {
                     is PageNavigationEvent.Next -> {
                         if (targetPage < totalPagerCount - 1) {
-                            pagerState.animateScrollToPage(targetPage + 1)
+                            pagerState.scrollToPageRespectingPolicy(targetPage + 1)
                         } else if (hasNextChapter) {
                             safeNavigateNext()
                         }
                     }
                     is PageNavigationEvent.Prev -> {
                         if (targetPage > 0) {
-                            pagerState.animateScrollToPage(targetPage - 1)
+                            pagerState.scrollToPageRespectingPolicy(targetPage - 1)
                         } else if (hasPrevChapter) {
                             safeNavigatePrev()
                         }
@@ -396,7 +455,7 @@ internal fun PagedReaderContent(
         }
 
         // Track current page & reading time
-        val currentContentPageIndex by remember {
+        val currentContentPageIndex by remember(pagerState, hasStartPage, startPageOffset, totalContentPages) {
             derivedStateOf {
                 val rawPage = pagerState.currentPage
                 if (hasStartPage && rawPage == 0) {
@@ -445,7 +504,7 @@ internal fun PagedReaderContent(
                                     // Tap Left: Previous page
                                     if (pagerState.currentPage > 0) {
                                         scope.launch {
-                                            pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                            pagerState.scrollToPageRespectingPolicy(pagerState.currentPage - 1)
                                         }
                                     } else if (hasPrevChapter) {
                                         safeNavigatePrev()
@@ -455,7 +514,7 @@ internal fun PagedReaderContent(
                                     // Tap Right: Next page
                                     if (pagerState.currentPage < totalPagerCount - 1) {
                                         scope.launch {
-                                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                            pagerState.scrollToPageRespectingPolicy(pagerState.currentPage + 1)
                                         }
                                     } else if (hasNextChapter) {
                                         safeNavigateNext()
@@ -470,14 +529,7 @@ internal fun PagedReaderContent(
                     )
                 }
         ) {
-            if (!layoutReady) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(vm.backgroundColor.value.toComposeColor())
-                )
-            } else {
-                HorizontalPager(
+            HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
                     beyondViewportPageCount = 1
@@ -487,6 +539,7 @@ internal fun PagedReaderContent(
                             // Previous Chapter Transition Page
                             StartChapterTransitionPage(
                                 prevChapter = prevChapter,
+                                currentChapter = chapter,
                                 textColor = vm.textColorCompose.value,
                                 backgroundColor = vm.backgroundColor.value.toComposeColor(),
                                 onNavigatePrev = { safeNavigatePrev() }
@@ -505,7 +558,7 @@ internal fun PagedReaderContent(
                                 onNextChapter = { safeNavigateNext() },
                                 onReRead = {
                                     scope.launch {
-                                        pagerState.animateScrollToPage(startPageOffset)
+                                        pagerState.scrollToPageRespectingPolicy(startPageOffset)
                                     }
                                 }
                             )
@@ -522,15 +575,15 @@ internal fun PagedReaderContent(
                                 styleParams = styleParams,
                                 currentPage = contentIndex + 1,
                                 totalPages = totalContentPages,
-                                topInset = topInsetDp,
-                                bottomInset = bottomInsetDp,
+                                topInset = layoutTopInsetDp,
+                                bottomInset = layoutBottomInsetDp,
                                 currentTime = currentTimeText,
+                                batteryLevel = batteryLevel,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
                     }
                 }
-            }
         }
     }
 }
@@ -549,9 +602,10 @@ private fun ContentPageView(
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
     currentTime: String,
+    batteryLevel: Int?,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .padding(
@@ -559,62 +613,99 @@ private fun ContentPageView(
                 bottom = vm.bottomMargin.lazyValue.dp + bottomInset,
                 start = vm.leftMargin.lazyValue.dp,
                 end = vm.rightMargin.lazyValue.dp
-            ),
-        verticalArrangement = Arrangement.SpaceBetween
+            )
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            paragraphs.forEachIndexed { idx, item ->
-                if (idx > 0 && preferences.distanceBetweenParagraphs > 0) {
-                    Spacer(modifier = Modifier.height(preferences.distanceBetweenParagraphs.dp))
+        // Measure text at its natural height and pin the footer separately.
+        // Capping the text block clipped glyph tails (e.g. "p" became "D")
+        // even when there was still a gap above the footer.
+        Layout(
+            content = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    paragraphs.forEachIndexed { idx, item ->
+                        if (idx > 0 && preferences.distanceBetweenParagraphs > 0) {
+                            Spacer(modifier = Modifier.height(preferences.distanceBetweenParagraphs.dp))
+                        }
+                        PagedParagraphView(
+                            item = item,
+                            vm = vm,
+                            preferences = preferences,
+                            styleParams = styleParams,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
-                PagedParagraphView(
-                    item = item,
-                    vm = vm,
-                    preferences = preferences,
-                    styleParams = styleParams,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
 
-        // Bottom Page Indicator: page / total on the left, optional clock centered, percent on the right
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val footerColor = vm.textColorCompose.value.copy(alpha = 0.5f)
-            val footerStyle = TextStyle(
-                color = footerColor,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = "$currentPage / $totalPages",
-                style = footerStyle,
-                modifier = Modifier.weight(1f)
-            )
-            if (currentTime.isNotEmpty()) {
-                Text(
-                    text = currentTime,
-                    style = footerStyle,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
+                // Bottom Page Indicator: page / total (percent), optional clock, battery
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val footerColor = vm.textColorCompose.value.copy(alpha = 0.5f)
+                    val footerStyle = TextStyle(
+                        color = footerColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = formatPageProgress(currentPage, totalPages),
+                        style = footerStyle,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (currentTime.isNotEmpty()) {
+                        Text(
+                            text = currentTime,
+                            style = footerStyle,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                    if (batteryLevel != null) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = batteryLevelIcon(batteryLevel),
+                                contentDescription = null,
+                                tint = footerColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = formatBatteryLevel(batteryLevel),
+                                style = footerStyle
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
-            val progressPercent = ((currentPage.toFloat() / totalPages.toFloat()) * 100).toInt()
-            Text(
-                text = "$progressPercent%",
-                style = footerStyle,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f)
+        ) { measurables, constraints ->
+            val footerPlaceable = measurables[1].measure(constraints.copy(minHeight = 0))
+            val textPlaceable = measurables[0].measure(
+                constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
             )
+            val width = if (constraints.maxWidth != Constraints.Infinity) {
+                constraints.maxWidth
+            } else {
+                maxOf(textPlaceable.width, footerPlaceable.width)
+            }
+            val height = if (constraints.maxHeight != Constraints.Infinity) {
+                constraints.maxHeight
+            } else {
+                textPlaceable.height + footerPlaceable.height
+            }
+            layout(width, height) {
+                textPlaceable.place(0, 0)
+                footerPlaceable.place(0, pagedFooterTop(height, footerPlaceable.height))
+            }
         }
     }
 }
@@ -737,10 +828,12 @@ private fun PagedParagraphView(
 @Composable
 private fun StartChapterTransitionPage(
     prevChapter: Chapter?,
+    currentChapter: Chapter?,
     textColor: Color,
     backgroundColor: Color,
     onNavigatePrev: () -> Unit
 ) {
+    val localizeHelper = LocalLocalizeHelper.current
     val infiniteTransition = rememberInfiniteTransition(label = "prevTransition")
     val arrowOffset by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -764,6 +857,7 @@ private fun StartChapterTransitionPage(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier
                 .clickable { onNavigatePrev() }
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
             Surface(
@@ -795,14 +889,39 @@ private fun StartChapterTransitionPage(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val prevChapterTitle = previousChapterTitle(prevChapter?.name)
             Text(
-                text = prevChapter?.name ?: "Previous Chapter",
+                text = prevChapterTitle.text,
                 color = textColor,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                maxLines = prevChapterTitle.maxLines
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = localizeHelper?.localize(Res.string.next_chapter_2) ?: "NEXT CHAPTER",
+                color = textColor.copy(alpha = 0.5f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val currentChapterTitle = nextChapterTitle(
+                currentChapter?.name,
+                localizeHelper?.localize(Res.string.next_chapter_1) ?: "Next Chapter",
+            )
+            Text(
+                text = currentChapterTitle.text,
+                color = textColor,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = currentChapterTitle.maxLines
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -853,7 +972,9 @@ private fun EndChapterCompletionPage(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
         ) {
             // Chapter complete icon
             Surface(
@@ -883,14 +1004,14 @@ private fun EndChapterCompletionPage(
 
             Spacer(modifier = Modifier.height(6.dp))
 
+            val chapterTitle = chapterNameForDisplay(chapter?.name.orEmpty())
             Text(
-                text = chapter?.name ?: "",
+                text = chapterTitle.text,
                 color = textColor,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                maxLines = chapterTitle.maxLines
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -967,13 +1088,13 @@ private fun EndChapterCompletionPage(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
+                    val nextTitleDisplay = chapterNameForDisplay(nextChapter?.name.orEmpty())
                     Text(
-                        text = nextChapter?.name ?: "",
+                        text = nextTitleDisplay.text,
                         color = textColor.copy(alpha = 0.6f),
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = nextTitleDisplay.maxLines
                     )
                 }
             } else {
@@ -1220,5 +1341,16 @@ private fun findCleanBreak(text: String, rawCutOffset: Int): Int {
 
     // 5. Fallback to targetLimit
     return targetLimit
+}
+
+private fun batteryLevelIcon(level: Int?): ImageVector = when (batteryBarLevel(level)) {
+    0 -> Icons.Filled.Battery0Bar
+    1 -> Icons.Filled.Battery1Bar
+    2 -> Icons.Filled.Battery2Bar
+    3 -> Icons.Filled.Battery3Bar
+    4 -> Icons.Filled.Battery4Bar
+    5 -> Icons.Filled.Battery5Bar
+    6 -> Icons.Filled.Battery6Bar
+    else -> Icons.Filled.BatteryFull
 }
 

@@ -2,10 +2,10 @@ package ireader.presentation.ui.reader
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
+import ireader.presentation.ui.component.animations.animateFloat
+import ireader.presentation.ui.component.animations.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -67,6 +67,14 @@ import kotlinx.coroutines.launch
 private enum class TapZone {
     LEFT, CENTER, RIGHT
 }
+
+/**
+ * The pager owns all taps in page mode: left/right change pages and the centre
+ * toggles the controls. The outer tap handler must stay disabled there or it
+ * opens the bottom bar on every page turn, covering the footer and last lines.
+ */
+internal fun shouldToggleReaderModeOnParentTap(readingMode: ReadingMode): Boolean =
+    readingMode != ReadingMode.Page
 
 /**
  * Determine the tap zone based on x-coordinate and screen width.
@@ -267,6 +275,7 @@ fun ReaderText(
     BoxWithConstraints(
         modifier = Modifier
             .clickable(
+                enabled = shouldToggleReaderModeOnParentTap(vm.readingMode.value),
                 interactionSource = interactionSource,
                 indication = null
             ) {

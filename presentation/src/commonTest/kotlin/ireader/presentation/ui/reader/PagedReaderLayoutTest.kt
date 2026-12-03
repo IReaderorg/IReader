@@ -1,5 +1,6 @@
 package ireader.presentation.ui.reader
 
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,6 +51,45 @@ class PagedReaderLayoutTest {
         )
 
         assertEquals(expected = 56, actual = withoutInset - withInset)
+    }
+
+    @Test
+    fun `immersive paged layout has no top or bottom system padding`() {
+        assertEquals(
+            PagedLayoutInsets(0.dp, 0.dp),
+            pagedLayoutInsets(
+                immersiveMode = true,
+                liveTop = 28.dp,
+                liveBottom = 24.dp,
+            ),
+        )
+    }
+
+    @Test
+    fun `non immersive paged layout keeps live system bar insets`() {
+        val live = PagedLayoutInsets(28.dp, 24.dp)
+
+        assertEquals(
+            live,
+            pagedLayoutInsets(
+                immersiveMode = false,
+                liveTop = live.top,
+                liveBottom = live.bottom,
+            ),
+        )
+    }
+
+    @Test
+    fun `repaginate when the resolved font changes line width at the same height`() {
+        assertTrue(fontMetricsKeyChanged(previous = IntSize(45, 42), current = IntSize(50, 42)))
+        assertTrue(fontMetricsKeyChanged(previous = IntSize(50, 42), current = IntSize(50, 38)))
+        assertTrue(fontMetricsKeyChanged(previous = IntSize(50, 38), current = IntSize(50, 38)).not())
+    }
+
+    @Test
+    fun `footer stays pinned to bottom of page slot`() {
+        assertEquals(expected = 960, actual = pagedFooterTop(1000, 40))
+        assertEquals(expected = 0, actual = pagedFooterTop(100, 140))
     }
 
     @Test

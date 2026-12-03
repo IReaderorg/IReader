@@ -2,6 +2,7 @@ package ireader.data.chapter
 
 import ireader.domain.models.entities.Chapter
 import ireader.core.source.model.Page
+import ireader.core.source.model.Text
 
 val chapterMapper = {_id: Long,
                      book_id: Long,
@@ -76,3 +77,10 @@ val chapterMapperLight = {_id: Long,
  * This must be at least 50 characters to pass the download filter check.
  */
 const val DOWNLOADED_CHAPTER_PLACEHOLDER = "[DOWNLOADED_CONTENT_PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER]"
+
+/**
+ * Strip the light query's downloaded marker so the upsert retains the stored pages.
+ */
+internal fun List<Page>.stripDownloadedPlaceholder(): List<Page> {
+    return if (all { it is Text && it.text == DOWNLOADED_CHAPTER_PLACEHOLDER }) emptyList() else this
+}
