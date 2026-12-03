@@ -347,6 +347,12 @@ class ReaderContentViewModel(
         val previousSuccessState = currentState as? ReaderState.Success
 
         val totalWords = calculateTotalWords(chapter.content)
+        val needsRemoteFetch = chapter.isEmpty() && catalog?.source != null
+        val instantTransition = ReaderPreloadPolicy.isInstantTransition(
+            hasContent = chapter.content.isNotEmpty(),
+            needsRemoteFetch = needsRemoteFetch,
+            forceRemote = forceRemote,
+        )
 
         val effectiveChapters =
             chaptersList.ifEmpty { previousSuccessState?.chapters ?: emptyList() }
@@ -363,7 +369,8 @@ class ReaderContentViewModel(
                 content = chapter.content,
                 currentChapterIndex = if (effectiveIndex != -1) effectiveIndex else 0,
                 chapterShell = newChapterShell,
-                isLoadingContent = forceRemote || (chapter.isEmpty() && catalog?.source != null),
+                isLoadingContent = forceRemote || needsRemoteFetch,
+                isInstantTransition = instantTransition,
                 isReaderModeEnabled = previousSuccessState?.isReaderModeEnabled ?: true,
                 isSettingModeEnabled = previousSuccessState?.isSettingModeEnabled ?: false,
                 isMainBottomModeEnabled = previousSuccessState?.isMainBottomModeEnabled ?: false,
@@ -374,7 +381,6 @@ class ReaderContentViewModel(
             )
         )
 
-        val needsRemoteFetch = chapter.isEmpty() && catalog?.source != null
         if (forceRemote && catalog?.source != null) {
             fetchRemoteChapter(book, catalog, chapter)
         } else if (needsRemoteFetch && !force) {
@@ -422,6 +428,7 @@ class ReaderContentViewModel(
                         currentChapter = filteredChapter,
                         content = filteredChapter.content,
                         isLoadingContent = false,
+                        isInstantTransition = false,
                         totalWords = totalWords
                     )
                 }
@@ -672,25 +679,37 @@ class ReaderContentViewModel(
         preloadJob?.cancel()
         preloadJob = scope.launch {
             try {
-                delay(ReaderConstants.PRELOAD_AFTER_FETCH_DELAY_MS)
-
-                val next = getNextChapter()
+                val next = getNextChapter() ?: return@launch
                 val isCached = synchronized(preloadLock) {
-                    next != null && preloadedChapters.containsKey(next.id)
+                    preloadedChapters.containsKey(next.id)
                 }
-                if (next != null && !isCached) {
-                    preloadChapter(next)
+                if (isCached) return@launch
+
+                var dbChapter = getChapterUseCase.findChapterById(next.id)
+                val shouldDelay = ReaderPreloadPolicy.shouldDelayPreload(
+                    isCachedInMemory = isCached,
+                    dbContentAvailable = dbChapter?.isEmpty() == false,
+                )
+                if (shouldDelay) {
+                    delay(ReaderConstants.UNCACHED_PRELOAD_DELAY_MS)
+                    // Re-check after the debounce; another fetch may have saved it.
+                    dbChapter = getChapterUseCase.findChapterById(next.id)
                 }
+
+                preloadChapter(next, knownDbChapter = dbChapter)
             } catch (_: Exception) {
             }
         }
     }
 
-    private suspend fun preloadChapter(chapter: Chapter) {
+    private suspend fun preloadChapter(
+        chapter: Chapter,
+        knownDbChapter: Chapter? = null,
+    ) {
         val currentState = getState()
         if (currentState !is ReaderState.Success) return
 
-        val dbChapter = getChapterUseCase.findChapterById(chapter.id)
+        val dbChapter = knownDbChapter ?: getChapterUseCase.findChapterById(chapter.id)
         val needsRemoteFetch = dbChapter == null || dbChapter.isEmpty()
 
         if (needsRemoteFetch && currentState.catalog != null) {
@@ -737,7 +756,7 @@ class ReaderContentViewModel(
                         }
                         if (!isCached) {
                             preloadChapter(chapter)
-                            delay(ReaderConstants.PRELOAD_AFTER_FETCH_DELAY_MS)
+                            delay(ReaderConstants.UNCACHED_PRELOAD_DELAY_MS)
                         }
                     }
                 }

@@ -38,6 +38,9 @@ class JsRuntimeHostTest {
         )
 
         assertTrue(script.contains("SourceBridge.search"))
+        assertTrue(script.contains("registeredIds.indexOf(sourceId)"))
+        assertTrue(script.contains("registeredIds.indexOf(registryId)"))
+        assertTrue(script.contains("SourceBridge.search(bridgeId, payload, page)"))
         assertTrue(script.contains("getSource("))
         assertTrue(script.contains("freewebnovel"))
         assertTrue(script.contains(".then("))

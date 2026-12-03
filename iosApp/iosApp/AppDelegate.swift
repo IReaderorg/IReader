@@ -1,16 +1,15 @@
 import UIKit
-import SwiftUI
+import domain
 import presentation
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
-
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         IosKoinInitKt.shared.doInitKoin(additionalModules: [])
+        IosAutoBackupRegistration.shared.registerBackgroundTasks()
         return true
     }
 

@@ -9,6 +9,8 @@ import ireader.domain.models.common.Uri
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.BookCategory
 import ireader.domain.models.entities.Chapter
+import ireader.domain.models.entities.hasStaleSourceOrder
+import ireader.domain.models.entities.isSameChapter
 import ireader.domain.preferences.prefs.LibraryPreferences
 import ireader.domain.usecases.backup.backup.Backup
 import ireader.domain.usecases.backup.backup.BookProto
@@ -60,11 +62,6 @@ class RestoreBackup internal constructor(
                         restoreCategoriesOfBook(mangaId, categoryIdsOfManga)
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to restore categories for book: ${manga.title}")
-                    }
-                    try {
-                        restoreTracks(manga, mangaId)
-                    } catch (e: Exception) {
-                        ireader.core.log.Log.warn(e, "Failed to restore tracks for book: ${manga.title}")
                     }
                     booksRestored++
                 }
@@ -160,75 +157,82 @@ class RestoreBackup internal constructor(
         
         val dbChapters = chapterRepository.findChaptersByBookId(dbManga.id)
 
+        // Old backups often contain only sourceOrder = 0. Rebuild order from the
+        // backup's chapter list in that case, otherwise restoring would make every
+        // chapter tie and break "By Source".
+        val rawBackupChapters = manga.chapters.mapNotNull { proto ->
+            kotlin.runCatching { proto.toDomain(dbManga.id) }.getOrNull()
+        }
+        val backupChapters = mutableListOf<Chapter>()
+        for (chapter in rawBackupChapters) {
+            if (backupChapters.none { it.isSameChapter(chapter) }) backupChapters.add(chapter)
+        }
+        val backupHasValidOrder = !backupChapters.hasStaleSourceOrder()
+        if (!backupHasValidOrder) {
+            backupChapters.forEachIndexed { index, chapter ->
+                backupChapters[index] = chapter.copy(sourceOrder = index.toLong())
+            }
+        }
+
         if (dbChapters.isEmpty()) {
-            chapterRepository.insertChapters(manga.chapters.map { it.toDomain(dbManga.id) })
+            chapterRepository.insertChapters(backupChapters)
             return
         }
 
-        // Create maps for merging read/bookmark status
-        val dbChaptersMap = dbChapters.associateBy { it.key }
-        val backupChaptersMap = manga.chapters.associateBy { it.key }
+        // If the database already has a usable source order, keep it: a restored
+        // backup must not silently change the order the user currently sees.
+        val dbHasValidOrder = !dbChapters.hasStaleSourceOrder()
+        var nextOrder = (dbChapters.maxOfOrNull { it.sourceOrder } ?: -1L) + 1
 
         // Keep the backup chapters (backup is newer)
         if (manga.lastUpdate > dbManga.lastUpdate) {
-            // Build merged chapters list BEFORE deleting existing chapters
-            val chaptersToAdd = mutableListOf<Chapter>()
-            for (backupChapter in manga.chapters) {
-                val dbChapter = dbChaptersMap[backupChapter.key]
-                val newChapter = if (dbChapter != null) {
-                    // Merge read/bookmark status: preserve if either backup or db has it marked
-                    kotlin.runCatching {
-                        backupChapter.toDomain(dbManga.id).copy(
-                            read = backupChapter.read || dbChapter.read,
-                            bookmark = backupChapter.bookmark || dbChapter.bookmark,
-                            lastPageRead = maxOf(backupChapter.lastPageRead, dbChapter.lastPageRead)
-                        )
-                    }.getOrNull()
+            val chaptersToAdd = backupChapters.map { fromBackup ->
+                val dbChapter = dbChapters.firstOrNull { it.isSameChapter(fromBackup) }
+                if (dbChapter == null) {
+                    if (dbHasValidOrder) {
+                        fromBackup.copy(sourceOrder = nextOrder++)
+                    } else {
+                        fromBackup
+                    }
                 } else {
-                    kotlin.runCatching {
-                        backupChapter.toDomain(dbManga.id)
-                    }.getOrNull()
-                }
-                if (newChapter != null) {
-                    chaptersToAdd.add(newChapter)
+                    // Update in place (same id): deleting and re-inserting cascaded away the
+                    // chapter's reading history, downloads and saved translations
+                    fromBackup.copy(
+                        id = dbChapter.id,
+                        sourceOrder = if (dbHasValidOrder) dbChapter.sourceOrder else fromBackup.sourceOrder,
+                        content = if (fromBackup.isEmpty()) dbChapter.content else fromBackup.content,
+                        read = fromBackup.read || dbChapter.read,
+                        bookmark = fromBackup.bookmark || dbChapter.bookmark,
+                        lastPageRead = maxOf(fromBackup.lastPageRead, dbChapter.lastPageRead)
+                    )
                 }
             }
-            
-            // Now delete existing chapters and insert merged ones
-            chapterRepository.deleteChapters(dbChapters)
+
             chapterRepository.insertChapters(chaptersToAdd)
         }
         // Keep the database chapters (database is newer or same)
         else {
-            val chaptersToUpdate = mutableListOf<Chapter>()
-            val chaptersToAdd = mutableListOf<Chapter>()
-            
-            // Update existing chapters with backup read/bookmark status
-            for (dbChapter in dbChapters) {
-                val backupChapter = backupChaptersMap[dbChapter.key]
-                if (backupChapter != null) {
-                    // Only update if there's something to merge
-                    if (backupChapter.read || backupChapter.bookmark || backupChapter.lastPageRead > 0) {
-                        val update = dbChapter.copy(
-                            id = dbChapter.id,
-                            read = dbChapter.read || backupChapter.read,
-                            bookmark = dbChapter.bookmark || backupChapter.bookmark,
-                            lastPageRead = maxOf(dbChapter.lastPageRead, backupChapter.lastPageRead)
-                        )
-                        chaptersToUpdate.add(update)
-                    }
+            val chaptersToUpdate = dbChapters.mapNotNull { dbChapter ->
+                val backupChapter = backupChapters.firstOrNull { dbChapter.isSameChapter(it) }
+                if (backupChapter != null &&
+                    (backupChapter.read || backupChapter.bookmark || backupChapter.lastPageRead > 0)
+                ) {
+                    dbChapter.copy(
+                        read = dbChapter.read || backupChapter.read,
+                        bookmark = dbChapter.bookmark || backupChapter.bookmark,
+                        lastPageRead = maxOf(dbChapter.lastPageRead, backupChapter.lastPageRead)
+                    )
+                } else {
+                    null
                 }
             }
-            
-            // Add chapters from backup that don't exist in database
-            for (backupChapter in manga.chapters) {
-                if (!dbChaptersMap.containsKey(backupChapter.key)) {
-                    kotlin.runCatching {
-                        chaptersToAdd.add(backupChapter.toDomain(dbManga.id))
-                    }
-                }
+
+            val chaptersToAdd = backupChapters.filter { fromBackup ->
+                dbChapters.none { it.isSameChapter(fromBackup) }
+            }.map { fromBackup ->
+                if (dbHasValidOrder) fromBackup.copy(sourceOrder = nextOrder++) else fromBackup
             }
-            
+
             if (chaptersToUpdate.isNotEmpty()) {
                 chapterRepository.insertChapters(chaptersToUpdate)
             }
@@ -275,49 +279,6 @@ class RestoreBackup internal constructor(
         }
     }
 
-//    private suspend fun restoreHistories(bookProto: BookProto, bookId: Long) {
-//        if (bookProto.histories.isEmpty()) return
-//
-//        val histories = bookProto.histories.map { it.toDomain(bookId).copy(chapterId = 0) }
-//
-//        if (histories.isNotEmpty()) {
-//          //  historyRepository.insertHistories(histories)
-//        }
-//    }
-
-    private suspend fun restoreTracks(manga: BookProto, mangaId: Long) {
-        return
-        // if (manga.tracks.isEmpty()) return
-
-//    val dbTracks = trackRepository.findAllForManga(mangaId)
-//    val tracksToAdd = mutableListOf<Track>()
-//    val tracksToUpdate = mutableListOf<TrackUpdate>()
-//
-//    for (track in manga.tracks) {
-//      val dbTrack = dbTracks.find { it.siteId == track.siteId }
-//
-//      if (dbTrack == null) {
-//        tracksToAdd.add(track.toDomain(mangaId))
-//      } else {
-//        if (track.lastRead > dbTrack.lastRead || track.totalChapters > dbTrack.totalChapters) {
-//          val update = TrackUpdate(
-//            dbTrack.id,
-//            lastRead = maxOf(dbTrack.lastRead, track.lastRead),
-//            totalChapters = maxOf(dbTrack.totalChapters, track.totalChapters)
-//          )
-//          tracksToUpdate.add(update)
-//        }
-//      }
-//    }
-//
-//    if (tracksToAdd.isNotEmpty()) {
-//      trackRepository.insert(tracksToAdd)
-//    }
-//    if (tracksToUpdate.isNotEmpty()) {
-//      trackRepository.updatePartial(tracksToUpdate)
-//    }
-    }
-
     private suspend fun getCategoryIdsByBackupId(categories: List<CategoryProto>): Map<Long, Long> {
         val dbCategories = categoryRepository.findAll()
         return categories.mapNotNull { backupCategory ->
@@ -357,11 +318,6 @@ class RestoreBackup internal constructor(
                         restoreCategoriesOfBook(mangaId, categoryIdsOfManga)
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to restore categories for book: ${manga.title}")
-                    }
-                    try {
-                        restoreTracks(manga, mangaId)
-                    } catch (e: Exception) {
-                        ireader.core.log.Log.warn(e, "Failed to restore tracks for book: ${manga.title}")
                     }
                 }
             }
@@ -409,11 +365,6 @@ class RestoreBackup internal constructor(
                         restoreCategoriesOfBook(mangaId, categoryIdsOfManga)
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to restore categories for book: ${manga.title}")
-                    }
-                    try {
-                        restoreTracks(manga, mangaId)
-                    } catch (e: Exception) {
-                        ireader.core.log.Log.warn(e, "Failed to restore tracks for book: ${manga.title}")
                     }
                     booksRestored++
                 }

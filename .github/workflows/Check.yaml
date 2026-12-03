@@ -6,11 +6,6 @@ on:
       - master
       - main
       - develop
-  pull_request:
-    branches:
-      - master
-      - main
-      - develop
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -271,41 +266,4 @@ jobs:
       - name: Check results
         run: |
           echo "=== Check Summary ==="
-          # echo "iOS Build: ${{ needs.ios-build.result }}"
           echo "Build: ${{ needs.BuildBinaries.result }}"
-          
-      - name: Comment PR with results
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |-
-            # const iosBuild = '${{ needs.ios-build.result }}';
-            const build = '${{ needs.BuildBinaries.result }}';
-
-            const getEmoji = (result) => result === 'success' ? '✅' : result === 'failure' ? '❌' : '⚠️';
-
-            const body = `## Check Results Summary
-
-            | Check | Status |
-            |-------|--------|
-            | All Module Tests | ${getEmoji(allTests)} ${allTests} |
-            # | iOS Build | ${getEmoji(iosBuild)} ${iosBuild} |
-            | Build | ${getEmoji(build)} ${build} |
-
-            ### Tests Include:
-            - All domain module tests
-            - All data module tests
-            - All presentation module tests
-            - Database migration tests
-            - Chapter cache and persistence tests
-            - Download service tests
-            - Reading timer tests
-            - iOS framework compilation
-            `;
-
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: body
-            });

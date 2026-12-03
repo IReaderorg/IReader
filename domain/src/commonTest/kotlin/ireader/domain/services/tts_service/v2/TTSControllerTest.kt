@@ -67,6 +67,11 @@ class TTSControllerTest {
         override fun subscribeChapters(bookId: Long): kotlinx.coroutines.flow.Flow<List<ireader.domain.models.entities.Chapter>> {
             return kotlinx.coroutines.flow.emptyFlow()
         }
+
+        val markedRead = mutableListOf<Long>()
+        override suspend fun markChapterRead(chapter: Chapter) {
+            markedRead += chapter.id
+        }
     }
     
     // Mock TTS engine
@@ -84,12 +89,13 @@ class TTSControllerTest {
         var speedTTS = 1.0f
         var ttsPitch = 1.0f
         var ready = true
-        
+        var startOnSpeak = true
+
         override suspend fun speak(text: String, utteranceId: String) {
             speakCalled = true
             lastText = text
             lastUtteranceId = utteranceId
-            _events.emit(EngineEvent.Started(utteranceId))
+            if (startOnSpeak) _events.emit(EngineEvent.Started(utteranceId))
         }
         
         override fun stop() { stopCalled = true }
@@ -108,6 +114,45 @@ class TTSControllerTest {
         suspend fun emitReady() {
             _events.emit(EngineEvent.Ready)
         }
+
+        suspend fun failUtterance(utteranceId: String) {
+            _events.emit(EngineEvent.Error(utteranceId, "synthesis failed"))
+        }
+    }
+
+    @Test
+    fun `punctuation-only paragraph is skipped instead of stalling`() = runTest(testDispatcher) {
+        val engine = MockEngine()
+        val loader = MockContentLoader().apply { mockParagraphs = listOf("...", "Paragraph 2") }
+        val controller = TTSController(contentLoader = loader, nativeEngineFactory = { engine })
+
+        controller.dispatch(TTSCommand.Initialize)
+        controller.dispatch(TTSCommand.LoadChapter(1, 1, 0))
+        testScheduler.advanceUntilIdle()
+        controller.dispatch(TTSCommand.Play)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, controller.state.value.currentParagraphIndex)
+        assertEquals("Paragraph 2", engine.lastText)
+        controller.destroy()
+    }
+
+    @Test
+    fun `engine error before speech starts advances to next paragraph`() = runTest(testDispatcher) {
+        val engine = MockEngine().apply { startOnSpeak = false }
+        val controller = TTSController(contentLoader = MockContentLoader(), nativeEngineFactory = { engine })
+
+        controller.dispatch(TTSCommand.Initialize)
+        controller.dispatch(TTSCommand.LoadChapter(1, 1, 0))
+        testScheduler.advanceUntilIdle()
+        controller.dispatch(TTSCommand.Play)
+        testScheduler.advanceUntilIdle()
+        engine.failUtterance("p_0")
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, controller.state.value.currentParagraphIndex)
+        assertEquals("p_1", engine.lastUtteranceId)
+        controller.destroy()
     }
     
     @Test
@@ -166,7 +211,28 @@ class TTSControllerTest {
         assertEquals(3, state.totalParagraphs)
         assertEquals(0, state.currentParagraphIndex)
         assertTrue(state.hasContent)
-        
+
+        controller.destroy()
+    }
+
+    @Test
+    fun `load chapter records reading progress, empty chapter does not`() = runTest(testDispatcher) {
+        val contentLoader = MockContentLoader()
+        val controller = TTSController(
+            contentLoader = contentLoader,
+            nativeEngineFactory = { MockEngine() }
+        )
+
+        controller.dispatch(TTSCommand.Initialize)
+        controller.dispatch(TTSCommand.LoadChapter(bookId = 1, chapterId = 2, startParagraph = 0))
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(2L), contentLoader.markedRead)
+
+        contentLoader.mockParagraphs = emptyList()
+        controller.dispatch(TTSCommand.LoadChapter(bookId = 1, chapterId = 3, startParagraph = 0))
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(2L), contentLoader.markedRead)
+
         controller.destroy()
     }
     
@@ -284,7 +350,33 @@ class TTSControllerTest {
         
         // Should advance to next paragraph
         assertEquals(1, controller.state.value.currentParagraphIndex)
-        
+
+        controller.destroy()
+    }
+
+    @Test
+    fun `duplicate completion of the last paragraph moves to the next chapter only once`() = runTest(testDispatcher) {
+        val engine = MockEngine()
+        val contentLoader = MockContentLoader().apply { nextChapterId = 2 }
+        val controller = TTSController(
+            contentLoader = contentLoader,
+            nativeEngineFactory = { engine }
+        )
+
+        controller.dispatch(TTSCommand.Initialize)
+        controller.dispatch(TTSCommand.SetAutoNextChapter(true))
+        controller.dispatch(TTSCommand.LoadChapter(1, 1, 2))
+        testScheduler.advanceUntilIdle()
+        controller.dispatch(TTSCommand.Play)
+        testScheduler.advanceUntilIdle()
+
+        engine.completeUtterance("p_2")
+        engine.completeUtterance("p_2")
+        testScheduler.advanceUntilIdle()
+
+        // Before the fix the second event dispatched NextChapter again (i.e. skipped a chapter)
+        assertEquals(listOf(1L, 2L), contentLoader.markedRead)
+
         controller.destroy()
     }
     

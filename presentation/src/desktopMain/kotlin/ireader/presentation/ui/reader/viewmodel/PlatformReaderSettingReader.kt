@@ -17,6 +17,9 @@ actual class PlatformReaderSettingReader {
     actual suspend fun ReaderScreenViewModel.readOrientation(context: Any) {
     }
 
+    actual suspend fun warmUpReaderInsets(context: Any) {
+    }
+
     actual suspend fun ReaderScreenViewModel.readImmersiveMode(
         context: Any,
         onHideNav: (Boolean) -> Unit,
@@ -42,7 +45,7 @@ actual class PlatformReaderSettingReader {
                     ireader.core.log.Log.debug { "Saving scroll position for chapter ${chapter.id}: scrollPosition=$scrollPosition" }
                     // Use the dedicated updateLastPageRead method for efficient update
                     saveScrollPosition(scrollPosition)
-                    getChapterUseCase.updateLastReadTime(chapter)
+                    saveLastReadOnExit(chapter)
                 }
             }
         }

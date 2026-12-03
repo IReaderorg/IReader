@@ -213,6 +213,7 @@ class ReaderScreenViewModel(
     val brightness = readerPreferences.brightness().asStateDebounced()
     val verticalScrolling = readerPreferences.scrollMode().asState()
     val readingMode = readerPreferences.readingMode().asState()
+    val showCurrentTime = readerPreferences.showCurrentTime().asState()
     val showTranslatedContent = readerPreferences.showTranslatedContent().asState()
     val bilingualModeEnabled = readerPreferences.bilingualModeEnabled().asState()
     val bilingualModeLayout = readerPreferences.bilingualModeLayout().asState()
@@ -237,6 +238,11 @@ class ReaderScreenViewModel(
     val openRouterApiKey = readerPreferences.openRouterApiKey().asState()
     val nvidiaApiKey = readerPreferences.nvidiaApiKey().asState()
     val ollamaServerUrl = readerPreferences.ollamaServerUrl().asState()
+    val openAIBaseUrl = readerPreferences.openAIBaseUrl().asState()
+
+    /** Effective AI translation endpoint URL (OpenAI-compatible, or Ollama fallback). */
+    val translationEndpointUrl: String
+        get() = openAIBaseUrl.value.ifBlank { ollamaServerUrl.value }
     
     // Content filter preferences
     val contentFilterEnabled = readerPreferences.contentFilterEnabled().asState()
@@ -580,6 +586,17 @@ class ReaderScreenViewModel(
      * Sync Reader with TTS's current chapter.
      * Called explicitly when user returns from TTS screen.
      */
+    /**
+     * Marks the open chapter as last read when the reader closes, unless TTS has moved this
+     * book on to another chapter: TTS saves its own progress, and re-saving the reader's older
+     * chapter here would make it the latest again, so the book resumed chapters back.
+     */
+    suspend fun saveLastReadOnExit(chapter: Chapter) {
+        val ttsChapter = ttsController.state.value.chapter
+        if (ttsChapter != null && ttsChapter.bookId == chapter.bookId && ttsChapter.id != chapter.id) return
+        getChapterUseCase.updateLastReadTime(chapter)
+    }
+
     suspend fun syncWithTTSChapter() {
         val ttsState = ttsController.state.value
         val ttsChapter = ttsState.chapter ?: return

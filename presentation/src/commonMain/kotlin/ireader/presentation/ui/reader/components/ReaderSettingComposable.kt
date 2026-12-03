@@ -159,6 +159,13 @@ import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
 import ireader.presentation.core.NavigationRoutes
 import kotlinx.coroutines.launch
 
+/**
+ * The footer clock is only offered where it is most useful: page mode hides the
+ * scrolling layout, and immersive mode hides the system status-bar clock.
+ */
+internal fun shouldShowCurrentTimeToggle(readingMode: ReadingMode, immersiveMode: Boolean): Boolean =
+    readingMode == ReadingMode.Page && immersiveMode
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ReaderSettingMainLayout(
@@ -694,9 +701,21 @@ fun GeneralScreenTab(
             val currentEngine = remember(vm.translatorEngine.value) {
                 vm.translationEnginesManager.get()
             }
+            // Android 17+ (issue #295): rationale + Nearby devices request
+            // before translating to a LAN endpoint; proceeds immediately otherwise.
+            val requestLocalNetworkPermission = ireader.presentation.core.ui.rememberLocalNetworkPermissionRequest(
+                url = vm.translationEndpointUrl
+            )
+            var pendingForceRetranslate by remember { androidx.compose.runtime.mutableStateOf(false) }
+            val translateWithPermission = ireader.presentation.core.ui.rememberLocalNetworkPermissionWithRationale(
+                url = vm.translationEndpointUrl,
+                requestPermission = requestLocalNetworkPermission,
+                onProceed = { vm.translateCurrentChapter(forceRetranslate = pendingForceRetranslate) }
+            )
             TranslateButton(
                 onClick = { forceRetranslate ->
-                    vm.translateCurrentChapter(forceRetranslate = forceRetranslate)
+                    pendingForceRetranslate = forceRetranslate
+                    translateWithPermission()
                 },
                 isTranslating = vm.translationViewModel.isTranslating,
                 translationProgress = vm.translationViewModel.translationProgress,
@@ -783,6 +802,15 @@ fun GeneralScreenTab(
                 title = localizeHelper.localize(Res.string.immersive_mode),
                 subtitle = "Hide system status/navigation bars and controls while reading. Tap center to reveal."
             )
+        }
+        if (shouldShowCurrentTimeToggle(vm.readingMode.value, vm.immersiveMode.value)) {
+            item {
+                SwitchPreference(
+                    preference = vm.showCurrentTime,
+                    title = localizeHelper.localize(Res.string.show_current_time),
+                    subtitle = "Display the current time in the page mode footer"
+                )
+            }
         }
         item {
             SwitchPreference(

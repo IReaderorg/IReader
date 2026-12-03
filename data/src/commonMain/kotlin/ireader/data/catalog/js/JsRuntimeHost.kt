@@ -255,12 +255,19 @@ object JsRuntimeHost {
                 var registryId = ${jsString(registryId)};
                 var payload = $payloadJs;
                 var page = $pageLiteral;
-                if (typeof SourceBridge !== 'undefined' && typeof SourceBridge.$bridgeMethod === 'function') {
-                    return page == null
-                        ? SourceBridge.$bridgeMethod(sourceId, payload)
-                        : SourceBridge.$bridgeMethod(sourceId, payload, page);
-                }
                 var registry = globalThis.SourceRegistry;
+                if (typeof SourceBridge !== 'undefined' && typeof SourceBridge.$bridgeMethod === 'function') {
+                    var registeredIds = typeof SourceBridge.getRegisteredSourceIds === 'function'
+                        ? SourceBridge.getRegisteredSourceIds() : [];
+                    var bridgeId = sourceId;
+                    if (registeredIds.indexOf(sourceId) < 0 && (
+                        registeredIds.indexOf(registryId) >= 0 ||
+                        (registry && typeof registry.getSource === 'function' && registry.getSource(registryId))
+                    )) bridgeId = registryId;
+                    return page == null
+                        ? SourceBridge.$bridgeMethod(bridgeId, payload)
+                        : SourceBridge.$bridgeMethod(bridgeId, payload, page);
+                }
                 if (!registry || typeof registry.getSource !== 'function') return null;
                 var source = registry.getSource(registryId);
                 if (!source) return null;
