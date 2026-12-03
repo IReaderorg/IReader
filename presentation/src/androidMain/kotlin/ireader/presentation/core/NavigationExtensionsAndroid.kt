@@ -1,7 +1,6 @@
 package ireader.presentation.core
 
 import androidx.navigation.NavHostController
-import ireader.presentation.core.ui.TTSScreenSpec
 import ireader.presentation.core.ui.WebViewScreenSpec
 
 /**
@@ -10,9 +9,10 @@ import ireader.presentation.core.ui.WebViewScreenSpec
 
 actual fun NavHostController.navigateTo(spec: WebViewScreenSpec) {
     // For Android, navigate to webView with all parameters
+    // Using launchSingleTop and popUpTo to prevent duplicate destinations and manage back stack
     navigate(
         NavigationRoutes.webView(
-            url = spec.url ?: "",
+            url = spec.url.orEmpty(),
             sourceId = spec.sourceId,
             bookId = spec.bookId,
             chapterId = spec.chapterId,
@@ -20,9 +20,13 @@ actual fun NavHostController.navigateTo(spec: WebViewScreenSpec) {
             enableChapterFetch = spec.enableChapterFetch,
             enableChaptersFetch = spec.enableChaptersFetch
         )
-    )
+    ) {
+        launchSingleTop = true
+        // Clear other WebView instances to prevent memory buildup
+        popUpTo("webView") {
+            inclusive = true
+        }
+    }
 }
 
-actual fun NavHostController.navigateTo(spec: TTSScreenSpec) {
-    navigate("tts/${spec.bookId}/${spec.chapterId}/${spec.sourceId}/${spec.readingParagraph}")
-}
+// TTS navigation is defined in common Navigator.kt

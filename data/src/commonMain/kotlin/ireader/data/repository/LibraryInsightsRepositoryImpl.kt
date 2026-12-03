@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import  kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import ireader.domain.utils.extensions.currentTimeToLong
 
 /**
  * Implementation of LibraryInsightsRepository
@@ -132,8 +133,9 @@ class LibraryInsightsRepositoryImpl(
         return try {
             val history = historyRepository.findHistories()
             val totalReadingTimeMinutes = history.sumOf { 
-                (it.readDuration ?: 0L) / 60000
+                it.readDuration / 60000
             }
+
 
             // Calculate reading sessions
             val sessions = history.mapNotNull { historyItem ->
@@ -144,8 +146,10 @@ class LibraryInsightsRepositoryImpl(
                     bookId = book.id,
                     bookTitle = book.title,
                     startTime = historyItem.readAt ?: 0L,
-                    endTime = (historyItem.readAt ?: 0L) + (historyItem.readDuration ?: 0L),
-                    durationMinutes = (historyItem.readDuration ?: 0L) / 60000,
+                    endTime = (historyItem.readAt ?: 0L) + historyItem.readDuration,
+                    durationMinutes = historyItem.readDuration / 60000,
+
+
                     chaptersRead = 1,
                     wordsRead = estimateWordsInChapter()
                 )
@@ -339,7 +343,8 @@ class LibraryInsightsRepositoryImpl(
             
             val readingStatisticsType1 = ireader.domain.models.entities.ReadingStatisticsType1(
                 totalChaptersRead = history.size,
-                totalReadingTimeMinutes = history.sumOf { (it.readDuration ?: 0L) / 60000 },
+                totalReadingTimeMinutes = history.sumOf { it.readDuration / 60000 },
+
                 averageReadingSpeedWPM = readingAnalytics.averageReadingSpeedWPM,
                 favoriteGenres = libraryInsights.genreDistribution,
                 readingStreak = libraryInsights.readingPatterns.readingStreak,
@@ -348,7 +353,7 @@ class LibraryInsightsRepositoryImpl(
             )
 
             EntitiesStatisticsExport(
-                exportDate = System.currentTimeMillis(),
+                exportDate = currentTimeToLong(),
                 libraryInsights = libraryInsights,
                 readingStatisticsType1 = readingStatisticsType1,
                 readingAnalytics = readingAnalytics,
@@ -358,7 +363,7 @@ class LibraryInsightsRepositoryImpl(
         } catch (e: Exception) {
             Log.error { "Failed to export statistics: ${e.message}" }
             EntitiesStatisticsExport(
-                exportDate = System.currentTimeMillis(),
+                exportDate = currentTimeToLong(),
                 libraryInsights = LibraryInsights(),
                 readingStatisticsType1 = ireader.domain.models.entities.ReadingStatisticsType1(),
                 readingAnalytics = ReadingAnalytics(),

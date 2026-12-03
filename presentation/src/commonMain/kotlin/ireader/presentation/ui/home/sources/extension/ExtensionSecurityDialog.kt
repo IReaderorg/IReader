@@ -27,7 +27,7 @@ fun ExtensionSecurityDialog(
     onTrustExtension: () -> Unit,
     onBlockExtension: () -> Unit,
 ) {
-    val localizeHelper = LocalLocalizeHelper.current
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -61,7 +61,7 @@ fun ExtensionSecurityDialog(
                 // Trust level
                 item {
                     SecurityInfoItem(
-                        title = "Trust Level",
+                        title = localizeHelper.localize(Res.string.trust_level),
                         value = security.trustLevel.name,
                         icon = Icons.Default.Security
                     )
@@ -71,7 +71,7 @@ fun ExtensionSecurityDialog(
                 security.signatureHash?.let { hash ->
                     item {
                         SecurityInfoItem(
-                            title = "Signature Hash",
+                            title = localizeHelper.localize(Res.string.signature_hash),
                             value = hash.take(16) + "...",
                             icon = Icons.Default.Fingerprint
                         )
@@ -81,13 +81,13 @@ fun ExtensionSecurityDialog(
                 // Permissions
                 item {
                     Text(
-                        text = "Permissions",
+                        text = localizeHelper.localize(Res.string.permissions),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
                 
-                items(security.permissions) { permission ->
+                items(security.permissions, key = { it }) { permission ->
                     Row(
                         modifier = Modifier.padding(start = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -109,13 +109,13 @@ fun ExtensionSecurityDialog(
                 if (security.securityWarnings.isNotEmpty()) {
                     item {
                         Text(
-                            text = "Security Warnings",
+                            text = localizeHelper.localize(Res.string.security_warnings),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.error
                         )
                     }
                     
-                    items(security.securityWarnings) { warning ->
+                    items(security.securityWarnings, key = { it }) { warning ->
                         Row(
                             modifier = Modifier.padding(start = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -140,7 +140,7 @@ fun ExtensionSecurityDialog(
         confirmButton = {
             if (security.trustLevel != ExtensionTrustLevel.TRUSTED) {
                 TextButton(onClick = onTrustExtension) {
-                    Text("Trust")
+                    Text(localizeHelper.localize(Res.string.trust))
                 }
             }
         },
@@ -153,11 +153,11 @@ fun ExtensionSecurityDialog(
                             contentColor = MaterialTheme.colorScheme.error
                         )
                     ) {
-                        Text("Block")
+                        Text(localizeHelper.localize(Res.string.block))
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Close")
+                    Text(localizeHelper.localize(Res.string.close))
                 }
             }
         }

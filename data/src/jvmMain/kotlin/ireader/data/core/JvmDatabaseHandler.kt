@@ -33,39 +33,79 @@ internal class JvmDatabaseHandler constructor(
 ) : DatabaseHandler {
 
   val suspendingTransactionId = ThreadLocal<Int>()
+  
+  override suspend fun checkpoint() {
+    withContext(queryDispatcher) {
+      try {
+        driver.execute(null, "PRAGMA wal_checkpoint(TRUNCATE)", 0)
+        ireader.core.log.Log.debug { "[JvmDatabaseHandler] WAL checkpoint completed successfully" }
+      } catch (e: Exception) {
+        ireader.core.log.Log.warn(e, "[JvmDatabaseHandler] WAL checkpoint failed")
+      }
+    }
+  }
+  
   override fun initialize() {
-    // Get current version from preferences
-    val oldVersion = preferencesHelper.database_version().get()
-
-    // Apply migrations if needed
-    if (oldVersion < DatabaseMigrations.CURRENT_VERSION) {
-      DatabaseMigrations.migrate(driver, oldVersion)
-
-      // Update the stored version
-      preferencesHelper.database_version().set(DatabaseMigrations.CURRENT_VERSION)
-    }
-  }
-
-  override fun repairDatabase() {
-    println("Repairing database from AndroidDatabaseHandler")
     try {
-      // Force create views
-      DatabaseMigrations.forceViewReinit(driver)
+      // Get current version from preferences
+      val oldVersion = preferencesHelper.database_version().get()
 
-      // Verify library data is accessible
-      driver.executeQuery(
-        identifier = null,
-        sql = "SELECT COUNT(*) FROM book WHERE favorite = 1",
-        mapper = { cursor ->
-          cursor.next()
-        },
-        parameters = 0
-      )
+      // Apply migrations if needed
+      if (oldVersion < DatabaseMigrations.CURRENT_VERSION) {
+        DatabaseMigrations.migrate(driver, oldVersion)
+
+        // Update the stored version
+        preferencesHelper.database_version().set(DatabaseMigrations.CURRENT_VERSION)
+        ireader.core.log.Log.info { "[JvmDatabaseHandler] Migrated database from v$oldVersion to v${DatabaseMigrations.CURRENT_VERSION}" }
+      } else {
+        // Even if no migration is needed, ensure required columns exist
+        DatabaseMigrations.ensureRequiredColumns(driver)
+      }
     } catch (e: Exception) {
-      println("Error during database repair: ${e.message}")
-      e.printStackTrace()
+      ireader.core.log.Log.error(e, "[JvmDatabaseHandler] Database initialization failed")
     }
   }
+
+    override fun repairDatabase() {
+        try {
+            // Ensure required columns exist before view creation
+            DatabaseMigrations.ensureRequiredColumns(driver)
+            
+            // Force create views
+            DatabaseMigrations.forceViewReinit(driver)
+
+            // Verify library data is accessible
+            driver.executeQuery(
+                identifier = null,
+                sql = "SELECT COUNT(*) FROM book WHERE favorite = 1",
+                mapper = { cursor ->
+                    cursor.next()
+                },
+                parameters = 0
+            )
+            ireader.core.log.Log.info { "[JvmDatabaseHandler] Database repaired successfully" }
+        } catch (e: Exception) {
+            ireader.core.log.Log.error(e, "[JvmDatabaseHandler] Database repair failed")
+        }
+    }
+    
+    override fun verifyDatabaseIntegrity(): Boolean {
+        return try {
+            val requiredTables = listOf("book", "chapter", "categories", "bookcategories", "catalog", "plugin")
+            for (table in requiredTables) {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT COUNT(*) FROM $table",
+                    mapper = { cursor -> cursor.next() },
+                    parameters = 0
+                )
+            }
+            true
+        } catch (e: Exception) {
+            ireader.core.log.Log.error("Database integrity check failed: ${e.message}", e)
+            false
+        }
+    }
 
   override suspend fun <T> await(inTransaction: Boolean, block: suspend Database.() -> T): T {
     return dispatch(inTransaction, block)

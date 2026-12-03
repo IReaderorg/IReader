@@ -5,12 +5,17 @@ import ireader.domain.data.repository.SourceCredentialsRepository
 import ireader.domain.usecases.backup.CloudBackupFile
 import ireader.domain.usecases.backup.CloudBackupManager
 import ireader.domain.usecases.backup.CloudProvider
+import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.domain.utils.extensions.formatDateTime
 import ireader.presentation.ui.core.viewmodel.StateViewModel
+
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.ExperimentalTime
 
 /**
  * ViewModel for managing cloud backup state and operations
@@ -105,13 +110,12 @@ class CloudBackupViewModel(
                     // Using a special sourceId for cloud providers
                     val sourceId = when (provider) {
                         CloudProvider.GOOGLE_DRIVE -> -1L
-                        CloudProvider.DROPBOX -> -2L
                         CloudProvider.LOCAL -> -3L
                     }
                     credentialsRepository.storeCredentials(
                         sourceId = sourceId,
                         username = "authenticated",
-                        password = System.currentTimeMillis().toString()
+                        password = currentTimeToLong().toString()
                     )
                     
                     // Load backups after successful authentication
@@ -153,7 +157,6 @@ class CloudBackupViewModel(
                     // Remove credentials from repository
                     val sourceId = when (provider) {
                         CloudProvider.GOOGLE_DRIVE -> -1L
-                        CloudProvider.DROPBOX -> -2L
                         CloudProvider.LOCAL -> -3L
                     }
                     credentialsRepository.removeCredentials(sourceId)
@@ -208,6 +211,7 @@ class CloudBackupViewModel(
     /**
      * Upload a backup to cloud storage
      */
+    @OptIn(ExperimentalTime::class)
     fun uploadBackup(localFilePath: String, fileName: String) {
         val provider = _selectedProvider.value ?: return
         
@@ -220,9 +224,10 @@ class CloudBackupViewModel(
                 
                 when (result) {
                     is ireader.domain.models.BackupResult.Success -> {
-                        val timestamp = java.text.SimpleDateFormat("MMM dd, yyyy HH:mm", java.util.Locale.getDefault())
-                            .format(java.util.Date(result.timestamp))
+                        val timestamp = result.timestamp.formatDateTime()
                         _successMessage.value = "Backup uploaded successfully at $timestamp"
+
+
                         // Reload backups to show the new one
                         loadCloudBackups()
                         updateState { it.copy(
@@ -323,7 +328,6 @@ class CloudBackupViewModel(
     private fun getProviderName(provider: CloudProvider): String {
         return when (provider) {
             CloudProvider.GOOGLE_DRIVE -> "Google Drive"
-            CloudProvider.DROPBOX -> "Dropbox"
             CloudProvider.LOCAL -> "Local"
         }
     }

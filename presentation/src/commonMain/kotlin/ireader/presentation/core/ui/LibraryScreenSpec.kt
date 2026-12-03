@@ -1,35 +1,31 @@
 package ireader.presentation.core.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.pullrefresh.PullRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SheetValue
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.tab.Tab
-import cafe.adriel.voyager.navigator.tab.TabOptions
-import ireader.domain.models.common.Uri
+import ireader.core.startup.ScreenProfiler
 import ireader.i18n.LAST_CHAPTER
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.library_screen_label
 import ireader.presentation.core.IModalSheets
 import ireader.presentation.core.LocalNavigator
+import ireader.presentation.core.LocalVisibleTabIndex
 import ireader.presentation.core.MainStarterScreen
 import ireader.presentation.core.navigateTo
 import ireader.presentation.ui.component.IScaffold
@@ -38,161 +34,171 @@ import ireader.presentation.ui.home.library.LibraryScreenTopBar
 import ireader.presentation.ui.home.library.components.BottomTabComposable
 import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import ireader.presentation.ui.settings.advance.OnShowImportEpub
+import ireader.presentation.ui.settings.advance.OnShowImportPdf
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
-
-object LibraryScreenSpec : Tab {
-
-
-    override val options: TabOptions
-        @Composable
-        get() {
-            val title = localize(Res.string.library_screen_label)
-            val icon = rememberVectorPainter(Icons.Filled.Book)
-            return remember {
-                TabOptions(
-                        index = 0u,
-                        title = title,
-                        icon = icon,
-                )
-            }
-
-        }
-    @OptIn(ExperimentalFoundationApi::class)
+/**
+ * Library screen specification - provides tab metadata and content
+ * Updated to use Mihon-style StateFlow pattern
+ */
+object LibraryScreenSpec {
+    
     @Composable
-    override fun Content(
+    fun getTitle(): String = localize(Res.string.library_screen_label)
+    
+    @Composable
+    fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.Book)
 
-    ) {
-        val vm: LibraryViewModel = getIViewModel(key = "library")
-        LaunchedEffect(key1 = vm.selectionMode) {
-            MainStarterScreen.showBottomNav(!vm.selectionMode)
+    @OptIn(
+        ExperimentalMaterial3Api::class,
+        ExperimentalFoundationApi::class
+    )
+    @Composable
+    fun TabContent() {
+        // Mark when TabContent composable starts
+        LaunchedEffect(Unit) {
+            ScreenProfiler.mark("Library", "tab_content_composable_start")
         }
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val vm: LibraryViewModel = getIViewModel(key = "library")
+        // Mark after VM is obtained
+        LaunchedEffect(vm) {
+            ScreenProfiler.mark("Library", "vm_obtained")
+        }
+        val state by vm.state.collectAsState()
+
+        // Refresh books when the library tab becomes visible (e.g., after returning from another screen)
+        // This ensures the book list is always up-to-date when the user navigates back to the library
+        val currentTabIndex = LocalVisibleTabIndex.current
+        LaunchedEffect(currentTabIndex) {
+            if (currentTabIndex == 0) {
+                vm.refreshCurrentCategoryIfStale()
+            }
+        }
+        
+        // Track screen entry for profiling when returning to library
+        LaunchedEffect(Unit) {
+            // Check if returning from detail screen
+            if (ScreenProfiler.isScreenActive("Navigation_DetailToLibrary")) {
+                ScreenProfiler.mark("Navigation_DetailToLibrary", "library_content_entered")
+                ScreenProfiler.finishScreen("Navigation_DetailToLibrary")
+            }
+            // Also track general library return
+            if (!ScreenProfiler.isScreenActive("Library")) {
+                ScreenProfiler.startScreen("Library_return")
+                ScreenProfiler.mark("Library_return", "tab_content_entered")
+            }
+        }
+        
+        // Mark when books are loaded (not loading anymore)
+        LaunchedEffect(state.isLoading) {
+            if (!state.isLoading && ScreenProfiler.isScreenActive("Library_return")) {
+                ScreenProfiler.mark("Library_return", "content_ready")
+                ScreenProfiler.finishScreen("Library_return")
+            }
+        }
+        
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
         val scope = rememberCoroutineScope()
+        
+        LaunchedEffect(state.selectionMode) {
+            MainStarterScreen.showBottomNav(!state.selectionMode)
+        }
 
-        val swipeRefreshState = rememberPullRefreshState(vm.isBookRefreshing, onRefresh = {
-            vm.refreshUpdate()
-        })
+        // Listen for filter sheet requests from double-tap on Library tab
+        LaunchedEffect(Unit) {
+            MainStarterScreen.libraryFilterSheetFlow().collectLatest { show ->
+                if (show) {
+                    sheetState.partialExpand()
+                }
+            }
+        }
+
+        val pullToRefreshState = rememberPullToRefreshState()
 
         IModalSheets(
-                bottomSheetState = sheetState,
-                sheetContent = {
-                    val pagerState = rememberPagerState(
-                        initialPage = 0,
-                        initialPageOffsetFraction = 0f
-                    ) {
-                       3
-                    }
-                    BottomTabComposable(
-                        modifier = it,
-                        pagerState = pagerState,
-                        filters = vm.filters.value,
-                        toggleFilter = {
-                            vm.toggleFilter(it.type)
-                        },
-                        onSortSelected = {
-                            vm.toggleSort(it.type)
-                        },
-                        sortType = vm.sortType,
-                        isSortDesc = vm.desc,
-                            onLayoutSelected = { layout ->
-                                vm.onLayoutTypeChange(layout)
-                            },
-                            layoutType = vm.layout,
-                            vm = vm,
-                            scaffoldPadding = PaddingValues(0.dp)
-                    )
-                }
+            bottomSheetState = sheetState,
+            sheetContent = {
+                val pagerState = rememberPagerState(
+                    initialPage = 0,
+                    initialPageOffsetFraction = 0f
+                ) { 3 }
+                BottomTabComposable(
+                    modifier = it,
+                    pagerState = pagerState,
+                    filters = vm.filters.value,
+                    toggleFilter = { filter -> vm.toggleFilter(filter.type) },
+                    onSortSelected = { sort -> vm.toggleSort(sort.type) },
+                    sortType = state.sort,
+                    isSortDesc = !state.sort.isAscending,
+                    onLayoutSelected = { layout -> vm.onLayoutTypeChange(layout) },
+                    layoutType = state.layout,
+                    vm = vm,
+                    scaffoldPadding = PaddingValues(0.dp)
+                )
+            }
         ) {
             IScaffold(
-                    modifier = Modifier.pullRefresh(swipeRefreshState),
-                    topBar = { scrollBehavior ->
-                        LibraryScreenTopBar(
-                                state = vm,
-                                refreshUpdate = {
-                                    vm.refreshUpdate()
-                                },
-                                onClearSelection = {
-                                    vm.unselectAll()
-                                },
-                                onClickInvertSelection = {
-                                    vm.flipAllInCurrentCategory()
-                                },
-                                onClickSelectAll = {
-                                    vm.selectAllInCurrentCategory()
-                                },
-                                scrollBehavior = scrollBehavior,
-                                hideModalSheet = {
-                                    scope.launch {
-                                        sheetState.hide()
-                                    }
-                                },
-                                showModalSheet = {
-                                    scope.launch {
-                                        sheetState.show()
-                                    }
-                                },
-                                isModalVisible = sheetState.isVisible,
-                                onUpdateLibrary = {
-                                    vm.updateLibrary()
-                                },
-                                onUpdateCategory = {
-                                    vm.showUpdateCategoryDialog()
-                                },
-                                onImportEpub = {
-                                    vm.showImportEpubDialog = true
-                                },
-                                onOpenRandom = {
-                                    vm.openRandomEntry()?.let { bookId ->
-                                        navController.navigateTo(
-                                            BookDetailScreenSpec(bookId = bookId)
-                                        )
-                                    }
-                                },
-                                onSyncRemote = {
-                                    vm.syncWithRemote()
-                                },
-                                onSearchLibrary = {
-                                    // Search is handled by the search mode in the toolbar
-                                    // This callback is for additional search functionality if needed
-                                }
-                        )
-                    }
-            ) { scaffoldPadding ->
-
-                Box(Modifier) {
-                    LibraryController(
-                            modifier = Modifier,
-                            vm = vm,
-                            goToReader = { book ->
-                                navController.navigateTo(
-                                        ReaderScreenSpec(
-                                                bookId = book.id,
-                                                chapterId = LAST_CHAPTER
-                                        )
-                                )
-                            },
-                            goToDetail = { book ->
-                                navController.navigateTo(
-                                        BookDetailScreenSpec(
-                                                bookId = book.id
-                                        )
-                                )
-                            },
-                            scaffoldPadding = scaffoldPadding,
-                            sheetState = sheetState,
-                            requestHideNavigator = {
-                                scope.launch {
-                                    MainStarterScreen.showBottomNav(!vm.selectionMode)
-                                }
+                topBar = { scrollBehavior ->
+                    LibraryScreenTopBar(
+                        state = vm,
+                        refreshUpdate = { vm.refreshUpdate() },
+                        onClearSelection = { vm.unselectAll() },
+                        onClickInvertSelection = { vm.flipAllInCurrentCategory() },
+                        onClickSelectAll = { vm.selectAllInCurrentCategory() },
+                        scrollBehavior = scrollBehavior,
+                        hideModalSheet = { scope.launch { sheetState.hide() } },
+                        showModalSheet = { scope.launch { sheetState.partialExpand() } },
+                        isModalVisible = sheetState.isVisible,
+                        onUpdateLibrary = { vm.updateLibrary() },
+                        onUpdateAllBooks = { vm.updateAllBooks() },
+                        onUpdateCategory = { vm.showUpdateCategoryDialog() },
+                        onImportEpub = { vm.setShowImportEpubDialog(true) },
+                        onImportPdf = { vm.setShowImportPdfDialog(true) },
+                        onOpenRandom = {
+                            vm.openRandomEntry()?.let { bookId ->
+                                navController.navigateTo(BookDetailScreenSpec(bookId = bookId))
                             }
+                        },
+                        onSyncRemote = { vm.syncWithRemote() },
+                        onSearchLibrary = { }
                     )
-                    PullRefreshIndicator(
-                            vm.isBookRefreshing,
-                            swipeRefreshState,
-                            Modifier.align(Alignment.TopCenter)
+                }
+            ) { scaffoldPadding ->
+                PullToRefreshBox(
+                    isRefreshing = state.isRefreshing,
+                    onRefresh = { vm.refreshUpdate() },
+                    state = pullToRefreshState
+                ) {
+                    LibraryController(
+                        modifier = Modifier,
+                        vm = vm,
+                        goToReader = { book ->
+                            navController.navigateTo(
+                                ReaderScreenSpec(bookId = book.id, chapterId = LAST_CHAPTER)
+                            )
+                        },
+                        goToDetail = { book ->
+                            // Start navigation profiling
+                            ScreenProfiler.startScreen("Navigation_LibraryToDetail")
+                            ScreenProfiler.mark("Navigation_LibraryToDetail", "click_detected")
+                            navController.navigateTo(BookDetailScreenSpec(bookId = book.id))
+                            ScreenProfiler.mark("Navigation_LibraryToDetail", "navigate_called")
+                        },
+                        scaffoldPadding = scaffoldPadding,
+                        sheetState = sheetState,
+                        requestHideNavigator = {
+                            scope.launch { MainStarterScreen.showBottomNav(!state.selectionMode) }
+                        },
+                        showFilterSheet = sheetState.isVisible,
+                        onShowFilterSheet = { scope.launch { sheetState.partialExpand() } },
+                        onHideFilterSheet = { scope.launch { sheetState.hide() } },
+                        onNavigateToSources = {
+                            scope.launch {
+                                MainStarterScreen.switchToTab(3) // 3 = Extensions tab
+                            }
+                        }
                     )
                 }
             }
@@ -200,13 +206,26 @@ object LibraryScreenSpec : Tab {
         
         // EPUB Import Dialog
         OnShowImportEpub(
-            show = vm.showImportEpubDialog,
+            show = state.showImportEpubDialog,
             onFileSelected = { uris ->
-                vm.showImportEpubDialog = false
+                vm.setShowImportEpubDialog(false)
                 if (uris.isNotEmpty()) {
                     vm.importEpubFiles(uris.map { it.toString() })
                 }
             }
         )
+        
+        // PDF Import Dialog
+        OnShowImportPdf(
+            show = state.showImportPdfDialog,
+            onFileSelected = { uris ->
+                vm.setShowImportPdfDialog(false)
+                if (uris.isNotEmpty()) {
+                    vm.importPdfFiles(uris.map { it.toString() })
+                }
+            }
+        )
+        
+        // Onboarding is now handled inside LibraryScreen's empty state
     }
 }

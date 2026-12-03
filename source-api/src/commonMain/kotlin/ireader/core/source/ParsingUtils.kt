@@ -1,10 +1,32 @@
 package ireader.core.source
 
-import ireader.core.source.ParsingUtils.extractMainContent
-import ireader.core.source.ParsingUtils.extractTextWithParagraphs
-import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
-import org.jsoup.select.Elements
+import com.fleeksoft.ksoup.nodes.Document
+import com.fleeksoft.ksoup.nodes.Element
+import com.fleeksoft.ksoup.select.Elements
+import ireader.core.util.currentTimeMillis
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlin.time.ExperimentalTime
+
+// Pre-compiled regex patterns to avoid repeated allocations during parsing
+private val WHITESPACE_REGEX = Regex("\\s+")
+private val LEADING_TRAILING_SPACES_REGEX = Regex("^\\s+|\\s+$")
+private val MULTI_NEWLINE_REGEX = Regex("\n{3,}")
+private val ISO_DATE_REGEX = Regex("""(\d{4})-(\d{2})-(\d{2})""")
+private val US_DATE_REGEX = Regex("""(\d{2})/(\d{2})/(\d{4})""")
+private val EU_DATE_REGEX = Regex("""(\d{2})\.(\d{2})\.(\d{4})""")
+
+private val CHAPTER_NUMBER_PATTERNS = listOf(
+    Regex("""(?:chapter|ch\.?|episode|ep\.?)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE),
+    Regex("""^(\d+(?:\.\d+)?)(?:\s*[-:.]|\s+)"""),
+    Regex("""第\s*(\d+(?:\.\d+)?)\s*[章话]"""),
+    Regex("""(\d+(?:\.\d+)?)\s*화"""),
+    Regex("""(\d+(?:\.\d+)?)\s*話""")
+)
+
+private const val UNWANTED_ELEMENTS_SELECTOR =
+    "script, style, iframe, noscript, svg, nav, footer, header, aside, .advertisement, .ads, .ad, .social-share, .social, [class*='ad-'], [class*='ads-'], [id*='ad-'], [id*='ads-'], .popup, .modal, .overlay"
 
 /**
  * Enhanced HTML parsing utilities for better novel content extraction
@@ -15,10 +37,9 @@ object ParsingUtils {
      * Extract text content with improved handling of whitespace and formatting
      */
     fun Element.extractCleanText(): String {
-        // Improved: Better whitespace normalization
         return this.text()
-            .replace(Regex("\\s+"), " ") // Normalize whitespace
-            .replace(Regex("^\\s+|\\s+$"), "") // Trim
+            .replace(WHITESPACE_REGEX, " ")
+            .replace(LEADING_TRAILING_SPACES_REGEX, "")
             .trim()
     }
     
@@ -26,7 +47,6 @@ object ParsingUtils {
      * Extract text content preserving paragraph breaks
      */
     fun Element.extractTextWithParagraphs(): String {
-        // Improved: Better paragraph detection and filtering
         val paragraphs = this.select("p, br, div")
         if (paragraphs.isEmpty()) {
             return extractCleanText()
@@ -38,7 +58,7 @@ object ParsingUtils {
                 if (text.isNotBlank() && text.length > 1) text else null
             }
             .joinToString("\n\n")
-            .replace(Regex("\n{3,}"), "\n\n") // Remove excessive line breaks
+            .replace(MULTI_NEWLINE_REGEX, "\n\n")
             .trim()
     }
     
@@ -72,7 +92,6 @@ object ParsingUtils {
      * Extract image URL with fallback options
      */
     fun Element.extractImageUrl(baseUrl: String = ""): String? {
-        // Try different image attributes
         val imageUrl = this.attr("abs:src")
             .ifEmpty { this.attr("abs:data-src") }
             .ifEmpty { this.attr("abs:data-lazy-src") }
@@ -84,7 +103,6 @@ object ParsingUtils {
             return null
         }
         
-        // Handle relative URLs
         return if (imageUrl.startsWith("http")) {
             imageUrl
         } else if (baseUrl.isNotEmpty()) {
@@ -98,53 +116,32 @@ object ParsingUtils {
      * Extract chapter number from text using various patterns
      */
     fun extractChapterNumber(text: String): Float? {
-        val patterns = listOf(
-            Regex("""(?:chapter|ch\.?|episode|ep\.?)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE),
-            Regex("""^(\d+(?:\.\d+)?)(?:\s*[-:.]|\s+)"""),
-            Regex("""第\s*(\d+(?:\.\d+)?)\s*[章话]"""), // Chinese
-            Regex("""(\d+(?:\.\d+)?)\s*화"""), // Korean
-            Regex("""(\d+(?:\.\d+)?)\s*話""") // Japanese
-        )
-        
-        for (pattern in patterns) {
+        for (pattern in CHAPTER_NUMBER_PATTERNS) {
             val match = pattern.find(text)
             if (match != null) {
                 return match.groupValues[1].toFloatOrNull()
             }
         }
-        
         return null
     }
     
     /**
-     * Clean HTML content by removing unwanted elements
+     * Clean HTML content by removing unwanted elements in a single selector pass
      */
     fun Document.cleanContent(): Document {
-        // Improved: More comprehensive cleaning with better selectors
-        val unwantedSelectors = listOf(
-            "script", "style", "iframe", "noscript", "svg",
-            "nav", "footer", "header", "aside",
-            ".advertisement", ".ads", ".ad", ".social-share", ".social",
-            "[class*='ad-']", "[class*='ads-']", "[id*='ad-']", "[id*='ads-']",
-            ".popup", ".modal", ".overlay"
-        )
-        
-        unwantedSelectors.forEach { selector ->
-            try {
-                this.select(selector).remove()
-            } catch (e: Exception) {
-                // Continue if selector fails
-            }
+        try {
+            this.select(UNWANTED_ELEMENTS_SELECTOR).remove()
+        } catch (_: Exception) {
+            // Continue if selector fails
         }
         
-        // Improved: More efficient comment removal
         try {
             this.select("*").forEach { element ->
                 element.childNodes()
                     .filter { it.nodeName() == "#comment" }
                     .forEach { it.remove() }
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Continue if comment removal fails
         }
         
@@ -155,7 +152,6 @@ object ParsingUtils {
      * Extract main content area using heuristics
      */
     fun Document.extractMainContent(): Element? {
-        // Improved: Try common content selectors with better validation
         val contentSelectors = listOf(
             "article",
             "[role='main']",
@@ -176,48 +172,69 @@ object ParsingUtils {
                 val element = this.selectFirst(selector)
                 if (element != null) {
                     val text = element.text()
-                    // Improved: Better validation - check word count too
-                    val wordCount = text.split(Regex("\\s+")).size
+                    val wordCount = text.split(WHITESPACE_REGEX).size
                     if (text.length > 100 && wordCount > 20) {
                         return element
                     }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 continue
             }
         }
         
-        // Improved: Fallback with better filtering
         return try {
             this.body()
-                .select("div, article, section")
-                .filter { element ->
+                ?.select("div, article, section")
+                ?.filter { element ->
                     val text = element.text()
-                    val wordCount = text.split(Regex("\\s+")).size
+                    val wordCount = text.split(WHITESPACE_REGEX).size
                     text.length > 100 && wordCount > 20
                 }
-                .maxByOrNull { it.text().length }
-        } catch (e: Exception) {
+                ?.maxByOrNull { it.text().length }
+        } catch (_: Exception) {
             null
         }
     }
     
     /**
      * Parse date from various formats
+     * Supports: YYYY-MM-DD, MM/DD/YYYY, DD.MM.YYYY
      */
+    @OptIn(ExperimentalTime::class)
     fun parseDate(dateString: String): Long? {
-        // Common date patterns
-        val patterns = listOf(
-            Regex("""(\d{4})-(\d{2})-(\d{2})"""), // YYYY-MM-DD
-            Regex("""(\d{2})/(\d{2})/(\d{4})"""), // MM/DD/YYYY
-            Regex("""(\d{2})\.(\d{2})\.(\d{4})""") // DD.MM.YYYY
-        )
+        ISO_DATE_REGEX.find(dateString)?.let { match ->
+            val year = match.groupValues[1].toIntOrNull() ?: return@let
+            val month = match.groupValues[2].toIntOrNull() ?: return@let
+            val day = match.groupValues[3].toIntOrNull() ?: return@let
+            return try {
+                val date = LocalDate(year, month, day)
+                date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+            } catch (_: Exception) {
+                null
+            }
+        }
         
-        for (pattern in patterns) {
-            val match = pattern.find(dateString)
-            if (match != null) {
-                // Return timestamp (simplified - would need proper date parsing in production)
-                return System.currentTimeMillis()
+        US_DATE_REGEX.find(dateString)?.let { match ->
+            val month = match.groupValues[1].toIntOrNull() ?: return@let
+            val day = match.groupValues[2].toIntOrNull() ?: return@let
+            val year = match.groupValues[3].toIntOrNull() ?: return@let
+            return try {
+                val date = LocalDate(year, month, day)
+                date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+            } catch (_: Exception) {
+                null
+            }
+        }
+        
+        EU_DATE_REGEX.find(dateString)?.let { match ->
+            val day = match.groupValues[1].toIntOrNull() ?: return@let
+            val month = match.groupValues[2].toIntOrNull() ?: return@let
+            val year = match.groupValues[3].toIntOrNull() ?: return@let
+            return try {
+                val date = LocalDate(year, month, day)
+                date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+            } catch (_: Exception) {
+                null
             }
         }
         
@@ -246,7 +263,7 @@ object ParsingUtils {
     fun List<String>.removeDuplicates(): List<String> {
         val seen = mutableSetOf<String>()
         return this.filter { text ->
-            val normalized = text.lowercase().replace(Regex("\\s+"), "")
+            val normalized = text.lowercase().replace(WHITESPACE_REGEX, "")
             if (normalized in seen) {
                 false
             } else {
@@ -260,7 +277,7 @@ object ParsingUtils {
      * Detect if content is likely a chapter or book description
      */
     fun detectContentType(text: String): ContentType {
-        val wordCount = text.split(Regex("\\s+")).size
+        val wordCount = text.split(WHITESPACE_REGEX).size
         
         return when {
             wordCount > 500 -> ContentType.CHAPTER
@@ -281,7 +298,7 @@ object ParsingUtils {
  */
 class ParsedContentCache(
     private val maxCacheSize: Int = 100,
-    private val cacheExpiryMs: Long = 10 * 60 * 1000L // 10 minutes
+    private val cacheExpiryMs: Long = 10 * 60 * 1000L
 ) {
     private val cache = mutableMapOf<String, CachedParsedContent>()
     
@@ -291,9 +308,6 @@ class ParsedContentCache(
         val url: String
     )
     
-    /**
-     * Cache parsed content
-     */
     fun <T> cache(url: String, content: T) {
         cleanExpiredCache()
         
@@ -306,19 +320,16 @@ class ParsedContentCache(
         
         cache[url] = CachedParsedContent(
             content = content as Any,
-            timestamp = System.currentTimeMillis(),
+            timestamp = currentTimeMillis(),
             url = url
         )
     }
     
-    /**
-     * Retrieve cached content
-     */
     @Suppress("UNCHECKED_CAST")
     fun <T> get(url: String): T? {
         val cached = cache[url] ?: return null
         
-        if (System.currentTimeMillis() - cached.timestamp > cacheExpiryMs) {
+        if (currentTimeMillis() - cached.timestamp > cacheExpiryMs) {
             cache.remove(url)
             return null
         }
@@ -326,38 +337,23 @@ class ParsedContentCache(
         return cached.content as? T
     }
     
-    /**
-     * Check if URL is cached
-     */
     fun contains(url: String): Boolean {
         val cached = cache[url] ?: return false
-        return System.currentTimeMillis() - cached.timestamp <= cacheExpiryMs
+        return currentTimeMillis() - cached.timestamp <= cacheExpiryMs
     }
     
-    /**
-     * Clear cache
-     */
     fun clear() {
         cache.clear()
     }
     
-    /**
-     * Get cache size
-     */
     fun size(): Int = cache.size
     
-    /**
-     * Remove specific entry
-     */
     fun remove(url: String) {
         cache.remove(url)
     }
     
-    /**
-     * Remove expired entries
-     */
     private fun cleanExpiredCache() {
-        val currentTime = System.currentTimeMillis()
+        val currentTime = currentTimeMillis()
         val expiredKeys = cache.entries
             .filter { currentTime - it.value.timestamp > cacheExpiryMs }
             .map { it.key }
@@ -375,21 +371,19 @@ object ParsingErrorRecovery {
      * Try to extract content with multiple strategies
      */
     fun extractContentWithFallback(document: Document): String {
-        // Improved: Strategy 1 - Try main content extraction with validation
         try {
-            val mainContent = document.extractMainContent()
+            val mainContent = with(ParsingUtils) { document.extractMainContent() }
             if (mainContent != null) {
-                val text = mainContent.extractTextWithParagraphs()
-                val wordCount = text.split(Regex("\\s+")).size
+                val text = with(ParsingUtils) { mainContent.extractTextWithParagraphs() }
+                val wordCount = text.split(WHITESPACE_REGEX).size
                 if (text.length > 100 && wordCount > 20) {
                     return text
                 }
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Continue to next strategy
         }
         
-        // Improved: Strategy 2 - Try common chapter selectors with validation
         val chapterSelectors = listOf(
             ".chapter-content",
             "#chapter-content",
@@ -404,36 +398,34 @@ object ParsingErrorRecovery {
             try {
                 val element = document.selectFirst(selector)
                 if (element != null) {
-                    val text = element.extractTextWithParagraphs()
-                    val wordCount = text.split(Regex("\\s+")).size
+                    val text = with(ParsingUtils) { element.extractTextWithParagraphs() }
+                    val wordCount = text.split(WHITESPACE_REGEX).size
                     if (text.length > 100 && wordCount > 20) {
                         return text
                     }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 continue
             }
         }
         
-        // Improved: Strategy 3 - Find largest text block with better filtering
         try {
             val largestBlock = document.body()
-                .select("div, article, section")
-                .filter { element ->
+                ?.select("div, article, section")
+                ?.filter { element ->
                     val text = element.text()
-                    val wordCount = text.split(Regex("\\s+")).size
+                    val wordCount = text.split(WHITESPACE_REGEX).size
                     text.length > 100 && wordCount > 20
                 }
-                .maxByOrNull { it.text().length }
+                ?.maxByOrNull { it.text().length }
             
             if (largestBlock != null) {
-                return largestBlock.extractTextWithParagraphs()
+                return with(ParsingUtils) { largestBlock.extractTextWithParagraphs() }
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Continue to next strategy
         }
         
-        // Improved: Strategy 4 - Return all paragraph text with filtering
         try {
             val paragraphs = document.select("p")
                 .mapNotNull { 
@@ -444,14 +436,13 @@ object ParsingErrorRecovery {
             if (paragraphs.isNotEmpty()) {
                 return paragraphs.joinToString("\n\n")
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Continue to last resort
         }
         
-        // Last resort: return body text
         return try {
-            document.body().text().trim()
-        } catch (e: Exception) {
+            document.body()?.text()?.trim() ?: ""
+        } catch (_: Exception) {
             ""
         }
     }
@@ -460,7 +451,7 @@ object ParsingErrorRecovery {
      * Validate extracted content
      */
     fun validateContent(content: String): ValidationResult {
-        val wordCount = content.split(Regex("\\s+")).size
+        val wordCount = content.split(WHITESPACE_REGEX).size
         val hasMinimumLength = content.length >= 50
         val hasWords = wordCount >= 10
         val notOnlySpecialChars = content.any { it.isLetterOrDigit() }

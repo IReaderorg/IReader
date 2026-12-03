@@ -9,9 +9,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import ireader.domain.models.theme.ExtraColors
 import ireader.domain.models.theme.Theme
+import ireader.domain.models.theme.toDomainColorScheme
 import ireader.domain.plugins.PluginManager
 import ireader.domain.plugins.PluginType
 import ireader.domain.plugins.ThemePlugin
+import ireader.presentation.core.toComposeColor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -45,17 +47,30 @@ class PluginThemeManager(
     
     /**
      * Get only plugin-provided themes
+     * Note: We filter by manifest type instead of filterIsInstance because plugins
+     * are loaded via separate classloaders, making instanceof checks unreliable.
      */
     private fun getPluginThemes(): List<ThemeOption.Plugin> {
-        val themePlugins = pluginManager.getEnabledPlugins()
-            .filterIsInstance<ThemePlugin>()
+        val enabledPlugins = pluginManager.getEnabledPlugins()
         
-        return themePlugins.flatMap { plugin ->
-            listOf(
-                ThemeOption.Plugin(plugin, isDark = false),
-                ThemeOption.Plugin(plugin, isDark = true)
-            )
+        // Filter by manifest type since filterIsInstance won't work across classloaders
+        val themePlugins = enabledPlugins.filter { 
+            it.manifest.type == ireader.plugin.api.PluginType.THEME 
         }
+        
+        return themePlugins.mapNotNull { plugin ->
+            // Cast to ThemePlugin - this should work since we verified the type
+            try {
+                val themePlugin = plugin as ThemePlugin
+                listOf(
+                    ThemeOption.Plugin(themePlugin, isDark = false),
+                    ThemeOption.Plugin(themePlugin, isDark = true)
+                )
+            } catch (e: ClassCastException) {
+                // Failed to cast plugin to ThemePlugin - skip silently
+                null
+            }
+        }.flatten()
     }
     
     /**
@@ -83,11 +98,12 @@ class PluginThemeManager(
         return try {
             // Get color scheme and extra colors from plugin
             // Requirements: 9.2
-            val colorScheme = plugin.getColorScheme(isDark).toColorScheme(isDark)
+            //TODO add isDark to toDomainColorScheme
+            val colorScheme = plugin.getColorScheme(isDark).toDomainColorScheme()
             val extraColors = plugin.getExtraColors(isDark).toExtraColors()
             
             // Create a unique ID for this plugin theme
-            val themeId = generatePluginThemeId(plugin.manifest.id, isDark)
+            val themeId = generatePluginThemeId(plugin.manifest.id, isDark).toLong()
             
             val theme = Theme(
                 id = themeId,
@@ -153,6 +169,33 @@ class PluginThemeManager(
         // Ensure it's positive and doesn't conflict with built-in themes (which are negative)
         val hash = "$pluginId-${if (isDark) "dark" else "light"}".hashCode()
         return hash.toLong().let { if (it < 0) -it else it } + 1000000L
+    }
+    
+    /**
+     * Pre-load custom fonts for a theme asynchronously
+     * This should be called before applying a theme with custom fonts
+     * Requirements: 9.6
+     * 
+     * @param fontPath Path to the font file
+     * @param fontId Unique identifier for the font (typically the file path)
+     * @param fileSystem FileSystem instance for loading the font
+     */
+    suspend fun preloadThemeFont(fontPath: String, fontId: String, fileSystem: ireader.core.io.FileSystem) {
+        try {
+            val fontFile = fileSystem.getFile(fontPath)
+            if (fontFile.exists() && FontRegistry.validateFontFile(fontFile)) {
+                // Create a CustomFont object for loading
+                val customFont = ireader.domain.models.fonts.CustomFont(
+                    id = fontId,
+                    name = fontFile.name,
+                    filePath = fontPath
+                )
+                FontRegistry.loadFontFamily(customFont, fontFile)
+            }
+        } catch (e: Exception) {
+            // Font loading failed, will use default font
+            // Requirements: 9.7
+        }
     }
 }
 
@@ -230,14 +273,17 @@ private fun ireader.domain.plugins.ThemeColorScheme.toColorScheme(isDark: Boolea
  */
 private fun ireader.domain.plugins.ThemeExtraColors.toExtraColors(): ExtraColors {
     return ExtraColors(
-        bars = Color(this.bars),
-        onBars = Color(this.onBars),
+        bars = ireader.domain.models.common.DomainColor.fromArgb(this.bars.toInt()),
+        onBars = ireader.domain.models.common.DomainColor.fromArgb(this.onBars.toInt()),
     )
 }
 
 /**
  * Convert plugin ThemeTypography to Compose Typography
  * Requirements: 9.3, 9.6
+ * 
+ * Note: Font loading is now async. This function returns Typography with default font,
+ * and font loading should be handled separately via FontRegistry.loadFontFamily()
  */
 private fun ireader.domain.plugins.ThemeTypography.toTypography(): Typography? {
     // Only create custom typography if at least one value is specified
@@ -261,17 +307,14 @@ private fun ireader.domain.plugins.ThemeTypography.toTypography(): Typography? {
     }
     
     val defaultTypography = Typography()
+    
+    // Font loading is now async and should be handled separately
+    // For now, use default font family or check if already loaded in cache
     val family = fontFamily?.let { fontFamilyPath ->
         try {
-            // Load custom font from file path using FontRegistry
-            // Requirements: 9.6
-            val fontFile = java.io.File(fontFamilyPath)
-            if (fontFile.exists() && FontRegistry.validateFontFile(fontFile)) {
-                createFontFamilyFromFile(fontFile)
-            } else {
-                // Fallback to default if file doesn't exist or is invalid
-                FontFamily.Default
-            }
+            // Try to get from cache if already loaded
+            // The actual loading should be done asynchronously before calling this function
+            FontRegistry.getFontFamily(fontFamilyPath) ?: FontFamily.Default
         } catch (e: Exception) {
             // Fallback to default on any error
             // Requirements: 9.7

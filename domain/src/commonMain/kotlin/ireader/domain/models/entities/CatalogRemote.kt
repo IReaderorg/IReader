@@ -2,7 +2,7 @@
 package ireader.domain.models.entities
 
 import ireader.core.source.Source
-import java.io.File
+import okio.Path
 
 
 data class CatalogRemote(
@@ -19,7 +19,7 @@ data class CatalogRemote(
     val jarUrl: String,
     val nsfw: Boolean,
     val repositoryId: Long = -1L, // Reference to ExtensionSource
-    val repositoryType: String = "IREADER", // "IREADER" or "LNREADER"
+    val repositoryType: String = "IREADER", // "IREADER", "LNREADER", or "TSUNDOKU"
 ) : Catalog() {
     companion object {
         const val DEFAULT_ID = -1L
@@ -31,6 +31,10 @@ data class CatalogRemote(
     
     fun isIReaderSource(): Boolean {
         return repositoryType.equals("IREADER", ignoreCase = true)
+    }
+    
+    fun isTsundokuSource(): Boolean {
+        return repositoryType.equals("TSUNDOKU", ignoreCase = true)
     }
 }
 
@@ -61,7 +65,7 @@ sealed class CatalogInstalled : CatalogLocal() {
     abstract val versionName: String
     abstract val iconUrl: String
     abstract val versionCode: Int
-    abstract val installDir: File?
+    abstract val installDir: Path?
 
     data class SystemWide(
         override val name: String,
@@ -74,7 +78,7 @@ sealed class CatalogInstalled : CatalogLocal() {
         override val isPinned: Boolean = false,
         override val hasUpdate: Boolean = false,
         override val iconUrl: String,
-        override val installDir: File?
+        override val installDir: Path?
     ) : CatalogInstalled()
 
     data class Locally(
@@ -85,11 +89,37 @@ sealed class CatalogInstalled : CatalogLocal() {
         override val versionName: String,
         override val versionCode: Int,
         override val nsfw: Boolean,
-        override val installDir: File,
+        override val installDir: Path,
         override val isPinned: Boolean = false,
         override val hasUpdate: Boolean = false,
         override val iconUrl: String
     ) : CatalogInstalled()
+}
+
+/**
+ * Catalog for user-defined sources created through the Source Creator feature.
+ */
+data class UserSourceCatalog(
+    override val name: String,
+    override val sourceId: Long,
+    override val source: Source?,
+    val userSource: ireader.domain.usersource.model.UserSource,
+    override val description: String = userSource.comment,
+    override val nsfw: Boolean = false,
+    override val isPinned: Boolean = false,
+) : CatalogLocal() {
+    
+    fun copy(isPinned: Boolean): UserSourceCatalog {
+        return UserSourceCatalog(
+            name = name,
+            sourceId = sourceId,
+            source = source,
+            userSource = userSource,
+            description = description,
+            nsfw = nsfw,
+            isPinned = isPinned
+        )
+    }
 }
 
 enum class SourceState {
@@ -102,19 +132,24 @@ enum class SourceState {
 }
 
 fun Catalog.key(state: SourceState, index: Long, repoId: Long): String {
-    if (sourceId == -1L) return  "$index-installed"
-    val name = when(this) {
+    if (sourceId == -1L) return "$index-installed"
+    val pkg = (this as? CatalogInstalled)?.pkgName 
+        ?: (this as? CatalogRemote)?.pkgName 
+        ?: (this as? JSPluginCatalog)?.pkgName 
+        ?: ""
+    val name = when (this) {
         is CatalogInstalled.SystemWide -> "system-"
         is CatalogInstalled.Locally -> "local-"
         is CatalogRemote -> "remote-"
         else -> ""
     }
+    val pkgPart = if (pkg.isNotBlank()) "$pkg-" else ""
     return when (state) {
-        SourceState.LastUsed -> "$repoId-$name-$sourceId-lastused"
-        SourceState.Pinned -> "$repoId-$name-$sourceId-pinned"
-        SourceState.UnPinned -> "$repoId-$name-$sourceId-unpinned"
-        SourceState.Installed -> "$repoId-$name-$sourceId-installed"
-        SourceState.Remote -> "$repoId-$name-$sourceId-remote"
-        else -> "$repoId-$name-$sourceId"
+        SourceState.LastUsed -> "$repoId-$name$pkgPart$sourceId-lastused"
+        SourceState.Pinned -> "$repoId-$name$pkgPart$sourceId-pinned"
+        SourceState.UnPinned -> "$repoId-$name$pkgPart$sourceId-unpinned"
+        SourceState.Installed -> "$repoId-$name$pkgPart$sourceId-installed"
+        SourceState.Remote -> "$repoId-$name$pkgPart$sourceId-remote"
+        else -> "$repoId-$name$pkgPart$sourceId"
     }
 }

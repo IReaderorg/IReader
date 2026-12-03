@@ -11,6 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.core.update.UpdateInfo
 import ireader.core.update.UpdateState
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Card component for displaying app update notifications
@@ -60,6 +63,7 @@ private fun UpdateAvailableCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -83,7 +87,7 @@ private fun UpdateAvailableCard(
                 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Update Available",
+                        text = localizeHelper.localize(Res.string.update_available_1),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -98,7 +102,7 @@ private fun UpdateAvailableCard(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Dismiss",
+                            contentDescription = localizeHelper.localize(Res.string.dismiss),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
@@ -109,7 +113,7 @@ private fun UpdateAvailableCard(
                 Spacer(modifier = Modifier.height(12.dp))
                 
                 Text(
-                    text = "What's New:",
+                    text = localizeHelper.localize(Res.string.whats_new_2),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -137,7 +141,7 @@ private fun UpdateAvailableCard(
                 
                 if (updateInfo.isRequired) {
                     Badge {
-                        Text("Required")
+                        Text(localizeHelper.localize(Res.string.required))
                     }
                 }
             }
@@ -154,7 +158,7 @@ private fun UpdateAvailableCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Download Update")
+                Text(localizeHelper.localize(Res.string.download_update))
             }
         }
     }
@@ -165,6 +169,7 @@ private fun DownloadingCard(
     progress: Float,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -178,7 +183,7 @@ private fun DownloadingCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircularProgressIndicator(
-                    progress = progress,
+                    progress = { progress },
                     modifier = Modifier.size(32.dp)
                 )
                 
@@ -186,7 +191,7 @@ private fun DownloadingCard(
                 
                 Column {
                     Text(
-                        text = "Downloading Update",
+                        text = localizeHelper.localize(Res.string.downloading_update),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
@@ -201,9 +206,10 @@ private fun DownloadingCard(
             Spacer(modifier = Modifier.height(12.dp))
             
             LinearProgressIndicator(
-                progress = progress,
+                progress = { progress },
                 modifier = Modifier.fillMaxWidth()
             )
+
         }
     }
 }
@@ -214,6 +220,7 @@ private fun DownloadedCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -237,12 +244,12 @@ private fun DownloadedCard(
                 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Update Ready",
+                        text = localizeHelper.localize(Res.string.update_ready),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                     Text(
-                        text = "Tap to install and restart",
+                        text = localizeHelper.localize(Res.string.tap_to_install_and_restart),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer
                     )
@@ -251,7 +258,7 @@ private fun DownloadedCard(
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Dismiss",
+                        contentDescription = localizeHelper.localize(Res.string.dismiss),
                         tint = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                 }
@@ -269,7 +276,7 @@ private fun DownloadedCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Install Now")
+                Text(localizeHelper.localize(Res.string.install_now))
             }
         }
     }

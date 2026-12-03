@@ -34,7 +34,7 @@ import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
 import ireader.presentation.ui.core.ui.SnackBarListener
 import ireader.presentation.ui.settings.repository.SourceRepositoryViewModel
 import kotlinx.coroutines.launch
-
+import ireader.presentation.core.safePopBackStack
 
 class RepositoryScreenSpec {
 
@@ -53,7 +53,7 @@ class RepositoryScreenSpec {
                         MidSizeTextComposable(text =  localize(Res.string.repository))
                     },
                     scrollBehavior = scrollBehavior,
-            navigationIcon = { TopAppBarBackButton(onClick = { navController.popBackStack() }) },
+            navigationIcon = { TopAppBarBackButton(onClick = { navController.safePopBackStack() }) },
                 )
             },
             snackbarHostState = host,
@@ -141,7 +141,7 @@ class RepositoryScreenSpec {
                 LazyColumn(
                     modifier = Modifier.padding(padding)
                 ) {
-                    items(vm.sources.value) { source ->
+                    items(vm.sources.value, key = { it.id }) { source ->
                         PreferenceRow(title = source.visibleName(), subtitle = source.key , action = {
                             Row {
                                 if(source.id >= 0) {
@@ -151,9 +151,29 @@ class RepositoryScreenSpec {
                                         }
                                     }, imageVector = Icons.Default.DeleteForever)
                                 }
-                                Switch(checked = vm.default.value == source.id, onCheckedChange = {
-                                    vm.default.value = source.id
-                                })
+                                Switch(
+                                    checked = source.isEnable,
+                                    onCheckedChange = { enabled ->
+                                        vm.scope.launch {
+                                            // If enabling this repository, disable all others
+                                            if (enabled) {
+                                                vm.sources.value.forEach { repo ->
+                                                    if (repo.id != source.id && repo.isEnable) {
+                                                        vm.catalogSourceRepository.update(repo.copy(isEnable = false))
+                                                    }
+                                                }
+                                                vm.catalogSourceRepository.update(source.copy(isEnable = true))
+                                                vm.default.value = source.id
+                                            } else {
+                                                vm.catalogSourceRepository.update(source.copy(isEnable = false))
+                                                // If this was the default, clear it
+                                                if (vm.default.value == source.id) {
+                                                    vm.default.value = -1
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
                             }
                         })
 

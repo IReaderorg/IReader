@@ -1,6 +1,22 @@
 package ireader.presentation.ui.settings.downloader
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,649 +27,833 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.outlined.Cancel
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SignalWifiOff
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ireader.domain.models.entities.SavedDownload
-import ireader.domain.models.entities.SavedDownloadWithInfo
-import ireader.domain.models.entities.toSavedDownload
-import ireader.i18n.UiEvent
-import ireader.i18n.asString
-import ireader.i18n.localize
-import ireader.i18n.resources.Res
-import ireader.i18n.resources.*
-import ireader.presentation.ui.component.BookListItem
-import ireader.presentation.ui.component.BookListItemColumn
-import ireader.presentation.ui.component.BookListItemSubtitle
-import ireader.presentation.ui.component.BookListItemTitle
-import ireader.presentation.ui.component.list.scrollbars.IVerticalFastScroller
-import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
-import ireader.presentation.ui.core.modifier.selectedBackground
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import kotlinx.coroutines.flow.collectLatest
+import ireader.domain.models.download.Download
+import ireader.domain.models.download.DownloadStatus
+import ireader.presentation.imageloader.IImageLoader
+import ireader.presentation.ui.component.reorderable.detectReorder
+import ireader.presentation.ui.component.reorderable.draggedItem
+import ireader.presentation.ui.component.reorderable.rememberReorderLazyListState
+import ireader.presentation.ui.component.reorderable.reorderable
 
-
+/**
+ * Modern Downloader Screen with Spotify-style bottom player bar, borderless cards,
+ * drag-and-drop priority reordering, animated download buttons, and real book cover integration.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloaderScreen(
-        modifier: Modifier = Modifier,
-        vm: DownloaderViewModel,
-        onDownloadItem: (
-                item:
-                SavedDownloadWithInfo
-        ) -> Unit,
-        snackBarHostState: SnackbarHostState,
-        paddingValues: PaddingValues
+    modifier: Modifier = Modifier,
+    vm: DownloaderViewModel,
+    onNavigateToBook: (bookId: Long) -> Unit,
+    padding: PaddingValues,
+    scrollState: LazyListState
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    val scrollState = rememberLazyListState()
-    LaunchedEffect(key1 = true) {
-        vm.eventFlow.collectLatest { event ->
-            when (event) {
-                is UiEvent.ShowSnackbar -> {
-                    snackBarHostState.showSnackbar(
-                            event.uiText.asString(localizeHelper)
-                    )
+    val queue by vm.downloadQueue.collectAsState()
+    val stats by vm.stats.collectAsState()
+    val isRunning by vm.isRunning.collectAsState()
+    val isPaused by vm.isPaused.collectAsState()
+    val activeDownload by vm.activeDownload.collectAsState()
+    val bookCovers by vm.bookCovers.collectAsState()
+    val isPausedDueToNetwork by vm.isPausedDueToNetwork.collectAsState()
+    val isPausedDueToDiskSpace by vm.isPausedDueToDiskSpace.collectAsState()
+    val isWifiOnly by vm.isWifiOnlyMode.collectAsState()
+
+    var showFullPlayer by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val showPlayerBar = queue.isNotEmpty() || activeDownload != null || isRunning || isPaused
+
+    val reorderState = rememberReorderLazyListState(
+        onMove = { from, to ->
+            vm.reorder(from.index, to.index)
+        }
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(padding)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Warning Banners (Network / Disk)
+            AnimatedVisibility(
+                visible = isPausedDueToNetwork,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                NetworkWarningBanner(
+                    onAllowMobileData = { vm.allowMobileDataTemporarily() },
+                    onDisableWifiOnly = { vm.setWifiOnlyMode(false) }
+                )
+            }
+
+            AnimatedVisibility(
+                visible = isPausedDueToDiskSpace,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                DiskSpaceWarningBanner()
+            }
+
+            // Main Content: Borderless Reorderable Queue List or Clean Empty State
+            if (queue.isEmpty() && !isRunning && activeDownload == null) {
+                EmptyDownloadState(modifier = Modifier.weight(1f))
+            } else {
+                LazyColumn(
+                    state = reorderState.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                        .reorderable(reorderState),
+                    contentPadding = PaddingValues(
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = 10.dp,
+                        bottom = if (showPlayerBar) 100.dp else 24.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(
+                        items = queue,
+                        key = { it.chapterId }
+                    ) { item ->
+                        val isSelected = item.chapterId in vm.selection
+                        val isCurrentlyDownloading = item.chapterId == activeDownload?.chapterId && isRunning && !isPaused
+                        val cover = bookCovers[item.bookId]?.cover ?: item.coverUrl
+
+                        DownloadItemCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .draggedItem(reorderState.offsetByKey(item.chapterId)),
+                            download = item,
+                            coverUrl = cover,
+                            isSelected = isSelected,
+                            isCurrentlyDownloading = isCurrentlyDownloading,
+                            reorderModifier = Modifier.detectReorder(reorderState),
+                            onClick = {
+                                if (vm.hasSelection) {
+                                    vm.toggleSelection(item.chapterId)
+                                } else {
+                                    onNavigateToBook(item.bookId)
+                                }
+                            },
+                            onLongClick = {
+                                vm.toggleSelection(item.chapterId)
+                            },
+                            onDownloadImmediately = {
+                                vm.downloadImmediately(item.chapterId)
+                            },
+                            onRetry = { vm.retryDownload(item.chapterId) },
+                            onRemove = { vm.removeDownload(item.chapterId) }
+                        )
+                    }
                 }
-                else -> {}
             }
         }
-    }
-    val downloads = vm.downloads
 
-    Scaffold(
-            modifier = Modifier,
-            topBar = {
-                if (vm.hasSelection) {
-                    TopAppBar(
-                            title = {
-                                Text(
-                                        text = "${vm.selection.size} ${localize(Res.string.selected)}",
-                                        style = MaterialTheme.typography.titleLarge
-                                )
-                            },
-                            navigationIcon = {
-                                IconButton(onClick = { vm.selection.clear() }) {
-                                    Icon(
-                                            imageVector = Icons.Filled.Close,
-                                            contentDescription = localize(Res.string.cancel)
-                                    )
-                                }
-                            },
-                            actions = {
-                                // Select all button
-                                IconButton(
-                                        onClick = {
-                                            if (vm.selection.size == downloads.size) {
-                                                vm.selection.clear()
-                                            } else {
-                                                vm.selection.clear()
-                                                vm.selection.addAll(downloads.map { it.chapterId })
-                                            }
-                                        }
-                                ) {
-                                    Icon(
-                                            imageVector = Icons.Filled.SelectAll,
-                                            contentDescription = localize(Res.string.select_all),
-                                            tint = if (vm.selection.size == downloads.size) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            }
-                                    )
-                                }
-                                
-                                // Delete selected button
-                                IconButton(
-                                        onClick = {
-                                            val selectedDownloads = downloads
-                                                    .filter { it.chapterId in vm.selection }
-                                                    .map { it.toSavedDownload() }
-                                            vm.deleteSelectedDownloads(selectedDownloads)
-                                            vm.selection.clear()
-                                        }
-                                ) {
-                                    Icon(
-                                            imageVector = Icons.Filled.Delete,
-                                            contentDescription = localize(Res.string.delete),
-                                            tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                    )
-                }
-            },
-            floatingActionButtonPosition = androidx.compose.material3.FabPosition.End,
-            floatingActionButton = {
-                val isRunning = vm.downloadServiceStateImpl.isRunning
-                val isPaused = vm.downloadServiceStateImpl.isPaused
-                val hasDownloads = downloads.isNotEmpty()
-                
-                if (hasDownloads && !vm.hasSelection) {
-                    ExtendedFloatingActionButton(
-                            text = {
-                                MidSizeTextComposable(
-                                        text = when {
-                                            isRunning && !isPaused -> localize(Res.string.pause)
-                                            isPaused -> localize(Res.string.resume)
-                                            else -> localize(Res.string.start)
-                                        },
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            },
-                            onClick = {
-                                when {
-                                    isRunning && !isPaused -> vm.pauseDownloads()
-                                    isPaused -> vm.resumeDownloads()
-                                    else -> vm.startDownloadService(vm.downloads.map { it.chapterId })
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                        imageVector = when {
-                                            isRunning && !isPaused -> Icons.Filled.Pause
-                                            else -> Icons.Filled.PlayArrow
-                                        },
-                                        contentDescription = when {
-                                            isRunning && !isPaused -> localize(Res.string.pause)
-                                            isPaused -> localize(Res.string.resume)
-                                            else -> localize(Res.string.start)
-                                        },
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            },
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            expanded = scrollState.firstVisibleItemIndex == 0,
-                        shape =  RoundedCornerShape(12)
-                    )
-                }
-            },
-    ) { padding ->
-        Column(modifier = Modifier.padding(padding)) {
-            // Download status header
-            if (vm.downloadServiceStateImpl.isRunning) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    tonalElevation = 4.dp,
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (vm.downloadServiceStateImpl.isPaused) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.primaryContainer
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val activeCount = vm.downloadServiceStateImpl.downloadProgress.values
-                            .count { it.status == ireader.domain.services.downloaderService.DownloadStatus.DOWNLOADING }
-                        val completedCount = vm.downloadServiceStateImpl.downloadProgress.values
-                            .count { it.status == ireader.domain.services.downloaderService.DownloadStatus.COMPLETED }
-                        val totalCount = vm.downloadServiceStateImpl.downloadProgress.size
-                        
-                        Column {
-                            Text(
-                                text = if (vm.downloadServiceStateImpl.isPaused) {
-                                    localize(Res.string.resume)
-                                } else {
-                                    localize(Res.string.downloading)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (vm.downloadServiceStateImpl.isPaused) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                }
-                            )
-                            
-                            Text(
-                                text = "$completedCount/$totalCount completed",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (vm.downloadServiceStateImpl.isPaused) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                }
-                            )
-                        }
-                        
-                        if (!vm.downloadServiceStateImpl.isPaused && activeCount > 0) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                strokeWidth = 3.dp,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-                }
-            }
-            
-            // Content
-            ActiveDownloadsContent(
-                downloads = downloads,
-                vm = vm,
-                scrollState = scrollState,
-                onDownloadItem = onDownloadItem,
-                paddingValues = padding
+        // ═══════════════════════════════════════════════════════════════
+        // Spotify-Like Bottom Player Bar (Fixed at bottom)
+        // ═══════════════════════════════════════════════════════════════
+        AnimatedVisibility(
+            visible = showPlayerBar,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+        ) {
+            val activeCover = activeDownload?.let { bookCovers[it.bookId]?.cover ?: it.coverUrl }
+            SpotifyDownloadPlayerBar(
+                activeDownload = activeDownload,
+                coverUrl = activeCover,
+                isRunning = isRunning,
+                isPaused = isPaused,
+                stats = stats,
+                onTogglePlayPause = { vm.togglePlayPause() },
+                onSkip = { vm.skipCurrent() },
+                onOpenFullPlayer = { showFullPlayer = true }
+            )
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // Expandable Full-Screen Player Sheet
+    // ═══════════════════════════════════════════════════════════════
+    if (showFullPlayer) {
+        val activeCover = activeDownload?.let { bookCovers[it.bookId]?.cover ?: it.coverUrl }
+        ModalBottomSheet(
+            onDismissRequest = { showFullPlayer = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            FullPlayerSheetContent(
+                activeDownload = activeDownload,
+                coverUrl = activeCover,
+                isRunning = isRunning,
+                isPaused = isPaused,
+                stats = stats,
+                isWifiOnly = isWifiOnly,
+                onTogglePlayPause = { vm.togglePlayPause() },
+                onSkip = { vm.skipCurrent() },
+                onRetryAll = { vm.retryAllFailed() },
+                onCancelAll = { vm.cancelAllDownloads() },
+                onClearCompleted = { vm.clearCompleted() },
+                onToggleWifiOnly = { vm.setWifiOnlyMode(!isWifiOnly) },
+                onDismiss = { showFullPlayer = false }
             )
         }
     }
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// Spotify-Style Mini-Player Bar
+// ═══════════════════════════════════════════════════════════════════════════
 @Composable
-private fun ActiveDownloadsContent(
-    downloads: List<SavedDownloadWithInfo>,
-    vm: DownloaderViewModel,
-    scrollState: androidx.compose.foundation.lazy.LazyListState,
-    onDownloadItem: (SavedDownloadWithInfo) -> Unit,
-    paddingValues: PaddingValues
+private fun SpotifyDownloadPlayerBar(
+    activeDownload: Download?,
+    coverUrl: String?,
+    isRunning: Boolean,
+    isPaused: Boolean,
+    stats: DownloaderViewModel.DownloadStats,
+    onTogglePlayPause: () -> Unit,
+    onSkip: () -> Unit,
+    onOpenFullPlayer: () -> Unit
 ) {
-    if (downloads.isEmpty()) {
-        // Empty state
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.padding(32.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Download,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                )
-                
-                Text(
-                    text = localize(Res.string.no_active_downloads),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                
-                Text(
-                    text = localize(Res.string.no_active_downloads_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-            }
-        }
-    } else {
-            IVerticalFastScroller(listState = scrollState) {
-                LazyColumn(modifier = Modifier.padding(paddingValues), state = scrollState) {
-                    items(count = downloads.size) { index ->
-                        val progress = vm.downloadServiceStateImpl.downloadProgress[downloads[index].chapterId]
-                        DownloadScreenItem(
-                                downloads[index].toSavedDownload(),
-                                onClickItem = {
-                                    if (vm.selection.isEmpty()) {
-                                        onDownloadItem(downloads[index])
-                                    } else {
-                                        when (vm.downloads[index].chapterId) {
-                                            in vm.selection -> {
-                                                vm.selection.remove(vm.downloads[index].chapterId)
-                                            }
-                                            else -> {
-                                                vm.selection.add(vm.downloads[index].chapterId)
-                                            }
-                                        }
-                                    }
-                                },
-                                onLongClickItem = {
-                                    vm.selection.add(vm.downloads[index].chapterId)
-                                },
-                                isSelected = downloads[index].chapterId in vm.selection,
-                                downloadProgress = progress,
-                                onCancelAllFromThisSeries = { item ->
-                                    vm.deleteSelectedDownloads(
-                                            vm.downloads.filter { it.bookId == item.bookId }
-                                                    .map { it.toSavedDownload() }
-                                    )
-                                },
-                                onCancelDownload = { item ->
-                                    vm.deleteSelectedDownloads(list = listOf(item))
-                                },
-                                onMovePriorityUp = { item ->
-                                    vm.moveDownloadUp(downloads[index])
-                                },
-                                onMovePriorityDown = { item ->
-                                    vm.moveDownloadDown(downloads[index])
-                                },
-                                onRetry = { item ->
-                                    vm.retryFailedDownload(item.chapterId)
-                                },
-                                canMoveUp = index > 0,
-                                canMoveDown = index < downloads.size - 1,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun DownloadScreenItem(
-        item: SavedDownload,
-        onClickItem: (SavedDownload) -> Unit,
-        onLongClickItem: (SavedDownload) -> Unit,
-        isSelected: Boolean = false,
-        downloadProgress: ireader.domain.services.downloaderService.DownloadProgress? = null,
-        onCancelDownload: (SavedDownload) -> Unit,
-        onCancelAllFromThisSeries: (SavedDownload) -> Unit,
-        onMovePriorityUp: ((SavedDownload) -> Unit)? = null,
-        onMovePriorityDown: ((SavedDownload) -> Unit)? = null,
-        onRetry: ((SavedDownload) -> Unit)? = null,
-        canMoveUp: Boolean = false,
-        canMoveDown: Boolean = false,
-) {
-    val status = downloadProgress?.status ?: ireader.domain.services.downloaderService.DownloadStatus.QUEUED
-    val isDownloading = status == ireader.domain.services.downloaderService.DownloadStatus.DOWNLOADING
-    val isCompleted = status == ireader.domain.services.downloaderService.DownloadStatus.COMPLETED
-    val isFailed = status == ireader.domain.services.downloaderService.DownloadStatus.FAILED
-    val isPaused = status == ireader.domain.services.downloaderService.DownloadStatus.PAUSED
-    var isMenuExpanded by remember {
-        mutableStateOf(false)
-    }
+    val progressFloat = (activeDownload?.progress ?: 0) / 100f
 
     Surface(
-            modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            tonalElevation = if (isSelected) 12.dp else 2.dp,
-            shape = MaterialTheme.shapes.medium,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .shadow(12.dp, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .clickable { onOpenFullPlayer() },
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        tonalElevation = 6.dp
     ) {
-        BookListItem(
-                modifier = Modifier
-                        .combinedClickable(
-                                onClick = {
-                                    onClickItem(item)
-                                },
-                                onLongClick = {
-                                    onLongClickItem(item)
-                                }
-                        )
-                        .selectedBackground(isSelected)
-                        .fillMaxWidth()
-                        .padding(16.dp),
-        ) {
-            BookListItemColumn(
-                    modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                BookListItemTitle(
-                        text = item.bookName,
-                        maxLines = 2,
-                        fontWeight = FontWeight.SemiBold
-                )
-                BookListItemSubtitle(
-                        text = item.chapterName
-                )
-                
-                // Show status information
-                when {
-                    isFailed && downloadProgress?.errorMessage != null -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Failed: ${downloadProgress.errorMessage}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (downloadProgress.retryCount > 0) {
-                                    Text(
-                                        text = "Retry attempts: ${downloadProgress.retryCount}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            
-                            if (onRetry != null) {
-                                Button(
-                                    onClick = { onRetry(item) },
-                                    modifier = Modifier.padding(start = 8.dp),
-                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.error
-                                    )
-                                ) {
-                                    Text("Retry", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
-                    }
-                    
-                    isDownloading -> {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            LinearProgressIndicator(
-                                progress = downloadProgress?.progress ?: 0f,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp),
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            
-                            Text(
-                                text = "Downloading... ${(downloadProgress?.progress?.times(100))?.toInt() ?: 0}%",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    
-                    isPaused -> {
-                        Text(
-                            text = "Paused",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                    
-                    isCompleted -> {
-                        Text(
-                            text = "Downloaded",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Hairline Live Progress Indicator along the top edge
+            if (isRunning && !isPaused) {
+                if (progressFloat > 0f) {
+                    LinearProgressIndicator(
+                        progress = { progressFloat },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                        strokeCap = StrokeCap.Square
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                    )
                 }
+            } else if (isPaused) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                )
             }
 
-            // Status indicator and actions
+            // Player Bar Content Row
             Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Priority control buttons (only show when not downloading and not completed)
-                if (!isDownloading && !isCompleted && (onMovePriorityUp != null || onMovePriorityDown != null)) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(end = 4.dp)
-                    ) {
-                        // Move up button
-                        IconButton(
-                            onClick = { onMovePriorityUp?.invoke(item) },
-                            enabled = canMoveUp,
-                            modifier = Modifier.size(32.dp)
-                        ) {
+                // Book Cover Thumbnail
+                Surface(
+                    modifier = Modifier.size(46.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer
+                ) {
+                    if (!coverUrl.isNullOrBlank()) {
+                        IImageLoader(
+                            model = coverUrl,
+                            contentDescription = activeDownload?.bookTitle,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.ArrowUpward,
-                                contentDescription = "Move up in queue",
-                                tint = if (canMoveUp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        
-                        // Move down button
-                        IconButton(
-                            onClick = { onMovePriorityDown?.invoke(item) },
-                            enabled = canMoveDown,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ArrowDownward,
-                                contentDescription = "Move down in queue",
-                                tint = if (canMoveDown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-                
-                // Status icon
-                when {
-                    isCompleted -> {
-                        Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
-                                contentDescription = localize(Res.string.downloaded),
+                                imageVector = Icons.Outlined.Book,
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(24.dp)
-                        )
+                            )
+                        }
                     }
-                    isFailed -> {
-                        Icon(
-                                imageVector = Icons.Outlined.Cancel,
-                                contentDescription = "Failed",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(24.dp)
-                        )
+                }
+
+                // Title and Chapter Subtitle (Track Info)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = activeDownload?.bookTitle?.ifEmpty { "Downloads" } ?: "Downloads",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    val statusSubtext = when {
+                        isPaused -> "Paused"
+                        isRunning && activeDownload != null -> {
+                            val pr = if (activeDownload.progress > 0) "${activeDownload.progress}% • " else ""
+                            "$pr${stats.queued + 1} remaining"
+                        }
+                        stats.queued > 0 -> "${stats.queued} queued"
+                        stats.completed > 0 -> "${stats.completed} downloaded"
+                        else -> "Idle"
                     }
-                    isDownloading -> {
-                        CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    isPaused -> {
-                        Icon(
-                                imageVector = Icons.Filled.Pause,
-                                contentDescription = "Paused",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    else -> {
-                        Icon(
-                                imageVector = Icons.Outlined.Download,
-                                contentDescription = localize(Res.string.loading),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp)
+
+                    Text(
+                        text = if (activeDownload != null && activeDownload.chapterName.isNotEmpty()) {
+                            "${activeDownload.chapterName} • $statusSubtext"
+                        } else {
+                            statusSubtext
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isPaused) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // Queue Count Pill
+                if (stats.queued > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.padding(end = 2.dp)
+                    ) {
+                        Text(
+                            text = "${stats.queued}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(4.dp))
-
-                // Action button with menu
-                Box {
+                // Skip / Cancel Current Button
+                if (isRunning || isPaused || stats.queued > 0) {
                     IconButton(
-                            onClick = { isMenuExpanded = !isMenuExpanded },
-                            modifier = Modifier.size(48.dp)
+                        onClick = onSkip,
+                        modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
-                                imageVector = Icons.Outlined.MoreVert,
-                                contentDescription = localize(Res.string.hint),
-                                tint = MaterialTheme.colorScheme.onSurface
+                            imageVector = Icons.Default.SkipNext,
+                            contentDescription = "Skip Chapter",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    
-                    ireader.presentation.ui.component.components.IDropdownMenu(
-                            expanded = isMenuExpanded,
-                            onDismissRequest = { isMenuExpanded = false }
+                }
+
+                // Spotify-Style Play / Pause Circular Button
+                FilledIconButton(
+                    onClick = onTogglePlayPause,
+                    modifier = Modifier.size(42.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (isPaused) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primary,
+                        contentColor = if (isPaused) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Icon(
+                        imageVector = if (isRunning && !isPaused) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isRunning && !isPaused) "Pause" else "Play",
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Full Player Sheet (Expandable Dialog / Sheet)
+// ═══════════════════════════════════════════════════════════════════════════
+@Composable
+private fun FullPlayerSheetContent(
+    activeDownload: Download?,
+    coverUrl: String?,
+    isRunning: Boolean,
+    isPaused: Boolean,
+    stats: DownloaderViewModel.DownloadStats,
+    isWifiOnly: Boolean,
+    onTogglePlayPause: () -> Unit,
+    onSkip: () -> Unit,
+    onRetryAll: () -> Unit,
+    onCancelAll: () -> Unit,
+    onClearCompleted: () -> Unit,
+    onToggleWifiOnly: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Sheet Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Close")
+            }
+            Text(
+                text = "NOW DOWNLOADING",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            IconButton(onClick = onCancelAll) {
+                Icon(Icons.Outlined.DeleteSweep, contentDescription = "Cancel All", tint = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Large Book Cover Card with real artwork
+        Surface(
+            modifier = Modifier
+                .size(width = 150.dp, height = 210.dp)
+                .shadow(12.dp, RoundedCornerShape(16.dp)),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer
+        ) {
+            if (!coverUrl.isNullOrBlank()) {
+                IImageLoader(
+                    model = coverUrl,
+                    contentDescription = activeDownload?.bookTitle,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Book,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(64.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        // Book & Chapter Titles
+        Text(
+            text = activeDownload?.bookTitle?.ifEmpty { "Download Queue" } ?: "Download Queue",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        Text(
+            text = activeDownload?.chapterName?.ifEmpty { "No active chapter" } ?: "No active chapter",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        // Live Progress Indicator & Stats Text
+        val progressVal = (activeDownload?.progress ?: 0) / 100f
+        LinearProgressIndicator(
+            progress = { progressVal },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp)),
+            color = if (isPaused) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            strokeCap = StrokeCap.Round
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "${activeDownload?.progress ?: 0}%",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "${stats.completed} done • ${stats.queued} queued",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        // Playback Controls Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Retry Failed
+            IconButton(
+                onClick = onRetryAll,
+                enabled = stats.failed > 0
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Retry Failed",
+                    tint = if (stats.failed > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                )
+            }
+
+            // Big Play/Pause Main Button
+            FilledIconButton(
+                onClick = onTogglePlayPause,
+                modifier = Modifier.size(64.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Icon(
+                    imageVector = if (isRunning && !isPaused) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (isRunning && !isPaused) "Pause" else "Play",
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+
+            // Skip to Next
+            IconButton(
+                onClick = onSkip,
+                enabled = stats.queued > 0
+            ) {
+                Icon(
+                    imageVector = Icons.Default.SkipNext,
+                    contentDescription = "Skip to Next",
+                    tint = if (stats.queued > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        Spacer(Modifier.height(12.dp))
+
+        // Quick Settings: WiFi Only & Clear Finished
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(Icons.Outlined.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Download only on Wi-Fi", style = MaterialTheme.typography.bodyMedium)
+            }
+            Switch(
+                checked = isWifiOnly,
+                onCheckedChange = { onToggleWifiOnly() }
+            )
+        }
+
+        if (stats.completed > 0) {
+            TextButton(
+                onClick = onClearCompleted,
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Icon(Icons.Outlined.CheckCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Clear completed (${stats.completed})")
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Modern Borderless Download Item Card with Drag Handle
+// ═══════════════════════════════════════════════════════════════════════════
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun DownloadItemCard(
+    modifier: Modifier = Modifier,
+    download: Download,
+    coverUrl: String?,
+    isSelected: Boolean,
+    isCurrentlyDownloading: Boolean,
+    reorderModifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onDownloadImmediately: () -> Unit,
+    onRetry: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val animatedBg by animateColorAsState(
+        targetValue = when {
+            isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            isCurrentlyDownloading -> MaterialTheme.colorScheme.surfaceContainerHighest
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = tween(200)
+    )
+
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
+        shape = RoundedCornerShape(14.dp),
+        color = animatedBg,
+        tonalElevation = if (isCurrentlyDownloading) 3.dp else 1.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Drag Handle for Priority Reordering
+            Box(
+                modifier = reorderModifier
+                    .size(28.dp)
+                    .clip(CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DragHandle,
+                    contentDescription = "Drag to reorder priority",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            // Book Cover Thumbnail (46x62dp)
+            Surface(
+                modifier = Modifier
+                    .size(width = 46.dp, height = 62.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                if (!coverUrl.isNullOrBlank()) {
+                    IImageLoader(
+                        model = coverUrl,
+                        contentDescription = download.bookTitle,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                                onClick = {
-                                    onCancelDownload(item)
-                                    isMenuExpanded = false
-                                },
-                                text = { MidSizeTextComposable(text = localize(Res.string.cancel)) }
+                        Icon(
+                            imageVector = Icons.Outlined.Book,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                            modifier = Modifier.size(24.dp)
                         )
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                                onClick = {
-                                    onCancelAllFromThisSeries(item)
-                                    isMenuExpanded = false
-                                },
-                                text = { MidSizeTextComposable(text = localize(Res.string.cancel_all_for_this_series)) }
+                    }
+                }
+            }
+
+            // Chapter & Book Information Column
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = download.chapterName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(Modifier.height(2.dp))
+
+                Text(
+                    text = download.bookTitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                // Status or Progress Display
+                if (download.status == DownloadStatus.DOWNLOADING) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { download.progress / 100f },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp)),
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeCap = StrokeCap.Round
+                        )
+                        Text(
+                            text = "${download.progress}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    val (statusText, statusColor) = when (download.status) {
+                        DownloadStatus.DOWNLOADED -> "Downloaded" to MaterialTheme.colorScheme.primary
+                        DownloadStatus.ERROR -> (download.errorMessage ?: "Failed") to MaterialTheme.colorScheme.error
+                        DownloadStatus.QUEUE -> "In Queue (Priority #${download.priority})" to MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> "Queued" to MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = statusColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // Right-side Action Controls
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                // Animated Download Action Button
+                AnimatedDownloadActionButton(
+                    status = download.status,
+                    progress = download.progress,
+                    onManualDownload = onDownloadImmediately,
+                    onRetry = onRetry
+                )
+
+                // Cancel / Remove Button
+                if (download.status == DownloadStatus.QUEUE || download.status == DownloadStatus.DOWNLOADING) {
+                    IconButton(
+                        onClick = onRemove,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Cancel",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -662,5 +862,246 @@ fun DownloadScreenItem(
     }
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// Animated Download Button with State Transitions
+// ═══════════════════════════════════════════════════════════════════════════
+@Composable
+private fun AnimatedDownloadActionButton(
+    status: DownloadStatus,
+    progress: Int,
+    onManualDownload: () -> Unit,
+    onRetry: () -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition()
 
+    // Smooth subtle bounce animation for active download arrow
+    val arrowOffset by infiniteTransition.animateFloat(
+        initialValue = -2.5f,
+        targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        )
+    )
 
+    when (status) {
+        DownloadStatus.DOWNLOADING -> {
+            Box(
+                modifier = Modifier.size(36.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    progress = { progress / 100f },
+                    modifier = Modifier.size(32.dp),
+                    strokeWidth = 2.5.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                    strokeCap = StrokeCap.Round
+                )
+                Icon(
+                    imageVector = Icons.Default.ArrowDownward,
+                    contentDescription = "Downloading",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(14.dp)
+                        .offset(y = arrowOffset.dp)
+                )
+            }
+        }
+
+        DownloadStatus.DOWNLOADED -> {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "Downloaded",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+
+        DownloadStatus.ERROR -> {
+            IconButton(
+                onClick = onRetry,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Retry Download",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        DownloadStatus.QUEUE, DownloadStatus.NOT_DOWNLOADED -> {
+            // Interactive Manual Download Button
+            IconButton(
+                onClick = onManualDownload,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Download,
+                            contentDescription = "Download Now",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        else -> {
+            IconButton(
+                onClick = onManualDownload,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Download,
+                    contentDescription = "Download",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Empty State
+// ═══════════════════════════════════════════════════════════════════════════
+@Composable
+private fun EmptyDownloadState(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(32.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.size(80.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.CloudDownload,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "No Downloads in Queue",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Chapters queued for offline reading will appear here with live progress.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Network & Disk Warning Banners
+// ═══════════════════════════════════════════════════════════════════════════
+@Composable
+private fun NetworkWarningBanner(
+    onAllowMobileData: () -> Unit,
+    onDisableWifiOnly: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.SignalWifiOff,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Waiting for Wi-Fi",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+                Text(
+                    text = "Wi-Fi only mode is active",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
+                )
+            }
+            TextButton(
+                onClick = onAllowMobileData,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)
+            ) {
+                Text("Use Data")
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiskSpaceWarningBanner() {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Storage,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Low Disk Space",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+                Text(
+                    text = "Free up storage to continue downloading",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
+                )
+            }
+        }
+    }
+}

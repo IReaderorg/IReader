@@ -1,902 +1,203 @@
 package ireader.presentation.ui.settings.auth
 
-import ireader.presentation.core.LocalNavigator
-import ireader.presentation.core.NavigationRoutes
-import ireader.presentation.ui.component.badges.ProfileBadgeDisplay
-
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Login
-import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ireader.presentation.ui.component.components.Toolbar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.filled.Security
+
+import ireader.presentation.core.LocalNavigator
+import ireader.presentation.core.NavigationRoutes
+import ireader.presentation.core.safePopBackStack
 import org.koin.compose.koinInject
 
-class ProfileScreen  {
-    
+/**
+ * Profile entry point. The visual screen is fully custom (WebnovelProfileScreen);
+ * this just wires the ViewModel + the edit/auth dialogs.
+ */
+class ProfileScreen {
+
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun Content() {
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
         val viewModel: ProfileViewModel = koinInject()
         val state by viewModel.state.collectAsState()
-        
-        Scaffold(
-            topBar = {
-                Toolbar(
-                    title = { Text("Profile") },
-                    navigationIcon = {
-                        IconButton(onClick = { navController.popBackStack() }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                        }
-                    }
-                )
-            }
-        ) { paddingValues ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                when {
-                    state.isLoading -> {
-                        item {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
-                            }
-                        }
-                    }
-                    
-                    state.currentUser != null -> {
-                        item {
-                            UserProfileCard(
-                                user = state.currentUser!!,
-                                onSignOut = { viewModel.signOut() },
-                                onUpdateUsername = { viewModel.showUsernameDialog() },
-                                onUpdateWallet = { viewModel.showWalletDialog() }
-                            )
-                        }
-                        
-                        item {
-                            BadgesSection(
-                                badges = state.featuredBadges,
-                                isLoading = state.isBadgesLoading,
-                                error = state.badgesError,
-                                onRetry = { viewModel.retryLoadBadges() }
-                            )
-                        }
-                        
-                        item {
-                            AchievementBadgesSection(
-                                badges = state.achievementBadges,
-                                isLoading = state.isBadgesLoading,
-                                error = state.badgesError,
-                                onRetry = { viewModel.retryLoadBadges() }
-                            )
-                        }
-                        
-                        item {
-                            ReadingStatisticsSection(
-                                chaptersRead = state.chaptersRead,
-                                booksCompleted = state.booksCompleted,
-                                reviewsWritten = state.reviewsWritten,
-                                readingStreak = state.readingStreak,
-                                isLoading = state.isStatsLoading
-                            )
-                        }
-                        
-                        item {
-                            SyncStatusCard(
-                                connectionStatus = state.connectionStatus,
-                                lastSyncTime = state.lastSyncTime
-                            )
-                        }
-                    }
-                    
-                    else -> {
-                        item {
-                            LoginPromptCard(
-                                onLogin = { navController.navigate(NavigationRoutes.auth) }
-                            )
-                        }
-                        
-                        item {
-                            BenefitsCard()
-                        }
-                    }
-                }
-            }
+        val uriHandler = LocalUriHandler.current
+
+        WebnovelProfileScreen(
+            state = state,
+            onBack = { navController.safePopBackStack() },
+            onEditName = { viewModel.showUsernameDialog() },
+            onEditProfile = { viewModel.showEditProfile() },
+            onChangePassword = { viewModel.showPasswordDialog() },
+            onLogout = { viewModel.signOut() },
+            onSignIn = { navController.navigate(NavigationRoutes.auth) },
+            onCheckIn = { viewModel.checkIn() },
+            onActivateTitle = { viewModel.setActiveTitle(it) },
+            onOpenDiscord = { uriHandler.openUri(ireader.i18n.discord) },
+            onPostComment = { viewModel.postComment(it) },
+            onOpenBook = { bookId -> navController.navigate("bookDetail/$bookId") },
+        )
+
+        AchievementUnlockDialog(
+            unlocks = state.newlyUnlocked,
+            shareEnabled = viewModel.discordShareEnabled,
+            onShare = { name, tier -> viewModel.shareUnlock(name, tier) },
+            onDismiss = { viewModel.consumeUnlocks() },
+        )
+
+        if (state.showEditProfileDialog) {
+            EditProfileDialog(
+                initialBio = state.bio,
+                initialAvatar = state.avatarUrl ?: "",
+                initialCover = state.coverUrl ?: "",
+                onDismiss = { viewModel.hideEditProfile() },
+                onSave = { bio, avatar, cover -> viewModel.saveProfile(bio, avatar, cover) },
+            )
         }
-        
+
         if (state.showUsernameDialog) {
-            UsernameDialog(
-                currentUsername = state.currentUser?.username,
+            TextEntryDialog(
+                title = "Edit name",
+                label = "Username",
+                initial = state.currentUser?.username ?: "",
                 onDismiss = { viewModel.hideUsernameDialog() },
-                onConfirm = { username -> viewModel.updateUsername(username) }
+                onConfirm = { viewModel.updateUsername(it) },
             )
         }
-        
-        if (state.showWalletDialog) {
-            WalletDialog(
-                currentWallet = state.currentUser?.ethWalletAddress,
-                onDismiss = { viewModel.hideWalletDialog() },
-                onConfirm = { wallet -> viewModel.updateWallet(wallet) }
-            )
-        }
-        
-        state.error?.let { error ->
-            LaunchedEffect(error) {
-                viewModel.clearError()
-            }
-        }
-    }
-}
 
-@Composable
-private fun UserProfileCard(
-    user: ireader.domain.models.remote.User,
-    onSignOut: () -> Unit,
-    onUpdateUsername: () -> Unit,
-    onUpdateWallet: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Email",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = user.email,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                }
-                
-                if (user.isSupporter) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.tertiary)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "⭐ Supporter",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Name",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = user.username ?: "Not set",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color =MaterialTheme.colorScheme.onPrimary
-                    )
-                }
-                
-                TextButton(
-                    onClick = onUpdateUsername,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Text("Edit")
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "ETH Wallet Address (API Key)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = user.ethWalletAddress?.let { 
-                            it.take(6) + "..." + it.takeLast(4) 
-                        } ?: "Not set",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                }
-                
-                TextButton(
-                    onClick = onUpdateWallet,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Text("Edit")
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f))
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            OutlinedButton(
-                onClick = onSignOut,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error,
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                ),
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.error
-                )
-            ) {
-                Icon(Icons.Default.Logout, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Sign Out")
-            }
+        if (state.showPasswordDialog) {
+            TextEntryDialog(
+                title = "Change password",
+                label = "New password",
+                initial = "",
+                isSecret = true,
+                onDismiss = { viewModel.hidePasswordDialog() },
+                onConfirm = { viewModel.updatePassword(it) },
+            )
         }
-    }
-}
 
-@Composable
-private fun LoginPromptCard(
-    onLogin: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                imageVector = Icons.Default.AccountCircle,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            Text(
-                text = "Sign In to Sync",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            Text(
-                text = "Sign in to sync your reading progress across all your devices",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-            )
-            
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            Button(
-                onClick = onLogin,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Icon(Icons.Default.Login, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Sign In / Sign Up")
-            }
-        }
-    }
-}
-
-@Composable
-private fun SyncStatusCard(
-    connectionStatus: ireader.domain.models.remote.ConnectionStatus,
-    lastSyncTime: Long?
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = when (connectionStatus) {
-                    ireader.domain.models.remote.ConnectionStatus.CONNECTED -> Icons.Default.CloudDone
-                    ireader.domain.models.remote.ConnectionStatus.DISCONNECTED -> Icons.Default.CloudOff
-                    else -> Icons.Default.CloudSync
+        if (state.passwordUpdateSuccess) {
+            AlertDialog(
+                onDismissRequest = { viewModel.clearPasswordUpdateSuccess() },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.clearPasswordUpdateSuccess() }) { Text("OK") }
                 },
-                contentDescription = null,
-                tint = when (connectionStatus) {
-                    ireader.domain.models.remote.ConnectionStatus.CONNECTED -> MaterialTheme.colorScheme.primary
-                    ireader.domain.models.remote.ConnectionStatus.DISCONNECTED -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.tertiary
-                }
+                icon = { Icon(Icons.Filled.Security, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp)) },
+                title = { Text("Password updated", fontWeight = FontWeight.Bold) },
+                text = { Text("Your password was changed successfully.") },
             )
-            
-            Spacer(modifier = Modifier.width(16.dp))
-            
-            Column {
-                Text(
-                    text = when (connectionStatus) {
-                        ireader.domain.models.remote.ConnectionStatus.CONNECTED -> "Connected"
-                        ireader.domain.models.remote.ConnectionStatus.DISCONNECTED -> "Disconnected"
-                        else -> "Syncing..."
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                
-                lastSyncTime?.let {
-                    Text(
-                        text = "Last synced: ${formatTime(it)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+        }
+
+        if (state.error != null) {
+            val needsSignIn = state.requiresSignIn ||
+                state.error!!.contains("not found", true) ||
+                state.error!!.contains("unauthorized", true) ||
+                state.error!!.contains("session", true)
+            AlertDialog(
+                onDismissRequest = { viewModel.clearError() },
+                confirmButton = {
+                    if (needsSignIn) {
+                        Button(onClick = {
+                            viewModel.clearError(); viewModel.signOut()
+                            navController.navigate(NavigationRoutes.auth)
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.Login, null, modifier = Modifier.size(18.dp))
+                            Text("  Sign in again")
+                        }
+
+                    } else {
+                        TextButton(onClick = { viewModel.clearError() }) { Text("Dismiss") }
+                    }
+                },
+                title = { Text("Something went wrong", fontWeight = FontWeight.Bold) },
+                text = { Text(state.error ?: "") },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditProfileDialog(
+    initialBio: String,
+    initialAvatar: String,
+    initialCover: String,
+    onDismiss: () -> Unit,
+    onSave: (bio: String, avatar: String, cover: String) -> Unit,
+) {
+    var bio by remember { mutableStateOf(initialBio) }
+    var avatar by remember { mutableStateOf(initialAvatar) }
+    var cover by remember { mutableStateOf(initialCover) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { Button(onClick = { onSave(bio, avatar, cover) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text("Edit profile", fontWeight = FontWeight.Bold) },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                OutlinedTextField(value = bio, onValueChange = { bio = it.take(200) },
+                    label = { Text("Bio") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = avatar, onValueChange = { avatar = it },
+                    label = { Text("Avatar image URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = cover, onValueChange = { cover = it },
+                    label = { Text("Cover image URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
-        }
-    }
+        },
+    )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BenefitsCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp)
-        ) {
-            Text(
-                text = "Benefits of Signing In",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            BenefitItem(
-                icon = Icons.Default.Sync,
-                title = "Cross-Device Sync",
-                description = "Your reading progress syncs automatically across all your devices"
-            )
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            BenefitItem(
-                icon = Icons.Default.Security,
-                title = "Secure & Private",
-                description = "Your data is secured with industry-standard encryption"
-            )
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            BenefitItem(
-                icon = Icons.Default.Cloud,
-                title = "Cloud Backup",
-                description = "Never lose your reading progress again"
-            )
-        }
-    }
-}
-
-@Composable
-private fun BenefitItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun TextEntryDialog(
     title: String,
-    description: String
-) {
-    Row(
-        verticalAlignment = Alignment.Top
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(24.dp)
-        )
-        
-        Spacer(modifier = Modifier.width(12.dp))
-        
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun UsernameDialog(
-    currentUsername: String?,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var username by remember { mutableStateOf(currentUsername ?: "") }
-    var error by remember { mutableStateOf<String?>(null) }
-    
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Set Name") },
-        text = {
-            Column {
-                Text(
-                    text = "Choose a name for your profile",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = {
-                        username = it
-                        error = null
-                    },
-                    label = { Text("Name") },
-                    singleLine = true,
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    if (username.length < 3) {
-                        error = "Name must be at least 3 characters"
-                    } else {
-                        onConfirm(username)
-                    }
-                }
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-private fun WalletDialog(
-    currentWallet: String?,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var wallet by remember { mutableStateOf(currentWallet ?: "") }
-    var error by remember { mutableStateOf<String?>(null) }
-    
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Set ETH Wallet Address") },
-        text = {
-            Column {
-                Text(
-                    text = "Enter your Ethereum wallet address. This will be used as an API key to access server features.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                OutlinedTextField(
-                    value = wallet,
-                    onValueChange = {
-                        wallet = it
-                        error = null
-                    },
-                    label = { Text("Wallet Address") },
-                    placeholder = { Text("0x...") },
-                    singleLine = true,
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    if (wallet.isNotBlank() && !wallet.startsWith("0x")) {
-                        error = "Invalid wallet address format"
-                    } else if (wallet.isNotBlank() && wallet.length != 42) {
-                        error = "Wallet address must be 42 characters"
-                    } else {
-                        onConfirm(wallet)
-                    }
-                }
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-private fun BadgesSection(
-    badges: List<ireader.domain.models.remote.Badge>,
-    isLoading: Boolean,
-    error: String?,
-    onRetry: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp)
-        ) {
-            Text(
-                text = "Badges",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            when {
-                isLoading -> {
-                    // Loading state with skeleton placeholders (3 circular shimmer boxes)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        repeat(3) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                            )
-                        }
-                    }
-                }
-                
-                error != null -> {
-                    // Error state with retry button
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        TextButton(onClick = onRetry) {
-                            Text("Retry")
-                        }
-                    }
-                }
-                
-                badges.isEmpty() -> {
-                    // Empty state
-                    Text(
-                        text = "No badges yet. Earn badges by purchasing them or owning IReader NFTs!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                
-                else -> {
-                    // Display badges using ProfileBadgeDisplay
-                    ProfileBadgeDisplay(badges = badges)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AchievementBadgesSection(
-    badges: List<ireader.domain.models.remote.Badge>,
-    isLoading: Boolean,
-    error: String?,
-    onRetry: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp)
-        ) {
-            Text(
-                text = "Achievement Badges",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            Text(
-                text = "Earned through reading and app usage",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            when {
-                isLoading -> {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        repeat(3) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                            )
-                        }
-                    }
-                }
-                
-                error != null -> {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        TextButton(onClick = onRetry) {
-                            Text("Retry")
-                        }
-                    }
-                }
-                
-                badges.isEmpty() -> {
-                    Text(
-                        text = "No achievement badges yet. Keep reading to unlock them!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                
-                else -> {
-                    ProfileBadgeDisplay(badges = badges)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReadingStatisticsSection(
-    chaptersRead: Int,
-    booksCompleted: Int,
-    reviewsWritten: Int,
-    readingStreak: Int,
-    isLoading: Boolean
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp)
-        ) {
-            Text(
-                text = "Reading Statistics",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-            } else {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    StatisticItem(
-                        icon = "📖",
-                        label = "Chapters Read",
-                        value = chaptersRead.toString()
-                    )
-                    
-                    StatisticItem(
-                        icon = "📚",
-                        label = "Books Completed",
-                        value = booksCompleted.toString()
-                    )
-                    
-                    StatisticItem(
-                        icon = "✍️",
-                        label = "Reviews Written",
-                        value = reviewsWritten.toString()
-                    )
-                    
-                    StatisticItem(
-                        icon = "🔥",
-                        label = "Reading Streak",
-                        value = "$readingStreak days"
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatisticItem(
-    icon: String,
     label: String,
-    value: String
+    initial: String,
+    isSecret: Boolean = false,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = icon,
-                style = MaterialTheme.typography.headlineMedium
+    var value by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            Button(onClick = { if (value.isNotBlank()) onConfirm(value) }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                label = { Text(label) },
+                singleLine = true,
+                visualTransformation = if (isSecret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge
-            )
-        }
-        
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
-}
-
-private fun formatTime(timestamp: Long): String {
-    val now = System.currentTimeMillis()
-    val diff = now - timestamp
-    
-    return when {
-        diff < 60_000 -> "Just now"
-        diff < 3600_000 -> "${diff / 60_000} minutes ago"
-        diff < 86400_000 -> "${diff / 3600_000} hours ago"
-        else -> "${diff / 86400_000} days ago"
-    }
+        },
+    )
 }

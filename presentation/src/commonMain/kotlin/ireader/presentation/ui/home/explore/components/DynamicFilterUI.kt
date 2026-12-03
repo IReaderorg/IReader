@@ -13,6 +13,9 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import ireader.domain.js.models.FilterDefinition
 import ireader.domain.js.models.FilterOption
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Composable that dynamically generates filter UI based on filter definitions.
@@ -109,8 +112,11 @@ private fun PickerFilter(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var expanded by remember { mutableStateOf(false) }
-    val selectedOption = options.find { it.value == selectedValue } ?: options.firstOrNull()
+    val selectedOption = remember(options, selectedValue) { 
+        options.find { it.value == selectedValue } ?: options.firstOrNull() 
+    }
     
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
@@ -131,7 +137,7 @@ private fun PickerFilter(
                 trailingIcon = {
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = "Dropdown"
+                        contentDescription = localizeHelper.localize(Res.string.dropdown)
                     )
                 },
                 modifier = Modifier
@@ -217,6 +223,7 @@ private fun ExcludableCheckboxGroupFilter(
     onValueChange: (List<String>, List<String>) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = label,
@@ -279,7 +286,7 @@ private fun ExcludableCheckboxGroupFilter(
         // Legend
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Tap to cycle: Include → Exclude → None",
+            text = localizeHelper.localize(Res.string.tap_to_cycle_include_exclude_none),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -1,13 +1,10 @@
-
-
 package ireader.core.source
 
-import androidx.annotation.Keep
 import ireader.core.source.model.CommandList
 import ireader.core.source.model.FilterList
 import ireader.core.source.model.Listing
 import ireader.core.source.model.MangasPageInfo
-@Keep
+
 interface CatalogSource : ireader.core.source.Source {
 
     companion object {
@@ -15,9 +12,6 @@ interface CatalogSource : ireader.core.source.Source {
         const val TYPE_MANGA = 1
         const val TYPE_MOVIE = 2
         
-        /**
-         * Get type name from type constant
-         */
         fun getTypeName(type: Int): String {
             return when (type) {
                 TYPE_NOVEL -> "Novel"
@@ -39,30 +33,18 @@ interface CatalogSource : ireader.core.source.Source {
 
     fun getCommands(): CommandList
     
-    /**
-     * Check if source supports search
-     */
     fun supportsSearch(): Boolean {
         return getFilters().isNotEmpty()
     }
     
-    /**
-     * Check if source supports latest updates
-     */
     fun supportsLatest(): Boolean {
         return getListings().isNotEmpty()
     }
     
-    /**
-     * Check if source has filters
-     */
     fun hasFilters(): Boolean {
         return getFilters().isNotEmpty()
     }
     
-    /**
-     * Check if source has commands
-     */
     fun hasCommands(): Boolean {
         return getCommands().isNotEmpty()
     }

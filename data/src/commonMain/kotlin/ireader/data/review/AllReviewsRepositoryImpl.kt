@@ -10,6 +10,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.ExperimentalTime
+import ireader.domain.utils.extensions.currentTimeToLong
 
 class AllReviewsRepositoryImpl(
     private val supabaseClient: SupabaseClient,
@@ -76,11 +77,11 @@ class AllReviewsRepositoryImpl(
     
     @OptIn(ExperimentalTime::class)
     private fun parseTimestamp(timestamp: String?): Long {
-        if (timestamp == null) return System.currentTimeMillis()
+        if (timestamp == null) return currentTimeToLong()
         return try {
-            kotlinx.datetime.Instant.parse(timestamp).toEpochMilliseconds()
+           kotlin.time.Instant.parse(timestamp).toEpochMilliseconds()
         } catch (e: Exception) {
-            timestamp.toLongOrNull() ?: System.currentTimeMillis()
+            timestamp.toLongOrNull() ?: currentTimeToLong()
         }
     }
     

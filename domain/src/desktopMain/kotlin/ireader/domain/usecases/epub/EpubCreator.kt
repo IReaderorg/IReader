@@ -9,21 +9,25 @@ import ireader.domain.models.epub.ExportOptions
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okio.FileSystem
 
 /**
  * Desktop implementation of EPUB creator using EpubBuilder
  */
 actual class EpubCreator(
     private val chapterRepository: ChapterRepository,
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
+    private val fileSystem: FileSystem = FileSystem.SYSTEM
 ) {
-    private val epubBuilder = EpubBuilder(httpClient)
+    private val epubBuilder = EpubBuilder(httpClient, fileSystem)
     
     actual suspend operator fun invoke(book: Book, uri: Uri, currentEvent: (String) -> Unit) {
         withContext(Dispatchers.IO) {
             try {
-                currentEvent("Loading chapters...")
-                val chapters = chapterRepository.findChaptersByBookId(book.id)
+                currentEvent("Loading chapters with content...")
+                // Use findChaptersByBookIdWithContent to get chapters WITH their text content
+                // The regular findChaptersByBookId uses a lightweight query without content
+                val chapters = chapterRepository.findChaptersByBookIdWithContent(book.id)
                 
                 if (chapters.isEmpty()) {
                     throw Exception("No chapters found for this book")
@@ -53,17 +57,5 @@ actual class EpubCreator(
                 throw e
             }
         }
-    }
-
-    @Composable
-    actual fun onEpubCreateRequested(book: Book, onStart: @Composable ((Any) -> Unit)) {
-        val filename = sanitizeFilename(book.title) + ".epub"
-        onStart(filename)
-    }
-    
-    private fun sanitizeFilename(name: String): String {
-        return name.replace(Regex("[|\\\\?*<\":>+\\[\\]/']+"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
     }
 }

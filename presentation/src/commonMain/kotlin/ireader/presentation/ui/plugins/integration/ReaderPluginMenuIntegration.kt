@@ -9,8 +9,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -18,6 +21,9 @@ import androidx.navigation.NavHostController
 import ireader.domain.plugins.PluginMenuItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Helper for integrating plugin menu items into the reader screen
@@ -40,6 +46,7 @@ object ReaderPluginMenuIntegration {
         scope: CoroutineScope,
         onDismiss: () -> Unit
     ) {
+        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
         if (menuItems.isEmpty()) {
             return
         }
@@ -47,7 +54,7 @@ object ReaderPluginMenuIntegration {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Section header
             Text(
-                text = "Plugin Features",
+                text = localizeHelper.localize(Res.string.plugin_features),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 style = androidx.compose.material3.MaterialTheme.typography.labelMedium
             )
@@ -92,19 +99,21 @@ object ReaderPluginMenuIntegration {
     
     /**
      * Handle menu item click
-     * This would trigger the plugin's action
+     * This triggers the plugin's action - navigates to plugin screen if route is available
      */
     private suspend fun handleMenuItemClick(
         menuItem: PluginMenuItem,
         navController: NavHostController
     ) {
         try {
-            // The actual action execution would be handled by the plugin
-            // through the FeaturePluginIntegration.executePluginAction method
-            // For now, we just navigate if the menu item has a route
-            // In a full implementation, this would call back to the plugin
+            // Navigate to the plugin screen if a route is defined
+            // Plugin menu items can define a route like "plugin/reading-stats/main"
+            val route = menuItem.route
+            if (!route.isNullOrBlank()) {
+                navController.navigate(route)
+            }
         } catch (e: Exception) {
-            // Log error but don't crash
+            // Failed to handle menu item click - ignore
         }
     }
 }
@@ -113,6 +122,7 @@ object ReaderPluginMenuIntegration {
  * Composable for rendering plugin menu items in a bottom sheet
  * Requirements: 6.1
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PluginMenuBottomSheet(
     menuItems: List<PluginMenuItem>,
@@ -120,24 +130,35 @@ fun PluginMenuBottomSheet(
     scope: CoroutineScope,
     onDismiss: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 16.dp)
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val sheetState = rememberModalBottomSheetState()
+    
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
     ) {
-        Text(
-            text = "Plugin Features",
-            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        
-        Divider()
-        
-        ReaderPluginMenuIntegration.PluginMenuItems(
-            menuItems = menuItems,
-            navController = navController,
-            scope = scope,
-            onDismiss = onDismiss
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp)
+        ) {
+            Text(
+                text = localizeHelper.localize(Res.string.plugin_features),
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            
+            Divider()
+            
+            ReaderPluginMenuIntegration.PluginMenuItems(
+                menuItems = menuItems,
+                navController = navController,
+                scope = scope,
+                onDismiss = onDismiss
+            )
+            
+            // Add some bottom padding for navigation bar
+            Spacer(modifier = Modifier.height(32.dp))
+        }
     }
 }

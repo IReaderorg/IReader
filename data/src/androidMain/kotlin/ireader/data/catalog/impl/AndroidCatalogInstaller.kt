@@ -3,9 +3,9 @@ package ireader.data.catalog.impl
 import android.app.Application
 import io.ktor.client.call.*
 import io.ktor.client.request.*
-import io.ktor.http.*
 import io.ktor.utils.io.*
 import ireader.core.http.HttpClients
+import ireader.core.http.forceRefresh
 import ireader.core.io.saveTo
 import ireader.core.log.Log
 import ireader.core.os.InstallStep
@@ -18,6 +18,7 @@ import ireader.i18n.UiText
 import ireader.i18n.asString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import okio.Path.Companion.toPath
 import java.io.File
 
 /**
@@ -42,23 +43,10 @@ class AndroidCatalogInstaller(
     
     /**
      * Get the JS plugins directory based on user preference.
-     * If savedLocalCatalogLocation is true, uses app cache (no permissions needed).
-     * Otherwise uses external storage for easier access.
+     * Uses SecureStorageHelper to get the secure storage folder if available.
      */
     private fun getJSPluginsDirectory(): File {
-        val useCacheDir = uiPreferences.savedLocalCatalogLocation().get()
-        
-        return if (useCacheDir) {
-            // Use app cache directory - no permissions needed
-            File(context.cacheDir, "js-plugins").apply { mkdirs() }
-        } else {
-            // Use external storage for easier access
-            val externalDir = context.getExternalFilesDir(null)?.parentFile?.parentFile?.parentFile
-            val ireaderDir = File(externalDir, "ireader")
-            val jsPluginsDir = File(ireaderDir, "js-plugins")
-            jsPluginsDir.mkdirs()
-            jsPluginsDir
-        }
+        return ireader.domain.storage.SecureStorageHelper.getJsPluginsDir(context)
     }
 
     /**
@@ -73,20 +61,21 @@ class AndroidCatalogInstaller(
             
             // This installer only handles APK installations using Package Installer
             // JS plugins should be routed to AndroidLocalInstaller by InstallCatalogImpl
-            val tmpApkFile = File(context.cacheDir, "${catalog.pkgName}.apk")
-            val tmpIconFile = File(context.cacheDir, "${catalog.pkgName}.png")
+            val secureCache = ireader.domain.storage.SecureStorageHelper.getBaseCacheDir(context)
+            val tmpApkFile = File(secureCache, "${catalog.pkgName}.apk")
+            val tmpIconFile = File(secureCache, "${catalog.pkgName}.png")
             try {
                     val apkResponse: ByteReadChannel = client.get(catalog.pkgUrl) {
-                        headers.append(HttpHeaders.CacheControl, "no-store")
+                        forceRefresh()
                     }.body()
                     val iconResponse: ByteReadChannel = client.get(catalog.iconUrl) {
-                        headers.append(HttpHeaders.CacheControl, "no-store")
+                        forceRefresh()
                     }.body()
-                    apkResponse.saveTo(tmpApkFile)
+                    apkResponse.saveTo(tmpApkFile.absolutePath.toPath(), okio.FileSystem.SYSTEM)
                     
                     // Save the icon to storage
-                    iconResponse.saveTo(tmpIconFile)
-                    val extDir = File(context.cacheDir, catalog.pkgName).apply { mkdirs() }
+                    iconResponse.saveTo(tmpIconFile.absolutePath.toPath(), okio.FileSystem.SYSTEM)
+                    val extDir = File(secureCache, catalog.pkgName).apply { mkdirs() }
                     val iconFile = File(extDir, tmpIconFile.name)
                     tmpIconFile.copyRecursively(iconFile, true)
                     
@@ -123,6 +112,7 @@ class AndroidCatalogInstaller(
 
     /**
      * Starts an intent to uninstall the extension by the given package name.
+     * Uses SAF (Storage Access Framework) when available.
      *
      * @param pkgName The package name of the extension to uninstall
      */
@@ -136,31 +126,14 @@ class AndroidCatalogInstaller(
                 deleted = true
             }
             
-            // Try to delete JS plugin files from both possible locations
-            // Cache directory
-            val cacheJsPluginsDir = File(context.cacheDir, "js-plugins")
-            val cacheJsFile = File(cacheJsPluginsDir, "$pkgName.js")
-            if (cacheJsFile.exists()) {
-                deleted = cacheJsFile.delete() || deleted
-            }
-            val cacheIconFile = File(cacheJsPluginsDir, "$pkgName.png")
-            if (cacheIconFile.exists()) {
-                cacheIconFile.delete()
-            }
+            // Delete JS plugin files using SecureStorageHelper (handles SAF + fallback)
+            val jsFileName = "$pkgName.js"
+            val metaFileName = "$pkgName.meta.json"
+            val iconFileName = "$pkgName.png"
             
-            // External storage directory
-            val externalDir = context.getExternalFilesDir(null)?.parentFile?.parentFile?.parentFile
-            if (externalDir != null) {
-                val externalJsPluginsDir = File(File(externalDir, "ireader"), "js-plugins")
-                val externalJsFile = File(externalJsPluginsDir, "$pkgName.js")
-                if (externalJsFile.exists()) {
-                    deleted = externalJsFile.delete() || deleted
-                }
-                val externalIconFile = File(externalJsPluginsDir, "$pkgName.png")
-                if (externalIconFile.exists()) {
-                    externalIconFile.delete()
-                }
-            }
+            deleted = ireader.domain.storage.SecureStorageHelper.deleteJsPlugin(context, jsFileName) || deleted
+            ireader.domain.storage.SecureStorageHelper.deleteJsPlugin(context, metaFileName)
+            ireader.domain.storage.SecureStorageHelper.deleteJsPlugin(context, iconFileName)
             
             installationChanges.notifyAppUninstall(pkgName)
             if (deleted) InstallStep.Success else apkResult

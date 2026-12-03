@@ -7,9 +7,7 @@ import ireader.core.prefs.Preference
 import ireader.core.prefs.PreferenceStore
 import ireader.core.prefs.getEnum
 import ireader.domain.models.prefs.PreferenceValues
-import java.text.DateFormat
-import java.text.SimpleDateFormat
-import java.util.Locale
+import ireader.domain.utils.extensions.formatDate
 
 
 class UiPreferences(private val preferenceStore: PreferenceStore) {
@@ -22,6 +20,29 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
         return preferenceStore.getBoolean("dynamic_color_mode", false)
     }
     
+    fun showSimilarTitles(): Preference<Boolean> {
+        return preferenceStore.getBoolean("show_similar_titles", false)
+    }
+    
+    fun similarTitlesSource(): Preference<PreferenceValues.SimilarTitlesSource> {
+        return preferenceStore.getEnum("similar_titles_source", PreferenceValues.SimilarTitlesSource.SameSource)
+    }
+    
+    fun similarTitlesMatchMode(): Preference<PreferenceValues.SimilarTitlesMatchMode> {
+        return preferenceStore.getEnum("similar_titles_match_mode", PreferenceValues.SimilarTitlesMatchMode.ByName)
+    }
+    
+    fun similarTitlesMaxCount(): Preference<Int> {
+        return preferenceStore.getInt("similar_titles_max_count", 10)
+    }
+
+    fun onlyShowSimilarTitlesInExplore(): Preference<Boolean> {
+        return preferenceStore.getBoolean("only_show_similar_titles_in_explore", true)
+    }
+    
+    fun coverBasedThemeEnabled(): Preference<Boolean> {
+        return preferenceStore.getBoolean("cover_based_theme_enabled", false)
+    }
     fun useTrueBlack(): Preference<Boolean> {
         return preferenceStore.getBoolean("use_true_black", false)
     }
@@ -31,7 +52,7 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
     }
     
         fun installerMode(): Preference<PreferenceValues.Installer> {
-        return preferenceStore.getEnum("installer_mode", ireader.domain.models.prefs.PreferenceValues.Installer.LocalInstaller)
+        return preferenceStore.getEnum("installer_mode", ireader.domain.models.prefs.PreferenceValues.Installer.PackageInstaller)
     }
     fun showSystemWideCatalogs(): Preference<Boolean> {
         return preferenceStore.getBoolean("show_system_catalogs", true)
@@ -53,6 +74,14 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
     }
     fun maxAutomaticBackupFiles(): Preference<Int> {
         return preferenceStore.getInt("max_automatic_backup_size", 5)
+    }
+    /** Maximum age of a backup in days. 0 disables age-based rotation. */
+    fun maxAutomaticBackupAgeDays(): Preference<Int> {
+        return preferenceStore.getInt("max_automatic_backup_age_days", 0)
+    }
+    /** Maximum total size of the backup directory in MB. 0 disables size-based rotation. */
+    fun maxAutomaticBackupSizeMb(): Preference<Int> {
+        return preferenceStore.getInt("max_automatic_backup_size_mb", 0)
     }
 
     fun colorTheme(): Preference<Long> {
@@ -110,9 +139,12 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
         return preferenceStore.getEnum("relative_time", PreferenceValues.RelativeTime.Day)
     }
 
-    fun getDateFormat(format: String = dateFormat().get()): DateFormat = when (format) {
-        "" -> DateFormat.getDateInstance(DateFormat.SHORT)
-        else -> SimpleDateFormat(format, Locale.getDefault())
+    /**
+     * Returns a function that formats timestamps according to user preferences.
+     * Uses KMP-compatible date formatting.
+     */
+    fun getDateFormatter(format: String = dateFormat().get()): (Long) -> String = { timestamp ->
+        timestamp.formatDate()
     }
 
     fun downloadedOnly(): Preference<Boolean> {
@@ -341,16 +373,8 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
     fun jsPluginDebugMode(): Preference<Boolean> {
         return preferenceStore.getBoolean("js_plugin_debug_mode", false)
     }
-    
-    /**
-     * Maximum number of concurrent plugin executions.
-     * Range: 1-10
-     * Default: 5
-     */
-    fun jsPluginMaxConcurrent(): Preference<Int> {
-        return preferenceStore.getInt("js_plugin_max_concurrent", 5)
-    }
-    
+
+
     /**
      * Timeout for plugin method execution in seconds.
      * Range: 10-60 seconds
@@ -393,5 +417,144 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
      */
     fun leaderboardRealtimeEnabled(): Preference<Boolean> {
         return preferenceStore.getBoolean("leaderboard_realtime_enabled", false)
+    }
+    
+    /**
+     * Whether to enable realtime updates for the donation leaderboard.
+     * When enabled, donation leaderboard updates automatically via websocket connection.
+     * When disabled, donation leaderboard only updates on manual refresh.
+     * Default: false (manual refresh only)
+     */
+    fun donationLeaderboardRealtimeEnabled(): Preference<Boolean> {
+        return preferenceStore.getBoolean("donation_leaderboard_realtime_enabled", false)
+    }
+    
+    // ============================================================================
+    // Performance Settings
+    // ============================================================================
+    
+    /**
+     * Whether to enable maximum performance mode.
+     * When enabled, all animations and visual effects are disabled for fastest possible rendering.
+     * This includes: crossfade animations, loading placeholders, shadows, blur effects.
+     * Recommended for older devices or users who prefer instant response over visual polish.
+     * Default: false (normal mode with animations)
+     */
+    fun maxPerformanceMode(): Preference<Boolean> {
+        return preferenceStore.getBoolean("max_performance_mode", false)
+    }
+    
+    /**
+     * Thumbnail quality level for cover images in library grid.
+     * Higher values = better quality but more memory usage.
+     * Values: 0 = Low (128px), 1 = Medium (256px), 2 = High (384px), 3 = Ultra (512px)
+     * Default: 2 (High - 384px) for good quality custom covers
+     */
+    fun thumbnailQuality(): Preference<Int> {
+        return preferenceStore.getInt("thumbnail_quality", 2)
+    }
+    
+    // ============================================================================
+    // First Launch Settings
+    // ============================================================================
+    
+    /**
+     * Whether the user has seen and completed the first launch dialog.
+     * This dialog shows important setup options like Supabase/cloud features toggle.
+     * Default: false (show dialog on first launch)
+     */
+    fun hasCompletedFirstLaunch(): Preference<Boolean> {
+        return preferenceStore.getBoolean("has_completed_first_launch", false)
+    }
+    
+    /**
+     * Whether the user has been shown the storage permission request screen.
+     * This is shown on first launch to request critical storage permissions.
+     * Default: false (show permission screen on first launch)
+     */
+    fun hasRequestedStoragePermission(): Preference<Boolean> {
+        return preferenceStore.getBoolean("has_requested_storage_permission", false)
+    }
+    
+    /**
+     * Whether the user has completed the unified onboarding flow.
+     * This includes storage setup (required) and cloud sync setup (optional).
+     * Default: false (show onboarding on first launch)
+     */
+    fun hasCompletedOnboarding(): Preference<Boolean> {
+        return preferenceStore.getBoolean("has_completed_onboarding", false)
+    }
+    
+    /**
+     * The URI of the user-selected storage folder for app data.
+     * Uses Storage Access Framework (SAF) for secure folder access.
+     * Empty string means no folder selected (use app cache instead).
+     */
+    fun selectedStorageFolderUri(): Preference<String> {
+        return preferenceStore.getString("selected_storage_folder_uri", "")
+    }
+    
+    // ============================================================================
+    // Character Art Settings
+    // ============================================================================
+    
+    /**
+     * Whether to show character art gallery in book detail screens.
+     * When enabled, displays AI-generated character art related to the novel
+     * in a horizontal carousel on the book detail page.
+     * Default: false (disabled)
+     */
+    fun showCharacterArtInDetails(): Preference<Boolean> {
+        return preferenceStore.getBoolean("show_character_art_in_details", false)
+    }
+    
+    // ============================================================================
+    // Feature Store Cache Settings
+    // ============================================================================
+    
+    /**
+     * Timestamp of the last Feature Store plugin index fetch.
+     * Used to determine if cached data is still valid.
+     * Default: 0 (never fetched)
+     */
+    fun featureStoreLastFetchTime(): Preference<Long> {
+        return preferenceStore.getLong("feature_store_last_fetch_time", 0L)
+    }
+    
+    /**
+     * Cache duration for Feature Store plugin index in hours.
+     * Plugin index will be refreshed from remote only after this duration.
+     * Default: 24 hours
+     */
+    fun featureStoreCacheDurationHours(): Preference<Int> {
+        return preferenceStore.getInt("feature_store_cache_duration_hours", 24)
+    }
+    
+    // ============================================================================
+    // Storage Settings
+    // ============================================================================
+    
+    /**
+     * Whether to prefer SAF (Storage Access Framework) folder for saving files.
+     * When enabled and SAF folder is available without access issues, files like
+     * JS sources, IReader sources, backups, and epubs will be saved directly to
+     * the SAF folder instead of the cache directory.
+     * Falls back to cache directory if SAF is unavailable or has permission issues.
+     * Default: false (use cache directory)
+     */
+    fun preferSafStorage(): Preference<Boolean> {
+        return preferenceStore.getBoolean("prefer_saf_storage", false)
+    }
+    
+    fun preferredQuoteStyle(): Preference<String> {
+        return preferenceStore.getString("preferred_quote_style", "GRADIENT_SUNSET")
+    }
+    
+    fun lastCheckinDate(): Preference<String> {
+        return preferenceStore.getString("last_daily_checkin_date", "")
+    }
+    
+    fun localSpiritStones(): Preference<Long> {
+        return preferenceStore.getLong("local_spirit_stones", 0L)
     }
 }

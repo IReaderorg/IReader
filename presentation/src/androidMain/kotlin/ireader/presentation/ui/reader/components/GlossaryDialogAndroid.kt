@@ -14,10 +14,12 @@ import androidx.compose.ui.platform.LocalContext
 import ireader.domain.models.entities.Glossary
 import ireader.domain.models.entities.GlossaryTermType
 import ireader.i18n.UiText
+import kotlinx.collections.immutable.ImmutableList
 
 @Composable
+@Suppress("LongMethod", "TooGenericExceptionCaught")
 actual fun GlossaryDialogWithFilePickers(
-    glossaryEntries: List<Glossary>,
+    glossaryEntries: ImmutableList<Glossary>,
     bookTitle: String?,
     onDismiss: () -> Unit,
     onAddEntry: (String, String, GlossaryTermType, String?) -> Unit,
@@ -107,7 +109,7 @@ private fun writeToUri(context: Context, uri: Uri, content: String): Boolean {
         }
         true
     } catch (e: Exception) {
-        e.printStackTrace()
+        android.util.Log.e("GlossaryDialog", "Failed to write glossary to URI: $uri", e)
         false
     }
 }

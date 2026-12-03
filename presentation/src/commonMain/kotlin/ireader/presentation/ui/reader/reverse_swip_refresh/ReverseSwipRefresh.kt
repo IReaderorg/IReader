@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import ireader.core.log.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -99,6 +100,9 @@ private class SwipeRefreshNestedScrollConnection(
 ) : NestedScrollConnection {
     var enabled: Boolean = false
     var refreshTrigger: Float = 0f
+    
+    // Track if THIS connection initiated the current swipe
+    private var isActiveSwipe: Boolean = false
 
     override fun onPreScroll(
         available: Offset,
@@ -108,9 +112,11 @@ private class SwipeRefreshNestedScrollConnection(
         !enabled -> Offset.Zero
         // If we're refreshing, return zero
         state.isRefreshing -> Offset.Zero
+        // If another connection is handling the swipe, don't interfere
+        state.isSwipeInProgress && !isActiveSwipe -> Offset.Zero
         // If the user is swiping and there's y remaining, handle it
-        scrollFromTop && source == NestedScrollSource.Drag && available.y < 0f -> onScroll(available)
-        !scrollFromTop && source == NestedScrollSource.Drag && available.y > 0f -> onScroll(
+        scrollFromTop && source == NestedScrollSource.UserInput && available.y < 0f -> onScroll(available)
+        !scrollFromTop && source == NestedScrollSource.UserInput && available.y > 0f -> onScroll(
             available
         )
         else -> Offset.Zero
@@ -120,20 +126,29 @@ private class SwipeRefreshNestedScrollConnection(
         consumed: Offset,
         available: Offset,
         source: NestedScrollSource,
-    ): Offset = when {
-        // If swiping isn't enabled, return zero
-        !enabled -> Offset.Zero
-        // If we're refreshing, return zero
-        state.isRefreshing -> Offset.Zero
-        // If the user is swiping and there's y remaining, handle it
-        scrollFromTop && source == NestedScrollSource.Drag && available.y > 0f -> onScroll(available)
-        !scrollFromTop && source == NestedScrollSource.Drag && available.y < 0f -> onScroll(
-            available
-        )
-        else -> Offset.Zero
+    ): Offset {
+        return when {
+            // If swiping isn't enabled, return zero
+            !enabled -> Offset.Zero
+            // If we're refreshing, return zero
+            state.isRefreshing -> Offset.Zero
+            // If another connection is handling the swipe, don't interfere
+            state.isSwipeInProgress && !isActiveSwipe -> Offset.Zero
+            // If the user is swiping and there's y remaining, handle it
+            scrollFromTop && source == NestedScrollSource.UserInput && available.y > 0f -> onScroll(available)
+            !scrollFromTop && source == NestedScrollSource.UserInput && available.y < 0f -> onScroll(
+                available
+            )
+            else -> Offset.Zero
+        }
     }
 
+
     private fun onScroll(available: Offset): Offset {
+        // Mark this connection as the active one handling the swipe
+        if (!state.isSwipeInProgress) {
+            isActiveSwipe = true
+        }
         state.isSwipeInProgress = true
 
         val dragConsumed = getDragConsumed(available)
@@ -154,14 +169,17 @@ private class SwipeRefreshNestedScrollConnection(
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
-        // If we're dragging, not currently refreshing and scrolled
-        // past the trigger point, refresh!
-        if (!state.isRefreshing && state.indicatorOffset >= refreshTrigger) {
+        Log.debug { "SwipeRefresh onPreFling: scrollFromTop=$scrollFromTop, enabled=$enabled, isActiveSwipe=$isActiveSwipe, indicatorOffset=${state.indicatorOffset}, refreshTrigger=$refreshTrigger" }
+        
+        // Only trigger refresh if THIS connection was handling the swipe
+        if (isActiveSwipe && !state.isRefreshing && state.indicatorOffset >= refreshTrigger) {
+            Log.debug { "SwipeRefresh: Triggering refresh for scrollFromTop=$scrollFromTop" }
             onRefresh()
         }
 
         // Reset the drag in progress state
         state.isSwipeInProgress = false
+        isActiveSwipe = false
 
         // Don't consume any velocity, to allow the scrolling layout to fling
         return Velocity.Zero
@@ -236,11 +254,12 @@ fun MultiSwipeRefresh(
         swipeEnabled: Boolean = true,
         refreshTriggerDistance: Dp = 80.dp,
         indicators: List<ISwipeRefreshIndicator>,
-    // indicatorAlignment: Alignment = Alignment.TopCenter,
         indicatorPadding: PaddingValues = PaddingValues(0.dp),
         clipIndicatorToPadding: Boolean = true,
         content: @Composable () -> Unit,
 ) {
+    val coroutineScope = rememberCoroutineScope()
+    val refreshTriggerPx = with(LocalDensity.current) { refreshTriggerDistance.toPx() }
 
     // Our LaunchedEffect, which animates the indicator to its resting position
     LaunchedEffect(state.isSwipeInProgress) {
@@ -250,44 +269,59 @@ fun MultiSwipeRefresh(
         }
     }
 
-    indicators.forEach { indicator ->
-        val coroutineScope = rememberCoroutineScope()
-        val refreshTriggerPx = with(LocalDensity.current) { refreshTriggerDistance.toPx() }
-        val updatedOnRefresh = rememberUpdatedState(indicator.onRefresh)
-        if (indicator.enable) {
-            // Our nested scroll connection, which updates our state.
-            val nestedScrollConnection = remember(state, coroutineScope) {
-                SwipeRefreshNestedScrollConnection(
-                    state = state,
-                    coroutineScope = coroutineScope,
-                    onRefresh = {
-                        // On refresh, re-dispatch to the update onRefresh block
-                        updatedOnRefresh.value.invoke()
-                    },
-                    scrollFromTop = (indicator.alignment as BiasAlignment).verticalBias != 1f
-                )
-            }.apply {
-                this.enabled = swipeEnabled
+    // Create nested scroll connections for ALL indicators (not just enabled ones)
+    // The enabled state is checked dynamically in the connection itself
+    val nestedScrollConnections = remember(indicators, state, coroutineScope, swipeEnabled, refreshTriggerPx) {
+        indicators.map { indicator ->
+            SwipeRefreshNestedScrollConnection(
+                state = state,
+                coroutineScope = coroutineScope,
+                onRefresh = {
+                    indicator.onRefresh.invoke()
+                },
+                scrollFromTop = (indicator.alignment as BiasAlignment).verticalBias != 1f
+            ).apply {
+                this.enabled = swipeEnabled && indicator.enable
                 this.refreshTrigger = refreshTriggerPx
             }
+        }
+    }
+    
+    // Update enabled state reactively when it changes
+    LaunchedEffect(swipeEnabled, indicators) {
+        nestedScrollConnections.forEachIndexed { index, connection ->
+            connection.enabled = swipeEnabled && indicators[index].enable
+        }
+    }
+    
+    // Filter enabled indicators for rendering (this is reactive since it's in the composable body)
+    val enabledIndicators = remember(indicators) { indicators.filter { it.enable } }
 
-            Box(modifier.nestedScroll(connection = nestedScrollConnection)) {
-                content()
+    // Apply all nested scroll connections to a single Box
+    var boxModifier = modifier
+    nestedScrollConnections.forEach { connection ->
+        boxModifier = boxModifier.nestedScroll(connection = connection)
+    }
 
+    Box(boxModifier) {
+        // Content is rendered only once
+        content()
+
+        // Render all enabled indicators
+        enabledIndicators.forEach { indicator ->
+            Box(
+                Modifier
+                    .clipToBounds()
+                    .padding(indicatorPadding)
+                    .matchParentSize()
+                    .clipToBounds()
+            ) {
                 Box(
                     Modifier
-                        // If we're not clipping to the padding, we use clipToBounds() before the padding()
-                        // modifier.
-                        .let { if (!clipIndicatorToPadding) it.clipToBounds() else it }
-                        .padding(indicatorPadding)
-                        .matchParentSize()
-                        // Else, if we're are clipping to the padding, we use clipToBounds() after
-                        // the padding() modifier.
-                        .let { if (clipIndicatorToPadding) it.clipToBounds() else it }
+                        .align(indicator.alignment)
+                        .clipToBounds()
                 ) {
-                    Box(Modifier.align(indicator.alignment)) {
-                        indicator.indicator(state, refreshTriggerDistance)
-                    }
+                    indicator.indicator(state, refreshTriggerDistance)
                 }
             }
         }

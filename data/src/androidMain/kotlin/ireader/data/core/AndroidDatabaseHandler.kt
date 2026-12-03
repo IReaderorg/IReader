@@ -10,6 +10,7 @@ import app.cash.sqldelight.coroutines.mapToOne
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import data.DatabaseMigrations
 import ir.kazemcodes.infinityreader.Database
+import ireader.core.log.Log
 import ireader.domain.preferences.prefs.AppPreferences
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -25,54 +26,58 @@ class AndroidDatabaseHandler(
 ) : DatabaseHandler {
 
     val suspendingTransactionId = ThreadLocal<Int>()
+    
+    override suspend fun checkpoint() {
+        withContext(queryDispatcher) {
+            try {
+                // Execute WAL checkpoint to flush data to main database file
+                driver.execute(null, "PRAGMA wal_checkpoint(TRUNCATE)", 0)
+                Log.debug { "[AndroidDatabaseHandler] WAL checkpoint completed successfully" }
+            } catch (e: Exception) {
+                Log.warn(e, "[AndroidDatabaseHandler] WAL checkpoint failed")
+            }
+        }
+    }
+    
     override fun initialize() {
-        println("Database initialization started")
         try {
             // Get current version from preferences
             val oldVersion = preferencesHelper.database_version().get()
             val currentVersion = DatabaseMigrations.CURRENT_VERSION
-            
-            println("Database version: Current=$oldVersion, Target=$currentVersion")
 
             // Apply migrations if needed
             if (oldVersion < currentVersion) {
-                println("Database upgrade needed from $oldVersion to $currentVersion")
                 try {
                     DatabaseMigrations.migrate(driver, oldVersion)
-                    println("Database migration successfully completed")
                     
                     // Update the stored version
                     preferencesHelper.database_version().set(currentVersion)
-                    println("Database version updated to $currentVersion")
+                    Log.info { "[AndroidDatabaseHandler] Migrated database from v$oldVersion to v$currentVersion" }
                 } catch (e: Exception) {
-                    println("ERROR during database migration: ${e.message}")
-                    e.printStackTrace()
-                    
+                    Log.warn(e, "[AndroidDatabaseHandler] Migration failed, attempting recovery")
                     // Try to recover by forcing view creation
                     try {
-                        println("Attempting recovery by reinitializing views...")
+                        DatabaseMigrations.ensureRequiredColumns(driver)
                         DatabaseMigrations.forceViewReinit(driver)
-                    } catch (e2: Exception) {
-                        println("Recovery attempt also failed: ${e2.message}")
-                        e2.printStackTrace()
+                    } catch (recErr: Exception) {
+                        Log.error(recErr, "[AndroidDatabaseHandler] Migration recovery failed")
                     }
                 }
             } else {
-                println("No database upgrade needed, ensuring views exist...")
-                // Even if no migration is needed, ensure views are initialized
+                // Even if no migration is needed, ensure required columns and views exist
+                DatabaseMigrations.ensureRequiredColumns(driver)
                 DatabaseMigrations.initializeViewsDirectly(driver)
             }
-            
-            println("Database initialization completed successfully")
         } catch (e: Exception) {
-            println("CRITICAL ERROR during database initialization: ${e.message}")
-            e.printStackTrace()
+            Log.error(e, "[AndroidDatabaseHandler] Database initialization failed")
         }
     }
 
     override fun repairDatabase() {
-        println("Repairing database from AndroidDatabaseHandler")
         try {
+            // Ensure required columns exist before view creation
+            DatabaseMigrations.ensureRequiredColumns(driver)
+            
             // Force create views
             DatabaseMigrations.forceViewReinit(driver)
             
@@ -85,9 +90,40 @@ class AndroidDatabaseHandler(
                 },
                 parameters = 0
             )
+            Log.info { "[AndroidDatabaseHandler] Database repaired successfully" }
         } catch (e: Exception) {
-            println("Error during database repair: ${e.message}")
-            e.printStackTrace()
+            Log.error(e, "[AndroidDatabaseHandler] Database repair failed")
+        }
+    }
+    
+    override fun verifyDatabaseIntegrity(): Boolean {
+        return try {
+            // Check if required tables exist and are accessible
+            val requiredTables = listOf(
+                "book",
+                "chapter",
+                "categories",
+                "bookcategories",
+                "catalog",           // Sources table
+                "plugin"             // Plugins table
+            )
+            
+            for (table in requiredTables) {
+                // Try to query each table - if it doesn't exist, this will throw
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT COUNT(*) FROM $table",
+                    mapper = { cursor -> cursor.next() },
+                    parameters = 0
+                )
+            }
+            
+            // All tables exist and are accessible
+            true
+        } catch (e: Exception) {
+            // Database corruption detected - one or more tables are missing or corrupted
+            ireader.core.log.Log.error("Database integrity check failed: ${e.message}", e)
+            false
         }
     }
 

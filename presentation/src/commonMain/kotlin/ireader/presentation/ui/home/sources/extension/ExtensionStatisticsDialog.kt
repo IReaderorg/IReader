@@ -9,8 +9,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.ExtensionStatistics
-import java.text.SimpleDateFormat
-import java.util.*
+import ireader.domain.utils.extensions.formatDateTime
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Dialog showing extension usage statistics
@@ -21,6 +23,7 @@ fun ExtensionStatisticsDialog(
     extensionName: String,
     onDismiss: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -41,13 +44,13 @@ fun ExtensionStatisticsDialog(
             ) {
                 StatisticItem(
                     icon = Icons.Default.CalendarToday,
-                    label = "Installed",
+                    label = localizeHelper.localize(Res.string.installed),
                     value = formatDate(statistics.installDate)
                 )
                 
                 StatisticItem(
                     icon = Icons.Default.AccessTime,
-                    label = "Last Used",
+                    label = localizeHelper.localize(Res.string.last_used_source),
                     value = if (statistics.lastUsed > 0) {
                         formatDate(statistics.lastUsed)
                     } else {
@@ -57,32 +60,32 @@ fun ExtensionStatisticsDialog(
                 
                 StatisticItem(
                     icon = Icons.Default.TouchApp,
-                    label = "Usage Count",
+                    label = localizeHelper.localize(Res.string.usage_count),
                     value = statistics.usageCount.toString()
                 )
                 
                 StatisticItem(
                     icon = Icons.Default.Error,
-                    label = "Errors",
+                    label = localizeHelper.localize(Res.string.channel_errors),
                     value = statistics.errorCount.toString()
                 )
                 
                 StatisticItem(
                     icon = Icons.Default.Speed,
-                    label = "Avg Response Time",
+                    label = localizeHelper.localize(Res.string.avg_response_time),
                     value = "${statistics.averageResponseTime}ms"
                 )
                 
                 StatisticItem(
                     icon = Icons.Default.DataUsage,
-                    label = "Data Transferred",
+                    label = localizeHelper.localize(Res.string.data_transferred),
                     value = formatBytes(statistics.totalDataTransferred)
                 )
                 
                 if (statistics.crashCount > 0) {
                     StatisticItem(
                         icon = Icons.Default.BugReport,
-                        label = "Crashes",
+                        label = localizeHelper.localize(Res.string.crashes),
                         value = statistics.crashCount.toString(),
                         isError = true
                     )
@@ -91,7 +94,7 @@ fun ExtensionStatisticsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(localizeHelper.localize(Res.string.close))
             }
         }
     )
@@ -130,8 +133,7 @@ private fun StatisticItem(
 }
 
 private fun formatDate(timestamp: Long): String {
-    val sdf = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
-    return sdf.format(Date(timestamp))
+    return timestamp.formatDateTime()
 }
 
 private fun formatBytes(bytes: Long): String {

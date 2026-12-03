@@ -18,6 +18,9 @@ import ireader.domain.services.tts.VoiceSelectionState
 import ireader.domain.services.tts.VoiceSource
 import ireader.domain.services.tts.VoiceSourceType
 import ireader.domain.services.tts.VoiceWithSource
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Enhanced voice selector that supports both built-in and plugin voices
@@ -31,6 +34,7 @@ fun PluginVoiceSelector(
     onConfigurationChanged: (VoiceConfiguration) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -42,7 +46,7 @@ fun PluginVoiceSelector(
         ) {
             // Header
             Text(
-                text = "Voice Selection",
+                text = localizeHelper.localize(Res.string.voice_selection),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -79,7 +83,7 @@ fun PluginVoiceSelector(
                 
                 if (filteredVoices.isEmpty()) {
                     Text(
-                        text = "No voices available",
+                        text = localizeHelper.localize(Res.string.no_voices_available),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -90,7 +94,7 @@ fun PluginVoiceSelector(
                             .heightIn(max = 400.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(filteredVoices) { voiceWithSource ->
+                        items(filteredVoices, key = { it.voice.id }) { voiceWithSource ->
                             VoiceItem(
                                 voiceWithSource = voiceWithSource,
                                 isSelected = voiceWithSource.voice.id == state.selectedVoiceId,
@@ -106,8 +110,9 @@ fun PluginVoiceSelector(
             // Configuration section
             if (state.selectedVoiceId != null) {
                 Spacer(modifier = Modifier.height(16.dp))
-                Divider()
+                HorizontalDivider()
                 Spacer(modifier = Modifier.height(16.dp))
+
                 
                 VoiceConfigurationSection(
                     configuration = state.configuration,
@@ -127,6 +132,7 @@ private fun VoiceFilterSection(
     state: VoiceSelectionState,
     onFilterChanged: (VoiceFilter) -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -165,7 +171,7 @@ private fun VoiceFilterSection(
                     onClick = {
                         onFilterChanged(state.filter.copy(language = null))
                     },
-                    label = { Text("All Languages") }
+                    label = { Text(localizeHelper.localize(Res.string.all_languages)) }
                 )
                 
                 // Show first few languages
@@ -195,6 +201,7 @@ private fun VoiceItem(
     onSelect: () -> Unit,
     onPreview: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -242,7 +249,7 @@ private fun VoiceItem(
                                 shape = MaterialTheme.shapes.extraSmall
                             ) {
                                 Text(
-                                    text = "Built-in",
+                                    text = localizeHelper.localize(Res.string.built_in),
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
@@ -337,18 +344,19 @@ private fun VoiceConfigurationSection(
     configuration: VoiceConfiguration,
     onConfigurationChanged: (VoiceConfiguration) -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Voice Settings",
+            text = localizeHelper.localize(Res.string.voice_settings),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold
         )
         
         // Speed slider
         ConfigurationSlider(
-            label = "Speed",
+            label = localizeHelper.localize(Res.string.speed),
             value = configuration.speed,
             valueRange = VoiceConfiguration.MIN_SPEED..VoiceConfiguration.MAX_SPEED,
             onValueChange = { onConfigurationChanged(configuration.copy(speed = it)) }
@@ -356,7 +364,7 @@ private fun VoiceConfigurationSection(
         
         // Pitch slider
         ConfigurationSlider(
-            label = "Pitch",
+            label = localizeHelper.localize(Res.string.pitch),
             value = configuration.pitch,
             valueRange = VoiceConfiguration.MIN_PITCH..VoiceConfiguration.MAX_PITCH,
             onValueChange = { onConfigurationChanged(configuration.copy(pitch = it)) }
@@ -364,7 +372,7 @@ private fun VoiceConfigurationSection(
         
         // Volume slider
         ConfigurationSlider(
-            label = "Volume",
+            label = localizeHelper.localize(Res.string.volume),
             value = configuration.volume,
             valueRange = VoiceConfiguration.MIN_VOLUME..VoiceConfiguration.MAX_VOLUME,
             onValueChange = { onConfigurationChanged(configuration.copy(volume = it)) }
@@ -377,7 +385,7 @@ private fun VoiceConfigurationSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Enable Streaming",
+                text = localizeHelper.localize(Res.string.enable_streaming),
                 style = MaterialTheme.typography.bodyMedium
             )
             Switch(
@@ -410,7 +418,7 @@ private fun ConfigurationSlider(
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                text = String.format("%.2f", value),
+                text = ireader.domain.utils.toDecimalString(value.toDouble(), 2),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
             )

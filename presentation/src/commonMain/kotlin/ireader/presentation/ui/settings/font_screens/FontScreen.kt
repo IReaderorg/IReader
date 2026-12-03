@@ -22,12 +22,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
 import ireader.presentation.core.toComposeFontFamily
 import ireader.presentation.ui.component.reusable_composable.AppIcon
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 @Composable
 fun FontScreen(
     vm: FontScreenViewModel,
     onFont: (String) -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -55,7 +59,7 @@ fun FontScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Tap the eye icon to preview fonts",
+                        text = localizeHelper.localize(Res.string.tap_the_eye_icon_to_preview_fonts),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
@@ -76,9 +80,9 @@ fun FontScreen(
                 value = vm.searchQuery,
                 onValueChange = { vm.searchQuery = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Search fonts...") },
+                placeholder = { Text(localizeHelper.localize(Res.string.search_fonts)) },
                 leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = "Search")
+                    Icon(Icons.Default.Search, contentDescription = localizeHelper.localize(Res.string.search))
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
@@ -99,8 +103,9 @@ fun FontScreen(
         }
 
         // Preview text - Shows currently selected font
-        if (vm.previewMode.value && vm.font?.value != null) {
+        if (vm.previewMode.value) {
             Card(
+
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 8.dp),
@@ -114,7 +119,7 @@ fun FontScreen(
                 ) {
                     // Header
                     Text(
-                        text = "Currently Selected: ${vm.font?.value?.name}",
+                        text = "Currently Selected: ${vm.font.value.name}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
@@ -124,10 +129,10 @@ fun FontScreen(
                     
                     // Sample paragraph
                     Text(
-                        text = "The quick brown fox jumps over the lazy dog. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+                        text = localizeHelper.localize(Res.string.the_quick_brown_fox_jumps),
                         fontSize = 16.sp,
                         lineHeight = 24.sp,
-                        fontFamily = vm.font?.value?.fontFamily?.toComposeFontFamily(),
+                        fontFamily = vm.font.value.fontFamily.toComposeFontFamily(),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     
@@ -139,21 +144,21 @@ fun FontScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Small",
+                            text = localizeHelper.localize(Res.string.small),
                             fontSize = 12.sp,
-                            fontFamily = vm.font?.value?.fontFamily?.toComposeFontFamily(),
+                            fontFamily = vm.font.value.fontFamily.toComposeFontFamily(),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )
                         Text(
-                            text = "Medium",
+                            text = localizeHelper.localize(Res.string.medium),
                             fontSize = 16.sp,
-                            fontFamily = vm.font?.value?.fontFamily?.toComposeFontFamily(),
+                            fontFamily = vm.font.value.fontFamily.toComposeFontFamily(),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )
                         Text(
-                            text = "Large",
+                            text = localizeHelper.localize(Res.string.large),
                             fontSize = 20.sp,
-                            fontFamily = vm.font?.value?.fontFamily?.toComposeFontFamily(),
+                            fontFamily = vm.font.value.fontFamily.toComposeFontFamily(),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )
                     }
@@ -164,9 +169,10 @@ fun FontScreen(
                     Text(
                         text = "0123456789 !@#$%^&*()_+-=[]{}|;:',.<>?/",
                         fontSize = 14.sp,
-                        fontFamily = vm.font?.value?.fontFamily?.toComposeFontFamily(),
+                        fontFamily = vm.font.value.fontFamily.toComposeFontFamily(),
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
+
                 }
             }
         }
@@ -189,11 +195,12 @@ fun FontScreen(
             contentPadding = PaddingValues(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            items(vm.uiFonts) { fontName ->
+            items(vm.uiFonts, key = { it }) { fontName ->
                 FontItem(
                     fontName = fontName,
-                    isSelected = fontName == vm.font?.value?.name,
+                    isSelected = fontName == vm.font.value.name,
                     showPreview = vm.previewMode.value,
+
                     onClick = {
                         onFont(fontName)
                     }
@@ -210,6 +217,7 @@ private fun FontItem(
     showPreview: Boolean,
     onClick: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     // Create font family for this specific font with error handling
     val fontFamily = remember(fontName) {
         try {
@@ -259,7 +267,7 @@ private fun FontItem(
                     Spacer(modifier = Modifier.height(8.dp))
                     // Preview text in the actual font
                     Text(
-                        text = "The quick brown fox jumps over the lazy dog",
+                        text = localizeHelper.localize(Res.string.the_quick_brown_fox_jumps_over_the_lazy_dog),
                         fontFamily = fontFamily,
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
@@ -290,7 +298,7 @@ private fun FontItem(
                 AppIcon(
                     imageVector = Icons.Default.Check,
                     tint = MaterialTheme.colorScheme.primary,
-                    contentDescription = "Selected"
+                    contentDescription = localizeHelper.localize(Res.string.selected)
                 )
             }
         }

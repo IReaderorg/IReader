@@ -1,60 +1,45 @@
 package ireader.presentation.ui.home.history
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.DismissDirection
-import androidx.compose.material.DismissState
-import androidx.compose.material.DismissValue
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.SwipeToDismiss
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.rememberDismissState
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.HistoryWithRelations
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.*
-import ireader.presentation.ui.component.BookListItemImage
-import ireader.presentation.ui.component.reusable_composable.WarningAlertData
-import ireader.presentation.ui.core.coil.rememberBookCover
+import ireader.i18n.resources.delete_all_histories
+import ireader.i18n.resources.no_matches_found_in_search
+import ireader.i18n.resources.nothing_read_recently
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.ui.EmptyScreen
-import ireader.presentation.ui.home.history.viewmodel.DateFilter
+import ireader.presentation.ui.home.history.components.WarningAlertDialog
 import ireader.presentation.ui.home.history.viewmodel.HistoryViewModel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class HistoryScreenState {
+    NoSearchResults,
+    Empty,
+    Content
+}
+
 @Composable
 fun HistoryScreen(
     modifier: Modifier = Modifier,
@@ -65,891 +50,93 @@ fun HistoryScreen(
     onBookCover: (HistoryWithRelations) -> Unit,
     onLongClickDelete: (HistoryWithRelations) -> Unit,
 ) {
-    val items = vm.histories
-    val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
-    val searchFocusRequester = remember { FocusRequester() }
-    val localizeHelper = requireNotNull<ireader.i18n.LocalizeHelper>(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    // Observe when back in history
-    LaunchedEffect(vm.searchQuery) {
+    val state by vm.state.collectAsState()
+    val items = state.histories
+    val searchQuery = state.searchQuery
+    val dateFilter = state.dateFilter
+    
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = state.savedScrollIndex,
+        initialFirstVisibleItemScrollOffset = state.savedScrollOffset
+    )
+    
+    LaunchedEffect(listState) {
+        snapshotFlow { 
+            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset 
+        }.collect { (index, offset) ->
+            vm.saveScrollPosition(index, offset)
+        }
+    }
+    
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    
+    val screenState by remember(items, searchQuery) {
+        derivedStateOf {
+            when {
+                items.values.flatten().isEmpty() && searchQuery.isNotEmpty() -> HistoryScreenState.NoSearchResults
+                items.values.isEmpty() -> HistoryScreenState.Empty
+                else -> HistoryScreenState.Content
+            }
+        }
+    }
+    
+    LaunchedEffect(searchQuery) {
         vm.applySearchFilter()
     }
     
-    // Observe refreshTrigger for UI updates
-    val refreshTrigger = vm.refreshTrigger
-    
-    Scaffold(
-        topBar = {
-            HistoryTopAppBar(
-                searchMode = vm.searchMode,
-                searchQuery = vm.searchQuery,
-                onSearchModeChange = { vm.toggleSearchMode() },
-                onSearchQueryChange = { vm.onSearchQueryChange(it) },
-                focusRequester = searchFocusRequester,
-                onClearClick = { vm.onSearchQueryChange("") },
-                groupByNovel = vm.groupByNovel,
-                onToggleGroupByNovel = { vm.toggleGroupByNovel() },
-                dateFilter = vm.dateFilter,
-                onDateFilterChange = { vm.setDateFilterHistory(it) },
-                onClearAll = { vm.deleteAllHistories(localizeHelper) },
-                hasHistory = items.values.isNotEmpty()
-            )
-        },
-        floatingActionButton = {
-            if (items.values.isNotEmpty()) {
-                FloatingActionButton(
-                    onClick = { vm.deleteAllHistories(localizeHelper) },
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    shape = CircleShape,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteForever,
-                        contentDescription = localize(Res.string.delete_all_histories),
-                        tint = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                }
-            }
-        }
-    ) { padding ->
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-
-        ) {
-            when {
-                items.values.flatten().isEmpty() && vm.searchQuery.isNotEmpty() -> EmptyScreen(
-                    text = localize(Res.string.no_matches_found_in_search) + " \"${vm.searchQuery}\"",
-                    modifier = Modifier.fillMaxSize(),
-                    icon = Icons.Outlined.Search
-                )
-                items.values.isEmpty() -> EmptyScreen(
-                    text = localize(Res.string.nothing_read_recently),
-                    modifier = Modifier.fillMaxSize(),
-                    icon = Icons.Outlined.History
-                )
-                else -> HistoryContent(
-                    items = items,
-                    listState = listState,
-                    onClickItem = onHistory,
-                    onClickDelete = { history -> vm.deleteHistory(history,localizeHelper) },
-                    onClickPlay = onHistoryPlay,
-                    onBookCover = onBookCover,
-                    onLongClickDelete = { history -> vm.deleteHistory(history,localizeHelper) },
-                    vm = vm
-                )
-            }
-            
-            // Only show warning alert if enabled
-            if (vm.warningAlert.enable) {
-                WarningAlertDialog(data = vm.warningAlert)
-            }
-        }
-    }
-    
-    // Focus the search field when search mode is activated
-    LaunchedEffect(vm.searchMode) {
-        if (vm.searchMode) {
-            delay(100) // Short delay to ensure the TextField is in the hierarchy
-            searchFocusRequester.requestFocus()
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun HistoryTopAppBar(
-    searchMode: Boolean,
-    searchQuery: String,
-    onSearchModeChange: () -> Unit,
-    onSearchQueryChange: (String) -> Unit,
-    focusRequester: FocusRequester,
-    onClearClick: () -> Unit,
-    groupByNovel: Boolean,
-    onToggleGroupByNovel: () -> Unit,
-    dateFilter: DateFilter?,
-    onDateFilterChange: (DateFilter?) -> Unit,
-    onClearAll: () -> Unit,
-    hasHistory: Boolean
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    var showFilterMenu by remember { mutableStateOf(false) }
-    var showMoreMenu by remember { mutableStateOf(false) }
-
-    if (searchMode) {
-        TextField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .focusRequester(focusRequester),
-            placeholder = { Text(localize(Res.string.search_history)) },
-            leadingIcon = { 
-                IconButton(onClick = onSearchModeChange) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = localize(Res.string.close)
-                    )
-                }
-            },
-            trailingIcon = {
-                AnimatedVisibility(
-                    visible = searchQuery.isNotEmpty(),
-                    enter = fadeIn() + expandHorizontally(),
-                    exit = fadeOut() + shrinkHorizontally()
-                ) {
-                    IconButton(onClick = onClearClick) {
-                        Icon(
-                            imageVector = Icons.Default.Clear,
-                            contentDescription = localize(Res.string.clear)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(24.dp),
-            colors = TextFieldDefaults.colors(
-                unfocusedIndicatorColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-        )
-    } else {
-        TopAppBar(
-            title = { Text(localize(Res.string.history)) },
-            actions = {
-                IconButton(onClick = onSearchModeChange) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = localize(Res.string.search)
-                    )
-                }
-                IconButton(onClick = { showFilterMenu = true }) {
-                    Icon(
-                        imageVector = Icons.Default.FilterList,
-                        contentDescription = localize(Res.string.filter)
-                    )
-                }
-                
-                // More menu with Clear All option
-                Box {
-                    IconButton(
-                        onClick = { showMoreMenu = true },
-                        enabled = hasHistory
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options",
-                            tint = if (hasHistory) MaterialTheme.colorScheme.onSurface 
-                                   else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                        )
-                    }
-                    
-                    DropdownMenu(
-                        expanded = showMoreMenu,
-                        onDismissRequest = { showMoreMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { 
-                                Text(
-                                    text = localize(Res.string.delete_all_histories),
-                                    color = MaterialTheme.colorScheme.error
-                                ) 
-                            },
-                            onClick = {
-                                showMoreMenu = false
-                                onClearAll()
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.DeleteForever,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        )
-                    }
-                }
-                
-                DropdownMenu(
-                    expanded = showFilterMenu,
-                    onDismissRequest = { showFilterMenu = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { 
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = groupByNovel,
-                                    onCheckedChange = null
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Group by Novel")
-                            }
-                        },
-                        onClick = {
-                            onToggleGroupByNovel()
-                        }
-                    )
-                    
-                    HorizontalDivider()
-                    
-                    DropdownMenuItem(
-                        text = { Text("All Time") },
-                        onClick = {
-                            onDateFilterChange(null)
-                            showFilterMenu = false
-                        },
-                        trailingIcon = {
-                            if (dateFilter == null) {
-                                Icon(Icons.Default.Check, contentDescription = null)
-                            }
-                        }
-                    )
-                    
-                    DropdownMenuItem(
-                        text = { Text(localize(Res.string.relative_time_today)) },
-                        onClick = {
-                            onDateFilterChange(DateFilter.TODAY)
-                            showFilterMenu = false
-                        },
-                        trailingIcon = {
-                            if (dateFilter == DateFilter.TODAY) {
-                                Icon(Icons.Default.Check, contentDescription = null)
-                            }
-                        }
-                    )
-                    
-                    DropdownMenuItem(
-                        text = { Text(localize(Res.string.yesterday)) },
-                        onClick = {
-                            onDateFilterChange(DateFilter.YESTERDAY)
-                            showFilterMenu = false
-                        },
-                        trailingIcon = {
-                            if (dateFilter == DateFilter.YESTERDAY) {
-                                Icon(Icons.Default.Check, contentDescription = null)
-                            }
-                        }
-                    )
-                    
-                    DropdownMenuItem(
-                        text = { Text(localize(Res.string.past_7_days)) },
-                        onClick = {
-                            onDateFilterChange(DateFilter.PAST_7_DAYS)
-                            showFilterMenu = false
-                        },
-                        trailingIcon = {
-                            if (dateFilter == DateFilter.PAST_7_DAYS) {
-                                Icon(Icons.Default.Check, contentDescription = null)
-                            }
-                        }
-                    )
-                }
-            }
-        )
-    }
-}
-
-@Composable
-fun HistoryContent(
-    items: Map<Long, List<HistoryWithRelations>>,
-    listState: LazyListState,
-    onClickItem: (HistoryWithRelations) -> Unit,
-    onClickDelete: (HistoryWithRelations) -> Unit,
-    onClickPlay: (HistoryWithRelations) -> Unit,
-    onBookCover: (HistoryWithRelations) -> Unit,
-    onLongClickDelete: (HistoryWithRelations) -> Unit,
-    vm: HistoryViewModel
-) {
-    // Group history items by time period
-    val now = System.currentTimeMillis()
-    val calendar = Calendar.getInstance()
-    val today = calendar.apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    
-    // Copy the calendar and subtract days
-    val yesterday = calendar.apply {
-        add(Calendar.DAY_OF_MONTH, -1)
-    }.timeInMillis
-    
-    val lastWeek = calendar.apply {
-        add(Calendar.DAY_OF_MONTH, -6) // Now 7 days ago in total
-    }.timeInMillis
-    
-    // Apply date filter
-    val allItems = items.values.flatten()
-    val filteredItems = when (vm.dateFilter) {
-        DateFilter.TODAY -> allItems.filter { it.readAt >= today }
-        DateFilter.YESTERDAY -> allItems.filter { it.readAt >= yesterday && it.readAt < today }
-        DateFilter.PAST_7_DAYS -> allItems.filter { it.readAt >= lastWeek }
-        null -> allItems
-    }
-    
-    // Group history items
-    val todayItems = mutableListOf<HistoryWithRelations>()
-    val yesterdayItems = mutableListOf<HistoryWithRelations>()
-    val thisWeekItems = mutableListOf<HistoryWithRelations>()
-    val earlierItems = mutableListOf<HistoryWithRelations>()
-    
-    filteredItems.forEach { history ->
-        when {
-            history.readAt >= today -> todayItems.add(history)
-            history.readAt >= yesterday -> yesterdayItems.add(history)
-            history.readAt >= lastWeek -> thisWeekItems.add(history)
-            else -> earlierItems.add(history)
-        }
-    }
-    
-    // Format for showing time
-    val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
-    val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-    
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp),
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.Top,
-            horizontalAlignment = Alignment.Start
-        ) {
-            // Today section
-            if (todayItems.isNotEmpty()) {
-                item {
-                    HistoryTimeHeader(title = localize(Res.string.relative_time_today))
-                }
-                
-                items(todayItems.sortedByDescending { it.readAt }) { history ->
-                    HistoryItem(
-                        history = history,
-                        timeString = timeFormat.format(Date(history.readAt)),
-                        onClickItem = onClickItem,
-                        onClickDelete = onClickDelete,
-                        onClickPlay = onClickPlay,
-                        onBookCover = onBookCover,
-                        onLongClickDelete = onLongClickDelete,
-                        onHistoryDelete = onClickDelete,
-                        vm = vm
-                    )
-                }
-            }
-            
-            // Yesterday section
-            if (yesterdayItems.isNotEmpty()) {
-                item {
-                    HistoryTimeHeader(title = localize(Res.string.yesterday))
-                }
-                
-                items(yesterdayItems.sortedByDescending { it.readAt }) { history ->
-                    HistoryItem(
-                        history = history,
-                        timeString = timeFormat.format(Date(history.readAt)),
-                        onClickItem = onClickItem,
-                        onClickDelete = onClickDelete,
-                        onClickPlay = onClickPlay,
-                        onBookCover = onBookCover,
-                        onLongClickDelete = onLongClickDelete,
-                        onHistoryDelete = onClickDelete,
-                        vm = vm
-                    )
-                }
-            }
-            
-            // This week section
-            if (thisWeekItems.isNotEmpty()) {
-                item {
-                    HistoryTimeHeader(title = localize(Res.string.weekly))
-                }
-                
-                items(thisWeekItems.sortedByDescending { it.readAt }) { history ->
-                    HistoryItem(
-                        history = history,
-                        timeString = dateFormat.format(Date(history.readAt)),
-                        onClickItem = onClickItem,
-                        onClickDelete = onClickDelete,
-                        onClickPlay = onClickPlay,
-                        onBookCover = onBookCover,
-                        onLongClickDelete = onLongClickDelete,
-                        onHistoryDelete = onClickDelete,
-                        vm = vm
-                    )
-                }
-            }
-            
-            // Earlier section
-            if (earlierItems.isNotEmpty()) {
-                item {
-                    HistoryTimeHeader(title = localize(Res.string.recently))
-                }
-                
-                items(earlierItems.sortedByDescending { it.readAt }) { history ->
-                    HistoryItem(
-                        history = history,
-                        timeString = dateFormat.format(Date(history.readAt)),
-                        onClickItem = onClickItem,
-                        onClickDelete = onClickDelete,
-                        onClickPlay = onClickPlay,
-                        onBookCover = onBookCover,
-                        onLongClickDelete = onLongClickDelete,
-                        onHistoryDelete = onClickDelete,
-                        vm = vm
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun HistoryTimeHeader(title: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Box(
+        modifier = modifier.fillMaxSize()
     ) {
-        HorizontalDivider(
-            modifier = Modifier
-                .weight(0.15f)
-                .padding(end = 8.dp),
-            color = MaterialTheme.colorScheme.primary
-        )
+        when (screenState) {
+            HistoryScreenState.NoSearchResults -> EmptyScreen(
+                text = localize(Res.string.no_matches_found_in_search)
+            )
+            HistoryScreenState.Empty -> EmptyScreen(
+                text = localize(Res.string.nothing_read_recently)
+            )
+            HistoryScreenState.Content -> HistoryContent(
+                items = items,
+                listState = listState,
+                onClickItem = onHistory,
+                onClickDelete = onHistoryDelete,
+                onClickPlay = onHistoryPlay,
+                onBookCover = onBookCover,
+                onLongClickDelete = onLongClickDelete,
+                vm = vm,
+                dateFilter = dateFilter,
+                searchQuery = searchQuery
+            )
+        }
         
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
-        )
-
-        HorizontalDivider(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 8.dp),
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class, ExperimentalFoundationApi::class)
-@Composable
-fun HistoryItem(
-    history: HistoryWithRelations,
-    timeString: String,
-    onClickItem: (HistoryWithRelations) -> Unit,
-    onClickDelete: (HistoryWithRelations) -> Unit,
-    onClickPlay: (HistoryWithRelations) -> Unit,
-    onBookCover: (HistoryWithRelations) -> Unit,
-    onLongClickDelete: (HistoryWithRelations) -> Unit,
-    onHistoryDelete: (HistoryWithRelations) -> Unit,
-    vm: HistoryViewModel
-) {
-    val scope = rememberCoroutineScope()
-    var showContextMenu by remember { mutableStateOf(false) }
-    
-    // Keep track of whether an alert is active to prevent multiple dismisses
-    val alertShowing = remember { mutableStateOf(false) }
-    
-    val dismissState = rememberDismissState(
-        confirmStateChange = {
-            if (it == DismissValue.DismissedToStart && !alertShowing.value) {
-                alertShowing.value = true
-                // Reset the alertShowing state after a short delay to allow for another swipe
-                scope.launch {
-                    onHistoryDelete(history)
-                    // Allow some time for the alert to be shown and handled
-                    delay(300)
-                    alertShowing.value = false
-                }
-                // Don't confirm the state change yet - we'll wait for the alert dialog response
-                false
-            } else {
-                false
+        if (items.values.isNotEmpty() && screenState == HistoryScreenState.Content) {
+            FloatingActionButton(
+                onClick = { vm.deleteAllHistories(localizeHelper) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp),
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                shape = CircleShape,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DeleteForever,
+                    contentDescription = localize(Res.string.delete_all_histories),
+                    tint = MaterialTheme.colorScheme.onErrorContainer
+                )
             }
         }
-    )
-    
-    // Reset the dismiss state when the alert dialog is closed
-    LaunchedEffect(key1 = dismissState.currentValue) {
-        if (dismissState.currentValue != DismissValue.Default) {
-            dismissState.reset()
-        }
-    }
-    
-    val interactionSource = remember { MutableInteractionSource() }
-    var isPressed by remember { mutableStateOf(false) }
-    val elevation by animateDpAsState(
-        targetValue = if (isPressed) 1.dp else 4.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        )
-    )
-
-    // Animation for entering items
-    val animatedProgress = remember { Animatable(initialValue = 0f) }
-    LaunchedEffect(key1 = history.id) {
-        animatedProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(300, easing = EaseOutQuad)
-        )
-    }
-    
-    val scale by animatedProgress.asState()
-    val alpha by animatedProgress.asState()
-    
-    // Observe refreshTrigger from ViewModel to reset alertShowing if needed
-    val refreshTrigger = vm.refreshTrigger
-    LaunchedEffect(refreshTrigger) {
-        if (!vm.warningAlert.enable) {
-            alertShowing.value = false
-            dismissState.reset()
-        }
-    }
-    
-    SwipeToDismiss(
-        state = dismissState,
-        background = {
-            DismissBackground(dismissState = dismissState)
-        },
-        dismissContent = {
-            Card(
+        
+        // Subtle top progress line when loading in background - zero layout shift
+        if (state.isLoading) {
+            LinearProgressIndicator(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-                    .combinedClickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = {
-                            isPressed = true
-                            scope.launch {
-                                delay(100)
-                                isPressed = false
-                                onClickItem(history)
-                            }
-                        },
-                        onLongClick = {
-                            showContextMenu = true
-                        }
-                    )
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        this.alpha = alpha
-                    },
-                shape = RoundedCornerShape(12.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = elevation),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Book cover
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onBookCover(history) }
-                    ) {
-                        BookListItemImage(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(8.dp)),
-                            mangaCover = rememberBookCover(history)
-                        )
-                        // Progress indicator
-                        if (history.progress > 0) {
-                            LinearProgressIndicator(
-                                progress = { history.progress.toFloat() },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .align(Alignment.BottomCenter),
-                                color = MaterialTheme.colorScheme.secondary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        }
-                    }
-                    
-                    // Book info
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp)
-                    ) {
-                        HighlightedText(
-                            text = history.title,
-                            searchQuery = vm.searchQuery,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        
-                        HighlightedText(
-                            text = history.chapterName ?: "",
-                            searchQuery = vm.searchQuery,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
-                        )
-                        
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Schedule,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = timeString,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier
-                                    .padding(start = 4.dp),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                    
-                    // Action buttons
-                    IconButton(
-                        onClick = { onClickPlay(history) },
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondaryContainer)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = localize(Res.string.resume),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                }
-            }
-        },
-        directions = setOf(DismissDirection.EndToStart)
-    )
-    
-    // Context menu
-    DropdownMenu(
-        expanded = showContextMenu,
-        onDismissRequest = { showContextMenu = false }
-    ) {
-        DropdownMenuItem(
-            text = { Text("Go to Chapter") },
-            onClick = {
-                showContextMenu = false
-                onClickItem(history)
-            },
-            leadingIcon = {
-                Icon(Icons.Default.MenuBook, contentDescription = null)
-            }
-        )
-        
-        DropdownMenuItem(
-            text = { Text("View Novel Details") },
-            onClick = {
-                showContextMenu = false
-                onBookCover(history)
-            },
-            leadingIcon = {
-                Icon(Icons.Default.Info, contentDescription = null)
-            }
-        )
-        
-        HorizontalDivider()
-        
-        DropdownMenuItem(
-            text = { Text("Remove from History") },
-            onClick = {
-                showContextMenu = false
-                onHistoryDelete(history)
-            },
-            leadingIcon = {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
-            },
-            colors = MenuDefaults.itemColors(
-                textColor = MaterialTheme.colorScheme.error
+                    .height(2.dp)
+                    .align(Alignment.TopCenter)
             )
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
-@Composable
-private fun DismissBackground(dismissState: DismissState) {
-    val color = when (dismissState.dismissDirection) {
-        DismissDirection.EndToStart -> MaterialTheme.colorScheme.errorContainer
-        DismissDirection.StartToEnd -> MaterialTheme.colorScheme.primaryContainer
-        null -> Color.Transparent
-    }
-    
-    val alignment = when (dismissState.dismissDirection) {
-        DismissDirection.EndToStart -> Alignment.CenterEnd
-        DismissDirection.StartToEnd -> Alignment.CenterStart
-        null -> Alignment.Center
-    }
-    
-    val icon = when (dismissState.dismissDirection) {
-        DismissDirection.EndToStart -> Icons.Default.Delete
-        DismissDirection.StartToEnd -> Icons.Default.PlayArrow
-        null -> Icons.Default.Clear
-    }
-    
-    val iconTint = when (dismissState.dismissDirection) {
-        DismissDirection.EndToStart -> MaterialTheme.colorScheme.onErrorContainer
-        DismissDirection.StartToEnd -> MaterialTheme.colorScheme.onPrimaryContainer
-        null -> MaterialTheme.colorScheme.onSurface
-    }
-    
-    val scale by animateFloatAsState(
-        if (dismissState.targetValue == DismissValue.Default) 0.8f else 1.2f
-    )
-    
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(color),
-        contentAlignment = alignment
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-            tint = iconTint
-        )
-    }
-}
-
-@Composable
-fun WarningAlertDialog(data: WarningAlertData) {
-    AlertDialog(
-        onDismissRequest = { 
-            data.onDismiss.value?.invoke() ?: run {
-                // Provide a default dismiss behavior
-                data.enable = false
-            }
-        },
-        title = { 
-            Text(text = data.title.value?.toString() ?: "") 
-        },
-        text = { 
-            Text(text = data.text.value?.toString() ?: "") 
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    data.onConfirm.value?.invoke() ?: run {
-                        // Provide a default confirm behavior
-                        data.enable = false
-                    }
-                }
-            ) {
-                Text(
-                    text = localize(Res.string.confirm),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    data.onDismiss.value?.invoke() ?: run {
-                        // Provide a default dismiss behavior
-                        data.enable = false
-                    }
-                }
-            ) {
-                Text(text = localize(Res.string.cancel))
-            }
-        }
-    )
-}
-
-@Composable
-fun HighlightedText(
-    text: String,
-    searchQuery: String,
-    modifier: Modifier = Modifier,
-    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
-    maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip,
-    color: Color = Color.Unspecified
-) {
-    if (searchQuery.isBlank()) {
-        Text(
-            text = text,
-            modifier = modifier,
-            style = style,
-            maxLines = maxLines,
-            overflow = overflow,
-            color = color
-        )
-    } else {
-        val annotatedString = androidx.compose.ui.text.buildAnnotatedString {
-            var currentIndex = 0
-            val lowerText = text.lowercase()
-            val lowerQuery = searchQuery.lowercase()
-            
-            while (currentIndex < text.length) {
-                val matchIndex = lowerText.indexOf(lowerQuery, currentIndex)
-                if (matchIndex == -1) {
-                    append(text.substring(currentIndex))
-                    break
-                }
-                
-                // Add text before match
-                if (matchIndex > currentIndex) {
-                    append(text.substring(currentIndex, matchIndex))
-                }
-                
-                // Add highlighted match
-                withStyle(
-                    style = androidx.compose.ui.text.SpanStyle(
-                        background = MaterialTheme.colorScheme.primaryContainer,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold
-                    )
-                ) {
-                    append(text.substring(matchIndex, matchIndex + searchQuery.length))
-                }
-                
-                currentIndex = matchIndex + searchQuery.length
-            }
         }
         
-        Text(
-            text = annotatedString,
-            modifier = modifier,
-            style = style,
-            maxLines = maxLines,
-            overflow = overflow,
-            color = if (color != Color.Unspecified) color else LocalContentColor.current
-        )
+        if (vm.warningAlert.enable) {
+            WarningAlertDialog(data = vm.warningAlert)
+        }
     }
 }

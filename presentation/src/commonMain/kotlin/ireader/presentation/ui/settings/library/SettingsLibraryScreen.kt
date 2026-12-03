@@ -5,10 +5,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
@@ -17,6 +19,7 @@ import ireader.i18n.resources.*
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.TitleToolbar
 import ireader.presentation.ui.settings.components.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Enhanced library settings screen following Mihon's LibrarySettingsScreenModel.
@@ -30,12 +33,9 @@ fun SettingsLibraryScreen(
     viewModel: SettingsLibraryViewModel,
     scaffoldPaddingValues: PaddingValues = PaddingValues()
 ) {
-    val listState = rememberSaveable(
-        key = "settings_library_scroll_state",
-        saver = LazyListState.Saver
-    ) {
-        LazyListState()
-    }
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val listState = rememberLazyListState()
+
 
     // Library preferences state
     val defaultSort by viewModel.defaultSort.collectAsState()
@@ -52,12 +52,16 @@ fun SettingsLibraryScreen(
     val updateOnlyNonCompleted by viewModel.updateOnlyNonCompleted.collectAsState()
     val skipTitlesWithoutChapters by viewModel.skipTitlesWithoutChapters.collectAsState()
     val refreshCoversToo by viewModel.refreshCoversToo.collectAsState()
+    
+    // Default category state
+    val defaultCategory by viewModel.defaultCategory.collectAsState()
+    val availableCategories by viewModel.availableCategories.collectAsState()
 
     IScaffold(
         modifier = modifier,
         topBar = { scrollBehavior ->
             TitleToolbar(
-                title = "Library",
+                title = localizeHelper.localize(Res.string.library),
                 popBackStack = onNavigateUp,
                 scrollBehavior = scrollBehavior
             )
@@ -74,16 +78,16 @@ fun SettingsLibraryScreen(
             // Display Section
             item {
                 SettingsSectionHeader(
-                    title = "Display",
-                    icon = Icons.Outlined.ViewList
+                    title = localizeHelper.localize(Res.string.display),
+                    icon = Icons.AutoMirrored.Outlined.ViewList
                 )
             }
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Default Sort",
+                    title = localizeHelper.localize(Res.string.default_sort),
                     description = "Default sorting method for library",
-                    icon = Icons.Outlined.Sort,
+                    icon = Icons.AutoMirrored.Outlined.Sort,
                     onClick = { viewModel.showDefaultSortDialog() }
                 ) {
                     Text(
@@ -104,7 +108,7 @@ fun SettingsLibraryScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Sort Direction",
+                    title = localizeHelper.localize(Res.string.sort_direction),
                     description = "Ascending or descending order",
                     icon = Icons.Outlined.SwapVert,
                     onClick = { viewModel.toggleSortDirection() }
@@ -119,7 +123,7 @@ fun SettingsLibraryScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Continue Reading Button",
+                    title = localizeHelper.localize(Res.string.continue_reading_button),
                     description = "Show continue reading button for in-progress books",
                     icon = Icons.Outlined.PlayArrow,
                     checked = showContinueReadingButton,
@@ -127,17 +131,33 @@ fun SettingsLibraryScreen(
                 )
             }
             
+            item {
+                SettingsItemWithTrailing(
+                    title = localizeHelper.localize(Res.string.default_category),
+                    description = "Category to assign when adding books to library",
+                    icon = Icons.Outlined.Category,
+                    onClick = { viewModel.showDefaultCategoryDialog() }
+                ) {
+                    Text(
+                        text = viewModel.getCategoryDisplayName(defaultCategory),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            
             // Badges Section
             item {
                 SettingsSectionHeader(
-                    title = "Badges",
-                    icon = Icons.Outlined.Label
+                    title = localizeHelper.localize(Res.string.badges),
+                    icon = Icons.AutoMirrored.Outlined.Label
                 )
             }
+
             
             item {
                 SettingsSwitchItem(
-                    title = "Unread Badge",
+                    title = localizeHelper.localize(Res.string.unread_badge),
                     description = "Show unread chapter count on library items",
                     icon = Icons.Outlined.FiberNew,
                     checked = showUnreadBadge,
@@ -147,7 +167,7 @@ fun SettingsLibraryScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Download Badge",
+                    title = localizeHelper.localize(Res.string.download_badge),
                     description = "Show download status on library items",
                     icon = Icons.Outlined.Download,
                     checked = showDownloadBadge,
@@ -157,7 +177,7 @@ fun SettingsLibraryScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Language Badge",
+                    title = localizeHelper.localize(Res.string.language_badge),
                     description = "Show source language on library items",
                     icon = Icons.Outlined.Language,
                     checked = showLanguageBadge,
@@ -167,7 +187,7 @@ fun SettingsLibraryScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Local Badge",
+                    title = localizeHelper.localize(Res.string.local_badge),
                     description = "Show local source indicator on library items",
                     icon = Icons.Outlined.Storage,
                     checked = showLocalBadge,
@@ -178,14 +198,14 @@ fun SettingsLibraryScreen(
             // Auto Update Section
             item {
                 SettingsSectionHeader(
-                    title = "Auto Update",
+                    title = localizeHelper.localize(Res.string.auto_update_1),
                     icon = Icons.Outlined.Update
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Auto Update Library",
+                    title = localizeHelper.localize(Res.string.auto_update_library),
                     description = "Automatically check for new chapters",
                     icon = Icons.Outlined.Update,
                     checked = autoUpdateLibrary,
@@ -195,7 +215,7 @@ fun SettingsLibraryScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Update Interval",
+                    title = localizeHelper.localize(Res.string.update_interval),
                     description = "How often to check for updates",
                     icon = Icons.Outlined.Schedule,
                     onClick = { viewModel.showUpdateIntervalDialog() },
@@ -225,7 +245,7 @@ fun SettingsLibraryScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Update Restrictions",
+                    title = localizeHelper.localize(Res.string.update_restrictions),
                     description = "When automatic updates are allowed",
                     icon = Icons.Outlined.WifiOff,
                     onClick = { viewModel.showUpdateRestrictionsDialog() },
@@ -251,14 +271,14 @@ fun SettingsLibraryScreen(
             // Update Filters Section
             item {
                 SettingsSectionHeader(
-                    title = "Update Filters",
+                    title = localizeHelper.localize(Res.string.update_filters),
                     icon = Icons.Outlined.FilterList
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Update Only Completed",
+                    title = localizeHelper.localize(Res.string.update_only_completed),
                     description = "Only update books marked as completed",
                     icon = Icons.Outlined.CheckCircle,
                     checked = updateOnlyCompleted,
@@ -269,7 +289,7 @@ fun SettingsLibraryScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Update Only Non-Completed",
+                    title = localizeHelper.localize(Res.string.update_only_non_completed),
                     description = "Only update books not marked as completed",
                     icon = Icons.Outlined.RadioButtonUnchecked,
                     checked = updateOnlyNonCompleted,
@@ -280,7 +300,7 @@ fun SettingsLibraryScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Skip Titles Without Chapters",
+                    title = localizeHelper.localize(Res.string.skip_titles_without_chapters),
                     description = "Don't update books that have no chapters",
                     icon = Icons.Outlined.SkipNext,
                     checked = skipTitlesWithoutChapters,
@@ -291,7 +311,7 @@ fun SettingsLibraryScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Refresh Covers Too",
+                    title = localizeHelper.localize(Res.string.refresh_covers_too),
                     description = "Also update book covers during library updates",
                     icon = Icons.Outlined.Image,
                     checked = refreshCoversToo,
@@ -303,26 +323,17 @@ fun SettingsLibraryScreen(
             // Advanced Section
             item {
                 SettingsSectionHeader(
-                    title = "Advanced",
+                    title = localizeHelper.localize(Res.string.advanced),
                     icon = Icons.Outlined.Tune
                 )
             }
             
             item {
                 SettingsItem(
-                    title = "Category Management",
+                    title = localizeHelper.localize(Res.string.category_management),
                     description = "Create and organize book categories",
                     icon = Icons.Outlined.Category,
                     onClick = { viewModel.navigateToCategoryManagement() }
-                )
-            }
-            
-            item {
-                SettingsItem(
-                    title = "Library Statistics",
-                    description = "View detailed library statistics and analytics",
-                    icon = Icons.Outlined.Analytics,
-                    onClick = { viewModel.navigateToLibraryStatistics() }
                 )
             }
         }
@@ -332,7 +343,7 @@ fun SettingsLibraryScreen(
     if (viewModel.showDefaultSortDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissDefaultSortDialog() },
-            title = { Text("Default Sort") },
+            title = { Text(localizeHelper.localize(Res.string.default_sort)) },
             text = {
                 Column {
                     val sortOptions = listOf(
@@ -367,7 +378,7 @@ fun SettingsLibraryScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissDefaultSortDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
@@ -377,7 +388,7 @@ fun SettingsLibraryScreen(
     if (viewModel.showUpdateIntervalDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissUpdateIntervalDialog() },
-            title = { Text("Update Interval") },
+            title = { Text(localizeHelper.localize(Res.string.update_interval)) },
             text = {
                 Column {
                     val intervals = listOf(
@@ -414,7 +425,7 @@ fun SettingsLibraryScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissUpdateIntervalDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
@@ -424,11 +435,11 @@ fun SettingsLibraryScreen(
     if (viewModel.showUpdateRestrictionsDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissUpdateRestrictionsDialog() },
-            title = { Text("Update Restrictions") },
+            title = { Text(localizeHelper.localize(Res.string.update_restrictions)) },
             text = {
                 Column {
                     Text(
-                        text = "Select when automatic updates are allowed:",
+                        text = localizeHelper.localize(Res.string.select_when_automatic_updates_are_allowed),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
@@ -444,7 +455,7 @@ fun SettingsLibraryScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "WiFi Only",
+                            text = localizeHelper.localize(Res.string.wifi_only),
                             modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)
                         )
                     }
@@ -460,7 +471,7 @@ fun SettingsLibraryScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "While Charging",
+                            text = localizeHelper.localize(Res.string.while_charging),
                             modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)
                         )
                     }
@@ -468,7 +479,85 @@ fun SettingsLibraryScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissUpdateRestrictionsDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
+                }
+            }
+        )
+    }
+    
+    // Default Category Dialog
+    if (viewModel.showDefaultCategoryDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissDefaultCategoryDialog() },
+            title = { Text(localizeHelper.localize(Res.string.default_category)) },
+            text = {
+                Column {
+                    // "Always ask" option
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    ) {
+                        RadioButton(
+                            selected = defaultCategory == ireader.domain.models.entities.Category.UNCATEGORIZED_ID,
+                            onClick = { 
+                                viewModel.setDefaultCategory(ireader.domain.models.entities.Category.UNCATEGORIZED_ID)
+                                viewModel.dismissDefaultCategoryDialog()
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Always ask",
+                            modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)
+                        )
+                    }
+                    
+                    // "Default (no category)" option
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    ) {
+                        RadioButton(
+                            selected = defaultCategory == ireader.domain.models.entities.Category.ALL_ID,
+                            onClick = { 
+                                viewModel.setDefaultCategory(ireader.domain.models.entities.Category.ALL_ID)
+                                viewModel.dismissDefaultCategoryDialog()
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Default (no category)",
+                            modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)
+                        )
+                    }
+                    
+                    // User categories
+                    availableCategories.forEach { category ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp)
+                        ) {
+                            RadioButton(
+                                selected = defaultCategory == category.id,
+                                onClick = { 
+                                    viewModel.setDefaultCategory(category.id)
+                                    viewModel.dismissDefaultCategoryDialog()
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = category.name,
+                                modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissDefaultCategoryDialog() }) {
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )

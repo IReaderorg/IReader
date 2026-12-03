@@ -1,4 +1,4 @@
-﻿package ireader.presentation.ui.crash
+package ireader.presentation.ui.crash
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +15,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import ireader.core.system.CrashReport
 import kotlin.time.ExperimentalTime
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Screen displayed when the app crashes
@@ -28,12 +31,13 @@ fun CrashScreen(
     onShareReport: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var showFullStackTrace by remember { mutableStateOf(false) }
     
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("App Crashed") },
+                title = { Text(localizeHelper.localize(Res.string.app_crashed)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer,
                     titleContentColor = MaterialTheme.colorScheme.onErrorContainer
@@ -62,7 +66,7 @@ fun CrashScreen(
             
             // Error message
             Text(
-                text = "Something went wrong",
+                text = localizeHelper.localize(Res.string.something_went_wrong),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.error
             )
@@ -70,7 +74,7 @@ fun CrashScreen(
             Spacer(modifier = Modifier.height(8.dp))
             
             Text(
-                text = "The app encountered an unexpected error and needs to restart.",
+                text = localizeHelper.localize(Res.string.the_app_encountered_an_unexpected),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -88,7 +92,7 @@ fun CrashScreen(
                     modifier = Modifier.padding(16.dp)
                 ) {
                     Text(
-                        text = "Error Details",
+                        text = localizeHelper.localize(Res.string.error_details),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
@@ -161,7 +165,7 @@ fun CrashScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Share Report")
+                    Text(localizeHelper.localize(Res.string.share_report))
                 }
                 
                 Button(
@@ -174,7 +178,7 @@ fun CrashScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Restart App")
+                    Text(localizeHelper.localize(Res.string.restart_app))
                 }
             }
             

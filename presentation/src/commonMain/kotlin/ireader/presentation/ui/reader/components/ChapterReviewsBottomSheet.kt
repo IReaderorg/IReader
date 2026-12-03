@@ -15,6 +15,10 @@ import ireader.domain.models.remote.ChapterReview
 import ireader.domain.models.remote.UserBadge
 import ireader.presentation.ui.component.RatingStars
 import ireader.presentation.ui.component.ReviewCard
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.domain.utils.formatRatingWithReviews
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Bottom sheet modal for displaying all chapter reviews
@@ -29,6 +33,7 @@ fun ChapterReviewsBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -44,7 +49,7 @@ fun ChapterReviewsBottomSheet(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Chapter Reviews",
+                    text = localizeHelper.localize(Res.string.chapter_reviews),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -63,7 +68,7 @@ fun ChapterReviewsBottomSheet(
                     ) {
                         RatingStars(rating = averageRating.toInt(), size = 18.dp)
                         Text(
-                            text = String.format("%.1f (%d reviews)", averageRating, reviews.size),
+                            text = formatRatingWithReviews(averageRating, reviews.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -74,12 +79,13 @@ fun ChapterReviewsBottomSheet(
             IconButton(onClick = onDismiss) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Close"
+                    contentDescription = localizeHelper.localize(Res.string.close)
                 )
             }
         }
         
-        Divider()
+        HorizontalDivider()
+
         
         // Reviews list
         if (reviews.isEmpty()) {
@@ -90,7 +96,7 @@ fun ChapterReviewsBottomSheet(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "No reviews for this chapter yet.",
+                    text = localizeHelper.localize(Res.string.no_reviews_for_this_chapter_yet),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -101,7 +107,10 @@ fun ChapterReviewsBottomSheet(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(reviews) { review ->
+                items(
+                    items = reviews,
+                    key = { review -> review.id ?: "${review.userId}_${review.createdAt}" }
+                ) { review ->
                     ReviewCard(
                         userName = "User ${review.userId.take(8)}",
                         rating = review.rating,

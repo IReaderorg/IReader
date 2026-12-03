@@ -5,11 +5,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
+import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
@@ -17,10 +21,28 @@ import ireader.i18n.resources.*
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.TitleToolbar
 import ireader.presentation.ui.settings.components.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+
+/**
+ * Data class for settings items to enable stable keys and reduce recomposition
+ */
+@Stable
+private data class SettingsItemData(
+    val key: String,
+    val titleRes: String,
+    val description: String,
+    val icon: ImageVector,
+    val section: String? = null
+)
 
 /**
  * Main settings screen following Mihon's comprehensive settings architecture.
  * Provides organized access to all app settings categories with Material Design 3 styling.
+ * 
+ * Performance optimizations:
+ * - Uses stable data classes for items to reduce recomposition
+ * - Pre-computes settings items list
+ * - Uses stable keys for LazyColumn items
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,19 +54,40 @@ fun SettingsMainScreen(
     onLibrarySettings: () -> Unit,
     onDownloadSettings: () -> Unit,
     onTrackingSettings: () -> Unit,
+    onWifiSyncSettings: () -> Unit,
+    onUnifiedSyncSettings: () -> Unit = onWifiSyncSettings,
     onBackupSettings: () -> Unit,
     onSecuritySettings: () -> Unit,
     onAdvancedSettings: () -> Unit,
     onExtensionSettings: () -> Unit,
     onNotificationSettings: () -> Unit,
     onDataSettings: () -> Unit,
+    onNetworkSettings: () -> Unit,
     scaffoldPaddingValues: PaddingValues = PaddingValues()
 ) {
-    val listState = rememberSaveable(
-        key = "settings_main_scroll_state",
-        saver = LazyListState.Saver
-    ) {
-        LazyListState()
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    
+    val listState = rememberLazyListState()
+
+    
+    // Pre-compute click handlers map to avoid lambda recreation
+    val clickHandlers = remember {
+        mapOf(
+            "appearance" to onAppearanceSettings,
+            "reader" to onReaderSettings,
+            "library" to onLibrarySettings,
+            "downloads" to onDownloadSettings,
+            "tracking" to onTrackingSettings,
+            "wifiSync" to onWifiSyncSettings,
+            "unifiedSync" to onUnifiedSyncSettings,
+            "backup" to onBackupSettings,
+            "data" to onDataSettings,
+            "extensions" to onExtensionSettings,
+            "security" to onSecuritySettings,
+            "notifications" to onNotificationSettings,
+            "advanced" to onAdvancedSettings,
+            "network" to onNetworkSettings
+        )
     }
 
     IScaffold(
@@ -57,6 +100,7 @@ fun SettingsMainScreen(
             )
         }
     ) { paddingValues ->
+        // Optimized LazyColumn with stable keys
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
@@ -66,157 +110,185 @@ fun SettingsMainScreen(
             )
         ) {
             // Appearance & Theme Section
-            item {
+            item(key = "header_appearance") {
                 SettingsSectionHeader(
-                    title = "Appearance & Theme",
+                    title = localizeHelper.localize(Res.string.appearance_theme),
                     icon = Icons.Outlined.Palette
                 )
             }
             
-            item {
+            item(key = "item_appearance") {
                 SettingsItem(
-                    title = "Appearance",
+                    title = localizeHelper.localize(Res.string.appearance),
                     description = "Theme, colors, and visual customization",
                     icon = Icons.Outlined.Palette,
-                    onClick = onAppearanceSettings
+                    onClick = clickHandlers["appearance"]!!
                 )
             }
             
             // Reading Experience Section
-            item {
+            item(key = "header_reading") {
                 SettingsSectionHeader(
-                    title = "Reading Experience",
-                    icon = Icons.Outlined.MenuBook
+                    title = localizeHelper.localize(Res.string.reading_experience),
+                    icon = Icons.AutoMirrored.Outlined.MenuBook
                 )
             }
             
-            item {
+            item(key = "item_reader") {
                 SettingsItem(
-                    title = "Reader",
+                    title = localizeHelper.localize(Res.string.reader),
                     description = "Reading mode, controls, and display preferences",
-                    icon = Icons.Outlined.ChromeReaderMode,
-                    onClick = onReaderSettings
+                    icon = Icons.AutoMirrored.Outlined.ChromeReaderMode,
+                    onClick = clickHandlers["reader"]!!
                 )
             }
             
             // Library Management Section
-            item {
+            item(key = "header_library") {
                 SettingsSectionHeader(
-                    title = "Library Management",
-                    icon = Icons.Outlined.LibraryBooks
+                    title = localizeHelper.localize(Res.string.library_management),
+                    icon = Icons.AutoMirrored.Outlined.LibraryBooks
                 )
             }
             
-            item {
+            item(key = "item_library") {
                 SettingsItem(
-                    title = "Library",
+                    title = localizeHelper.localize(Res.string.library),
                     description = "Sorting, filtering, and update preferences",
-                    icon = Icons.Outlined.LibraryBooks,
-                    onClick = onLibrarySettings
+                    icon = Icons.AutoMirrored.Outlined.LibraryBooks,
+                    onClick = clickHandlers["library"]!!
                 )
             }
+
             
-            item {
+            item(key = "item_downloads") {
                 SettingsItem(
-                    title = "Downloads",
+                    title = localizeHelper.localize(Res.string.downloads),
                     description = "Download management and storage settings",
                     icon = Icons.Outlined.Download,
-                    onClick = onDownloadSettings
+                    onClick = clickHandlers["downloads"]!!
                 )
             }
             
-            item {
+            item(key = "item_tracking") {
                 SettingsItem(
-                    title = "Tracking",
+                    title = localizeHelper.localize(Res.string.tracking),
                     description = "External service integration (MyAnimeList, AniList, etc.)",
                     icon = Icons.Outlined.Sync,
-                    onClick = onTrackingSettings
+                    onClick = clickHandlers["tracking"]!!
+                )
+            }
+            
+            item(key = "item_unified_sync") {
+                SettingsItem(
+                    title = "Sync & Cloud Backup",
+                    description = "Sync library & progress across Google Drive, Supabase, and devices",
+                    icon = Icons.Outlined.CloudSync,
+                    onClick = clickHandlers["unifiedSync"]!!
+                )
+            }
+
+            item(key = "item_wifi_sync") {
+                SettingsItem(
+                    title = "Wi-Fi Device Sync",
+                    description = "Direct device-to-device synchronization, local discovery & pairing",
+                    icon = Icons.Outlined.Wifi,
+                    onClick = clickHandlers["wifiSync"]!!
                 )
             }
             
             // Data & Backup Section
-            item {
+            item(key = "header_data") {
                 SettingsSectionHeader(
-                    title = "Data & Backup",
+                    title = localizeHelper.localize(Res.string.data_backup),
                     icon = Icons.Outlined.Storage
                 )
             }
             
-            item {
+            item(key = "item_backup") {
                 SettingsItem(
-                    title = "Backup & Restore",
+                    title = localizeHelper.localize(Res.string.backup_restore),
                     description = "Automatic backups and cloud storage integration",
                     icon = Icons.Outlined.SettingsBackupRestore,
-                    onClick = onBackupSettings
+                    onClick = clickHandlers["backup"]!!
                 )
             }
             
-            item {
+            item(key = "item_data") {
                 SettingsItem(
-                    title = "Data & Storage",
+                    title = localizeHelper.localize(Res.string.data_storage),
                     description = "Cache management and data usage settings",
                     icon = Icons.Outlined.Storage,
-                    onClick = onDataSettings
+                    onClick = clickHandlers["data"]!!
                 )
             }
             
             // Extensions & Sources Section
-            item {
+            item(key = "header_extensions") {
                 SettingsSectionHeader(
-                    title = "Extensions & Sources",
+                    title = localizeHelper.localize(Res.string.extensions_sources),
                     icon = Icons.Outlined.Extension
                 )
             }
             
-            item {
+            item(key = "item_extensions") {
                 SettingsItem(
-                    title = "Extensions",
+                    title = localizeHelper.localize(Res.string.extensions_1),
                     description = "Extension repository management and updates",
                     icon = Icons.Outlined.Extension,
-                    onClick = onExtensionSettings
+                    onClick = clickHandlers["extensions"]!!
                 )
             }
             
             // Security & Privacy Section
-            item {
+            item(key = "header_security") {
                 SettingsSectionHeader(
-                    title = "Security & Privacy",
+                    title = localizeHelper.localize(Res.string.security_privacy),
                     icon = Icons.Outlined.Security
                 )
             }
             
-            item {
+            item(key = "item_security") {
                 SettingsItem(
-                    title = "Security & Privacy",
+                    title = localizeHelper.localize(Res.string.security_privacy),
                     description = "App lock, incognito mode, and secure screen options",
                     icon = Icons.Outlined.Security,
-                    onClick = onSecuritySettings
+                    onClick = clickHandlers["security"]!!
                 )
             }
             
             // System & Notifications Section
-            item {
+            item(key = "header_system") {
                 SettingsSectionHeader(
-                    title = "System & Notifications",
+                    title = localizeHelper.localize(Res.string.system_notifications),
                     icon = Icons.Outlined.Settings
                 )
             }
             
-            item {
+            item(key = "item_notifications") {
                 SettingsItem(
-                    title = "Notifications",
+                    title = localizeHelper.localize(Res.string.notifications),
                     description = "Granular control over notification types and channels",
                     icon = Icons.Outlined.Notifications,
-                    onClick = onNotificationSettings
+                    onClick = clickHandlers["notifications"]!!
                 )
             }
             
-            item {
+            item(key = "item_advanced") {
                 SettingsItem(
-                    title = "Advanced",
+                    title = localizeHelper.localize(Res.string.advanced),
                     description = "Developer options and advanced configurations",
                     icon = Icons.Outlined.DeveloperMode,
-                    onClick = onAdvancedSettings
+                    onClick = clickHandlers["advanced"]!!
+                )
+            }
+            
+            item(key = "item_network") {
+                SettingsItem(
+                    title = "Advanced Network",
+                    description = "User agent, cookies, and proxy settings",
+                    icon = Icons.Outlined.Wifi,
+                    onClick = clickHandlers["network"]!!
                 )
             }
         }

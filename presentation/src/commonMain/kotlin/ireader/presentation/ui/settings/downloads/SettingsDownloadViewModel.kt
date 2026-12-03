@@ -3,16 +3,21 @@ package ireader.presentation.ui.settings.downloads
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import ireader.core.log.Log
 import ireader.core.prefs.PreferenceStore
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * ViewModel for the enhanced download settings screen.
  * Manages comprehensive download preferences with category exclusions and storage management.
  */
 class SettingsDownloadViewModel(
-    private val preferenceStore: PreferenceStore
+    private val preferenceStore: PreferenceStore,
+    private val downloadHelper: DownloadHelper = DefaultDownloadHelper()
 ) : BaseViewModel() {
     
     // Storage preferences
@@ -20,8 +25,7 @@ class SettingsDownloadViewModel(
     
     // Download behavior preferences
     val downloadOnlyOverWifi: StateFlow<Boolean> = preferenceStore.getBoolean("download_only_over_wifi", true).stateIn(scope)
-    val maxConcurrentDownloads: StateFlow<Int> = preferenceStore.getInt("max_concurrent_downloads", 3).stateIn(scope)
-    
+
     // Automatic download preferences
     val downloadNewChapters: StateFlow<Boolean> = preferenceStore.getBoolean("download_new_chapters", false).stateIn(scope)
     val downloadNewChaptersCategories: StateFlow<Set<String>> = preferenceStore.getStringSet("download_new_chapters_categories", emptySet()).stateIn(scope)
@@ -36,10 +40,16 @@ class SettingsDownloadViewModel(
     val saveChaptersAsCBZ: StateFlow<Boolean> = preferenceStore.getBoolean("save_chapters_as_cbz", false).stateIn(scope)
     val splitTallImages: StateFlow<Boolean> = preferenceStore.getBoolean("split_tall_images", false).stateIn(scope)
     
+    // Download cache size
+    private val _downloadCacheSize = MutableStateFlow(0L)
+    val downloadCacheSize: StateFlow<Long> = _downloadCacheSize.asStateFlow()
+    
+    // Snackbar message
+    private val _snackbarMessage = MutableStateFlow<String?>(null)
+    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+    
     // Dialog states
     var showDownloadLocationDialog by mutableStateOf(false)
-        private set
-    var showMaxConcurrentDialog by mutableStateOf(false)
         private set
     var showDownloadCategoriesDialog by mutableStateOf(false)
         private set
@@ -47,6 +57,20 @@ class SettingsDownloadViewModel(
         private set
     var showClearCacheDialog by mutableStateOf(false)
         private set
+    
+    // Navigation events
+    private val _navigationEvent = MutableStateFlow<DownloadNavigationEvent?>(null)
+    val navigationEvent: StateFlow<DownloadNavigationEvent?> = _navigationEvent.asStateFlow()
+    
+    init {
+        refreshDownloadCacheSize()
+    }
+    
+    fun refreshDownloadCacheSize() {
+        scope.launch {
+            _downloadCacheSize.value = downloadHelper.getDownloadCacheSize()
+        }
+    }
     
     // Storage functions
     fun showDownloadLocationDialog() {
@@ -58,32 +82,20 @@ class SettingsDownloadViewModel(
     }
     
     fun selectDownloadLocation() {
-        // TODO: Implement folder picker
-        // For now, just dismiss the dialog
-        dismissDownloadLocationDialog()
+        // Trigger folder picker via navigation event
+        _navigationEvent.value = DownloadNavigationEvent.SelectFolder
     }
     
     fun setDownloadLocation(location: String) {
         preferenceStore.getString("download_location", "").set(location)
+        showSnackbar("Download location updated")
     }
     
     // Download behavior functions
     fun setDownloadOnlyOverWifi(enabled: Boolean) {
         preferenceStore.getBoolean("download_only_over_wifi", true).set(enabled)
     }
-    
-    fun showMaxConcurrentDialog() {
-        showMaxConcurrentDialog = true
-    }
-    
-    fun dismissMaxConcurrentDialog() {
-        showMaxConcurrentDialog = false
-    }
-    
-    fun setMaxConcurrentDownloads(count: Int) {
-        preferenceStore.getInt("max_concurrent_downloads", 3).set(count)
-    }
-    
+
     // Automatic download functions
     fun setDownloadNewChapters(enabled: Boolean) {
         preferenceStore.getBoolean("download_new_chapters", false).set(enabled)
@@ -157,15 +169,62 @@ class SettingsDownloadViewModel(
     }
     
     fun clearDownloadCache() {
-        // TODO: Implement cache clearing logic
+        scope.launch {
+            try {
+                downloadHelper.clearDownloadCache()
+                _downloadCacheSize.value = 0L
+                showSnackbar("Download cache cleared")
+                Log.info { "Download cache cleared" }
+            } catch (e: Exception) {
+                Log.error(e, "Failed to clear download cache")
+                showSnackbar("Failed to clear download cache: ${e.message}")
+            }
+        }
     }
     
     // Navigation functions
     fun navigateToStorageUsage() {
-        // TODO: Implement navigation to storage usage screen
+        _navigationEvent.value = DownloadNavigationEvent.StorageUsage
     }
     
     fun navigateToDownloadQueue() {
-        // TODO: Implement navigation to download queue screen
+        _navigationEvent.value = DownloadNavigationEvent.DownloadQueue
     }
+    
+    fun clearNavigationEvent() {
+        _navigationEvent.value = null
+    }
+    
+    private fun showSnackbar(message: String) {
+        _snackbarMessage.value = message
+    }
+    
+    fun clearSnackbar() {
+        _snackbarMessage.value = null
+    }
+}
+
+/**
+ * Navigation events for download settings
+ */
+sealed class DownloadNavigationEvent {
+    object SelectFolder : DownloadNavigationEvent()
+    object StorageUsage : DownloadNavigationEvent()
+    object DownloadQueue : DownloadNavigationEvent()
+}
+
+/**
+ * Interface for platform-specific download operations
+ */
+interface DownloadHelper {
+    fun getDownloadCacheSize(): Long
+    fun clearDownloadCache()
+}
+
+/**
+ * Default implementation for commonMain
+ */
+class DefaultDownloadHelper : DownloadHelper {
+    override fun getDownloadCacheSize(): Long = 0L
+    override fun clearDownloadCache() {}
 }

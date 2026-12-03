@@ -3,6 +3,7 @@ package ireader.domain.js.loader
 import io.ktor.client.HttpClient
 import ireader.core.log.Log
 import ireader.core.prefs.PreferenceStoreFactory
+import ireader.core.util.synchronized
 import ireader.domain.js.bridge.JSBridgeService
 import ireader.domain.js.bridge.JSBridgeServiceImpl
 import ireader.domain.js.bridge.JSPluginSource
@@ -10,7 +11,19 @@ import ireader.domain.js.bridge.LNReaderPlugin
 import ireader.domain.js.engine.PluginLoadException
 import ireader.domain.js.models.PluginMetadata
 import ireader.domain.models.entities.JSPluginCatalog
-import java.io.File
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okio.FileSystem
+import okio.Path
+import okio.buffer
+import okio.use
+import ireader.domain.utils.extensions.currentTimeToLong
 
 /**
  * Common interface for JS engines.
@@ -39,44 +52,257 @@ private data class LoadedPlugin(
 /**
  * Loader for JavaScript plugins using Zipline.
  * Executes JavaScript plugins in a type-safe manner.
+ * Uses Okio for KMP-compatible file operations.
  */
 class JSPluginLoader(
-    private val pluginsDirectory: File,
+    private val pluginsDirectoryProvider: () -> Path,
     private val httpClient: HttpClient,
-    private val preferenceStoreFactory: PreferenceStoreFactory
+    private val preferenceStoreFactory: PreferenceStoreFactory,
+    private val fileSystem: FileSystem
 ) {
     
+    // Get the current plugins directory (may change if user selects new storage folder)
+    private val pluginsDirectory: Path
+        get() = pluginsDirectoryProvider()
+    
+    private val cacheLock = Any()
     private val pluginCache = mutableMapOf<String, LoadedPlugin>()
     private val stubManager = JSPluginStubManager(preferenceStoreFactory.create("js_plugin_stubs"))
+
+    /**
+     * Set while a load pass is running so a pending source that self-heals on
+     * first use can push its real catalog back to the CatalogStore.
+     */
+    @kotlin.concurrent.Volatile
+    private var pluginReloadedCallback: (suspend (JSPluginCatalog) -> Unit)? = null
+    
+    /**
+     * Tracks if JS engine is missing (NoJSEngineException was thrown during loading)
+     */
+    var jsEngineMissing: Boolean = false
+        private set
+    
+    /**
+     * Number of JS plugin files found but not loaded due to missing engine
+     */
+    var pendingPluginsCount: Int = 0
+        private set
     
     /**
      * Loads all JavaScript plugins from the plugins directory.
-     * @return List of loaded catalogs
+     * Uses fast metadata extraction - no JS engine required for initial load.
+     * @return List of loaded catalogs (may include pending catalogs if JS engine is missing)
      */
     suspend fun loadAllPlugins(): List<JSPluginCatalog> {
-        val startTime = System.currentTimeMillis()
+        val startTime = currentTimeToLong()
+        jsEngineMissing = false
+        pendingPluginsCount = 0
+        
+        // Debug: Log the directory being scanned
+        ireader.core.log.Log.info("JSPluginLoader: Scanning directory: $pluginsDirectory")
         
         // Ensure plugins directory exists
-        if (!pluginsDirectory.exists()) {
-            pluginsDirectory.mkdirs()
+        if (!fileSystem.exists(pluginsDirectory)) {
+            fileSystem.createDirectories(pluginsDirectory)
+            ireader.core.log.Log.info("JSPluginLoader: Created plugins directory: $pluginsDirectory")
         }
         
         // Scan for plugin files
-        val pluginFiles = pluginsDirectory.listFiles { file ->
-            file.extension == "js" && file.canRead()
-        } ?: emptyArray()
+        val allFiles = fileSystem.list(pluginsDirectory)
+        ireader.core.log.Log.info("JSPluginLoader: Found ${allFiles.size} files in directory: ${allFiles.map { it.name }}")
         
-        // Load each plugin
+        val pluginFiles = allFiles.filter { path ->
+            path.name.endsWith(".js")
+        }
+        ireader.core.log.Log.info("JSPluginLoader: Found ${pluginFiles.size} .js files: ${pluginFiles.map { it.name }}")
+        
+        // Fast load: Extract metadata without JS engine, create pending catalogs
         val catalogs = pluginFiles.mapNotNull { file ->
             try {
+                // Try full load first (if JS engine is available)
                 loadPlugin(file)
+            } catch (e: ireader.domain.js.engine.NoJSEngineException) {
+                // JS engine not available - create pending catalog from metadata
+                jsEngineMissing = true
+                pendingPluginsCount++
+                ireader.core.log.Log.info("JSPluginLoader: Creating pending catalog for ${file.name} (JS engine not available)")
+                createPendingCatalog(file)
             } catch (e: Exception) {
-                Log.error("JSPluginLoader: Failed to load plugin ${file.nameWithoutExtension}", e)
-                null
+                ireader.core.log.Log.error("JSPluginLoader: Failed to load plugin ${file.name}", e)
+                // Try to create pending catalog even on error
+                createPendingCatalog(file)
             }
         }
         
+        val loadTime = currentTimeToLong() - startTime
+        ireader.core.log.Log.info("JSPluginLoader: Loaded ${catalogs.size} catalogs in ${loadTime}ms (${pendingPluginsCount} pending)")
+        
         return catalogs
+    }
+    
+    /**
+     * Public entry point for creating a pending (metadata-only) catalog from a plugin file.
+     * Used when the JS engine cannot execute the plugin (e.g. J2V8 incompatible with
+     * Android 15+ 16KB page size) so the source is still shown in the catalog list.
+     */
+    suspend fun createPendingCatalogFromFile(file: Path): JSPluginCatalog? = createPendingCatalog(file)
+
+    /**
+     * Creates a pending catalog from a plugin file by extracting metadata without JS engine.
+     * This allows showing the source in the list even when JS engine is not available.
+     */
+    private fun createPendingCatalog(file: Path): JSPluginCatalog? {
+        val pluginId = file.name.substringBeforeLast(".")
+        
+        try {
+            // First try to load saved metadata (fastest)
+            val metadataFile = file.parent!! / "${pluginId}.meta.json"
+            val savedMetadata = if (fileSystem.exists(metadataFile)) {
+                try {
+                    val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                    val content = fileSystem.source(metadataFile).buffer().use { it.readUtf8() }
+                    json.decodeFromString<PluginMetadata>(content)
+                } catch (e: Exception) {
+                    null
+                }
+            } else {
+                null
+            }
+            
+            val metadata = savedMetadata ?: run {
+                // Extract metadata from JS code without executing it
+                val jsCode = fileSystem.source(file).buffer().use { it.readUtf8() }
+                extractMetadataFromCode(jsCode, pluginId)
+            }
+            
+            if (metadata == null) {
+                ireader.core.log.Log.warn("JSPluginLoader: Could not extract metadata for ${file.name}")
+                return null
+            }
+            
+            // Save metadata for future fast loading
+            if (savedMetadata == null) {
+                try {
+                    val json = kotlinx.serialization.json.Json { 
+                        prettyPrint = true
+                        ignoreUnknownKeys = true 
+                    }
+                    val metadataJson = json.encodeToString(PluginMetadata.serializer(), metadata)
+                    fileSystem.sink(metadataFile).buffer().use { it.writeUtf8(metadataJson) }
+                } catch (e: Exception) {
+                    // Ignore save errors
+                }
+            }
+            
+            // Create pending source (shows "JS Engine Required" message)
+            val pluginPreferenceStore = preferenceStoreFactory.create("js_plugin_$pluginId")
+            val httpClientsInterface = object : ireader.core.http.HttpClientsInterface {
+                override val default: HttpClient = httpClient
+                override val cloudflareClient: HttpClient = httpClient
+                override val browser: ireader.core.http.BrowserEngine = ireader.core.http.BrowserEngine()
+                override val config: ireader.core.http.NetworkConfig = ireader.core.http.NetworkConfig()
+                override val sslConfig: ireader.core.http.SSLConfiguration = ireader.core.http.SSLConfiguration()
+                override val cookieSynchronizer: ireader.core.http.CookieSynchronizer = createCookieSynchronizer()
+            }
+            val dependencies = ireader.core.source.Dependencies(
+                httpClients = httpClientsInterface,
+                preferences = pluginPreferenceStore
+            )
+            
+            val pendingSource = JSPluginPendingSource(
+                metadata = metadata,
+                dependencies = dependencies,
+                retryBlock = { loadPlugin(file) },
+                onReloaded = { catalog -> pluginReloadedCallback?.invoke(catalog) }
+            )
+            
+            return JSPluginCatalog(
+                source = pendingSource,
+                metadata = metadata,
+                pluginFile = file
+            )
+        } catch (e: Exception) {
+            ireader.core.log.Log.error("JSPluginLoader: Failed to create pending catalog for ${file.name}", e)
+            return null
+        }
+    }
+    
+    /**
+     * Extracts metadata from JS code without executing it.
+     * Uses regex patterns to find id, name, version, site, lang, icon.
+     */
+    private fun extractMetadataFromCode(jsCode: String, fallbackId: String): PluginMetadata? {
+        // Validate that the file contains JavaScript
+        if (jsCode.contains("404") && jsCode.contains("Not Found") && jsCode.length < 1000) {
+            return null
+        }
+        if (jsCode.trim().startsWith("<!DOCTYPE") || jsCode.trim().startsWith("<html")) {
+            return null
+        }
+        if (jsCode.isBlank()) {
+            return null
+        }
+        
+        // Extract id
+        val idPatterns = listOf(
+            """id\s*:\s*['"]([^'"]+)['"]""".toRegex(),
+            """['"]id['"]\s*:\s*['"]([^'"]+)['"]""".toRegex()
+        )
+        val id = idPatterns.firstNotNullOfOrNull { it.find(jsCode)?.groupValues?.get(1) } ?: fallbackId
+        
+        // Extract name
+        val namePatterns = listOf(
+            """name\s*:\s*['"]([^'"]+)['"]""".toRegex(),
+            """['"]name['"]\s*:\s*['"]([^'"]+)['"]""".toRegex(),
+            """sourceName\s*:\s*['"]([^'"]+)['"]""".toRegex()
+        )
+        val name = namePatterns.firstNotNullOfOrNull { 
+            it.find(jsCode)?.groupValues?.get(1)?.takeIf { n -> n.length > 2 } 
+        } ?: id.split(".").lastOrNull()?.replaceFirstChar { it.uppercase() } ?: "Unknown"
+        
+        // Extract version
+        val versionPatterns = listOf(
+            """version\s*:\s*['"]([^'"]+)['"]""".toRegex(),
+            """['"]version['"]\s*:\s*['"]([^'"]+)['"]""".toRegex()
+        )
+        val version = versionPatterns.firstNotNullOfOrNull { 
+            it.find(jsCode)?.groupValues?.get(1)?.takeIf { v -> v.matches(Regex("""[\d.]+""")) }
+        } ?: "1.0.0"
+        
+        // Extract site/baseUrl
+        val sitePatterns = listOf(
+            """site\s*:\s*['"]([^'"]+)['"]""".toRegex(),
+            """baseUrl\s*:\s*['"]([^'"]+)['"]""".toRegex(),
+            """sourceSite\s*:\s*['"]([^'"]+)['"]""".toRegex(),
+            """['"]site['"]\s*:\s*['"]([^'"]+)['"]""".toRegex()
+        )
+        val site = sitePatterns.firstNotNullOfOrNull { 
+            it.find(jsCode)?.groupValues?.get(1)?.takeIf { s -> s.startsWith("http") }
+        } ?: ""
+        
+        // Extract lang
+        val langPatterns = listOf(
+            """lang\s*:\s*['"]([^'"]+)['"]""".toRegex(),
+            """['"]lang['"]\s*:\s*['"]([^'"]+)['"]""".toRegex()
+        )
+        val rawLang = langPatterns.firstNotNullOfOrNull { it.find(jsCode)?.groupValues?.get(1) } ?: "en"
+        val lang = convertLanguageNameToCode(rawLang)
+        
+        // Extract icon
+        val iconPatterns = listOf(
+            """icon\s*:\s*['"]([^'"]+)['"]""".toRegex(),
+            """['"]icon['"]\s*:\s*['"]([^'"]+)['"]""".toRegex()
+        )
+        val icon = iconPatterns.firstNotNullOfOrNull { it.find(jsCode)?.groupValues?.get(1) } ?: ""
+        
+        return PluginMetadata(
+            id = id,
+            name = name,
+            site = site,
+            version = version,
+            lang = lang,
+            icon = icon
+        )
     }
     
     /**
@@ -85,26 +311,22 @@ class JSPluginLoader(
      * The metadata will be extracted from the plugin code and language will be converted.
      */
     suspend fun createMissingMetadataFiles() {
-        val pluginFiles = pluginsDirectory.listFiles { file ->
-            file.extension == "js" && file.canRead()
-        } ?: return
+        if (!fileSystem.exists(pluginsDirectory)) return
+        
+        val pluginFiles = fileSystem.list(pluginsDirectory).filter { path ->
+            path.name.endsWith(".js")
+        }
         
         pluginFiles.forEach { file ->
-            val pluginId = file.nameWithoutExtension
-            val metadataFile = File(file.parentFile, "${pluginId}.meta.json")
+            val pluginId = file.name.substringBeforeLast(".")
+            val metadataFile = file.parent!! / "${pluginId}.meta.json"
             
-            if (!metadataFile.exists()) {
+            if (!fileSystem.exists(metadataFile)) {
                 try {
-                    Log.info("JSPluginLoader: Creating missing metadata file for $pluginId")
-                    
                     // Load the plugin to extract metadata
                     val catalog = loadPlugin(file)
-                    if (catalog != null) {
-                        // Metadata was already saved by loadPlugin
-                        Log.info("JSPluginLoader: Created metadata file for $pluginId with language: ${catalog.metadata.lang}")
-                    }
                 } catch (e: Exception) {
-                    Log.error("JSPluginLoader: Failed to create metadata for $pluginId", e)
+                    // Ignore errors
                 }
             }
         }
@@ -113,44 +335,132 @@ class JSPluginLoader(
     /**
      * Loads stub sources instantly for fast startup.
      * Returns lightweight placeholder sources based on previously loaded plugins.
+     * If no stubs are saved (first run), creates stubs from metadata files or JS code.
      * @return List of stub catalogs
      */
     fun loadStubPlugins(): List<JSPluginCatalog> {
-        val startTime = System.currentTimeMillis()
+        val startTime = currentTimeToLong()
         
         // Get saved stubs
         val stubs = stubManager.getPluginStubs()
         
-        // Scan for actual plugin files to verify they still exist
-        val pluginFiles = pluginsDirectory.listFiles { file ->
-            file.extension == "js" && file.canRead()
-        }?.associateBy { it.nameWithoutExtension } ?: emptyMap()
+        // Scan for actual plugin files
+        val pluginFiles = if (fileSystem.exists(pluginsDirectory)) {
+            fileSystem.list(pluginsDirectory)
+                .filter { it.name.endsWith(".js") }
+                .associateBy { it.name.substringBeforeLast(".") }
+        } else {
+            emptyMap()
+        }
         
-        // Create stub catalogs for plugins that still exist
-        val stubCatalogs = stubs.mapNotNull { (pluginId, stubData) ->
-            val file = pluginFiles[stubData.fileName]
-            if (file != null) {
-                createStubCatalog(stubData.metadata, file)
-            } else {
-                // Plugin file no longer exists, remove stub
-                stubManager.removePluginStub(pluginId)
+        // If we have saved stubs, use them
+        if (stubs.isNotEmpty()) {
+            val cachedPluginIds = stubs.keys
+            val stubCatalogs = stubs.mapNotNull { (pluginId, stubData) ->
+                val file = pluginFiles[stubData.fileName]
+                if (file != null) {
+                    createStubCatalog(stubData.metadata, file)
+                } else {
+                    // Plugin file no longer exists, remove stub
+                    stubManager.removePluginStub(pluginId)
+                    null
+                }
+            }.toMutableList()
+            
+            // Also scan for newly installed plugins not yet in cache
+            val newPluginFiles = pluginFiles.filter { (pluginId, _) -> pluginId !in cachedPluginIds }
+            if (newPluginFiles.isNotEmpty()) {
+                Log.info { "JSPluginLoader: Found ${newPluginFiles.size} new plugin files not in cache" }
+                val newStubs = newPluginFiles.mapNotNull { (pluginId, file) ->
+                    try {
+                        val metadataFile = file.parent!! / "${pluginId}.meta.json"
+                        val metadata = if (fileSystem.exists(metadataFile)) {
+                            try {
+                                val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                                val content = fileSystem.source(metadataFile).buffer().use { it.readUtf8() }
+                                json.decodeFromString<PluginMetadata>(content)
+                            } catch (e: Exception) { null }
+                        } else { null }
+                        
+                        val finalMetadata = metadata ?: run {
+                            val jsCode = fileSystem.source(file).buffer().use { it.readUtf8() }
+                            extractMetadataFromCode(jsCode, pluginId)
+                        }
+                        
+                        if (finalMetadata != null) {
+                            stubManager.savePluginStub(finalMetadata, pluginId)
+                            createStubCatalog(finalMetadata, file)
+                        } else { null }
+                    } catch (e: Exception) {
+                        Log.warn { "JSPluginLoader: Failed to create stub for new plugin ${file.name}: ${e.message}" }
+                        null
+                    }
+                }
+                stubCatalogs.addAll(newStubs)
+            }
+            
+            val loadTime = currentTimeToLong() - startTime
+            Log.info { "JSPluginLoader: Loaded ${stubCatalogs.size} stubs from cache in ${loadTime}ms" }
+            return stubCatalogs
+        }
+        
+        // No saved stubs - first run or cache cleared
+        // Create stubs from metadata files or extract from JS code
+        Log.info { "JSPluginLoader: No saved stubs, creating from ${pluginFiles.size} plugin files..." }
+        
+        val stubCatalogs = pluginFiles.mapNotNull { (pluginId, file) ->
+            try {
+                // Try to load metadata from .meta.json file first (fastest)
+                val metadataFile = file.parent!! / "${pluginId}.meta.json"
+                val metadata = if (fileSystem.exists(metadataFile)) {
+                    try {
+                        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                        val content = fileSystem.source(metadataFile).buffer().use { it.readUtf8() }
+                        json.decodeFromString<PluginMetadata>(content)
+                    } catch (e: Exception) {
+                        null
+                    }
+                } else {
+                    null
+                }
+                
+                // If no metadata file, extract from JS code
+                val finalMetadata = metadata ?: run {
+                    val jsCode = fileSystem.source(file).buffer().use { it.readUtf8() }
+                    extractMetadataFromCode(jsCode, pluginId)
+                }
+                
+                if (finalMetadata != null) {
+                    // Save stub for future fast loading
+                    stubManager.savePluginStub(finalMetadata, pluginId)
+                    createStubCatalog(finalMetadata, file)
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
+                Log.warn { "JSPluginLoader: Failed to create stub for ${file.name}: ${e.message}" }
                 null
             }
         }
         
+        val loadTime = currentTimeToLong() - startTime
+        Log.info { "JSPluginLoader: Created ${stubCatalogs.size} stubs from files in ${loadTime}ms" }
         return stubCatalogs
     }
     
     /**
      * Creates a stub catalog from metadata.
      */
-    private fun createStubCatalog(metadata: PluginMetadata, file: File): JSPluginCatalog {
+    private fun createStubCatalog(metadata: PluginMetadata, file: Path): JSPluginCatalog {
         val pluginPreferenceStore = preferenceStoreFactory.create("js_plugin_${metadata.id}")
         
         val httpClientsInterface = object : ireader.core.http.HttpClientsInterface {
             override val default: HttpClient = httpClient
             override val cloudflareClient: HttpClient = httpClient
             override val browser: ireader.core.http.BrowserEngine = ireader.core.http.BrowserEngine()
+            override val config: ireader.core.http.NetworkConfig = ireader.core.http.NetworkConfig()
+            override val sslConfig: ireader.core.http.SSLConfiguration = ireader.core.http.SSLConfiguration()
+            override val cookieSynchronizer: ireader.core.http.CookieSynchronizer = createCookieSynchronizer()
         }
         val dependencies = ireader.core.source.Dependencies(
             httpClients = httpClientsInterface,
@@ -167,30 +477,41 @@ class JSPluginLoader(
     }
     
     /**
+     * Find a single plugin file by package name.
+     * @param pkgName The package name of the plugin to find
+     * @return The plugin file path, or null if not found
+     */
+    fun findPluginFile(pkgName: String): Path? {
+        if (!fileSystem.exists(pluginsDirectory)) return null
+        val pluginFile = pluginsDirectory / "$pkgName.js"
+        return if (fileSystem.exists(pluginFile)) pluginFile else null
+    }
+    
+    /**
      * Loads a single plugin from a file using Zipline.
      * @param file The plugin file
      * @return Loaded catalog or null if loading failed
      */
-    suspend fun loadPlugin(file: File): JSPluginCatalog? {
-        val pluginId = file.nameWithoutExtension
-        val startTime = System.currentTimeMillis()
+    suspend fun loadPlugin(file: Path): JSPluginCatalog? {
+        val pluginId = file.name.substringBeforeLast(".")
+        val startTime = currentTimeToLong()
         
         try {
             // Check cache
-            val lastModified = file.lastModified()
-            val cached = pluginCache[pluginId]
+            val lastModified = fileSystem.metadata(file).lastModifiedAtMillis ?: 0L
+            val cached = synchronized(cacheLock) { pluginCache[pluginId] }
             if (cached != null && cached.lastModified == lastModified) {
                 return cached.catalog
             }
             
             // Try to load saved metadata first (contains language from remote catalog)
-            val metadataFile = File(file.parentFile, "${pluginId}.meta.json")
-            val savedMetadata = if (metadataFile.exists()) {
+            val metadataFile = file.parent!! / "${pluginId}.meta.json"
+            val savedMetadata = if (fileSystem.exists(metadataFile)) {
                 try {
                     val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
-                    json.decodeFromString<PluginMetadata>(metadataFile.readText())
+                    val content = fileSystem.source(metadataFile).buffer().use { it.readUtf8() }
+                    json.decodeFromString<PluginMetadata>(content)
                 } catch (e: Exception) {
-                    Log.warn("JSPluginLoader: Failed to load saved metadata for $pluginId: ${e.message}")
                     null
                 }
             } else {
@@ -198,7 +519,7 @@ class JSPluginLoader(
             }
             
             // Read plugin code
-            val jsCode = file.readText()
+            val jsCode = fileSystem.source(file).buffer().use { it.readUtf8() }
             
             // Validate that the file contains JavaScript, not an error page
             if (jsCode.contains("404") && jsCode.contains("Not Found") && jsCode.length < 1000) {
@@ -232,14 +553,6 @@ class JSPluginLoader(
                 val langCode = convertLanguageNameToCode(rawLang)
                 val site = plugin.getSite()
                 
-                // Log the site value for debugging
-                Log.info("JSPluginLoader: Plugin $pluginId site value: '$site'")
-                
-                // Validate site URL - if it's not a valid URL, log a warning
-                if (site.isBlank() || (!site.startsWith("http://") && !site.startsWith("https://"))) {
-                    Log.warn("JSPluginLoader: Plugin $pluginId has invalid site URL: '$site'. This will cause URL construction issues.")
-                }
-                
                 PluginMetadata(
                     id = plugin.getId(),
                     name = plugin.getName(),
@@ -252,9 +565,12 @@ class JSPluginLoader(
             
             // Create dependencies for the source wrapper
             val httpClientsInterface = object : ireader.core.http.HttpClientsInterface {
-                override val default: HttpClient = httpClient
-                override val cloudflareClient: HttpClient = httpClient
+                override val default: io.ktor.client.HttpClient = httpClient
+                override val cloudflareClient: io.ktor.client.HttpClient = httpClient
                 override val browser: ireader.core.http.BrowserEngine = ireader.core.http.BrowserEngine()
+                override val config: ireader.core.http.NetworkConfig = ireader.core.http.NetworkConfig()
+                override val sslConfig: ireader.core.http.SSLConfiguration = ireader.core.http.SSLConfiguration()
+                override val cookieSynchronizer: ireader.core.http.CookieSynchronizer = createCookieSynchronizer()
             }
             val dependencies = ireader.core.source.Dependencies(
                 httpClients = httpClientsInterface,
@@ -272,36 +588,59 @@ class JSPluginLoader(
             )
             
             // Cache the loaded plugin
-            pluginCache[pluginId] = LoadedPlugin(catalog, plugin, engine, lastModified)
+            synchronized(cacheLock) {
+                pluginCache[pluginId] = LoadedPlugin(catalog, plugin, engine, lastModified)
+                loadErrors.remove(pluginId)
+            }
             
             // Save stub for future fast loading
-            stubManager.savePluginStub(metadata, file.nameWithoutExtension)
+            stubManager.savePluginStub(metadata, file.name.substringBeforeLast("."))
             
             // Save metadata file if it doesn't exist (for plugins without saved metadata)
             if (savedMetadata == null) {
                 try {
-                    val metadataFile = File(file.parentFile, "${pluginId}.meta.json")
+                    val metadataFilePath = file.parent!! / "${pluginId}.meta.json"
                     val json = kotlinx.serialization.json.Json { 
                         prettyPrint = true
                         ignoreUnknownKeys = true 
                     }
                     val metadataJson = json.encodeToString(PluginMetadata.serializer(), metadata)
-                    metadataFile.writeText(metadataJson)
+                    fileSystem.sink(metadataFilePath).buffer().use { it.writeUtf8(metadataJson) }
                 } catch (e: Exception) {
-                    Log.warn("JSPluginLoader: Failed to save metadata file for $pluginId: ${e.message}")
+                    // Ignore errors
                 }
             }
             
             return catalog
             
+        } catch (e: ireader.domain.js.engine.NoJSEngineException) {
+            // Re-throw NoJSEngineException so caller can track missing engine
+            Log.warn { "JSPluginLoader: No JS engine available for plugin ${file.name}" }
+            throw e
         } catch (e: PluginLoadException) {
-            Log.error("JSPluginLoader: Plugin load error for $pluginId: ${e.message}", e)
+            Log.warn { "JSPluginLoader: Plugin load error for ${file.name}: ${e.message}" }
+            synchronized(cacheLock) {
+                loadErrors[pluginId] = e.message ?: "Plugin load error"
+            }
             return null
         } catch (e: Exception) {
-            Log.error("JSPluginLoader: Unexpected error loading $pluginId", e)
+            Log.warn { "JSPluginLoader: Unexpected error loading ${file.name}: ${e.message}" }
+            synchronized(cacheLock) {
+                loadErrors[pluginId] = e.message ?: e::class.simpleName ?: "Unknown error"
+            }
             return null
         }
     }
+
+    /**
+     * Last load error per plugin id. Cleared on successful load.
+     * Lets the UI show why a source failed instead of silently listing it as pending.
+     */
+    private val loadErrors = mutableMapOf<String, String>()
+
+    fun getLoadError(pluginId: String): String? = synchronized(cacheLock) { loadErrors[pluginId] }
+
+    fun getLoadErrors(): Map<String, String> = synchronized(cacheLock) { loadErrors.toMap() }
     
     /**
      * Unloads a plugin and cleans up its resources.
@@ -309,7 +648,9 @@ class JSPluginLoader(
      */
     suspend fun unloadPlugin(pluginId: String) {
         // Remove from cache
-        pluginCache.remove(pluginId)
+        synchronized(cacheLock) {
+            pluginCache.remove(pluginId)
+        }
         
         // Remove stub
         stubManager.removePluginStub(pluginId)
@@ -319,22 +660,28 @@ class JSPluginLoader(
      * Clears all cached plugins and closes all engines.
      */
     fun clearCache() {
-        pluginCache.values.forEach { it.engine.close() }
-        pluginCache.clear()
+        val engines = synchronized(cacheLock) {
+            val list = pluginCache.values.map { it.engine }
+            pluginCache.clear()
+            list
+        }
+        engines.forEach { it.close() }
     }
     
     /**
      * Gets the number of cached plugins.
      */
-    fun getCacheSize(): Int = pluginCache.size
+    fun getCacheSize(): Int = synchronized(cacheLock) { pluginCache.size }
     
     /**
      * Gets a map of installed plugins with their metadata.
      * @return Map of plugin ID to metadata
      */
     fun getInstalledPlugins(): Map<String, PluginMetadata> {
-        return pluginCache.mapValues { (_, loaded) ->
-            loaded.catalog.metadata
+        return synchronized(cacheLock) {
+            pluginCache.mapValues { (_, loaded) ->
+                loaded.catalog.metadata
+            }
         }
     }
     
@@ -343,7 +690,7 @@ class JSPluginLoader(
      * @param pluginId The plugin identifier
      * @return The plugin file or null if not found
      */
-    fun getPluginFile(pluginId: String): File? {
+    fun getPluginFile(pluginId: String): Path? {
         return pluginCache[pluginId]?.catalog?.pluginFile
     }
     
@@ -358,69 +705,198 @@ class JSPluginLoader(
             pluginCache.remove(pluginId)
             // Reload the plugin
             loadPlugin(pluginFile)
-        } else {
-            Log.error("JSPluginLoader: Plugin file not found for reload: $pluginId", null)
         }
     }
     
     /**
-     * Load plugins asynchronously with priority support.
-     * Priority plugins load first, then remaining plugins.
+     * Load plugins asynchronously with priority support and parallel execution.
+     * Uses fast metadata extraction when JS engine is not available.
+     * Priority plugins load first (sequentially for immediate availability),
+     * then remaining plugins load in parallel for maximum throughput.
+     * 
      * @param onPluginLoaded Callback when each plugin is loaded
-     * @return List of all loaded catalogs
+     * @param maxConcurrency Maximum number of plugins to load in parallel (default: 4)
+     * @return List of all loaded catalogs (may include pending catalogs)
      */
     suspend fun loadPluginsAsync(
-        onPluginLoaded: (JSPluginCatalog) -> Unit = {}
+        onPluginLoaded: (JSPluginCatalog) -> Unit = {},
+        maxConcurrency: Int = 4
     ): List<JSPluginCatalog> {
-        val startTime = System.currentTimeMillis()
+        val startTime = currentTimeToLong()
+        jsEngineMissing = false
+        pendingPluginsCount = 0
+        // Pending catalogs that self-heal on first use push the real catalog back here.
+        pluginReloadedCallback = { catalog -> onPluginLoaded(catalog) }
+        
+        // Debug: Log the directory being scanned
+        Log.info { "JSPluginLoader.loadPluginsAsync: Scanning directory: $pluginsDirectory" }
         
         // Ensure plugins directory exists
-        if (!pluginsDirectory.exists()) {
-            pluginsDirectory.mkdirs()
+        if (!fileSystem.exists(pluginsDirectory)) {
+            fileSystem.createDirectories(pluginsDirectory)
+            Log.info { "JSPluginLoader.loadPluginsAsync: Created plugins directory" }
         }
         
         // Scan for plugin files
-        val pluginFiles = pluginsDirectory.listFiles { file ->
-            file.extension == "js" && file.canRead()
-        } ?: emptyArray()
+        val allFiles = fileSystem.list(pluginsDirectory)
+        Log.info { "JSPluginLoader.loadPluginsAsync: Found ${allFiles.size} files: ${allFiles.map { it.name }}" }
+        
+        val pluginFiles = allFiles.filter { path ->
+            path.name.endsWith(".js")
+        }
+        Log.info { "JSPluginLoader.loadPluginsAsync: Found ${pluginFiles.size} .js files" }
+        
+        if (pluginFiles.isEmpty()) {
+            Log.debug { "JSPluginLoader: No plugin files found" }
+            return emptyList()
+        }
         
         // Get priority plugins
         val priorityPluginIds = stubManager.getPriorityPlugins()
         
         // Separate priority and normal plugins
         val (priorityFiles, normalFiles) = pluginFiles.partition { file ->
-            file.nameWithoutExtension in priorityPluginIds
+            file.name.substringBeforeLast(".") in priorityPluginIds
         }
         
         val allCatalogs = mutableListOf<JSPluginCatalog>()
+        val catalogsMutex = Mutex()
+        val semaphore = Semaphore(maxConcurrency)
+        
+        // Helper function to load or create pending catalog
+        suspend fun loadOrCreatePending(file: Path): JSPluginCatalog? {
+            return try {
+                loadPlugin(file)
+            } catch (e: ireader.domain.js.engine.NoJSEngineException) {
+                jsEngineMissing = true
+                pendingPluginsCount++
+                Log.info { "JSPluginLoader: Creating pending catalog for ${file.name}" }
+                createPendingCatalog(file)
+            } catch (e: Exception) {
+                Log.warn { "JSPluginLoader: Failed to load ${file.name}: ${e.message}" }
+                createPendingCatalog(file)
+            }
+        }
+        
+        // Load priority plugins first (sequentially for immediate availability)
+        priorityFiles.forEach { file ->
+            val catalog = loadOrCreatePending(file)
+            if (catalog != null) {
+                allCatalogs.add(catalog)
+                onPluginLoaded(catalog)
+            }
+        }
+        
+        val priorityLoadTime = currentTimeToLong() - startTime
+        if (priorityFiles.isNotEmpty()) {
+            Log.debug { "JSPluginLoader: Loaded ${priorityFiles.size} priority plugins in ${priorityLoadTime}ms" }
+        }
+        
+        // Load remaining plugins in parallel with controlled concurrency
+        coroutineScope {
+            normalFiles.map { file ->
+                async(Dispatchers.Default) {
+                    semaphore.withPermit {
+                        val catalog = loadOrCreatePending(file)
+                        if (catalog != null) {
+                            catalogsMutex.withLock {
+                                allCatalogs.add(catalog)
+                            }
+                            onPluginLoaded(catalog)
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        
+        val totalLoadTime = currentTimeToLong() - startTime
+        Log.info { "JSPluginLoader: Loaded ${allCatalogs.size} catalogs in ${totalLoadTime}ms (${pendingPluginsCount} pending)" }
+        
+        return allCatalogs.toList()
+    }
+    
+    /**
+     * Load plugins with streaming callback - plugins are delivered as they load.
+     * Uses fast metadata extraction when JS engine is not available.
+     * This provides the fastest time-to-first-plugin for UI responsiveness.
+     * 
+     * @param onPluginLoaded Callback when each plugin is loaded (called from IO dispatcher)
+     * @param maxConcurrency Maximum number of plugins to load in parallel
+     */
+    suspend fun loadPluginsStreaming(
+        onPluginLoaded: suspend (JSPluginCatalog) -> Unit,
+        maxConcurrency: Int = 4
+    ) {
+        val startTime = currentTimeToLong()
+        
+        if (!fileSystem.exists(pluginsDirectory)) {
+            fileSystem.createDirectories(pluginsDirectory)
+            return
+        }
+        
+        val pluginFiles = fileSystem.list(pluginsDirectory).filter { path ->
+            path.name.endsWith(".js")
+        }
+        
+        if (pluginFiles.isEmpty()) return
+        
+        val priorityPluginIds = stubManager.getPriorityPlugins()
+        val (priorityFiles, normalFiles) = pluginFiles.partition { file ->
+            file.name.substringBeforeLast(".") in priorityPluginIds
+        }
+        
+        val semaphore = Semaphore(maxConcurrency)
+        var loadedCount = 0
+        val catalogsMutex = Mutex()
+        
+        // Reset engine status
+        jsEngineMissing = false
+        pendingPluginsCount = 0
+        // Pending catalogs that self-heal on first use push the real catalog back here.
+        pluginReloadedCallback = onPluginLoaded
+        
+        // Helper function to load or create pending catalog
+        suspend fun loadOrCreatePending(file: Path): JSPluginCatalog? {
+            return try {
+                loadPlugin(file)
+            } catch (e: ireader.domain.js.engine.NoJSEngineException) {
+                catalogsMutex.withLock {
+                    jsEngineMissing = true
+                    pendingPluginsCount++
+                }
+                Log.info { "JSPluginLoader: Creating pending catalog for ${file.name}" }
+                createPendingCatalog(file)
+            } catch (e: Exception) {
+                createPendingCatalog(file)
+            }
+        }
         
         // Load priority plugins first
         priorityFiles.forEach { file ->
-            try {
-                val catalog = loadPlugin(file)
-                if (catalog != null) {
-                    allCatalogs.add(catalog)
-                    onPluginLoaded(catalog)
-                }
-            } catch (e: Exception) {
-                Log.error("JSPluginLoader: Failed to load priority plugin ${file.nameWithoutExtension}", e)
+            val catalog = loadOrCreatePending(file)
+            if (catalog != null) {
+                loadedCount++
+                onPluginLoaded(catalog)
             }
         }
         
-        // Load remaining plugins
-        normalFiles.forEach { file ->
-            try {
-                val catalog = loadPlugin(file)
-                if (catalog != null) {
-                    allCatalogs.add(catalog)
-                    onPluginLoaded(catalog)
+        // Load remaining plugins in parallel
+        coroutineScope {
+            normalFiles.map { file ->
+                async(Dispatchers.Default) {
+                    semaphore.withPermit {
+                        val catalog = loadOrCreatePending(file)
+                        if (catalog != null) {
+                            loadedCount++
+                            onPluginLoaded(catalog)
+                        }
+                    }
                 }
-            } catch (e: Exception) {
-                Log.error("JSPluginLoader: Failed to load plugin ${file.nameWithoutExtension}", e)
-            }
+            }.awaitAll()
         }
         
-        return allCatalogs
+        val totalTime = currentTimeToLong() - startTime
+        Log.debug { "JSPluginLoader: Streaming load completed - $loadedCount catalogs in ${totalTime}ms (${pendingPluginsCount} pending)" }
     }
     
     /**
@@ -505,11 +981,23 @@ class JSPluginLoader(
             "srpski", "serbian" -> "sr"
             "български", "bulgarian" -> "bg"
             "македонски", "macedonian" -> "mk"
-            else -> {
-                // If we can't map it, log a warning and default to English
-                Log.warn("JSPluginLoader: Unknown language name: '$normalized', defaulting to 'en'")
-                "en"
-            }
+            else -> "en"
         }
     }
+    
+    /**
+     * Platform-specific CookieSynchronizer creation
+     * Desktop doesn't need webViewCookieJar, Android does
+     */
+    private fun createCookieSynchronizer(): ireader.core.http.CookieSynchronizer {
+        // This will use the platform-specific constructor
+        // Desktop: no-arg constructor
+        // Android: requires webViewCookieJar (will be provided by platform-specific code)
+        return createPlatformCookieSynchronizer()
+    }
 }
+
+/**
+ * Platform-specific CookieSynchronizer creation
+ */
+expect fun createPlatformCookieSynchronizer(): ireader.core.http.CookieSynchronizer

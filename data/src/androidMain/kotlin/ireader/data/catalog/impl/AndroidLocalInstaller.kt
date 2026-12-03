@@ -3,9 +3,9 @@ package ireader.data.catalog.impl
 import android.app.Application
 import io.ktor.client.call.*
 import io.ktor.client.request.*
-import io.ktor.http.*
 import io.ktor.utils.io.*
 import ireader.core.http.HttpClients
+import ireader.core.http.forceRefresh
 import ireader.core.io.saveTo
 import ireader.core.log.Log
 import ireader.core.os.InstallStep
@@ -17,6 +17,8 @@ import ireader.i18n.LocalizeHelper
 import ireader.i18n.UiText
 import ireader.i18n.asString
 import kotlinx.coroutines.flow.channelFlow
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import java.io.File
 
 
@@ -38,8 +40,8 @@ class AndroidLocalInstaller(
 
     private fun savedCatalogLocation(catalog: CatalogRemote): File {
         val savedFromCache= uiPreferences.savedLocalCatalogLocation().get()
-        val cacheLocation = File(getSimpleStorage.cacheExtensionDir(), catalog.pkgName).apply { mkdirs() }
-        val primaryLocation = File(getSimpleStorage.extensionDirectory(), catalog.pkgName).apply { mkdirs() }
+        val cacheLocation = File(getSimpleStorage.cacheExtensionDir().toFile(), catalog.pkgName).apply { mkdirs() }
+        val primaryLocation = File(getSimpleStorage.extensionDirectory().toFile(), catalog.pkgName).apply { mkdirs() }
 
         return if (savedFromCache) cacheLocation else primaryLocation
     }
@@ -48,9 +50,6 @@ class AndroidLocalInstaller(
      * The client used for http requests.
      */
     private val client get() = httpClients.default
-    init {
-        getSimpleStorage.checkPermission()
-    }
     /**
      * Adds the given extension to the downloads queue and returns an observable containing its
      * step in the installation process.
@@ -70,9 +69,9 @@ class AndroidLocalInstaller(
         val tmpApkFile = File(context.codeCacheDir, "${catalog.pkgName}.apk")
         try {
             val apkResponse: ByteReadChannel = client.get(catalog.pkgUrl) {
-                headers.append(HttpHeaders.CacheControl, "no-store")
+                forceRefresh()
             }.body()
-            apkResponse.saveTo(tmpApkFile)
+            apkResponse.saveTo(tmpApkFile.absolutePath.toPath(), FileSystem.SYSTEM)
 
             send(InstallStep.Downloading)
             val extDir = savedCatalogLocation(catalog)
@@ -100,54 +99,74 @@ class AndroidLocalInstaller(
     /**
      * Install a JavaScript plugin (LNReader format)
      * This is a suspend function that will be called from the channelFlow
+     * Uses SAF (Storage Access Framework) when available for proper permission handling.
      */
     private suspend fun kotlinx.coroutines.channels.ProducerScope<InstallStep>.installJSPlugin(catalog: CatalogRemote) {
         try {
             send(InstallStep.Downloading)
             
-            // Determine JS plugins directory based on user preference
-            val useCacheDir = uiPreferences.savedLocalCatalogLocation().get()
-            val jsPluginsDir = if (useCacheDir) {
-                File(context.cacheDir, "js-plugins").apply { mkdirs() }
-            } else {
-                val externalDir = context.getExternalFilesDir(null)?.parentFile?.parentFile?.parentFile
-                val ireaderDir = File(externalDir, "ireader")
-                File(ireaderDir, "js-plugins").apply { mkdirs() }
+            Log.info("AndroidLocalInstaller: Installing JS plugin ${catalog.name}")
+
+            // Download the JS plugin content first.
+            // forceRefresh() bypasses both the Ktor in-memory cache and the OkHttp disk
+            // cache, otherwise an updated plugin would silently install stale content.
+            val jsResponse: ByteReadChannel = client.get(catalog.pkgUrl) {
+                forceRefresh()
+            }.body()
+            
+            // Read content into memory
+            val tempFile = ireader.domain.storage.SecureStorageHelper.createTempFile(context, "js_plugin_", ".js")
+            try {
+                jsResponse.saveTo(tempFile.absolutePath.toPath(), FileSystem.SYSTEM)
+                val jsContent = tempFile.readBytes()
+                
+                // Prepare metadata
+                val metadata = """
+                    {
+                      "id": "${catalog.pkgName}",
+                      "name": "${catalog.name.replace("\"", "\\\"")}",
+                      "lang": "${catalog.lang}",
+                      "version": "${catalog.versionName}",
+                      "site": "${catalog.description.replace("\"", "\\\"")}",
+                      "icon": "${catalog.iconUrl.replace("\"", "\\\"")}"
+                    }
+                """.trimIndent()
+                
+                // Write using SecureStorageHelper (handles SAF vs fallback automatically)
+                val jsFileName = "${catalog.pkgName}.js"
+                val metaFileName = "${catalog.pkgName}.meta.json"
+                
+                val jsWritten = ireader.domain.storage.SecureStorageHelper.writeJsPluginBytes(context, jsFileName, jsContent)
+                val metaWritten = ireader.domain.storage.SecureStorageHelper.writeJsPluginMetadata(context, metaFileName, metadata)
+                
+                if (jsWritten && metaWritten) {
+                    Log.info("AndroidLocalInstaller: Successfully installed JS plugin ${catalog.name}")
+                    
+                    // Sync from SAF to fallback so JSPluginLoader can find the plugin
+                    // JSPluginLoader uses FileSystem.SYSTEM which requires regular file paths
+                    try {
+                        val synced = ireader.domain.storage.SecureStorageHelper.syncJsPluginsFromSaf(context)
+                        if (synced > 0) {
+                            Log.info("AndroidLocalInstaller: Synced $synced JS plugins from SAF to fallback")
+                        }
+                    } catch (e: Exception) {
+                        Log.warn("AndroidLocalInstaller: Failed to sync JS plugins from SAF: ${e.message}")
+                    }
+                    
+                    installationChanges.notifyAppInstall(catalog.pkgName)
+                    send(InstallStep.Success)
+                } else {
+                    Log.error("AndroidLocalInstaller: Failed to write JS plugin files: js=$jsWritten, meta=$metaWritten")
+                    send(InstallStep.Error("Failed to write plugin files"))
+                }
+            } finally {
+                tempFile.delete()
             }
             
-            // Download the JS plugin file
-            val jsFile = File(jsPluginsDir, "${catalog.pkgName}.js")
-            val metadataFile = File(jsPluginsDir, "${catalog.pkgName}.meta.json")
-            
-            val jsResponse: ByteReadChannel = client.get(catalog.pkgUrl) {
-                headers.append(HttpHeaders.CacheControl, "no-store")
-            }.body()
-            jsResponse.saveTo(jsFile)
-            
-            // Save metadata from remote catalog (including language)
-            // This ensures the language from the remote API is preserved
-            val metadata = """
-                {
-                  "id": "${catalog.pkgName}",
-                  "name": "${catalog.name.replace("\"", "\\\"")}",
-                  "lang": "${catalog.lang}",
-                  "version": "${catalog.versionName}",
-                  "site": "${catalog.description.replace("\"", "\\\"")}",
-                  "icon": "${catalog.iconUrl.replace("\"", "\\\"")}"
-                }
-            """.trimIndent()
-            metadataFile.writeText(metadata)
-            
-            // No need to download icon - Coil will handle it via iconUrl with caching
-            
-            // Notify installation complete
-            installationChanges.notifyAppInstall(catalog.pkgName)
-            
-            send(InstallStep.Success)
             send(InstallStep.Idle)
             
         } catch (e: Exception) {
-            Log.error("Failed to install JS plugin: ${catalog.name}", e)
+            Log.error("AndroidLocalInstaller: Failed to install JS plugin: ${catalog.name}", e)
             send(InstallStep.Error(UiText.ExceptionString(e).asString(localizeHelper)))
             send(InstallStep.Idle)
         }
@@ -155,38 +174,24 @@ class AndroidLocalInstaller(
 
     /**
      * Starts an intent to uninstall the extension by the given package name.
+     * Uses SAF (Storage Access Framework) when available.
      *
      * @param pkgName The package name of the extension to uninstall
      */
     override suspend fun uninstall(pkgName: String): InstallStep {
         return try {
             // Try to uninstall as traditional APK extension
-            val file = File(getSimpleStorage.extensionDirectory(), pkgName)
-            val cacheFile = File(getSimpleStorage.cacheExtensionDir(), pkgName)
+            val file = File(getSimpleStorage.extensionDirectory().toFile(), pkgName)
+            val cacheFile = File(getSimpleStorage.cacheExtensionDir().toFile(), pkgName)
             file.deleteRecursively()
             cacheFile.deleteRecursively()
             
-            // Also try to uninstall as JS plugin
-            val useCacheDir = uiPreferences.savedLocalCatalogLocation().get()
-            val jsPluginsDir = if (useCacheDir) {
-                File(context.cacheDir, "js-plugins")
-            } else {
-                val externalDir = context.getExternalFilesDir(null)?.parentFile?.parentFile?.parentFile
-                val ireaderDir = File(externalDir, "ireader")
-                File(ireaderDir, "js-plugins")
-            }
+            // Uninstall JS plugin using SecureStorageHelper (handles SAF + fallback)
+            val jsFileName = "$pkgName.js"
+            val metaFileName = "$pkgName.meta.json"
             
-            val jsFile = File(jsPluginsDir, "$pkgName.js")
-            val metadataFile = File(jsPluginsDir, "$pkgName.meta.json")
-            
-            if (jsFile.exists()) {
-                jsFile.delete()
-            }
-            
-            // Also delete metadata file
-            if (metadataFile.exists()) {
-                metadataFile.delete()
-            }
+            ireader.domain.storage.SecureStorageHelper.deleteJsPlugin(context, jsFileName)
+            ireader.domain.storage.SecureStorageHelper.deleteJsPlugin(context, metaFileName)
             
             installationChanges.notifyAppUninstall(pkgName)
             InstallStep.Success

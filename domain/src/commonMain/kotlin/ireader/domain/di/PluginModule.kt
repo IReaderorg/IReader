@@ -1,5 +1,6 @@
 package ireader.domain.di
 
+import ireader.domain.js.engine.JSEngineProvider
 import ireader.domain.monitoring.PerformanceMetricsManager
 import ireader.domain.plugins.*
 import ireader.domain.services.tts.AudioStreamHandler
@@ -7,7 +8,6 @@ import ireader.domain.services.tts.PluginTTSManager
 import ireader.domain.services.tts.TTSErrorHandler
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
-import java.io.File
 
 /**
  * Koin module for plugin system dependencies
@@ -15,14 +15,17 @@ import java.io.File
  */
 val PluginModule = module {
     
+    // All plugin components are lazy-loaded (factory) since plugins are not needed at startup
+    // This significantly reduces startup time and memory pressure
+    
     // Plugin Preferences
-    single { PluginPreferences(get()) }
+    factory { PluginPreferences(get()) }
     
     // Plugin Registry
-    single { PluginRegistry(get()) }
+    factory { PluginRegistry(get()) }
     
     // Plugin Validator
-    single {
+    factory {
         PluginValidator(
             currentIReaderVersion = "1.0.0", // TODO: Get from BuildConfig
             currentPlatform = getPlatform()
@@ -32,73 +35,92 @@ val PluginModule = module {
     // Note: PluginClassLoader is registered in platform-specific DomainModule
     
     // Plugin Loader
-    single {
+    factory {
         PluginLoader(
-            pluginsDir = get(named("pluginsDir")),
+            fileSystem = get(),
             validator = get(),
             classLoader = get()
         )
     }
     
     // Plugin Permission Manager
-    single {
+    factory {
         PluginPermissionManager(
             database = get()
         )
     }
     
     // Plugin Security Manager
-    single {
+    factory {
         PluginSecurityManager(
             permissionManager = get(),
-            pluginsBaseDir = get(named("pluginsDir"))
+            fileSystem = get(),
+            httpClient = getOrNull() // HttpClient is provided by platform modules
         )
     }
     
     // Monetization Service
-    single {
+    factory {
         MonetizationService(
             paymentProcessor = get(),
             purchaseRepository = get(),
             trialRepository = get(),
             getCurrentUserId = { 
-                // TODO: Get actual user ID from authentication service
+                // TODO: Replace with actual user authentication integration
+                // Currently returns hardcoded "default_user" as placeholder
+                // Required changes:
+                // 1. Implement user authentication service (Firebase Auth, custom backend, etc.)
+                // 2. Store authenticated user ID in UserPreferences or secure storage
+                // 3. Inject authentication service here and retrieve actual user ID
+                // 4. Handle unauthenticated state (return null or anonymous ID)
                 "default_user"
             }
         )
     }
     
-    // Plugin Manager
+    // Plugin Manager - MUST be singleton to share loaded plugins across the app
+    // Note: This may be overridden by DomainModules.kt if both modules are loaded
     single {
         PluginManager(
+            fileSystem = get(),
             loader = get(),
             registry = get(),
             preferences = get(),
             monetization = get(),
             database = get(),
             securityManager = get(),
-            performanceMetricsManager = get()
+            performanceMetricsManager = get(),
+            preferenceStore = get()
         )
     }
     
-    // TTS Plugin Integration
-    single { PluginTTSManager(get()) }
-    single { AudioStreamHandler() }
-    single { TTSErrorHandler() }
+    // Plugin Integration Service - bridges plugins with system managers
+    // This service listens to plugin changes and registers CloudflareBypassPlugin
+    // implementations with the CloudflareBypassPluginManager
+    single {
+        PluginIntegrationService(
+            pluginManager = get(),
+            cloudflareBypassManager = get()
+        ).also { it.start() }
+    }
+    
+    // TTS Plugin Integration - lazy loaded when TTS is used
+    factory { PluginTTSManager(get()) }
+    factory { AudioStreamHandler() }
+    factory { TTSErrorHandler() }
+    
+    // JS Engine Provider - manages JS engine plugins for LNReader sources
+    factory { JSEngineProvider(get(), getOrNull()) }
+    
+    // JS Engine Requirement - handles prompts when JS engine is needed
+    factory { ireader.domain.js.engine.JSEngineRequirement(get(), getOrNull()) }
     
     // Performance Monitoring
-    single { PerformanceMetricsManager(get()) }
+    factory { PerformanceMetricsManager(get()) }
     
     // Note: PaymentProcessor, PurchaseRepository, TrialRepository, PluginDatabase, 
     // PluginClassLoader, MemoryTracker, and pluginsDir are provided by platform-specific modules
 }
 
-// Helper function to get current platform
-private fun getPlatform(): Platform {
-    return when {
-        System.getProperty("os.name")?.contains("Windows", ignoreCase = true) == true -> Platform.DESKTOP
-        System.getProperty("os.name")?.contains("Mac", ignoreCase = true) == true -> Platform.DESKTOP
-        System.getProperty("os.name")?.contains("Linux", ignoreCase = true) == true -> Platform.DESKTOP
-        else -> Platform.ANDROID // Default to Android
-    }
-}
+// Helper function to get current platform - uses expect/actual pattern
+internal expect fun getPlatform(): Platform

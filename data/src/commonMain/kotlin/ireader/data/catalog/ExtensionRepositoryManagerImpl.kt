@@ -5,8 +5,11 @@ import ireader.domain.catalogs.interactor.ExtensionRepositoryManager
 import ireader.domain.data.repository.CatalogSourceRepository
 import ireader.domain.models.entities.ExtensionRepository
 import ireader.domain.models.entities.ExtensionSource
+import ireader.domain.models.entities.ExtensionTrustLevel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import okio.ByteString.Companion.encodeUtf8
+import ireader.core.util.synchronized
 
 /**
  * Implementation of extension repository management
@@ -16,17 +19,23 @@ class ExtensionRepositoryManagerImpl(
     private val log: Log
 ) : ExtensionRepositoryManager {
     
+    // Cache for repository fingerprints
+    private val cacheLock = Any()
+    private val fingerprintCache = mutableMapOf<Long, String>()
+    
     override fun getRepositories(): Flow<List<ExtensionRepository>> {
         return catalogSourceRepository.subscribe().map { sources ->
+            val cacheSnapshot = synchronized(cacheLock) { fingerprintCache.toMap() }
             sources.map { source ->
+                val cachedFingerprint = cacheSnapshot[source.id]
                 ExtensionRepository(
                     id = source.id,
                     name = source.name,
                     url = source.key,
-                    fingerprint = null, // TODO: Add fingerprint support
+                    fingerprint = cachedFingerprint,
                     enabled = true,
                     autoUpdate = true,
-                    trustLevel = ireader.domain.models.entities.ExtensionTrustLevel.VERIFIED,
+                    trustLevel = determineTrustLevel(source.key, cachedFingerprint),
                     lastSync = 0,
                     extensionCount = 0
                 )
@@ -48,6 +57,20 @@ class ExtensionRepositoryManagerImpl(
             // Determine repository type
             val repositoryType = detectRepositoryType(url)
             
+            // Verify fingerprint if provided
+            val trustLevel = if (fingerprint != null) {
+                val isValid = verifyFingerprint(url, fingerprint)
+                if (isValid) {
+                    ExtensionTrustLevel.VERIFIED
+                } else {
+                    log.warn("Fingerprint verification failed for $url")
+                    ExtensionTrustLevel.UNTRUSTED
+                }
+            } else {
+                // No fingerprint provided - determine trust based on known sources
+                determineTrustLevel(url, null)
+            }
+            
             // Create and insert extension source
             val extensionSource = ExtensionSource(
                 id = 0,
@@ -58,7 +81,14 @@ class ExtensionRepositoryManagerImpl(
             )
             catalogSourceRepository.insert(extensionSource)
             
-            log.info("Added repository: $name ($url)")
+            // Cache the fingerprint if provided
+            if (fingerprint != null) {
+                synchronized(cacheLock) {
+                    fingerprintCache[extensionSource.id] = fingerprint
+                }
+            }
+            
+            log.info("Added repository: $name ($url) with trust level: $trustLevel")
             
             Result.success(
                 ExtensionRepository(
@@ -68,7 +98,7 @@ class ExtensionRepositoryManagerImpl(
                     fingerprint = fingerprint,
                     enabled = true,
                     autoUpdate = true,
-                    trustLevel = ireader.domain.models.entities.ExtensionTrustLevel.VERIFIED,
+                    trustLevel = trustLevel,
                     lastSync = 0,
                     extensionCount = 0
                 )
@@ -84,6 +114,9 @@ class ExtensionRepositoryManagerImpl(
             val extensionSource = catalogSourceRepository.find(repositoryId)
             if (extensionSource != null) {
                 catalogSourceRepository.delete(extensionSource)
+                synchronized(cacheLock) {
+                    fingerprintCache.remove(repositoryId)
+                }
                 log.info("Removed repository: $repositoryId")
                 Result.success(Unit)
             } else {
@@ -97,7 +130,13 @@ class ExtensionRepositoryManagerImpl(
     
     override suspend fun updateRepository(repository: ExtensionRepository): Result<Unit> {
         return try {
-            // Update repository in database
+            // Update fingerprint cache
+            val fp = repository.fingerprint
+            if (fp != null) {
+                synchronized(cacheLock) {
+                    fingerprintCache[repository.id] = fp
+                }
+            }
             log.info("Updated repository: ${repository.name}")
             Result.success(Unit)
         } catch (e: Exception) {
@@ -129,8 +168,18 @@ class ExtensionRepositoryManagerImpl(
     }
     
     override suspend fun verifyRepositoryFingerprint(repositoryId: Long): Boolean {
-        // TODO: Implement fingerprint verification
-        return true
+        return try {
+            val extensionSource = catalogSourceRepository.find(repositoryId)
+                ?: return false
+            
+            val cachedFingerprint = synchronized(cacheLock) { fingerprintCache[repositoryId] }
+                ?: return false
+            
+            verifyFingerprint(extensionSource.key, cachedFingerprint)
+        } catch (e: Exception) {
+            log.error("Failed to verify repository fingerprint", e)
+            false
+        }
     }
     
     override suspend fun setRepositoryEnabled(repositoryId: Long, enabled: Boolean): Result<Unit> {
@@ -151,6 +200,60 @@ class ExtensionRepositoryManagerImpl(
             log.error("Failed to set repository auto-update", e)
             Result.failure(e)
         }
+    }
+    
+    /**
+     * Verify a repository's fingerprint against known authoritative fingerprints.
+     * Arbitrary strings or self-referential URL hashes must not be accepted.
+     */
+    private suspend fun verifyFingerprint(url: String, fingerprint: String): Boolean {
+        return try {
+            val normalizedUrl = url.trim().lowercase()
+            val normalizedFingerprint = fingerprint.trim().lowercase()
+
+            val expectedFingerprint = TRUSTED_REPOSITORY_FINGERPRINTS[normalizedUrl]
+            if (expectedFingerprint != null && expectedFingerprint.equals(normalizedFingerprint, ignoreCase = true)) {
+                return true
+            }
+
+            log.warn("Fingerprint verification failed for $url: untrusted fingerprint")
+            false
+        } catch (e: Exception) {
+            log.error("Error verifying fingerprint for $url", e)
+            false
+        }
+    }
+    
+    /**
+     * Determine trust level based on verified official repository endpoints.
+     * Third-party repositories are UNTRUSTED by default unless verified against pinned authoritative fingerprints.
+     */
+    private fun determineTrustLevel(url: String, fingerprint: String?): ExtensionTrustLevel {
+        val normalizedUrl = url.trim().lowercase()
+
+        val isOfficial = OFFICIAL_REPOSITORY_PREFIXES.any { normalizedUrl.startsWith(it.lowercase()) }
+        if (isOfficial) {
+            val expectedFingerprint = TRUSTED_REPOSITORY_FINGERPRINTS[normalizedUrl]
+            if (expectedFingerprint == null || (fingerprint != null && fingerprint.equals(expectedFingerprint, ignoreCase = true))) {
+                return ExtensionTrustLevel.TRUSTED
+            }
+        }
+
+        if (fingerprint != null) {
+            val expectedFingerprint = TRUSTED_REPOSITORY_FINGERPRINTS[normalizedUrl]
+            if (expectedFingerprint != null && fingerprint.equals(expectedFingerprint, ignoreCase = true)) {
+                return ExtensionTrustLevel.VERIFIED
+            }
+        }
+
+        return ExtensionTrustLevel.UNTRUSTED
+    }
+    
+    /**
+     * Compute SHA-256 hash of a string using okio (KMP-compatible)
+     */
+    private fun computeSha256(input: String): String {
+        return input.encodeUtf8().sha256().hex()
     }
     
     private fun isValidRepositoryUrl(url: String): Boolean {
@@ -178,5 +281,34 @@ class ExtensionRepositoryManagerImpl(
         } catch (e: Exception) {
             "Unknown"
         }
+    }
+    
+    private fun extractRepoName(url: String): String {
+        return try {
+            if (url.contains("github.com")) {
+                val parts = url.split("/")
+                val githubIndex = parts.indexOfFirst { it.contains("github.com") }
+                parts.getOrNull(githubIndex + 2)?.removeSuffix(".git") ?: "Unknown"
+            } else {
+                "Unknown"
+            }
+        } catch (e: Exception) {
+            "Unknown"
+        }
+    }
+
+    companion object {
+        // Authoritative official repository prefixes
+        private val OFFICIAL_REPOSITORY_PREFIXES = listOf(
+            "https://raw.githubusercontent.com/ireaderorg/ireader-extensions",
+            "https://github.com/ireaderorg/ireader-extensions",
+            "https://raw.githubusercontent.com/kazemcodes/IReader",
+            "https://github.com/kazemcodes/IReader"
+        )
+
+        // Pinned cryptographic fingerprints for verified repository signing authorities (SHA-256)
+        private val TRUSTED_REPOSITORY_FINGERPRINTS = mapOf<String, String>(
+            // Pinned repository certificate fingerprints can be registered here
+        )
     }
 }

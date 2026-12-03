@@ -2,10 +2,31 @@ package ireader.domain.usecases.translate
 
 import ireader.domain.data.engines.TranslateEngine
 import ireader.i18n.UiText
-import ireader.i18n.resources.Res
-import ireader.i18n.resources.*
 
+/**
+ * Desktop implementation of GoogleTranslateML.
+ * Seamlessly delegates to GoogleTranslateFree on Desktop platforms.
+ */
 actual class GoogleTranslateML : TranslateEngine() {
+
+    private val delegate by lazy { GoogleTranslateFree() }
+
+    override val id: Long = 0L
+    override val engineName: String = "Google Translate (Desktop)"
+
+    actual override val requiresInitialization: Boolean
+        get() = false
+    
+    actual override suspend fun initialize(
+        sourceLanguage: String,
+        targetLanguage: String,
+        onProgress: (Int) -> Unit,
+        onSuccess: (String) -> Unit,
+        onError: (UiText) -> Unit
+    ) {
+        onProgress(100)
+        onSuccess("Desktop Google Translate is ready")
+    }
 
     actual override suspend fun translate(
         texts: List<String>,
@@ -15,15 +36,18 @@ actual class GoogleTranslateML : TranslateEngine() {
         onSuccess: (List<String>) -> Unit,
         onError: (UiText) -> Unit
     ) {
-        // Validate inputs
         if (texts.isNullOrEmpty()) {
-            onError(UiText.MStringResource(Res.string.no_text_to_translate))
+            onError(TranslationError.NoTextToTranslate.toUiText())
             return
         }
         
-        // No implementation for desktop, just pass through the texts
-        onProgress(100)
-        onSuccess(texts)
+        delegate.translate(
+            texts = texts,
+            source = source,
+            target = target,
+            onProgress = onProgress,
+            onSuccess = onSuccess,
+            onError = onError
+        )
     }
-
 }

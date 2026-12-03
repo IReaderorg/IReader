@@ -35,11 +35,12 @@ fun LayoutComposable(
     showLocalMangaBadge: Boolean = false,
     showLanguageBadge: Boolean = false,
     columns: Int? = null,
-    headers: ((url: String) -> okhttp3.Headers?)? = null,
+    headers: ((url: String) -> Map<String, String>?)? = null,
     keys: ((item: BookItem) -> Any) = {
         it.id
-    }
-
+    },
+    // Pagination footer - shown at the bottom of the list
+    footer: (@Composable () -> Unit)? = null
 ) {
     when (layout) {
         DisplayMode.ComfortableGrid -> {
@@ -64,7 +65,8 @@ fun LayoutComposable(
                 showLanguageBadge = showLanguageBadge,
                 headers = headers,
                 columns = columns ?: 3,
-                keys = keys
+                keys = keys,
+                footer = footer
             )
         }
         DisplayMode.List -> {
@@ -82,7 +84,8 @@ fun LayoutComposable(
                 showReadBadge = showReadBadge,
                 showUnreadBadge = showUnreadBadge,
                 headers = headers,
-                keys = keys
+                keys = keys,
+                footer = footer
             )
         }
         DisplayMode.CompactGrid -> {
@@ -101,8 +104,9 @@ fun LayoutComposable(
                 showInLibraryBadge = showInLibraryBadge,
                 showReadBadge = showReadBadge,
                 showUnreadBadge = showUnreadBadge,
-                columns = columns ?: 2,
-                keys = keys
+                columns = columns ?: 3, // Default 3 columns for better display
+                keys = keys,
+                footer = footer
             )
         }
         else -> {
@@ -121,8 +125,9 @@ fun LayoutComposable(
                 showInLibraryBadge = showInLibraryBadge,
                 showReadBadge = showReadBadge,
                 showUnreadBadge = showUnreadBadge,
-                columns = columns ?: 2,
-                keys = keys
+                columns = columns ?: 3, // Default 3 columns for better display
+                keys = keys,
+                footer = footer
             )
         }
     }

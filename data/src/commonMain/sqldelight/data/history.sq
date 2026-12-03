@@ -15,11 +15,29 @@ CREATE TABLE IF NOT EXISTS history(
     ON DELETE CASCADE
 );
 
+CREATE INDEX IF NOT EXISTS idx_history_last_read ON history(last_read DESC);
+CREATE INDEX IF NOT EXISTS idx_history_chapter_id ON history(chapter_id);
+CREATE INDEX IF NOT EXISTS idx_history_chapter_last_read ON history(chapter_id, last_read DESC);
+CREATE INDEX IF NOT EXISTS idx_history_time_read ON history(time_read DESC);
+
+
 findHistoryByChapterId:
 SELECT * FROM history WHERE chapter_id = :chapterId ORDER BY history.last_read DESC LIMIT 1;
 
 findHistoryByBookId:
-SELECT * FROM history WHERE chapter_id IN (SELECT  chapter._id FROM chapter WHERE chapter.book_id = :bookId) ORDER BY history.last_read DESC LIMIT 1;
+SELECT history.*
+FROM history
+JOIN chapter ON history.chapter_id = chapter._id
+WHERE chapter.book_id = :bookId
+ORDER BY history.last_read DESC
+LIMIT 1;
+
+findHistoriesByBookId:
+SELECT history.*
+FROM history
+JOIN chapter ON history.chapter_id = chapter._id
+WHERE chapter.book_id = :bookId
+ORDER BY history.last_read DESC;
 
 
 findHistories:
@@ -28,11 +46,11 @@ SELECT * FROM history;
 
 searchHistories:
 SELECT history.*,
-book.title,book.source, book.thumbnail_url, book.favorite,chapter.name,
-date(ROUND(last_read / 1000), 'unixepoch', 'localtime') AS date,chapter.chapter_number
+book.title, book.source, book.thumbnail_url, book.favorite, chapter.name,
+date(ROUND(last_read / 1000), 'unixepoch', 'localtime') AS date, chapter.chapter_number
     FROM history
     JOIN chapter ON history.chapter_id = chapter._id
-    JOIN book ON history.chapter_id = chapter._id
+    JOIN book ON chapter.book_id = book._id
     WHERE book.title LIKE '%' || :query || '%'
     ORDER BY history.last_read DESC;
 
@@ -61,6 +79,14 @@ ORDER BY last_read DESC;
 
 --
 CREATE INDEX IF NOT EXISTS history_history_chapter_id_index ON history(chapter_id);
+
+-- Additional performance indexes
+CREATE INDEX IF NOT EXISTS idx_history_chapter_last_read ON history(chapter_id, last_read DESC);
+CREATE INDEX IF NOT EXISTS idx_history_progress_last_read ON history(progress, last_read DESC);
+-- Index for recent history queries
+CREATE INDEX IF NOT EXISTS idx_history_last_read_active ON history(last_read DESC) WHERE last_read > 0;
+-- Index for time tracking
+CREATE INDEX IF NOT EXISTS idx_history_time_read ON history(time_read DESC);
 
 getHistoryByMangaId:
 SELECT
@@ -111,16 +137,26 @@ removeResettedHistory:
 DELETE FROM history
 WHERE last_read = 0;
 
+-- Legacy upsert replaced for SQLite 3.22 compatibility (Android 9)
+-- Note: For history, we need special handling since time_read should accumulate
+-- Using INSERT OR REPLACE - caller must handle time_read accumulation
 upsert:
-INSERT INTO history(chapter_id, last_read, time_read, progress)
-VALUES (:chapterId, :readAt, :time_read, :reading_progress)
-ON CONFLICT(chapter_id)
-DO UPDATE
-SET
-    last_read = :readAt,
-    time_read = time_read + :time_read,
-    progress = :reading_progress
-WHERE chapter_id = :chapterId;
+INSERT OR REPLACE INTO history(chapter_id, last_read, time_read, progress) 
+VALUES (:chapterId, :readAt, :time_read, :reading_progress);
 
 deleteByBookId:
 DELETE FROM history WHERE chapter_id IN (SELECT chapter._id FROM chapter WHERE chapter.book_id = :bookId);
+
+-- Optimized query for sync: Get progress with chapter info in single query (Task 10.1.2)
+getProgressWithChapters:
+SELECT 
+    h.chapter_id,
+    h.progress,
+    h.last_read,
+    h.time_read,
+    c.book_id,
+    c.source_order,
+    c.last_page_read
+FROM history h
+JOIN chapter c ON h.chapter_id = c._id
+ORDER BY h.last_read DESC;

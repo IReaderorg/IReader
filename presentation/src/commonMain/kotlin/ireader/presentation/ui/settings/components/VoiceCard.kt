@@ -15,6 +15,9 @@ import androidx.compose.ui.unit.dp
 import ireader.domain.models.tts.VoiceGender
 import ireader.domain.models.tts.VoiceModel
 import ireader.domain.models.tts.VoiceQuality
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Voice card component displaying voice metadata and actions
@@ -32,6 +35,7 @@ fun VoiceCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -113,7 +117,7 @@ fun VoiceCard(
                         ) {
                             Icon(
                                 Icons.Default.PlayArrow,
-                                contentDescription = "Preview voice",
+                                contentDescription = localizeHelper.localize(Res.string.preview_voice),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -127,10 +131,11 @@ fun VoiceCard(
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(
-                                    progress = downloadProgress,
+                                    progress = { downloadProgress },
                                     modifier = Modifier.size(32.dp),
                                     strokeWidth = 3.dp
                                 )
+
                             }
                         }
                         isDownloaded -> {
@@ -140,7 +145,7 @@ fun VoiceCard(
                             ) {
                                 Icon(
                                     Icons.Default.Delete,
-                                    contentDescription = "Delete voice",
+                                    contentDescription = localizeHelper.localize(Res.string.delete_voice),
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }
@@ -156,7 +161,7 @@ fun VoiceCard(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Download")
+                                Text(localizeHelper.localize(Res.string.download))
                             }
                         }
                     }
@@ -203,7 +208,7 @@ fun formatFileSize(bytes: Long): String {
         bytes < 1024 -> "$bytes B"
         bytes < 1024 * 1024 -> "${bytes / 1024} KB"
         bytes < 1024 * 1024 * 1024 -> "${bytes / (1024 * 1024)} MB"
-        else -> String.format("%.1f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+        else -> "${ireader.domain.utils.toDecimalString(bytes / (1024.0 * 1024.0 * 1024.0), 1)} GB"
     }
 }
 

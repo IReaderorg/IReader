@@ -8,20 +8,24 @@ import ireader.domain.data.repository.BookRepository
 import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
+import ireader.domain.storage.CacheManager
+import ireader.domain.storage.StorageManager
 import ireader.domain.usecases.file.FileSaver
 import ireader.domain.usecases.files.GetSimpleStorage
+import ireader.domain.utils.extensions.currentTimeToLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
+import okio.FileSystem
+import okio.Path.Companion.toOkioPath
+import okio.buffer
+import com.fleeksoft.ksoup.Ksoup
+import com.fleeksoft.ksoup.nodes.Document
+import com.fleeksoft.ksoup.parser.Parser
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.zip.ZipFile
 
 /**
- * Android EPUB import using pure Kotlin with ZipFile and Jsoup
+ * Android EPUB import using pure Kotlin with ZipFile and Ksoup
  * Handles content:// URIs by copying to temp file first
  */
 actual class ImportEpub(
@@ -29,6 +33,8 @@ actual class ImportEpub(
     private val chapterRepository: ChapterRepository,
     private val fileSaver: FileSaver,
     private val simpleStorage: GetSimpleStorage,
+    private val cacheManager: CacheManager,
+    private val storageManager: StorageManager,
     context: Context  // Use application context to avoid memory leaks
 ) {
     // Store application context which is safe to hold
@@ -57,13 +63,13 @@ actual class ImportEpub(
     
     private suspend fun importEpub(uri: ireader.domain.models.common.Uri) {
         // For content:// URIs, we need to copy to a temp file first
-        val tempFile = File(appContext.cacheDir, "temp_epub_${System.currentTimeMillis()}.epub")
+        val tempFile = File(appContext.cacheDir, "temp_epub_${currentTimeToLong()}.epub")
         
         try {
-            // Copy content to temp file
-            fileSaver.readStream(uri).use { inputStream ->
-                tempFile.outputStream().use { outputStream ->
-                    inputStream.copyTo(outputStream)
+            // Copy content to temp file using Okio
+            fileSaver.readSource(uri).buffer().use { source ->
+                FileSystem.SYSTEM.sink(tempFile.toOkioPath()).buffer().use { sink ->
+                    sink.writeAll(source)
                 }
             }
             
@@ -75,7 +81,7 @@ actual class ImportEpub(
                 // Parse OPF file to get metadata and spine
                 val opfEntry = findOpfFile(zip) ?: throw Exception("No OPF file found in EPUB")
                 val opfContent = zip.getInputStream(opfEntry).bufferedReader().readText()
-                val opfDoc = Jsoup.parse(opfContent, "", org.jsoup.parser.Parser.xmlParser())
+                val opfDoc = Ksoup.parse(opfContent, Parser.xmlParser())
                 
                 // Extract metadata
                 val metadata = extractMetadata(opfDoc)
@@ -100,17 +106,16 @@ actual class ImportEpub(
                     author = author,
                     status = MangaInfo.PUBLISHING_FINISHED,
                     description = description,
-                    lastUpdate = System.currentTimeMillis()
+                    lastUpdate = currentTimeToLong()
                 ).let { bookRepository.upsert(it) }
                 
-                // Extract chapters
-                val chapters = extractChapters(zip, opfDoc, bookId, key)
-                if (chapters.isEmpty()) {
+                // Extract and insert chapters in streaming batches
+                val chapterCount = extractAndInsertChapters(zip, opfDoc, bookId, key)
+                if (chapterCount == 0) {
                     throw Exception("No readable content found in EPUB")
                 }
                 
-                chapterRepository.insertChapters(chapters)
-                println("Successfully imported: $title (${chapters.size} chapters)")
+                println("Successfully imported: $title ($chapterCount chapters)")
             }
         } finally {
             // Clean up temp file
@@ -125,7 +130,7 @@ actual class ImportEpub(
         val containerEntry = zip.getEntry("META-INF/container.xml")
         if (containerEntry != null) {
             val containerXml = zip.getInputStream(containerEntry).bufferedReader().readText()
-            val doc = Jsoup.parse(containerXml, "", org.jsoup.parser.Parser.xmlParser())
+            val doc = Ksoup.parse(containerXml, Parser.xmlParser())
             val rootfile = doc.selectFirst("rootfile[full-path]")
             val opfPath = rootfile?.attr("full-path")
             if (opfPath != null) {
@@ -150,9 +155,8 @@ actual class ImportEpub(
     }
     
     private fun extractCover(zip: ZipFile, opfDoc: Document, key: String): String {
-        val cacheDir = File(simpleStorage.ireaderCacheDir(), "library_covers")
-        cacheDir.mkdirs()
-        val coverFile = File(cacheDir, "$key.jpg")
+        val cacheDir = cacheManager.getCacheSubDirectory("library_covers")
+        val coverFile = cacheDir / "$key.jpg"
         
         try {
             // Try to find cover image reference
@@ -166,7 +170,9 @@ actual class ImportEpub(
                 
                 zip.getEntry(fullPath)?.let { entry ->
                     zip.getInputStream(entry).use { input ->
-                        coverFile.writeBytes(input.readBytes())
+                        FileSystem.SYSTEM.sink(coverFile).buffer().use { sink ->
+                            sink.write(input.readBytes())
+                        }
                     }
                 }
             }
@@ -174,17 +180,20 @@ actual class ImportEpub(
             println("Failed to extract cover: ${e.message}")
         }
         
-        return coverFile.absolutePath
+        return coverFile.toString()
     }
     
-    private fun extractChapters(zip: ZipFile, opfDoc: Document, bookId: Long, key: String): List<Chapter> {
-        val chapters = mutableListOf<Chapter>()
+    private suspend fun extractAndInsertChapters(zip: ZipFile, opfDoc: Document, bookId: Long, key: String): Int {
         val opfPath = findOpfFile(zip)?.name ?: ""
         val basePath = if (opfPath.contains("/")) opfPath.substringBeforeLast("/") + "/" else ""
         
         // Get spine items
         val spineItems = opfDoc.select("spine itemref")
         val manifestItems = opfDoc.select("manifest item").associateBy { it.attr("id") }
+        
+        val batch = mutableListOf<Chapter>()
+        var totalInserted = 0
+        val batchSize = 50
         
         spineItems.forEachIndexed { index, itemref ->
             val idref = itemref.attr("idref")
@@ -196,7 +205,7 @@ actual class ImportEpub(
             
             try {
                 val html = zip.getInputStream(entry).bufferedReader().readText()
-                val doc = Jsoup.parse(html)
+                val doc = Ksoup.parse(html)
                 
                 // Extract title
                 val title = doc.selectFirst("h1, h2, h3, title")?.text()?.trim()
@@ -206,51 +215,52 @@ actual class ImportEpub(
                 val content = extractTextContent(doc)
                 
                 if (content.isNotEmpty()) {
-                    chapters.add(
+                    batch.add(
                         Chapter(
                             name = title,
                             key = "${key}_chapter_$index",
                             bookId = bookId,
                             content = content,
                             number = index.toFloat(),
-                            dateUpload = System.currentTimeMillis()
+                            dateUpload = currentTimeToLong()
                         )
                     )
+                    
+                    if (batch.size >= batchSize) {
+                        chapterRepository.insertChapters(batch)
+                        totalInserted += batch.size
+                        batch.clear()
+                    }
                 }
             } catch (e: Exception) {
                 println("Failed to extract chapter $index: ${e.message}")
             }
         }
         
-        return chapters
+        if (batch.isNotEmpty()) {
+            chapterRepository.insertChapters(batch)
+            totalInserted += batch.size
+            batch.clear()
+        }
+        
+        return totalInserted
     }
     
     private fun extractTextContent(doc: Document): List<Text> {
-        val textList = mutableListOf<Text>()
-        
-        doc.select("h1, h2, h3, h4, h5, h6, p, blockquote, pre, li").forEach { element ->
-            val text = element.text().trim()
-            if (text.isNotBlank()) {
-                textList.add(Text(text))
-            }
-        }
-        
-        return textList.ifEmpty {
-            listOf(Text(doc.body().text()))
-        }
+        return EpubTextExtractor.extractTextContent(doc)
     }
     
     private fun generateBookKey(title: String, author: String): String {
         val sanitized = "${title}_${author}".replace(Regex("[^a-zA-Z0-9]"), "_")
-        val timestamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date())
+        val timestamp = currentTimeToLong()
         return "${sanitized}_$timestamp"
     }
 
     actual fun getCacheSize(): String {
-        return simpleStorage.getCacheSize()
+        return cacheManager.getCacheSize()
     }
 
     actual fun removeCache() {
-        simpleStorage.clearCache()
+        cacheManager.clearAllCache()
     }
 }

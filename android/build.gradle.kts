@@ -3,14 +3,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Properties
 import java.util.TimeZone
-import java.util.concurrent.TimeUnit
 
 plugins {
     id("com.android.application")
-    kotlin("android")
     kotlin("plugin.serialization")
     kotlin("plugin.parcelize")
-    id("com.google.devtools.ksp")
     alias(kotlinx.plugins.compose.compiler)
     alias(libs.plugins.jetbrainCompose)
 }
@@ -36,10 +33,21 @@ fun getGitOutput(vararg command: String): Provider<String> {
 val gitCommitCount: Provider<String> = getGitOutput("git", "rev-list", "--count", "HEAD")
 val gitCommitSha: Provider<String> = getGitOutput("git", "rev-parse", "--short", "HEAD")
 
+// Detect if this is a release build
+val isReleaseBuild: Boolean = gradle.startParameter.taskNames.any { taskName ->
+    taskName.contains("release", ignoreCase = true) || 
+    taskName.contains("Release")
+}
+
+// Only compute build time for release builds to avoid cache invalidation on every debug build
 val currentBuildTime: String by lazy {
-    val df = SimpleDateFormat("yyyy-MM-dd'T'HH:mm'Z'")
-    df.timeZone = TimeZone.getTimeZone("UTC")
-    df.format(Date())
+    if (isReleaseBuild) {
+        val df = SimpleDateFormat("yyyy-MM-dd'T'HH:mm'Z'")
+        df.timeZone = TimeZone.getTimeZone("UTC")
+        df.format(Date())
+    } else {
+        "dev-build"
+    }
 }
 
 // Load local.properties for local development
@@ -73,6 +81,9 @@ android {
         versionName = ProjectConfig.versionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
+        // Enable multidex for apps with 65K+ methods
+        multiDexEnabled = true
+        
         // Note: ndk.abiFilters removed to avoid conflict with splits.abi
         // ABI filtering is handled by splits configuration below
     }
@@ -81,17 +92,25 @@ android {
             listOf(
                 "META-INF/DEPENDENCIES",
                 "LICENSE.txt",
-                "META-INF/LICENSE",
-                "META-INF/LICENSE.txt",
-                "META-INF/README.md",
-                "META-INF/NOTICE",
-                "META-INF/DISCLAIMER",
+                "META-INF/LICENSE*",
+                "META-INF/license/**",
+                "META-INF/licenses/**",
+                "META-INF/NOTICE*",
+                "META-INF/notice/**",
+                "META-INF/README*",
+                "META-INF/DISCLAIMER*",
+                "META-INF/*.txt",
+                "META-INF/*.md",
                 "META-INF/*.kotlin_module",
                 "META-INF/*.version",
                 // Additional exclusions to reduce size
                 "META-INF/*.properties",
                 "META-INF/INDEX.LIST",
                 "META-INF/io.netty.versions.properties",
+                "META-INF/native-image/**",
+                "META-INF/native/**",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
                 "**/*.proto",
                 "okhttp3/internal/publicsuffix/*",
                 "kotlin/**",
@@ -103,13 +122,9 @@ android {
             useLegacyPackaging = false
         }
     }
-    sourceSets.getByName("main") {
-        java.srcDirs("build/generated/ksp/main/kotlin")
-    }
     buildFeatures {
         // Disable some unused things
         aidl = false
-        renderScript = false
         shaders = false
         buildConfig = true
         compose = true
@@ -147,9 +162,17 @@ android {
 
 
     defaultConfig {
-        buildConfigField("String", "COMMIT_COUNT", "\"${gitCommitCount.get()}\"")
-        buildConfigField("String", "COMMIT_SHA", "\"${gitCommitSha.get()}\"")
-        buildConfigField("String", "BUILD_TIME", "\"${currentBuildTime}\"")
+        // Only include dynamic values for release builds to enable caching for debug builds
+        if (isReleaseBuild) {
+            buildConfigField("String", "COMMIT_COUNT", "\"${gitCommitCount.get()}\"")
+            buildConfigField("String", "COMMIT_SHA", "\"${gitCommitSha.get()}\"")
+            buildConfigField("String", "BUILD_TIME", "\"${currentBuildTime}\"")
+        } else {
+            // Use static values for debug builds to enable caching
+            buildConfigField("String", "COMMIT_COUNT", "\"dev\"")
+            buildConfigField("String", "COMMIT_SHA", "\"dev\"")
+            buildConfigField("String", "BUILD_TIME", "\"dev-build\"")
+        }
         buildConfigField("boolean", "INCLUDE_UPDATER", "false")
         buildConfigField("boolean", "PREVIEW", "false")
         buildConfigField("String", "VERSION_NAME", "\"${ProjectConfig.versionName}\"")
@@ -166,9 +189,40 @@ android {
         buildConfigField("String", "SUPABASE_REVIEWS_KEY", "\"${getConfigProperty("SUPABASE_REVIEWS_KEY", "supabase.reviews.key")}\"")
         buildConfigField("String", "SUPABASE_COMMUNITY_URL", "\"${getConfigProperty("SUPABASE_COMMUNITY_URL", "supabase.community.url")}\"")
         buildConfigField("String", "SUPABASE_COMMUNITY_KEY", "\"${getConfigProperty("SUPABASE_COMMUNITY_KEY", "supabase.community.key")}\"")
+        
+        // Google Drive backup configuration
+        buildConfigField("String", "GOOGLE_DRIVE_CLIENT_ID", "\"${getConfigProperty("GOOGLE_DRIVE_CLIENT_ID", "google.drive.client.id")}\"")
     }
     dependenciesInfo {
         includeInApk = false
+    }
+
+    // Signing configuration for release builds
+    signingConfigs {
+        create("release") {
+            // For local development: use local.properties
+            // For CI: use environment variables
+            val keystorePath = getConfigProperty("KEYSTORE_FILE", "keystore.file")
+            val keystorePass = getConfigProperty("KEYSTORE_PASSWORD", "keystore.password")
+            val keyAliasName = getConfigProperty("KEY_ALIAS", "key.alias")
+            val keyPass = getConfigProperty("KEY_PASSWORD", "key.password")
+            
+            if (keystorePath.isNotEmpty() && File(keystorePath).exists()) {
+                storeFile = File(keystorePath)
+                storePassword = keystorePass
+                keyAlias = keyAliasName
+                keyPassword = keyPass
+            } else if (keystorePath.isNotEmpty()) {
+                // Try relative to project root
+                val relativeFile = rootProject.file(keystorePath)
+                if (relativeFile.exists()) {
+                    storeFile = relativeFile
+                    storePassword = keystorePass
+                    keyAlias = keyAliasName
+                    keyPassword = keyPass
+                }
+            }
+        }
     }
 
     buildTypes {
@@ -178,11 +232,22 @@ android {
             extra["enableCrashlytics"] = false
             extra["alwaysUpdateBuildId"] = false
             isCrunchPngs = false
+            
+            // Disable resource optimization for faster debug builds
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
         named("release") {
             isShrinkResources = true
             isMinifyEnabled = true
             proguardFiles("proguard-android-optimize.txt", "proguard-rules.pro")
+            
+            // Use release signing config if available, otherwise fall back to debug for local testing
+            signingConfig = if (signingConfigs.getByName("release").storeFile != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             
             // Additional optimizations for size reduction
             ndk {
@@ -196,7 +261,7 @@ android {
             val debugType = getByName("debug")
             signingConfig = debugType.signingConfig
             versionNameSuffix = debugType.versionNameSuffix
-            applicationIdSuffix = debugType.applicationIdSuffix
+            applicationIdSuffix = ".preview"
             matchingFallbacks.add("release")
         }
     }
@@ -225,15 +290,9 @@ android {
         }
     }
     sourceSets {
-        getByName("preview").res.srcDirs("src/debug/res")
+        getByName("preview").res.directories.add("src/debug/res")
     }
 
-    androidComponents.onVariants { variant ->
-        val name = variant.name
-        sourceSets {
-            getByName(name).kotlin.srcDir("${layout.buildDirectory.get().asFile.absolutePath}/generated/ksp/${name}/kotlin")
-        }
-    }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility(ProjectConfig.androidJvmTarget)
@@ -255,7 +314,20 @@ android {
 }
 
 
+// Force consistent androidx.test versions to avoid resolution conflicts
+// between runtime and androidTest classpaths (needed for API 35+ espresso fix)
+configurations.all {
+    resolutionStrategy {
+        force("androidx.test:runner:1.7.0")
+        force("androidx.test:core:1.7.0")
+        force("androidx.test.espresso:espresso-core:3.7.0")
+        force("androidx.test.ext:junit:1.3.0")
+    }
+}
+
 dependencies {
+    implementation(libs.androidx.ui.text)
+    implementation(libs.androidx.work.testing)
     add("coreLibraryDesugaring", libs.desugarJdkLibs)
     implementation(androidx.emoji)
     implementation(androidx.appCompat)
@@ -264,8 +336,8 @@ dependencies {
     implementation(androidx.media)
 
     implementation(libs.core.splashscreen)
-    @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-    implementation(compose.material3)
+    implementation(libs.profileinstaller)
+    implementation(composeLib.material3)
 
     implementation(libs.coil.core)
     implementation(composeLib.compose.googlFonts)
@@ -283,11 +355,9 @@ dependencies {
 
     /** Firebase - Excluded from F-Droid builds (fdroid flavor) **/
     "standardImplementation"(platform(libs.firebase.bom))
-    "standardImplementation"(libs.firebase.analyticKtx)
     "standardImplementation"(libs.firebase.analytic)
     "standardImplementation"(libs.firebase.crashlytics)
     "devImplementation"(platform(libs.firebase.bom))
-    "devImplementation"(libs.firebase.analyticKtx)
     "devImplementation"(libs.firebase.analytic)
     "devImplementation"(libs.firebase.crashlytics)
     
@@ -295,8 +365,8 @@ dependencies {
     "standardImplementation"(libs.googleTranslator)
     "devImplementation"(libs.googleTranslator)
     
-    implementation(libs.bundles.simplestorage)
-    implementation(accompanist.permissions)
+    // SimpleStorage and DocumentFile removed - using Okio for file operations
+    implementation(libs.permissions)
 
     /** Kotlin Reflection - Required for Supabase **/
     implementation(kotlinx.reflect)
@@ -304,25 +374,34 @@ dependencies {
     /** Coroutine **/
     implementation(kotlinx.coroutines.core)
     implementation(kotlinx.coroutines.android)
-    "standardImplementation"(libs.firebase.analytic)
-    "devImplementation"(libs.firebase.analytic)
+    // REMOVED: Duplicate firebase.analytic declarations (already included above)
 
-
-    implementation(libs.jsoup)
+    implementation(libs.ksoup)
     testImplementation(libs.ktor.core.cio)
 
     implementation(libs.koin.androidCompose)
     implementation(libs.koin.android)
     implementation(libs.koin.workManager)
-    implementation(libs.napier)
+    // REMOVED: napier - not used, using custom Log implementation
+    implementation(libs.kermit)
+    androidTestImplementation(kotlinx.test)
+    androidTestImplementation(libs.test.extJunit)
+    androidTestImplementation(libs.test.espresso)
+    androidTestImplementation(libs.test.testRunner)
+    androidTestImplementation(libs.uiautomator)
+    androidTestImplementation(libs.test.truth)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:${composeLib.versions.ui.get()}")
+    debugImplementation("androidx.compose.ui:ui-test-manifest:${composeLib.versions.ui.get()}")
 }
 composeCompiler {
-    // Strong skipping is enabled by default in newer versions
-    enableStrongSkippingMode.set(true)
+    // Use stability configuration file for marking external classes as stable
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability_config.conf"))
     
-    // Enable live literals for hot reload
-    enableIntrinsicRemember.set(true)
-    enableNonSkippingGroupOptimization.set(true)
+    // Generate reports only when explicitly requested
+    if (project.findProperty("composeCompilerReports") == "true") {
+        reportsDestination.set(layout.buildDirectory.dir("compose_compiler"))
+        metricsDestination.set(layout.buildDirectory.dir("compose_compiler"))
+    }
 }
 
 // Apply Google Services and Firebase Crashlytics plugins conditionally

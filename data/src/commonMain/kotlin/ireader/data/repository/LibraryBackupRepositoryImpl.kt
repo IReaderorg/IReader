@@ -7,8 +7,11 @@ import ireader.domain.models.common.Uri
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.core.util.synchronized
 
 /**
  * Implementation of LibraryBackupRepository
@@ -27,6 +30,7 @@ class LibraryBackupRepositoryImpl(
         )
     )
     
+    private val historyLock = Any()
     private val backupHistory = mutableListOf<BackupRecord>()
     
     override suspend fun createBackup(
@@ -57,17 +61,19 @@ class LibraryBackupRepositoryImpl(
             writeBackupToUri(uri, backupData, metadata)
             
             // Record in history
-            backupHistory.add(
-                BackupRecord(
-                    id = "backup_${System.currentTimeMillis()}",
-                    timestamp = System.currentTimeMillis(),
-                    backupType = backupType,
-                    size = 0L, // Calculate actual size
-                    location = uri.toString(),
-                    isSuccessful = true,
-                    metadata = metadata
+            synchronized(historyLock) {
+                backupHistory.add(
+                    BackupRecord(
+                        id = "backup_${currentTimeToLong()}",
+                        timestamp = currentTimeToLong(),
+                        backupType = backupType,
+                        size = 0L, // Calculate actual size
+                        location = uri.toString(),
+                        isSuccessful = true,
+                        metadata = metadata
+                    )
                 )
-            )
+            }
             
             true
         } catch (e: Exception) {
@@ -133,17 +139,21 @@ class LibraryBackupRepositoryImpl(
             val backupData = readBackupFromUri(uri)
             restoreBackupData(backupData, options)
             
-            _restoreProgress.value = _restoreProgress.value.copy(
-                isCompleted = true,
-                currentItem = "Restore completed"
-            )
+            _restoreProgress.update {
+                it.copy(
+                    isCompleted = true,
+                    currentItem = "Restore completed"
+                )
+            }
             
             true
         } catch (e: Exception) {
-            _restoreProgress.value = _restoreProgress.value.copy(
-                isCompleted = true,
-                currentItem = "Restore failed: ${e.message}"
-            )
+            _restoreProgress.update {
+                it.copy(
+                    isCompleted = true,
+                    currentItem = "Restore failed: ${e.message}"
+                )
+            }
             false
         }
     }
@@ -154,10 +164,12 @@ class LibraryBackupRepositoryImpl(
     
     override suspend fun cancelRestore(): Boolean {
         return try {
-            _restoreProgress.value = _restoreProgress.value.copy(
-                isCompleted = true,
-                currentItem = "Restore cancelled"
-            )
+            _restoreProgress.update {
+                it.copy(
+                    isCompleted = true,
+                    currentItem = "Restore cancelled"
+                )
+            }
             true
         } catch (e: Exception) {
             false
@@ -208,12 +220,15 @@ class LibraryBackupRepositoryImpl(
     }
     
     override suspend fun getBackupHistory(): List<BackupRecord> {
-        return backupHistory.takeLast(50)
+        return synchronized(historyLock) { backupHistory.takeLast(50) }
     }
     
     override suspend fun deleteBackup(backupId: String): Boolean {
         return try {
-            backupHistory.removeIf { it.id == backupId }
+            synchronized(historyLock) {
+                val toRemove = backupHistory.filter { it.id == backupId }
+                backupHistory.removeAll(toRemove)
+            }
             true
         } catch (e: Exception) {
             false
@@ -239,9 +254,7 @@ class LibraryBackupRepositoryImpl(
             // Implement cloud upload based on provider
             when (provider) {
                 CloudProvider.GOOGLE_DRIVE -> uploadToGoogleDrive(uri)
-                CloudProvider.DROPBOX -> uploadToDropbox(uri)
-                CloudProvider.ONEDRIVE -> uploadToOneDrive(uri)
-                CloudProvider.ICLOUD -> uploadToICloud(uri)
+                CloudProvider.LOCAL -> true // Local doesn't need upload
             }
         } catch (e: Exception) {
             false
@@ -253,9 +266,7 @@ class LibraryBackupRepositoryImpl(
             // Implement cloud download based on provider
             when (provider) {
                 CloudProvider.GOOGLE_DRIVE -> downloadFromGoogleDrive(backupId)
-                CloudProvider.DROPBOX -> downloadFromDropbox(backupId)
-                CloudProvider.ONEDRIVE -> downloadFromOneDrive(backupId)
-                CloudProvider.ICLOUD -> downloadFromICloud(backupId)
+                CloudProvider.LOCAL -> null // Local doesn't need download
             }
         } catch (e: Exception) {
             null
@@ -321,7 +332,7 @@ class LibraryBackupRepositoryImpl(
     private suspend fun createFullBackupData(metadata: BackupMetadata): LibraryBackup {
         return LibraryBackup(
             version = LibraryBackup.CURRENT_VERSION,
-            timestamp = System.currentTimeMillis(),
+            timestamp = currentTimeToLong(),
             books = emptyList(), // Load from database
             categories = emptyList(), // Load from database
             preferences = BackupPreferences(),
@@ -333,7 +344,7 @@ class LibraryBackupRepositoryImpl(
     private suspend fun createLibraryBackupData(metadata: BackupMetadata): LibraryBackup {
         return LibraryBackup(
             version = LibraryBackup.CURRENT_VERSION,
-            timestamp = System.currentTimeMillis(),
+            timestamp = currentTimeToLong(),
             books = emptyList(), // Load from database
             categories = emptyList(), // Load from database
             preferences = null,
@@ -345,7 +356,7 @@ class LibraryBackupRepositoryImpl(
     private suspend fun createSettingsBackupData(metadata: BackupMetadata): LibraryBackup {
         return LibraryBackup(
             version = LibraryBackup.CURRENT_VERSION,
-            timestamp = System.currentTimeMillis(),
+            timestamp = currentTimeToLong(),
             books = emptyList(),
             categories = emptyList(),
             preferences = BackupPreferences(),
@@ -357,7 +368,7 @@ class LibraryBackupRepositoryImpl(
     private suspend fun createIncrementalBackupData(lastBackupTimestamp: Long, metadata: BackupMetadata): LibraryBackup {
         return LibraryBackup(
             version = LibraryBackup.CURRENT_VERSION,
-            timestamp = System.currentTimeMillis(),
+            timestamp = currentTimeToLong(),
             books = emptyList(), // Load only changed books
             categories = emptyList(), // Load only changed categories
             preferences = null,
@@ -376,7 +387,7 @@ class LibraryBackupRepositoryImpl(
         // This would use platform-specific file I/O
         return LibraryBackup(
             version = LibraryBackup.CURRENT_VERSION,
-            timestamp = System.currentTimeMillis(),
+            timestamp = currentTimeToLong(),
             books = emptyList(),
             categories = emptyList(),
             preferences = null,
@@ -406,38 +417,8 @@ class LibraryBackupRepositoryImpl(
         return true
     }
     
-    private suspend fun uploadToDropbox(uri: Uri): Boolean {
-        // Implement Dropbox upload
-        return true
-    }
-    
-    private suspend fun uploadToOneDrive(uri: Uri): Boolean {
-        // Implement OneDrive upload
-        return true
-    }
-    
-    private suspend fun uploadToICloud(uri: Uri): Boolean {
-        // Implement iCloud upload
-        return true
-    }
-    
     private suspend fun downloadFromGoogleDrive(backupId: String): Uri? {
         // Implement Google Drive download
-        return null
-    }
-    
-    private suspend fun downloadFromDropbox(backupId: String): Uri? {
-        // Implement Dropbox download
-        return null
-    }
-    
-    private suspend fun downloadFromOneDrive(backupId: String): Uri? {
-        // Implement OneDrive download
-        return null
-    }
-    
-    private suspend fun downloadFromICloud(backupId: String): Uri? {
-        // Implement iCloud download
         return null
     }
 }

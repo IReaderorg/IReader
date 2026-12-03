@@ -18,15 +18,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ireader.presentation.ui.home.sources.extension.LanguageChoice
 import ireader.presentation.ui.home.sources.extension.LocaleHelper
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Enhanced language filter with better performance and custom design
@@ -43,13 +45,14 @@ fun EnhancedLanguageFilter(
     onToggleVisibility: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val rotation by animateFloatAsState(
         targetValue = if (isVisible) 180f else 0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
-        label = "rotation"
+        label = localizeHelper.localize(Res.string.rotation)
     )
 
     Card(
@@ -97,7 +100,7 @@ fun EnhancedLanguageFilter(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
-                                contentDescription = "Filter",
+                                contentDescription = localizeHelper.localize(Res.string.filter),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .padding(6.dp)
@@ -107,7 +110,7 @@ fun EnhancedLanguageFilter(
                         
                         Column {
                             Text(
-                                text = "Language Filter",
+                                text = localizeHelper.localize(Res.string.language_filter),
                                 style = MaterialTheme.typography.titleSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp
@@ -139,7 +142,7 @@ fun EnhancedLanguageFilter(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .padding(4.dp)
-                                .rotate(rotation)
+                                .graphicsLayer { rotationZ = rotation }
                         )
                     }
                 }
@@ -188,6 +191,7 @@ private fun EnhancedLanguageChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val text = when (choice) {
         is LanguageChoice.All -> "🌐 All"
         is LanguageChoice.One -> {
@@ -206,7 +210,7 @@ private fun EnhancedLanguageChip(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessHigh
         ),
-        label = "chip_scale"
+        label = localizeHelper.localize(Res.string.chip_scale)
     )
     
     val backgroundColor by animateColorAsState(
@@ -215,7 +219,7 @@ private fun EnhancedLanguageChip(
         else 
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         animationSpec = tween(durationMillis = 200),
-        label = "chip_bg"
+        label = localizeHelper.localize(Res.string.chip_bg)
     )
     
     val contentColor by animateColorAsState(
@@ -224,7 +228,7 @@ private fun EnhancedLanguageChip(
         else 
             MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(durationMillis = 200),
-        label = "chip_content"
+        label = localizeHelper.localize(Res.string.chip_content)
     )
 
     Surface(
@@ -232,7 +236,7 @@ private fun EnhancedLanguageChip(
             isPressed = true
             onClick()
         },
-        modifier = modifier.scale(scale),
+        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
         shape = RoundedCornerShape(12.dp),
         color = backgroundColor,
         shadowElevation = if (isSelected) 4.dp else 0.dp

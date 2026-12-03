@@ -1,11 +1,12 @@
 package ireader.data.remote
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import ireader.core.util.synchronized
 
 /**
  * Service that automatically syncs queued data when network connectivity is restored
@@ -16,13 +17,15 @@ class AutoSyncService(
     private val networkMonitor: NetworkConnectivityMonitor,
     private val remoteRepository: SupabaseRemoteRepository
 ) {
+    private val lock = Any()
     private var monitoringJob: Job? = null
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + ioDispatcher)
     
     /**
      * Starts monitoring network connectivity and auto-syncing
      */
-    fun start() {
+    fun start() = synchronized(lock) {
+        monitoringJob?.cancel()
         networkMonitor.startMonitoring()
         
         var wasConnected = false
@@ -34,12 +37,9 @@ class AutoSyncService(
                     if (isConnected && !wasConnected) {
                         // Network is connected, process sync queue
                         try {
-                            val syncedCount = remoteRepository.processSyncQueue()
-                            if (syncedCount > 0) {
-                                println("Auto-sync: Successfully synced $syncedCount items")
-                            }
-                        } catch (e: Exception) {
-                            println("Auto-sync failed: ${e.message}")
+                            remoteRepository.processSyncQueue()
+                        } catch (_: Exception) {
+                            // Silently ignore sync errors
                         }
                     }
                     wasConnected = isConnected
@@ -50,7 +50,7 @@ class AutoSyncService(
     /**
      * Stops monitoring and auto-syncing
      */
-    fun stop() {
+    fun stop() = synchronized(lock) {
         monitoringJob?.cancel()
         monitoringJob = null
         networkMonitor.stopMonitoring()

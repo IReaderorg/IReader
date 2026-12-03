@@ -18,6 +18,9 @@ import coil3.toUri
 import io.ktor.http.*
 import ireader.domain.models.BookCover
 import ireader.presentation.imageloader.IImageLoader
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 @Composable
 fun IBookImageComposable(
@@ -25,14 +28,22 @@ fun IBookImageComposable(
         modifier: Modifier = Modifier,
         alignment: Alignment = Alignment.Center,
         contentScale: ContentScale = ContentScale.Crop,
-        headers: ((url: String) -> okhttp3.Headers?)? = null
+        headers: ((url: String) -> Map<String, String>?)? = null,
+        crossfadeDurationMs: Int = 200
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    // Use the BookCover directly as the model for better caching
+    // Coil will use the cover URL and lastModified for cache keys
     IImageLoader(
             modifier = modifier,
             contentScale = contentScale,
-            model =  image.cover?.toUri(), // coil3 only supports Uri data type right now
-            contentDescription = "an image",
+            model = image, // Pass BookCover directly for better cache key management
+            placeholder = ColorPainter(CoverPlaceholderColor),
+            contentDescription = localizeHelper.localize(Res.string.an_image),
             alignment = alignment,
+            crossfadeDurationMs = crossfadeDurationMs,
+            enableMemoryCache = true,
+            enableDiskCache = true,
     )
 }
 enum class BookImageCover(val ratio: Float) {

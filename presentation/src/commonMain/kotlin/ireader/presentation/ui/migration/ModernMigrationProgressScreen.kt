@@ -1,18 +1,59 @@
 package ireader.presentation.ui.migration
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Stable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Error
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,10 +61,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.Book
+import ireader.i18n.resources.*
+import ireader.i18n.resources.completed
+import ireader.i18n.resources.failed
+import ireader.i18n.resources.remaining
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
+@Stable
 data class MigrationProgressState(
     val totalBooks: Int = 0,
     val completedBooks: Int = 0,
@@ -38,7 +84,9 @@ data class MigrationProgressState(
     val isCancelled: Boolean = false
 )
 
+@Stable
 data class MigrationResult(
+    val bookId: Long = 0L,
     val bookTitle: String,
     val targetSourceName: String,
     val isSuccess: Boolean,
@@ -76,7 +124,7 @@ fun ModernMigrationProgressScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
                 },
                 actions = {
@@ -121,7 +169,7 @@ fun ModernMigrationProgressScreen(
                     )
                 }
 
-                items(state.completedMigrations) { migration ->
+                items(state.completedMigrations, key = { it.bookId }) { migration ->
                     CompletedMigrationCard(migration)
                 }
             }
@@ -137,7 +185,7 @@ fun ModernMigrationProgressScreen(
                     )
                 }
 
-                items(state.failedMigrations) { migration ->
+                items(state.failedMigrations, key = { it.bookId }) { migration ->
                     FailedMigrationCard(migration)
                 }
             }
@@ -149,6 +197,7 @@ fun ModernMigrationProgressScreen(
 
 @Composable
 private fun OverallProgressCard(state: MigrationProgressState) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val progress = if (state.totalBooks > 0) {
         state.completedBooks.toFloat() / state.totalBooks.toFloat()
     } else 0f
@@ -230,19 +279,19 @@ private fun OverallProgressCard(state: MigrationProgressState) {
             ) {
                 StatItem(
                     icon = Icons.Outlined.CheckCircle,
-                    label = "Completed",
+                    label = localizeHelper.localize(Res.string.completed),
                     value = state.completedBooks.toString(),
                     color = MaterialTheme.colorScheme.primary
                 )
                 StatItem(
                     icon = Icons.Outlined.Error,
-                    label = "Failed",
+                    label = localizeHelper.localize(Res.string.failed),
                     value = state.failedBooks.toString(),
                     color = MaterialTheme.colorScheme.error
                 )
                 StatItem(
                     icon = Icons.Outlined.Schedule,
-                    label = "Remaining",
+                    label = localizeHelper.localize(Res.string.remaining),
                     value = (state.totalBooks - state.completedBooks).toString(),
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                 )

@@ -16,6 +16,9 @@ import ireader.core.log.Log
 import ireader.domain.services.tts_service.DesktopTTSService
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Voice Selection Dialog
@@ -27,6 +30,7 @@ fun VoiceSelectionDialog(
     ttsService: DesktopTTSService,
     onDismiss: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val currentEngine = ttsService.getCurrentEngine()
     val scope = rememberCoroutineScope()
     val voicePreferences: ireader.domain.preferences.VoicePreferences = koinInject()
@@ -55,8 +59,8 @@ fun VoiceSelectionDialog(
                         text = when (currentEngine) {
                             DesktopTTSService.TTSEngine.PIPER -> "Select Piper Voice"
                             DesktopTTSService.TTSEngine.KOKORO -> "Select Kokoro Voice"
-                            DesktopTTSService.TTSEngine.MAYA -> "Select Maya Language"
                             DesktopTTSService.TTSEngine.SIMULATION -> "Simulation Mode"
+                            DesktopTTSService.TTSEngine.GRADIO -> "Gradio Online Mode"
                         },
                         style = MaterialTheme.typography.headlineSmall
                     )
@@ -66,9 +70,10 @@ fun VoiceSelectionDialog(
                     }
                 }
                 
-                Divider()
+                HorizontalDivider()
                 
                 // Content - Scrollable
+
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -94,7 +99,7 @@ fun VoiceSelectionDialog(
                             DesktopTTSService.TTSEngine.KOKORO -> {
                                 // Show Kokoro voices
                                 Text(
-                                    text = "Available Kokoro voices:",
+                                    text = localizeHelper.localize(Res.string.available_kokoro_voices),
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 
@@ -148,71 +153,17 @@ fun VoiceSelectionDialog(
                                 }
                             }
                             
-                            DesktopTTSService.TTSEngine.MAYA -> {
-                                // Show Maya languages
-                                Text(
-                                    text = "Available languages:",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                
-                                val languages = listOf(
-                                    "English" to "en",
-                                    "Spanish" to "es",
-                                    "French" to "fr",
-                                    "German" to "de",
-                                    "Italian" to "it",
-                                    "Portuguese" to "pt",
-                                    "Polish" to "pl",
-                                    "Turkish" to "tr",
-                                    "Russian" to "ru",
-                                    "Dutch" to "nl",
-                                    "Czech" to "cs",
-                                    "Arabic" to "ar",
-                                    "Chinese" to "zh",
-                                    "Japanese" to "ja",
-                                    "Korean" to "ko",
-                                    "Hindi" to "hi"
-                                )
-                                
-                                languages.forEach { (name, code) ->
-                                    OutlinedCard(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        onClick = {
-                                            scope.launch {
-                                                try {
-                                                    // Save selected Maya language to preferences
-                                                    voicePreferences.setSelectedMayaLanguage(code)
-                                                    
-                                                    // Apply to TTS service
-                                                    ttsService.mayaAdapter.setLanguage(code)
-                                                    
-                                                    Log.info { "Maya language selected: $name ($code)" }
-                                                } catch (e: Exception) {
-                                                    Log.error("Failed to set Maya language", e)
-                                                }
-                                            }
-                                            onDismiss()
-                                        }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = name,
-                                                style = MaterialTheme.typography.bodyLarge
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            
                             DesktopTTSService.TTSEngine.SIMULATION -> {
                                 Text(
-                                    text = "Simulation mode does not use real voices.",
+                                    text = localizeHelper.localize(Res.string.simulation_mode_does_not_use_real_voices),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            DesktopTTSService.TTSEngine.GRADIO -> {
+                                Text(
+                                    text = localizeHelper.localize(Res.string.gradio),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

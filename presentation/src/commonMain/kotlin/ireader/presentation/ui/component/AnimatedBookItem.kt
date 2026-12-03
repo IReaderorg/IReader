@@ -40,6 +40,9 @@ import ireader.presentation.ui.component.list.layouts.BookImage
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -49,11 +52,12 @@ fun AnimatedBookItem(
     onLongClick: (BookItem) -> Unit = {},
     showTitle: Boolean = true,
     elevation: Dp = 4.dp,
-    headers: ((url: String) -> okhttp3.Headers?)? = null,
+    headers: ((url: String) -> Map<String, String>?)? = null,
     isSelected: Boolean = false,
     displayMode: DisplayMode = DisplayMode.CompactGrid,
     index: Int = 0
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     // Control how much stagger we want between items
     val staggerFactor = remember { 0.1f }
     // Index-based offset for staggered animation
@@ -71,7 +75,7 @@ fun AnimatedBookItem(
     val animatedScale = animateFloatAsState(
         targetValue = 1f,
         animationSpec = animSpec,
-        label = "scaleAnimation"
+        label = localizeHelper.localize(Res.string.scaleanimation)
     )
     
     // Animate alpha values
@@ -82,7 +86,7 @@ fun AnimatedBookItem(
             delayMillis = (indexOffset * 150).toInt(),
             easing = LinearOutSlowInEasing
         ),
-        label = "alphaAnimation"
+        label = localizeHelper.localize(Res.string.alphaanimation)
     )
     
     // Selection effect when a book is selected
@@ -92,7 +96,7 @@ fun AnimatedBookItem(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
         ),
-        label = "selectionAnimation"
+        label = localizeHelper.localize(Res.string.selectionanimation)
     )
     
     // Calculate floating effect
@@ -154,7 +158,7 @@ fun BookCard(
     onLongClick: (BookItem) -> Unit = {},
     elevation: Dp = 4.dp,
     showTitle: Boolean = true,
-    headers: ((url: String) -> okhttp3.Headers?)? = null,
+    headers: ((url: String) -> Map<String, String>?)? = null,
     floatOffset: Float = 0f,
     scale: Float = 1f,
     displayMode: DisplayMode = DisplayMode.CompactGrid,
@@ -213,7 +217,7 @@ private fun GridModeBookCard(
     isNew: Boolean,
     containerColor: Color,
     cardShape: RoundedCornerShape,
-    headers: ((url: String) -> okhttp3.Headers?)?,
+    headers: ((url: String) -> Map<String, String>?)?,
     elevation: Dp
 ) {
     Card(
@@ -330,8 +334,9 @@ private fun ListModeBookCard(
     isSelected: Boolean,
     isNew: Boolean,
     containerColor: Color,
-    headers: ((url: String) -> okhttp3.Headers?)?
+    headers: ((url: String) -> Map<String, String>?)?
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -418,7 +423,7 @@ private fun ListModeBookCard(
                         )
                         
                         Text(
-                            text = "Favorite",
+                            text = localizeHelper.localize(Res.string.favorite),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -436,7 +441,7 @@ private fun ListModeBookCard(
                         )
                         
                         Text(
-                            text = "New",
+                            text = localizeHelper.localize(Res.string.add_as_new),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.tertiary
                         )
@@ -450,10 +455,11 @@ private fun ListModeBookCard(
 @Composable
 fun BookCoverImage(
     book: BookItem,
-    headers: ((url: String) -> okhttp3.Headers?)? = null,
+    headers: ((url: String) -> Map<String, String>?)? = null,
     isSelected: Boolean = false,
     isBlurred: Boolean = false
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var revealed by remember(book.id) { mutableStateOf(!isBlurred) }
     
     Box(
@@ -497,7 +503,7 @@ fun BookCoverImage(
         if (isBlurred && !revealed) {
             Icon(
                 imageVector = androidx.compose.material.icons.Icons.Default.Visibility,
-                contentDescription = "Tap to reveal",
+                contentDescription = localizeHelper.localize(Res.string.tap_to_reveal),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(32.dp),

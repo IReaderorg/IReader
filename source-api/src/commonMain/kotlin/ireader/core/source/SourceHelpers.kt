@@ -1,7 +1,9 @@
 package ireader.core.source
 
+import ireader.core.source.helpers.DateParser
 import ireader.core.source.model.ChapterInfo
 import ireader.core.source.model.MangaInfo
+import ireader.core.util.currentTimeMillis
 
 /**
  * Helper utilities for source implementations
@@ -118,17 +120,12 @@ object SourceHelpers {
             return "https:$path"
         }
         
-        // If baseUrl is empty or invalid, return path as-is
-        // This handles cases where plugins don't have a valid site property
-        if (baseUrl.isBlank() || (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://"))) {
-            // If path looks like it should be absolute but isn't, try to fix it
-            if (path.startsWith("/") && !path.startsWith("//")) {
-                // Can't construct absolute URL without a valid base
-                return path
-            }
+        // If baseUrl is empty, return path as-is
+        if (baseUrl.isBlank()) {
             return path
         }
         
+        // Normalize the base URL (this will add https:// if missing)
         val normalizedBase = normalizeUrl(baseUrl)
         
         // If path starts with /, append directly to base
@@ -170,32 +167,25 @@ object SourceHelpers {
     }
     
     /**
-     * Parse date from common formats
+     * Parse date from common formats using the DateParser utility.
+     * Supports ISO formats, US/European formats, month names, and relative dates.
+     * 
+     * @param dateString The date string to parse
+     * @return The timestamp in milliseconds, or null if parsing fails
      */
     fun parseDate(dateString: String): Long? {
-        // This is a simplified version - in production you'd use proper date parsing
-        val patterns = mapOf(
-            Regex("""(\d{4})-(\d{2})-(\d{2})""") to "yyyy-MM-dd",
-            Regex("""(\d{2})/(\d{2})/(\d{4})""") to "MM/dd/yyyy",
-            Regex("""(\d{2})\.(\d{2})\.(\d{4})""") to "dd.MM.yyyy"
-        )
+        if (dateString.isBlank()) return null
         
-        for ((pattern, _) in patterns) {
-            if (pattern.containsMatchIn(dateString)) {
-                // Return current time as placeholder
-                // In production, use proper date parsing library
-                return System.currentTimeMillis()
-            }
-        }
-        
-        return null
+        val result = DateParser.parse(dateString)
+        // DateParser.parse returns 0L if it can't parse the date
+        return if (result > 0L) result else null
     }
     
     /**
      * Format relative time (e.g., "2 hours ago")
      */
     fun formatRelativeTime(timestamp: Long): String {
-        val now = System.currentTimeMillis()
+        val now = currentTimeMillis()
         val diff = now - timestamp
         
         return when {

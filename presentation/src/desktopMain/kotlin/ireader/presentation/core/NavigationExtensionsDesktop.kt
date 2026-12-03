@@ -1,7 +1,6 @@
 package ireader.presentation.core
 
 import androidx.navigation.NavHostController
-import ireader.presentation.core.ui.TTSScreenSpec
 import ireader.presentation.core.ui.WebViewScreenSpec
 
 /**
@@ -16,12 +15,10 @@ actual fun NavHostController.navigateTo(spec: WebViewScreenSpec) {
             if (desktop.isSupported(java.awt.Desktop.Action.BROWSE)) {
                 desktop.browse(java.net.URI(urlString))
             }
-        } catch (e: Exception) {
-            println("Failed to open URL in browser: ${e.message}")
+        } catch (_: Exception) {
+            // Silently ignore browser open errors
         }
     }
 }
 
-actual fun NavHostController.navigateTo(spec: TTSScreenSpec) {
-    navigate("tts/${spec.bookId}/${spec.chapterId}/${spec.sourceId}/${spec.readingParagraph}")
-}
+// TTS navigation is defined in common Navigator.kt

@@ -5,14 +5,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import cafe.adriel.voyager.navigator.tab.Tab
-import cafe.adriel.voyager.navigator.tab.TabOptions
 import ireader.i18n.localize
+import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.updates_screen_label
 import ireader.presentation.core.LocalNavigator
 import ireader.presentation.core.navigateTo
 import ireader.presentation.ui.component.IScaffold
@@ -21,52 +21,46 @@ import ireader.presentation.ui.home.updates.component.UpdatesToolbar
 import ireader.presentation.ui.home.updates.viewmodel.UpdatesViewModel
 import kotlinx.coroutines.launch
 
+/**
+ * Updates screen specification - provides tab metadata and content
+ */
+object UpdateScreenSpec {
 
-object UpdateScreenSpec : Tab {
+    @Composable
+    fun getTitle(): String = localize(Res.string.updates_screen_label)
 
-
-    override val options: TabOptions
-        @Composable
-        get() {
-            val title = localize(Res.string.updates_screen_label)
-            val icon = rememberVectorPainter(Icons.Filled.NewReleases)
-            return remember {
-                TabOptions(
-                    index = 1u,
-                    title = title,
-                    icon = icon,
-                )
-            }
-
-        }
+    @Composable
+    fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.NewReleases)
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    override fun Content() {
+    fun TabContent() {
         val vm: UpdatesViewModel = getIViewModel()
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
+        
+        // Collect state reactively - this is the key fix!
+        val state by vm.state.collectAsState()
+        val updates = state.updates
+        val selection = state.selectedChapterIds
+        val hasSelection = state.hasSelection
+        val categories = state.categories
 
         IScaffold(
             topBar = { scrollBehavior ->
                 UpdatesToolbar(
                     state = vm,
                     onClickCancelSelection = {
-                        vm.selection.clear()
+                        vm.clearSelection()
                     },
                     onClickSelectAll = {
-                        val ids: List<Long> =
-                            (vm.selection + vm.updates.values.flatMap { list -> list.map { it.chapterId } }).distinct()
-                        vm.selection.clear()
-                        vm.selection.addAll(ids)
+                        vm.selectAll()
                     },
                     onClickFlipSelection = {
-                        val ids: List<Long> =
-                            (
-                                    vm.updates.flatMap { update -> update.value.map { it.chapterId } }
-                                        .filterNot { it in vm.selection }
-                                    ).distinct()
-                        vm.selection.clear()
-                        vm.selection.addAll(ids)
+                        // Flip selection - select unselected, deselect selected
+                        val allIds = updates.values.flatMap { list -> list.map { it.chapterId } }
+                        val currentSelection = selection
+                        vm.clearSelection()
+                        allIds.filterNot { it in currentSelection }.forEach { vm.toggleSelection(it) }
                     },
                     onClickRefresh = {
                         vm.refreshUpdate()
@@ -74,26 +68,21 @@ object UpdateScreenSpec : Tab {
                     onClickDelete = {
                         vm.scope.launch {
                             vm.updateUseCases.deleteAllUpdates()
-                            vm.updates = emptyMap()
+                            vm.loadInitialPage()
                         }
                     },
-                    onClickUpdateAll = if (vm.updates.isNotEmpty()) {
+                    onClickUpdateAll = if (updates.isNotEmpty()) {
                         {
-                            // Select all updates and download them
-                            val allIds = vm.updates.values.flatMap { list -> list.map { it.chapterId } }
-                            vm.selection.clear()
-                            vm.selection.addAll(allIds)
+                            vm.selectAll()
                             vm.downloadChapters()
-                            vm.selection.clear()
                         }
                     } else null,
-                    onClickUpdateSelected = if (vm.hasSelection) {
+                    onClickUpdateSelected = if (hasSelection) {
                         {
                             vm.downloadChapters()
-                            vm.selection.clear()
                         }
                     } else null,
-                    categories = vm.categories,
+                    categories = categories,
                     onCategorySelected = { categoryId ->
                         vm.selectCategory(categoryId)
                     },
@@ -105,7 +94,7 @@ object UpdateScreenSpec : Tab {
                 modifier = Modifier.padding(scaffoldPadding),
                 state = vm,
                 onUpdate = { update ->
-                    if (vm.hasSelection) {
+                    if (hasSelection) {
                         vm.addUpdate(update)
                     } else {
                         navController.navigateTo(
@@ -114,7 +103,6 @@ object UpdateScreenSpec : Tab {
                                 update.chapterId
                             )
                         )
-
                     }
                 },
                 onLongUpdate = {
@@ -130,29 +118,26 @@ object UpdateScreenSpec : Tab {
                 onDownloadUpdate = {
                     vm.addUpdate(it)
                     vm.downloadChapters()
-                    vm.selection.clear()
                 },
                 onBottomBarDownload = {
                     vm.downloadChapters()
-                    vm.selection.clear()
                 },
                 onBottomBarMarkAsRead = {
                     vm.updateChapters {
                         this.copy(read = !this.read)
                     }
-                    vm.selection.clear()
+                    vm.clearSelection()
                 },
                 onBottomBookMark = {
                     vm.updateChapters {
                         this.copy(bookmark = !this.bookmark)
                     }
-                    vm.selection.clear()
+                    vm.clearSelection()
                 },
                 onRefresh = {
                     vm.refreshUpdate()
                 }
             )
-
         }
     }
 }

@@ -3,17 +3,18 @@ package ireader.data.backup
 import ireader.domain.models.backup.BackupData
 import ireader.domain.models.backup.BackupInfo
 import ireader.domain.services.backup.GoogleDriveBackupService
-import kotlinx.coroutines.Dispatchers
+import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.domain.utils.extensions.formatForFilename
+import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.decodeFromString
+import kotlinx.datetime.toInstant
 import kotlinx.serialization.json.Json
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.text.SimpleDateFormat
-import java.util.*
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
+import okio.Buffer
+import okio.GzipSink
+import okio.GzipSource
+import okio.buffer
+import okio.use
+import kotlin.time.ExperimentalTime
 
 /**
  * Implementation of Google Drive backup service
@@ -38,7 +39,7 @@ class GoogleDriveBackupServiceImpl(
         ignoreUnknownKeys = true
     }
     
-    override suspend fun authenticate(): Result<String> = withContext(Dispatchers.IO) {
+    override suspend fun authenticate(): Result<String> = withContext(ioDispatcher) {
         return@withContext try {
             // Use the injected authenticator to perform platform-specific OAuth2 flow
             val result = authenticator.authenticate()
@@ -60,7 +61,7 @@ class GoogleDriveBackupServiceImpl(
         }
     }
     
-    override suspend fun disconnect(): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun disconnect(): Result<Unit> = withContext(ioDispatcher) {
         return@withContext try {
             // Revoke tokens and clean up
             authenticator.disconnect()
@@ -74,10 +75,19 @@ class GoogleDriveBackupServiceImpl(
     }
     
     override suspend fun isAuthenticated(): Boolean {
-        return authenticator.isAuthenticated()
+        val isAuth = authenticator.isAuthenticated()
+        
+        // Initialize Drive client if authenticated but client not yet created
+        if (isAuth && driveClient == null) {
+            driveClient = GoogleDriveClient(
+                getAccessToken = { authenticator.getAccessToken() }
+            )
+        }
+        
+        return isAuth
     }
     
-    override suspend fun createBackup(data: BackupData): Result<String> = withContext(Dispatchers.IO) {
+    override suspend fun createBackup(data: BackupData): Result<String> = withContext(ioDispatcher) {
         return@withContext try {
             if (!isAuthenticated()) {
                 return@withContext Result.failure(Exception("Not authenticated with Google Drive"))
@@ -87,16 +97,16 @@ class GoogleDriveBackupServiceImpl(
                 ?: return@withContext Result.failure(Exception("Drive client not initialized"))
             
             // Serialize backup data to JSON
-            val jsonString = json.encodeToString(data)
+            val jsonString = json.encodeToString(BackupData.serializer(), data)
             
             // Compress with GZIP using existing method
-            val compressedData = compressData(jsonString.toByteArray())
+            val compressedData = compressData(jsonString.encodeToByteArray())
             
             // Generate filename with timestamp
-            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+            val timestamp = currentTimeToLong().formatForFilename()
             val fileName = "ireader_backup_$timestamp.json.gz"
             
-            // Upload to Google Drive appDataFolder
+            // Upload to Google Drive "IReader" folder (visible to user)
             val uploadResult = client.uploadFile(
                 fileName = fileName,
                 content = compressedData,
@@ -113,7 +123,7 @@ class GoogleDriveBackupServiceImpl(
         }
     }
     
-    override suspend fun listBackups(): Result<List<BackupInfo>> = withContext(Dispatchers.IO) {
+    override suspend fun listBackups(): Result<List<BackupInfo>> = withContext(ioDispatcher) {
         return@withContext try {
             if (!isAuthenticated()) {
                 return@withContext Result.failure(Exception("Not authenticated with Google Drive"))
@@ -122,7 +132,7 @@ class GoogleDriveBackupServiceImpl(
             val client = driveClient 
                 ?: return@withContext Result.failure(Exception("Drive client not initialized"))
             
-            // Query Google Drive for backup files in appDataFolder
+            // Query Google Drive for backup files in "IReader" folder
             val listResult = client.listFiles("ireader_backup_*.json.gz")
             
             if (listResult.isFailure) {
@@ -141,8 +151,8 @@ class GoogleDriveBackupServiceImpl(
                         .removePrefix("ireader_backup_")
                         .removeSuffix(".json.gz")
                     
-                    val dateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
-                    val timestamp = dateFormat.parse(timestampStr)?.time ?: 0L
+                    // Parse timestamp from filename format: yyyyMMdd_HHmmss
+                    val timestamp = parseFilenameTimestamp(timestampStr)
                     
                     BackupInfo(
                         id = driveFile.id,
@@ -162,7 +172,7 @@ class GoogleDriveBackupServiceImpl(
         }
     }
     
-    override suspend fun downloadBackup(backupId: String): Result<BackupData> = withContext(Dispatchers.IO) {
+    override suspend fun downloadBackup(backupId: String): Result<BackupData> = withContext(ioDispatcher) {
         return@withContext try {
             if (!isAuthenticated()) {
                 return@withContext Result.failure(Exception("Not authenticated with Google Drive"))
@@ -186,7 +196,7 @@ class GoogleDriveBackupServiceImpl(
             val decompressedData = decompressData(compressedData)
             
             // Deserialize JSON to BackupData using existing json instance
-            val jsonString = String(decompressedData, Charsets.UTF_8)
+            val jsonString = decompressedData.decodeToString()
             val backupData = json.decodeFromString<BackupData>(jsonString)
             
             Result.success(backupData)
@@ -195,7 +205,7 @@ class GoogleDriveBackupServiceImpl(
         }
     }
     
-    override suspend fun deleteBackup(backupId: String): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun deleteBackup(backupId: String): Result<Unit> = withContext(ioDispatcher) {
         return@withContext try {
             if (!isAuthenticated()) {
                 return@withContext Result.failure(Exception("Not authenticated with Google Drive"))
@@ -219,25 +229,74 @@ class GoogleDriveBackupServiceImpl(
     }
     
     /**
-     * Compress data using GZIP
+     * Compress data using GZIP with Okio
      */
     private fun compressData(data: ByteArray): ByteArray {
-        val outputStream = ByteArrayOutputStream()
-        GZIPOutputStream(outputStream).use { gzip ->
-            gzip.write(data)
+        val buffer = Buffer()
+        GzipSink(buffer).buffer().use { sink ->
+            sink.write(data)
         }
-        return outputStream.toByteArray()
+        return buffer.readByteArray()
     }
     
     /**
-     * Decompress GZIP data
+     * Decompress GZIP data with Okio
      */
     private fun decompressData(compressedData: ByteArray): ByteArray {
-        val inputStream = ByteArrayInputStream(compressedData)
-        val outputStream = ByteArrayOutputStream()
-        GZIPInputStream(inputStream).use { gzip ->
-            gzip.copyTo(outputStream)
+        val source = Buffer().write(compressedData)
+        return GzipSource(source).buffer().readByteArray()
+    }
+    
+    /**
+     * Parse timestamp from filename format: yyyyMMdd_HHmmss
+     */
+    @OptIn(ExperimentalTime::class)
+    private fun parseFilenameTimestamp(timestampStr: String): Long {
+        return try {
+            // Format: 20251203_143025
+            if (timestampStr.length != 15 || timestampStr[8] != '_') return 0L
+            
+            val year = timestampStr.substring(0, 4).toIntOrNull() ?: return 0L
+            val month = timestampStr.substring(4, 6).toIntOrNull() ?: return 0L
+            val day = timestampStr.substring(6, 8).toIntOrNull() ?: return 0L
+            val hour = timestampStr.substring(9, 11).toIntOrNull() ?: return 0L
+            val minute = timestampStr.substring(11, 13).toIntOrNull() ?: return 0L
+            val second = timestampStr.substring(13, 15).toIntOrNull() ?: return 0L
+            
+            val dateTime = kotlinx.datetime.LocalDateTime(year, month, day, hour, minute, second)
+            dateTime.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        } catch (e: Exception) {
+            0L
         }
-        return outputStream.toByteArray()
+    }
+
+    override suspend fun uploadRawBackup(
+        fileName: String,
+        content: ByteArray,
+        mimeType: String
+    ): Result<String> = withContext(ioDispatcher) {
+        return@withContext try {
+            if (!isAuthenticated()) {
+                return@withContext Result.failure(Exception("Not authenticated with Google Drive"))
+            }
+            val client = driveClient
+                ?: return@withContext Result.failure(Exception("Drive client not initialized"))
+            client.uploadFile(fileName, content, mimeType)
+        } catch (e: Exception) {
+            Result.failure(Exception("Failed to upload raw backup: ${e.message}", e))
+        }
+    }
+
+    override suspend fun downloadRawBackup(fileId: String): Result<ByteArray> = withContext(ioDispatcher) {
+        return@withContext try {
+            if (!isAuthenticated()) {
+                return@withContext Result.failure(Exception("Not authenticated with Google Drive"))
+            }
+            val client = driveClient
+                ?: return@withContext Result.failure(Exception("Drive client not initialized"))
+            client.downloadFile(fileId)
+        } catch (e: Exception) {
+            Result.failure(Exception("Failed to download raw backup: ${e.message}", e))
+        }
     }
 }

@@ -18,20 +18,43 @@ data class ChapterTranslationState(
     val showGlossaryDialog: Boolean = false
 )
 
-class TranslationStateImpl {
+class TranslationStateHolder {
     var isShowingTranslation by mutableStateOf(false)
     var hasTranslation by mutableStateOf(false)
     var translatedChapter by mutableStateOf<TranslatedChapter?>(null)
+    var translatedContent by mutableStateOf<List<Page>>(emptyList())
     var isTranslating by mutableStateOf(false)
     var translationProgress by mutableStateOf(0f)
     var translationError by mutableStateOf<String?>(null)
     var glossaryEntries by mutableStateOf<List<Glossary>>(emptyList())
     var showGlossaryDialog by mutableStateOf(false)
     
+    /**
+     * Update translation state atomically to prevent race conditions.
+     * Sets translatedContent first, then hasTranslation to ensure
+     * content is available when hasTranslation becomes true.
+     */
+    fun setTranslation(content: List<Page>, error: String? = null) {
+        translationError = error
+        translatedContent = content
+        hasTranslation = content.isNotEmpty()
+    }
+    
+    /**
+     * Clear translation state atomically.
+     * Sets hasTranslation to false first to prevent reading stale content.
+     */
+    fun clearTranslation(error: String? = null) {
+        hasTranslation = false
+        translatedContent = emptyList()
+        translationError = error
+    }
+    
     fun reset() {
         isShowingTranslation = false
         hasTranslation = false
         translatedChapter = null
+        translatedContent = emptyList()
         isTranslating = false
         translationProgress = 0f
         translationError = null

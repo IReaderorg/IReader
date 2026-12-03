@@ -12,6 +12,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import ireader.domain.plugins.PluginInfo
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Plugin header displaying icon, name, author, version, rating, and download count
@@ -22,6 +25,7 @@ fun PluginHeader(
     plugin: PluginInfo,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -78,12 +82,12 @@ fun PluginHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Star,
-                        contentDescription = "Rating",
+                        contentDescription = localizeHelper.localize(Res.string.rating),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = String.format("%.1f", plugin.rating ?: 0f),
+                        text = ireader.domain.utils.toDecimalString((plugin.rating ?: 0f).toDouble(), 1),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
@@ -96,7 +100,7 @@ fun PluginHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Download,
-                        contentDescription = "Downloads",
+                        contentDescription = localizeHelper.localize(Res.string.downloads),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
@@ -116,8 +120,8 @@ fun PluginHeader(
  */
 private fun formatDownloadCount(count: Int): String {
     return when {
-        count >= 1_000_000 -> String.format("%.1fM", count / 1_000_000.0)
-        count >= 1_000 -> String.format("%.1fK", count / 1_000.0)
+        count >= 1_000_000 -> "${ireader.domain.utils.toDecimalString(count / 1_000_000.0, 1)}M"
+        count >= 1_000 -> "${ireader.domain.utils.toDecimalString(count / 1_000.0, 1)}K"
         else -> count.toString()
     }
 }

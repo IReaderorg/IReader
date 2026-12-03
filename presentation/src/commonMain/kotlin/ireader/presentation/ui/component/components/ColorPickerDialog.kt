@@ -64,7 +64,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.*
+import ireader.i18n.resources.custom
+import ireader.i18n.resources.presents
+import ireader.i18n.resources.preview
+import ireader.i18n.resources.select
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.ui.PreferenceMutableState
 import kotlin.math.round
 
@@ -76,9 +80,11 @@ fun ColorPickerDialog(
     title: (@Composable () -> Unit)? = null,
     initialColor: Color = Color.Unspecified,
 ) {
+    val localizeHelper =
+        requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var currentColor by remember { mutableStateOf(initialColor) }
     var showPresets by remember { mutableStateOf(true) }
-    
+
     // Enhanced dialog with better styling
     IAlertDialog(
         onDismissRequest = onDismissRequest,
@@ -109,18 +115,26 @@ fun ColorPickerDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         androidx.compose.material3.Text(
-                            text = "Preview",
+                            text = localizeHelper.localize(Res.string.preview),
                             style = MaterialTheme.typography.labelLarge,
                             color = if (currentColor.luminance() > 0.5) Color.Black else Color.White
                         )
                         androidx.compose.material3.Text(
-                            text = "#${currentColor.value.toString(16).substring(2, 8).uppercase()}",
+                            text = "#${
+                                currentColor.value.toString(16).let {
+                                    if (it.length < 8) {
+                                        ""
+                                    } else {
+                                        it.substring(2, 8).uppercase()
+                                    }
+                                }
+                            }",
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (currentColor.luminance() > 0.5) Color.Black else Color.White
                         )
                     }
                 }
-                
+
                 // Color picker content
                 if (showPresets) {
                     ColorPresets(
@@ -180,7 +194,7 @@ private fun ColorPresets(
         LazyVerticalGrid(
             columns = GridCells.Adaptive(56.dp)
         ) {
-            items(presets) { color ->
+            items(presets, key = { it.hashCode() }) { color ->
                 ColorPresetItem(
                     color = color,
                     borderColor = borderColor,
@@ -195,7 +209,7 @@ private fun ColorPresets(
         }
         Divider(modifier = Modifier.padding(vertical = 16.dp))
         LazyRow {
-            items(shades) { color ->
+            items(shades, key = { it.hashCode() }) { color ->
                 ColorPresetItem(
                     color = color,
                     borderColor = borderColor,
@@ -224,7 +238,7 @@ private fun ColorPresetItem(
             dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy
         )
     )
-    
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -471,12 +485,12 @@ private fun Color.toHsv(): FloatArray {
 
     val sat = delta / value
     val hue = (
-        when {
-            red == value -> (green - blue) / delta
-            green == value -> 2 + (blue - red) / delta
-            else -> 4 + (red - green) / delta
-        } * 60
-        ).let { if (it < 0) it + 360 else it }
+            when {
+                red == value -> (green - blue) / delta
+                green == value -> 2 + (blue - red) / delta
+                else -> 4 + (red - green) / delta
+            } * 60
+            ).let { if (it < 0) it + 360 else it }
     return floatArrayOf(hue, sat, value)
 }
 
@@ -522,9 +536,10 @@ private val presetColors = listOf(
     Color(0xFF607D8B), // BLUE GREY 500
     Color(0xFF9E9E9E), // GREY 500
 )
+
 data class ColorPickerInfo(
     val preference: PreferenceMutableState<Color>? = null,
-    val title: String ? = null,
+    val title: String? = null,
     val onChangeColor: () -> Unit = {},
     val initialColor: Color = Color.Unspecified,
 )

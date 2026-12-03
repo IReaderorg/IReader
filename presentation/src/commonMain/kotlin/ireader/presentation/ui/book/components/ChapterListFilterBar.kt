@@ -16,6 +16,7 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.book.viewmodel.ChaptersFilters
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @Composable
 fun ChapterListFilterBar(
@@ -23,10 +24,14 @@ fun ChapterListFilterBar(
     onToggleFilter: (ChaptersFilters.Type) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var showFilterMenu by remember { mutableStateOf(false) }
     
+    // Cache filter lookup map for O(1) access instead of O(n) find on each iteration
+    val filtersByType = remember(filters) { filters.associateBy { it.type } }
+    
     // Count active filters
-    val activeFilterCount = filters.count { it.value != ChaptersFilters.Value.Missing }
+    val activeFilterCount = remember(filters) { filters.count { it.value != ChaptersFilters.Value.Missing } }
     
     // Only show if there are active filters or user wants to add filters
     if (activeFilterCount > 0 || showFilterMenu) {
@@ -51,20 +56,29 @@ fun ChapterListFilterBar(
                     modifier = Modifier.weight(1f)
                 ) {
                     // Hide Read Chapters chip
-                    val hideReadFilter = filters.find { it.type == ChaptersFilters.Type.Read }
+                    val hideReadFilter = filtersByType[ChaptersFilters.Type.Read]
                     if (hideReadFilter?.value == ChaptersFilters.Value.Excluded) {
                         CompactFilterChip(
-                            label = "Hide Read",
+                            label = localizeHelper.localize(Res.string.hide_read),
                             onClick = { onToggleFilter(ChaptersFilters.Type.Read) }
                         )
                     }
                     
                     // Hide Duplicate Chapters chip
-                    val hideDuplicateFilter = filters.find { it.type == ChaptersFilters.Type.Duplicate }
+                    val hideDuplicateFilter = filtersByType[ChaptersFilters.Type.Duplicate]
                     if (hideDuplicateFilter?.value == ChaptersFilters.Value.Excluded) {
                         CompactFilterChip(
-                            label = "Hide Duplicates",
+                            label = localizeHelper.localize(Res.string.hide_duplicates),
                             onClick = { onToggleFilter(ChaptersFilters.Type.Duplicate) }
+                        )
+                    }
+                    
+                    // Hide Locked Chapters chip
+                    val hideLockedFilter = filtersByType[ChaptersFilters.Type.Locked]
+                    if (hideLockedFilter?.value == ChaptersFilters.Value.Excluded) {
+                        CompactFilterChip(
+                            label = "Hide Locked",
+                            onClick = { onToggleFilter(ChaptersFilters.Type.Locked) }
                         )
                     }
                     
@@ -72,7 +86,8 @@ fun ChapterListFilterBar(
                     filters.forEach { filter ->
                         if (filter.value == ChaptersFilters.Value.Included && 
                             filter.type != ChaptersFilters.Type.Read && 
-                            filter.type != ChaptersFilters.Type.Duplicate) {
+                            filter.type != ChaptersFilters.Type.Duplicate &&
+                            filter.type != ChaptersFilters.Type.Locked) {
                             CompactFilterChip(
                                 label = getShortFilterLabel(filter.type),
                                 onClick = { onToggleFilter(filter.type) }
@@ -109,7 +124,7 @@ fun ChapterListFilterBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
-                                contentDescription = "More filters",
+                                contentDescription = localizeHelper.localize(Res.string.more_filters),
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -120,7 +135,7 @@ fun ChapterListFilterBar(
                         onDismissRequest = { showFilterMenu = false }
                     ) {
                         Text(
-                            text = "Chapter Filters",
+                            text = localizeHelper.localize(Res.string.chapter_filters),
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
@@ -164,6 +179,7 @@ private fun CompactFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Surface(
         onClick = onClick,
         modifier = modifier,
@@ -184,7 +200,7 @@ private fun CompactFilterChip(
             )
             Icon(
                 imageVector = androidx.compose.material.icons.Icons.Default.Close,
-                contentDescription = "Remove filter",
+                contentDescription = localizeHelper.localize(Res.string.remove_filter),
                 modifier = Modifier.size(12.dp)
             )
         }
@@ -199,6 +215,7 @@ private fun getFilterLabel(type: ChaptersFilters.Type): String {
         ChaptersFilters.Type.Bookmarked -> "Bookmarked Chapters"
         ChaptersFilters.Type.Read -> "Read Chapters"
         ChaptersFilters.Type.Duplicate -> "Duplicate Chapters"
+        ChaptersFilters.Type.Locked -> "Locked Chapters"
     }
 }
 
@@ -210,6 +227,7 @@ private fun getShortFilterLabel(type: ChaptersFilters.Type): String {
         ChaptersFilters.Type.Bookmarked -> "Bookmarked"
         ChaptersFilters.Type.Read -> "Read"
         ChaptersFilters.Type.Duplicate -> "Duplicates"
+        ChaptersFilters.Type.Locked -> "Locked"
     }
 }
 

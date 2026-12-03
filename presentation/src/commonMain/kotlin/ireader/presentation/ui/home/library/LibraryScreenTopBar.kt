@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.ExperimentalMaterialApi
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -27,10 +27,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -51,17 +54,17 @@ import ireader.presentation.ui.component.reusable_composable.AppTextField
 import ireader.presentation.ui.component.reusable_composable.BigSizeTextComposable
 import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
 import ireader.presentation.ui.core.ui.DEFAULT_ELEVATION
-import ireader.presentation.ui.home.library.viewmodel.LibraryState
+import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(
-    ExperimentalMaterialApi::class, 
+
     ExperimentalMaterial3Api::class,
     ExperimentalAnimationApi::class
 )
 @Composable
 fun LibraryScreenTopBar(
-    state: LibraryState,
+    state: LibraryViewModel,
     onSearch: (() -> Unit)? = null,
     refreshUpdate: () -> Unit,
     onClickSelectAll: () -> Unit,
@@ -72,14 +75,22 @@ fun LibraryScreenTopBar(
     hideModalSheet:() -> Unit,
     isModalVisible:Boolean,
     onUpdateLibrary: () -> Unit = {},
+    onUpdateAllBooks: () -> Unit = {},
     onUpdateCategory: () -> Unit = {},
     onImportEpub: () -> Unit = {},
+    onImportPdf: () -> Unit = {},
     onOpenRandom: () -> Unit = {},
     onSyncRemote: () -> Unit = {},
-    onSearchLibrary: () -> Unit = {}
+    onSearchLibrary: () -> Unit = {},
+    onShowOnboarding: () -> Unit = {}
 ) {
+    // Collect state reactively
+    val screenState by state.state.collectAsState()
+    val selectionMode = screenState.selectionMode
+    val selectedBooksSize = screenState.selectedBookIds.size
+    
     AnimatedContent(
-        targetState = state.selectionMode,
+        targetState = selectionMode,
         transitionSpec = {
             slideInHorizontally(
                 initialOffsetX = { if (targetState) it else -it },
@@ -90,10 +101,10 @@ fun LibraryScreenTopBar(
                 animationSpec = tween(300)
             ) + fadeOut(animationSpec = tween(150))
         }
-    ) { selectionMode ->
-        if (selectionMode) {
+    ) { inSelectionMode ->
+        if (inSelectionMode) {
             EditModeTopAppBar(
-                selectionSize = state.selectedBooks.size,
+                selectionSize = selectedBooksSize,
                 onClickCancelSelection = onClearSelection,
                 onClickSelectAll = onClickSelectAll,
                 onClickInvertSelection = onClickInvertSelection,
@@ -111,8 +122,10 @@ fun LibraryScreenTopBar(
                 isModalVisible = isModalVisible,
                 showModalSheet = showModalSheet,
                 onUpdateLibrary = onUpdateLibrary,
+                onUpdateAllBooks = onUpdateAllBooks,
                 onUpdateCategory = onUpdateCategory,
                 onImportEpub = onImportEpub,
+                onImportPdf = onImportPdf,
                 onOpenRandom = onOpenRandom,
                 onSyncRemote = onSyncRemote,
                 onSearchLibrary = onSearchLibrary
@@ -122,13 +135,13 @@ fun LibraryScreenTopBar(
 }
 
 @OptIn(
-    ExperimentalMaterialApi::class, 
+
     ExperimentalComposeUiApi::class,
     ExperimentalMaterial3Api::class
 )
 @Composable
 private fun RegularTopBar(
-    vm: LibraryState,
+    vm: LibraryViewModel,
     onSearch: () -> Unit,
     refreshUpdate: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior? = null,
@@ -136,12 +149,28 @@ private fun RegularTopBar(
     hideModalSheet:() -> Unit,
     isModalVisible:Boolean,
     onUpdateLibrary: () -> Unit = {},
+    onUpdateAllBooks: () -> Unit = {},
     onUpdateCategory: () -> Unit = {},
     onImportEpub: () -> Unit = {},
+    onImportPdf: () -> Unit = {},
     onOpenRandom: () -> Unit = {},
     onSyncRemote: () -> Unit = {},
     onSearchLibrary: () -> Unit = {}
 ) {
+    // Collect state reactively
+    val screenState by vm.state.collectAsState()
+    val inSearchMode = screenState.inSearchMode
+    
+    // Use local state for immediate text field updates
+    var localSearchQuery by remember { mutableStateOf("") }
+    
+    // Sync local state when search mode changes (e.g., when cleared)
+    LaunchedEffect(inSearchMode) {
+        if (!inSearchMode) {
+            localSearchQuery = ""
+        }
+    }
+    
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -151,13 +180,13 @@ private fun RegularTopBar(
     Toolbar(
         title = {
             AnimatedContent(
-                targetState = vm.inSearchMode,
+                targetState = inSearchMode,
                 transitionSpec = {
                     fadeIn(animationSpec = tween(300)) togetherWith 
                     fadeOut(animationSpec = tween(300))
                 }
-            ) { inSearchMode ->
-                if (!inSearchMode) {
+            ) { isSearchMode ->
+                if (!isSearchMode) {
                     BigSizeTextComposable(
                         text = localize(Res.string.library),
                         style = MaterialTheme.typography.headlineSmall.copy(
@@ -166,15 +195,13 @@ private fun RegularTopBar(
                     )
                 } else {
                     AppTextField(
-                        query = vm.searchQuery ?: "",
+                        query = localSearchQuery,
                         onValueChange = { query ->
-                            vm.searchQuery = query
-                            onSearch()
+                            localSearchQuery = query
+                            vm.searchInLibrary(query)
                         },
                         onConfirm = {
-                            onSearch()
-                            vm.inSearchMode = false
-                            vm.searchQuery = null
+                            // Just hide keyboard, keep search active with results
                             keyboardController?.hide()
                             focusManager.clearFocus()
                         },
@@ -184,14 +211,12 @@ private fun RegularTopBar(
             }
         },
         actions = {
-            if (vm.inSearchMode) {
+            if (inSearchMode) {
                 AppIconButton(
                     imageVector = Icons.Default.Close,
                     contentDescription = localize(Res.string.close),
                     onClick = {
-                        vm.inSearchMode = false
-                        vm.searchQuery = null
-                        onSearch()
+                        vm.clearSearch()
                     },
                 )
             } else {
@@ -216,7 +241,7 @@ private fun RegularTopBar(
                     icon = Icons.Outlined.Search,
                     contentDescription = localize(Res.string.search),
                     onClick = {
-                        vm.inSearchMode = true
+                        vm.setSearchMode(true)
                     }
                 )
                 
@@ -245,6 +270,16 @@ private fun RegularTopBar(
                             }
                         )
                         ireader.presentation.ui.component.components.IDropdownMenuItem(
+                            text = { Text("Update All Books") }, // TODO: Use localize(Res.string.update_all_books) after resource generation
+                            onClick = {
+                                onUpdateAllBooks()
+                                setShowMoreMenu(false)
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.CloudDownload, contentDescription = null)
+                            }
+                        )
+                        ireader.presentation.ui.component.components.IDropdownMenuItem(
                             text = { Text(localize(Res.string.update_category)) },
                             onClick = {
                                 onUpdateCategory()
@@ -262,6 +297,16 @@ private fun RegularTopBar(
                             },
                             leadingIcon = {
                                 Icon(Icons.Outlined.FileUpload, contentDescription = null)
+                            }
+                        )
+                        ireader.presentation.ui.component.components.IDropdownMenuItem(
+                            text = { Text(localize(Res.string.import_pdf)) },
+                            onClick = {
+                                onImportPdf()
+                                setShowMoreMenu(false)
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.PictureAsPdf, contentDescription = null)
                             }
                         )
                         ireader.presentation.ui.component.components.IDropdownMenuItem(
@@ -299,10 +344,9 @@ private fun RegularTopBar(
             }
         },
         navigationIcon = {
-            if (vm.inSearchMode) {
+            if (inSearchMode) {
                 TopAppBarBackButton {
-                    vm.inSearchMode = false
-                    vm.searchQuery = null
+                    vm.clearSearch()
                 }
             } else null
         },

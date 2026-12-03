@@ -45,6 +45,7 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.IBackHandler
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Bottom sheet for library filtering and sorting options
@@ -73,12 +74,16 @@ fun LibraryFilterBottomSheet(
     // Handle back button to dismiss the sheet
     IBackHandler(enabled = true, onBack = onDismiss)
     
+    // Use skipPartiallyExpanded = true to go directly to expanded state without flash
+    // This avoids the animation glitch where it shows full then goes to half
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true
+    )
+    
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
-        sheetState = rememberModalBottomSheetState(
-            skipPartiallyExpanded = false
-        ),
+        sheetState = sheetState,
         dragHandle = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -148,6 +153,7 @@ private fun GeneralSection(
     onResumeReadingCardToggle: (Boolean) -> Unit,
     onArchivedBooksToggle: (Boolean) -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Text(
         text = localize(Res.string.general),
         style = MaterialTheme.typography.titleMedium,
@@ -163,7 +169,7 @@ private fun GeneralSection(
             onClick = { onResumeReadingCardToggle(!showResumeReadingCard) },
             label = {
                 Text(
-                    text = "Show Continue Reading Bar",
+                    text = localizeHelper.localize(Res.string.show_continue_reading_bar),
                     style = MaterialTheme.typography.bodyLarge
                 )
             },
@@ -184,7 +190,7 @@ private fun GeneralSection(
             onClick = { onArchivedBooksToggle(!showArchivedBooks) },
             label = {
                 Text(
-                    text = "Show Archived Books",
+                    text = localizeHelper.localize(Res.string.show_archived_books),
                     style = MaterialTheme.typography.bodyLarge
                 )
             },
@@ -209,6 +215,9 @@ private fun FilterSection(
     filters: List<LibraryFilter>,
     onFilterToggle: (LibraryFilter.Type) -> Unit
 ) {
+    // Cache filter lookup map for O(1) access instead of O(n) find on each iteration
+    val filtersByType = remember(filters) { filters.associateBy { it.type } }
+    
     Text(
         text = localize(Res.string.filter),
         style = MaterialTheme.typography.titleMedium,
@@ -220,7 +229,7 @@ private fun FilterSection(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         LibraryFilter.Type.values().forEach { type ->
-            val filter = filters.find { it.type == type }
+            val filter = filtersByType[type]
             val isActive = filter?.value == LibraryFilter.Value.Included
             
             FilterChip(
@@ -332,6 +341,7 @@ private fun DisplaySection(
     onColumnCountChange: (Int) -> Unit,
     onDisplayModeChange: (ireader.domain.models.DisplayMode) -> Unit,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val haptic = LocalHapticFeedback.current
     
     // Use derivedStateOf for immediate updates
@@ -375,7 +385,7 @@ private fun DisplaySection(
                     },
                     label = {
                         Text(
-                            text = "Grid",
+                            text = localizeHelper.localize(Res.string.grid),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     },
@@ -390,7 +400,7 @@ private fun DisplaySection(
                     },
                     label = {
                         Text(
-                            text = "List",
+                            text = localizeHelper.localize(Res.string.list),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     },

@@ -1,108 +1,319 @@
 package ireader.domain.services.tts_service.piper
 
-import io.github.givimad.piperjni.PiperJNI
-import io.github.givimad.piperjni.PiperVoice
+import ireader.core.log.Log
+import ireader.domain.plugins.PluginClassLoader
+import ireader.domain.plugins.getNativePlatformIdImpl
+import ireader.domain.plugins.getPluginPackagePathImpl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import ireader.core.log.Log
-import java.nio.file.Paths
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
 
 /**
- * Piper TTS synthesizer using the piper-jni library.
- * This provides direct JNI integration with Piper TTS engine.
+ * Piper TTS synthesizer that uses the standalone Piper executable from the plugin.
  * 
- * Uses GiviMAD/piper-jni library which wraps the MIT-licensed Piper (pre-1.3.0).
+ * This implementation runs piper as a subprocess, which is more reliable than JNI
+ * and doesn't require Visual C++ Redistributable or other system dependencies.
  */
 class PiperJNISynthesizer {
     
-    private var piperJNI: PiperJNI? = null
-    private var piperVoice: PiperVoice? = null
+    companion object {
+        private const val PIPER_PLUGIN_ID = "io.github.ireaderorg.plugins.piper-tts"
+        
+        // Cached state
+        private var piperReady = false
+        private var initAttempted = false
+        private var piperExecutable: File? = null
+        private var piperDir: File? = null
+        
+        /**
+         * Check if Piper is ready to use.
+         */
+        fun isPiperReady(): Boolean = piperReady
+        
+        /**
+         * Try to initialize Piper from the plugin.
+         */
+        @Synchronized
+        fun tryInitializePiper(): Boolean {
+            if (piperReady) return true
+            if (initAttempted) return false
+            
+            Log.info { "PiperJNISynthesizer: Attempting to initialize Piper from plugin..." }
+            
+            try {
+                // Check if plugin is registered
+                val packagePath = getPluginPackagePathImpl(PIPER_PLUGIN_ID)
+                if (packagePath == null) {
+                    Log.info { "PiperJNISynthesizer: Plugin package path not registered" }
+                    return false
+                }
+                
+                val packageFile = File(packagePath)
+                if (!packageFile.exists()) {
+                    Log.info { "PiperJNISynthesizer: Plugin package not found: $packagePath" }
+                    return false
+                }
+                
+                // Extract Piper executable and dependencies
+                val extractedDir = extractPiperFiles(packageFile)
+                if (extractedDir == null) {
+                    Log.error { "PiperJNISynthesizer: Failed to extract Piper files" }
+                    initAttempted = true
+                    return false
+                }
+                
+                piperDir = extractedDir
+                
+                // Find the piper executable
+                val platformId = getNativePlatformIdImpl()
+                val exeName = if (platformId.startsWith("windows")) "piper.exe" else "piper"
+                val executable = File(extractedDir, exeName)
+                
+                if (!executable.exists()) {
+                    Log.error { "PiperJNISynthesizer: Piper executable not found: ${executable.absolutePath}" }
+                    initAttempted = true
+                    return false
+                }
+                
+                // Make executable on Unix
+                if (!platformId.startsWith("windows")) {
+                    executable.setExecutable(true)
+                }
+                
+                piperExecutable = executable
+                piperReady = true
+                initAttempted = true
+                Log.info { "PiperJNISynthesizer: Piper initialized successfully at ${executable.absolutePath}" }
+                return true
+                
+            } catch (e: Exception) {
+                Log.error { "PiperJNISynthesizer: Failed to initialize: ${e.message}" }
+                e.printStackTrace()
+                initAttempted = true
+                return false
+            }
+        }
+        
+        /**
+         * Extract Piper files from the plugin package.
+         */
+        private fun extractPiperFiles(packageFile: File): File? {
+            val platformId = getNativePlatformIdImpl()
+            val userHome = System.getProperty("user.home")
+            val extractDir = File(userHome, ".ireader/plugins/$PIPER_PLUGIN_ID/piper/$platformId")
+            
+            if (!extractDir.exists()) {
+                extractDir.mkdirs()
+            }
+            
+            Log.info { "PiperJNISynthesizer: Extracting Piper files for $platformId to ${extractDir.absolutePath}" }
+            
+            try {
+                ZipFile(packageFile).use { zip ->
+                    val prefix = "native/$platformId/"
+                    zip.entries().asSequence()
+                        .filter { it.name.startsWith(prefix) && !it.isDirectory }
+                        .forEach { entry ->
+                            // Preserve directory structure within the platform folder
+                            val relativePath = entry.name.removePrefix(prefix)
+                            val outputFile = File(extractDir, relativePath)
+                            
+                            // Create parent directories if needed
+                            outputFile.parentFile?.mkdirs()
+                            
+                            // Only extract if not exists or different size
+                            if (!outputFile.exists() || outputFile.length() != entry.size) {
+                                zip.getInputStream(entry).use { input ->
+                                    outputFile.outputStream().use { output ->
+                                        input.copyTo(output)
+                                    }
+                                }
+                                Log.info { "PiperJNISynthesizer: Extracted: $relativePath" }
+                            }
+                        }
+                }
+                
+                return extractDir
+                
+            } catch (e: Exception) {
+                Log.error { "PiperJNISynthesizer: Failed to extract Piper files: ${e.message}" }
+                return null
+            }
+        }
+        
+        /**
+         * Reset the initialization state.
+         */
+        fun reset() {
+            piperReady = false
+            initAttempted = false
+            piperExecutable = null
+            piperDir = null
+        }
+    }
+
+    
+    // Instance state
+    private var modelPath: String? = null
+    private var configPath: String? = null
     private var sampleRate: Int = 22050
     private var speechRate: Float = 1.0f
+    private var initialized: Boolean = false
     
     /**
-     * Initialize Piper with a voice model
+     * Initialize Piper with a voice model.
      */
-    suspend fun initialize(modelPath: String, configPath: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun initialize(modelPath: String, configPath: String): Boolean {
+        // First, try to initialize the Piper executable from plugin
+        if (!piperReady && !tryInitializePiper()) {
+            Log.warn { 
+                "Piper TTS is not available. Please install the 'Piper TTS' plugin " +
+                "from the Feature Store to use neural text-to-speech."
+            }
+            return false
+        }
+        
+        if (!piperReady || piperExecutable == null) {
+            Log.warn { "PiperJNISynthesizer: Piper not ready" }
+            return false
+        }
+        
         try {
-            Log.info { "Initializing Piper JNI with model: $modelPath" }
+            Log.info { "PiperJNISynthesizer: Initializing with model: $modelPath" }
             
-            // Create PiperJNI instance
-            val piper = PiperJNI()
+            // Verify model files exist
+            val modelFile = File(modelPath)
+            val configFile = File(configPath)
             
-            // Initialize with ESpeak phonemes support
-            piper.initialize(true, false)
+            if (!modelFile.exists()) {
+                Log.error { "PiperJNISynthesizer: Model file not found: $modelPath" }
+                return false
+            }
             
-            // Load the voice model
-            val modelPathObj = Paths.get(modelPath)
-            val configPathObj = Paths.get(configPath)
+            if (!configFile.exists()) {
+                Log.error { "PiperJNISynthesizer: Config file not found: $configPath" }
+                return false
+            }
             
-            val voice = piper.loadVoice(modelPathObj, configPathObj)
+            this.modelPath = modelPath
+            this.configPath = configPath
+            this.initialized = true
             
-            // Get sample rate from the loaded model
-            sampleRate = voice.sampleRate
-            
-            piperJNI = piper
-            piperVoice = voice
-            
-            Log.info { "Piper JNI initialized successfully with sample rate: $sampleRate Hz" }
-            true
+            Log.info { "PiperJNISynthesizer: Initialized successfully with model: ${modelFile.name}" }
+            return true
             
         } catch (e: Exception) {
-            Log.error(e, "Failed to initialize Piper JNI")
-            piperJNI?.close()
-            piperJNI = null
-            piperVoice = null
-            false
+            Log.error { "PiperJNISynthesizer: Failed to initialize: ${e.message}" }
+            e.printStackTrace()
+            return false
         }
     }
     
     /**
-     * Synthesize text to audio
+     * Synthesize text to audio using piper subprocess.
      */
     suspend fun synthesize(text: String): ByteArray = withContext(Dispatchers.IO) {
+        if (!initialized || !piperReady || piperExecutable == null) {
+            Log.warn { "PiperJNISynthesizer: Not initialized, cannot synthesize" }
+            return@withContext ByteArray(0)
+        }
+        
+        if (text.isBlank()) {
+            return@withContext ByteArray(0)
+        }
+        
+        // Create temporary files
+        val tempDir = Files.createTempDirectory("piper_tts")
+        val inputFile = tempDir.resolve("input.txt").toFile()
+        val outputFile = tempDir.resolve("output.wav")
+        
         try {
-            val piper = piperJNI
-            val voice = piperVoice
+            // Write input text
+            inputFile.writeText(text)
             
-            if (piper == null || voice == null) {
-                Log.error { "Piper voice not initialized" }
+            // Build command
+            val command = buildList {
+                add(piperExecutable!!.absolutePath)
+                add("--model")
+                add(modelPath!!)
+                add("--config")
+                add(configPath!!)
+                add("--output_file")
+                add(outputFile.toString())
+                
+                // Add espeak-ng data directory if it exists
+                val espeakDataDir = piperDir?.resolve("espeak-ng-data")
+                if (espeakDataDir?.exists() == true) {
+                    add("--espeak_data")
+                    add(espeakDataDir.absolutePath)
+                }
+                
+                // Add speech rate if not default
+                if (speechRate != 1.0f) {
+                    add("--length_scale")
+                    add((1.0f / speechRate).toString())
+                }
+            }
+            
+            Log.info { "PiperJNISynthesizer: Running command: ${command.joinToString(" ")}" }
+            
+            // Execute piper with working directory set to where the executable is
+            val workingDir = piperExecutable!!.parentFile
+            val process = ProcessBuilder(command)
+                .directory(workingDir)
+                .redirectInput(inputFile)
+                .redirectError(ProcessBuilder.Redirect.PIPE)
+                .start()
+            
+            // Wait for completion (with timeout)
+            val completed = process.waitFor(60, TimeUnit.SECONDS)
+            
+            if (!completed) {
+                process.destroyForcibly()
+                Log.error { "PiperJNISynthesizer: Process timed out" }
                 return@withContext ByteArray(0)
             }
             
-            if (text.isBlank()) {
+            val exitCode = process.exitValue()
+            if (exitCode != 0) {
+                val error = process.errorStream.bufferedReader().readText()
+                Log.error { "PiperJNISynthesizer: Process failed with exit code $exitCode: $error" }
                 return@withContext ByteArray(0)
             }
             
-            // Synthesize audio using piper-jni
-            // The textToAudio method returns short[] audio samples
-            val audioSamples = piper.textToAudio(voice, text)
-            
-            if (audioSamples == null || audioSamples.isEmpty()) {
-                Log.warn { "Synthesis produced no audio data" }
+            // Read output WAV file
+            if (!outputFile.toFile().exists()) {
+                Log.error { "PiperJNISynthesizer: Output file not created" }
                 return@withContext ByteArray(0)
             }
             
-            // Convert short[] to ByteArray (16-bit PCM, little-endian)
-            val audioBytes = ByteArray(audioSamples.size * 2)
-            for (i in audioSamples.indices) {
-                val sample = audioSamples[i]
-                audioBytes[i * 2] = (sample.toInt() and 0xFF).toByte()
-                audioBytes[i * 2 + 1] = ((sample.toInt() shr 8) and 0xFF).toByte()
-            }
+            val audioData = outputFile.toFile().readBytes()
             
-            audioBytes
+            // Convert WAV to raw PCM (skip 44-byte WAV header)
+            if (audioData.size > 44) {
+                audioData.copyOfRange(44, audioData.size)
+            } else {
+                ByteArray(0)
+            }
             
         } catch (e: Exception) {
-            Log.error(e, "Failed to synthesize text")
+            Log.error { "PiperJNISynthesizer: Synthesis failed: ${e.message}" }
             ByteArray(0)
+        } finally {
+            // Cleanup temp files
+            try {
+                inputFile.delete()
+                outputFile.toFile().delete()
+                tempDir.toFile().deleteRecursively()
+            } catch (_: Exception) {}
         }
     }
     
     /**
      * Set speech rate (0.5 = slower, 2.0 = faster)
-     * Note: piper-jni doesn't support runtime speech rate adjustment
-     * This is stored for future use if the API adds support
      */
     fun setSpeechRate(rate: Float) {
         speechRate = rate.coerceIn(0.5f, 2.0f)
@@ -114,22 +325,16 @@ class PiperJNISynthesizer {
     fun getSampleRate(): Int = sampleRate
     
     /**
-     * Check if initialized
+     * Check if initialized.
      */
-    fun isInitialized(): Boolean = piperJNI != null && piperVoice != null
+    fun isInitialized(): Boolean = initialized && piperReady
     
     /**
-     * Shutdown and release resources
+     * Shutdown and release resources.
      */
     fun shutdown() {
-        try {
-            piperVoice?.close()
-            piperJNI?.close()
-            piperVoice = null
-            piperJNI = null
-            Log.info { "Piper JNI shutdown complete" }
-        } catch (e: Exception) {
-            Log.error(e, "Error during Piper JNI shutdown")
-        }
+        initialized = false
+        modelPath = null
+        configPath = null
     }
 }

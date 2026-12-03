@@ -1,7 +1,5 @@
 package ireader.presentation.ui.component.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -17,23 +15,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import kotlinx.coroutines.withContext
-import org.koin.compose.koinInject
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,7 +35,10 @@ import ireader.domain.models.entities.Chapter
 import ireader.domain.models.prefs.PreferenceValues
 import ireader.domain.utils.extensions.asRelativeTimeString
 import ireader.domain.utils.extensions.toLocalDate
-import ireader.presentation.ui.core.theme.ContentAlpha
+import ireader.i18n.resources.*
+import ireader.i18n.resources.bookmarked
+import ireader.i18n.resources.cached
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -54,7 +51,9 @@ fun ChapterRow(
         isSelected: Boolean = false,
         isLoading: Boolean = false,
         showNumber: Boolean = true,
+        hasTranslation: Boolean = false,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     // Use remember to cache computed values and minimize recomposition
     val hasBookmark = remember(chapter.bookmark) { chapter.bookmark }
     val hasTranslator = remember(chapter.translator) { chapter.translator.isNotBlank() }
@@ -65,23 +64,21 @@ fun ChapterRow(
         chapter.content.isNotEmpty()
     }
     
-    // Animated background color for last read chapter
-    val backgroundColor by animateColorAsState(
-        targetValue = when {
-            isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            isLastRead -> MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-            else -> MaterialTheme.colorScheme.surface
-        },
-        animationSpec = spring(),
-        label = "chapter_background"
-    )
+    // PERFORMANCE FIX: Use static background color instead of animated
+    // Animation on every row causes significant jank during scroll on low-end devices
+    // Get theme colors once
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
     
-    // Cache text color calculations
-    val titleColor = remember(isLastRead, chapter.read) {
+    // Calculate background color without animation - much faster
+    val backgroundColor = remember(isSelected, isLastRead, chapter.read, surfaceColor, primaryContainerColor, primaryColor, surfaceVariantColor) {
         when {
-            isLastRead -> null // Will use primary color from theme
-            chapter.read -> null // Will use disabled alpha
-            else -> null // Will use current content color
+            isSelected -> primaryContainerColor.copy(alpha = 0.3f).compositeOver(surfaceColor)
+            isLastRead -> primaryColor.copy(alpha = 0.08f).compositeOver(surfaceColor)
+            chapter.read -> surfaceVariantColor.copy(alpha = 0.5f).compositeOver(surfaceColor)
+            else -> surfaceColor
         }
     }
     
@@ -99,7 +96,7 @@ fun ChapterRow(
         if (hasBookmark) {
             Icon(
                 imageVector = Icons.Default.Bookmark,
-                contentDescription = "Bookmarked",
+                contentDescription = localizeHelper.localize(Res.string.bookmarked),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
@@ -126,7 +123,7 @@ fun ChapterRow(
                 fontWeight = if (isLastRead) FontWeight.SemiBold else FontWeight.Normal,
                 color = when {
                     isLastRead -> MaterialTheme.colorScheme.primary
-                    chapter.read -> LocalContentColor.current.copy(alpha = ContentAlpha.disabled())
+                    chapter.read -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) // Gray text for read chapters
                     else -> LocalContentColor.current
                 },
                 maxLines = 2
@@ -150,15 +147,17 @@ fun ChapterRow(
                 Text(
                     subtitleStr,
                     style = MaterialTheme.typography.labelMedium,
-                    color = LocalContentColor.current.copy(
-                        alpha = if (chapter.read) ContentAlpha.disabled() else ContentAlpha.medium()
-                    )
+                    color = if (chapter.read) {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) // Gray text for read chapters
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant // Normal subtitle color
+                    }
                 )
             }
         }
         
         // Status indicators - only render if needed
-        if (isLoading || isCached) {
+        if (isLoading || isCached || hasTranslation) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -180,8 +179,24 @@ fun ChapterRow(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = "Cached",
+                            contentDescription = localizeHelper.localize(Res.string.cached),
                             tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                if (hasTranslation) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Translate,
+                            contentDescription = "Has translation",
+                            tint = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.size(16.dp)
                         )
                     }

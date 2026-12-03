@@ -9,6 +9,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLPathPart
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -23,10 +24,11 @@ class JSFetchApi(
     private val pluginId: String,
     private val validator: ireader.domain.js.util.JSPluginValidator = ireader.domain.js.util.JSPluginValidator(),
     private val allowLocalhost: Boolean = false,
-    private val flareSolverrClient: ireader.domain.http.FlareSolverrClient? = null
+    private val flareSolverrClient: ireader.domain.http.FlareSolverrClient? = null,
+    private val pluginManager: ireader.core.http.cloudflare.CloudflareBypassPluginManager? = null
 ) {
     
-    private val cloudflareBypass = ireader.domain.http.CloudflareBypass(httpClient)
+    private val cloudflareBypass = ireader.domain.http.CloudflareBypass(httpClient, pluginManager)
     
     /**
      * Performs an HTTP request similar to the Fetch API.
@@ -71,7 +73,7 @@ class JSFetchApi(
                             (data as? Map<*, *>)?.entries?.joinToString("&") { (key, values) ->
                                 val valueList = values as? List<*> ?: listOf(values)
                                 valueList.joinToString("&") { value ->
-                                    "$key=${java.net.URLEncoder.encode(value.toString(), "UTF-8")}"
+                                    "$key=${value.toString().encodeURLPathPart()}"
                                 }
                             }
                         } ?: ""
@@ -129,7 +131,7 @@ class JSFetchApi(
                                     "status" to solverrResponse.solution.status,
                                     "statusText" to "OK",
                                     "url" to solverrResponse.solution.url,
-                                    "text" to solverrResponse.solution.response,
+                                    "text" to (solverrResponse.solution.response ?: ""),
                                     "headers" to (solverrResponse.solution.headers ?: emptyMap())
                                 )
                             } else {

@@ -60,6 +60,13 @@ interface RemoteRepository {
     suspend fun updateEthWalletAddress(userId: String, ethWalletAddress: String): Result<Unit>
     
     /**
+     * Update the password for the currently authenticated user
+     * @param newPassword The new password
+     * @return Result indicating success or failure
+     */
+    suspend fun updatePassword(newPassword: String): Result<Unit>
+    
+    /**
      * Get a user by their ID
      * @param userId The user ID to look up
      * @return Result containing the User or null if not found
@@ -129,4 +136,19 @@ interface RemoteRepository {
      * @return Result indicating success or failure
      */
     suspend fun deleteSyncedBook(userId: String, bookId: String): Result<Unit>
+
+    /**
+     * Fetch full JSON manifest from remote cloud table if supported
+     */
+    suspend fun getSyncManifest(userId: String): Result<String?> = Result.success(null)
+
+    /**
+     * Upload full JSON manifest to remote cloud table if supported
+     */
+    suspend fun saveSyncManifest(userId: String, manifestJson: String): Result<Unit> = Result.success(Unit)
+
+    /**
+     * Sync a chapter to remote backend synced_chapters table
+     */
+    suspend fun syncChapter(chapter: ireader.domain.models.remote.SyncedChapter): Result<Unit> = Result.success(Unit)
 }

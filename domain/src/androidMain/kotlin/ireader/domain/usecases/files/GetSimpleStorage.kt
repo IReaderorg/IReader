@@ -1,127 +1,88 @@
 package ireader.domain.usecases.files
 
 import android.content.Context
-import android.os.Bundle
-import android.os.Environment
-import androidx.activity.ComponentActivity
-import androidx.documentfile.provider.DocumentFile
-import coil3.imageLoader
-import com.anggrayudi.storage.SimpleStorage
-import com.anggrayudi.storage.SimpleStorageHelper
-import com.anggrayudi.storage.file.DocumentFileCompat
-import java.io.File
+import ireader.domain.preferences.prefs.UiPreferences
+import ireader.domain.storage.AndroidCacheManager
+import ireader.domain.storage.AndroidStorageManager
+import ireader.domain.storage.CacheManager
+import ireader.domain.storage.StorageManager
+import okio.FileSystem
+import okio.Path
 
-
+/**
+ * Android implementation of GetSimpleStorage.
+ * Uses StorageManager and CacheManager for directory operations.
+ * File picking is now handled by FileKit in the presentation layer.
+ */
 class AndroidGetSimpleStorage(
     private val context: Context,
+    private val uiPreferences: UiPreferences,
 ) : GetSimpleStorage {
+    
+    private val storageManager: StorageManager = AndroidStorageManager(context, uiPreferences)
+    private val cacheManager: CacheManager = AndroidCacheManager(context)
+    private val fileSystem = FileSystem.SYSTEM
 
-    lateinit var storage: SimpleStorage
-    lateinit var simpleStorageHelper: SimpleStorageHelper
+    override val mainIReaderDir: Path
+        get() = storageManager.appDirectory
 
-    fun provideActivity(activity: ComponentActivity, savedState: Bundle?) {
-        storage = SimpleStorage(activity, savedState)
-        simpleStorageHelper = SimpleStorageHelper(activity, savedState)
-    }
+    override fun ireaderDirectory(dirName: String): Path =
+        storageManager.getSubDirectory(dirName)
 
-    override val mainIReaderDir: File = File(Environment.getExternalStorageDirectory(), "IReader/")
+    override fun extensionDirectory(): Path =
+        storageManager.extensionsDirectory
 
+    override fun cacheExtensionDir(): Path = cacheManager.extensionCacheDirectory
+    
+    override fun ireaderCacheDir(): Path = cacheManager.cacheDirectory
 
-
-    override fun ireaderDirectory(dirName: String): File =
-        File(Environment.getExternalStorageDirectory(), "IReader/${dirName}/")
-
-    override fun extensionDirectory(): File =
-        File(Environment.getExternalStorageDirectory(), "IReader/Extensions/")
-
-    override fun cacheExtensionDir() = File(context.cacheDir,"IReader/Extensions/")
-    override fun ireaderCacheDir() = File(context.cacheDir,"IReader/cache/")
-
-    override val backupDirectory: File =
-        File(Environment.getExternalStorageDirectory(), "IReader/Backups/")
-    override val booksDirectory: File =
-        File(Environment.getExternalStorageDirectory(), "IReader/Books/")
-    override  val automaticBackupDirectory: File =
-        File(Environment.getExternalStorageDirectory(), "IReader/Backups/Automatic/")
-
-    init {
-
-    }
+    override val backupDirectory: Path
+        get() = storageManager.backupDirectory
+        
+    override val booksDirectory: Path
+        get() = storageManager.booksDirectory
+        
+    override val automaticBackupDirectory: Path
+        get() = storageManager.automaticBackupDirectory
 
     override fun checkPermission(): Boolean {
-        if (!mainIReaderDir.isDirectory) {
-            mainIReaderDir.deleteRecursively()
+        val hasPermission = storageManager.hasStoragePermission()
+        if (hasPermission) {
+            createIReaderDir()
+            createNoMediaFile()
         }
-        if (!backupDirectory.isDirectory) {
-            backupDirectory.deleteRecursively()
-        }
-        if (!automaticBackupDirectory.isDirectory) {
-            automaticBackupDirectory.deleteRecursively()
-        }
-        if (!booksDirectory.isDirectory) {
-            booksDirectory.deleteRecursively()
-        }
-
-        createIReaderDir()
-        createNoMediaFile()
-//        val isGranted = SimpleStorage.hasStorageAccess(
-//            context,
-//            mainIReaderDir.absolutePath,
-//            requiresWriteAccess = true
-//        )
-//        return if (!isGranted) {
-//            simpleStorageHelper.requestStorageAccess(
-//                200, expectedStorageType = StorageType.EXTERNAL, initialPath = FileFullPath(
-//                    context,
-//                    mainIReaderDir
-//                )
-//            )
-//            return false
-//        } else true
-        return true
+        return hasPermission
     }
 
     override fun createIReaderDir() {
-        kotlin.runCatching {
-            if (!mainIReaderDir.exists()) {
-                DocumentFile.fromFile(Environment.getExternalStorageDirectory())
-                    .createDirectory("IReader")
-            }
-        }
+        storageManager.initializeDirectories()
     }
 
     override fun createNoMediaFile() {
-
-        kotlin.runCatching {
-            val noMediaFile = File(mainIReaderDir, ".nomedia")
-            if (!noMediaFile.exists()) {
-                DocumentFile.fromFile(mainIReaderDir).createFile("", ".nomedia")
-            }
-        }
+        storageManager.preventMediaIndexing()
     }
 
     override fun clearImageCache() {
-        context.imageLoader.memoryCache?.clear()
+        cacheManager.clearImageCache()
     }
 
     override fun clearCache() {
-        context.cacheDir.deleteRecursively()
+        cacheManager.clearAllCache()
     }
 
     override fun getCacheSize(): String {
-        return ireader.domain.utils.getCacheSize(context = context)
+        return cacheManager.getCacheSize()
     }
 
-    fun get(dirName: String): DocumentFile {
+    /**
+     * Get Path for a directory using Okio.
+     * Creates the directory if it doesn't exist.
+     */
+    fun get(dirName: String): Path {
         val dir = ireaderDirectory(dirName)
-        if (!dir.exists()) {
-            dir.mkdirs()
+        if (!fileSystem.exists(dir)) {
+            fileSystem.createDirectories(dir)
         }
-        return DocumentFileCompat.fromFile(
-            context,
-            dir,
-            requiresWriteAccess = true,
-            considerRawFile = true
-        )!!
+        return dir
     }
 }

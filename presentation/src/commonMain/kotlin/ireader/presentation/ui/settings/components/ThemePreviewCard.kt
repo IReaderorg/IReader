@@ -18,12 +18,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.theme.Theme
+import ireader.presentation.core.toComposeColor
 
 @Composable
 fun ThemePreviewCard(
@@ -58,7 +59,7 @@ fun ThemePreviewCard(
             modifier = Modifier
                 .width(120.dp)
                 .height(220.dp)
-                .scale(scale)
+                .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clickable(onClick = onClick),
             shape = RoundedCornerShape(16.dp),
             elevation = CardDefaults.cardElevation(
@@ -79,7 +80,7 @@ fun ThemePreviewCard(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(13.dp))
-                        .background(theme.materialColors.background)
+                        .background(theme.materialColors.background.toComposeColor())
                 ) {
                     // Notch
                     PhoneNotch(
@@ -89,8 +90,8 @@ fun ThemePreviewCard(
 
                     // Status bar
                     PhoneStatusBar(
-                        backgroundColor = theme.materialColors.background,
-                        contentColor = theme.materialColors.onBackground
+                        backgroundColor = theme.materialColors.background.toComposeColor(),
+                        contentColor = theme.materialColors.onBackground.toComposeColor()
                     )
 
                     // App preview
@@ -102,7 +103,7 @@ fun ThemePreviewCard(
                     // Navigation bar
                     PhoneNavigationBar(
                         modifier = Modifier.fillMaxWidth(),
-                        color = theme.materialColors.background
+                        color = theme.materialColors.background.toComposeColor()
                     )
                 }
             }

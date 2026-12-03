@@ -13,6 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.domain.js.models.JSPluginRepository
 import ireader.domain.preferences.prefs.UiPreferences
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Settings screen for JavaScript plugin configuration.
@@ -22,6 +25,7 @@ fun JSPluginSettingsScreen(
     uiPreferences: UiPreferences,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var showAddRepositoryDialog by remember { mutableStateOf(false) }
     
     LazyColumn(
@@ -29,20 +33,11 @@ fun JSPluginSettingsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Enable/Disable JS Plugins
-        item {
-            SwitchPreferenceItem(
-                title = "Enable JavaScript Plugins",
-                subtitle = "Allow loading LNReader-compatible JavaScript plugins",
-                preference = uiPreferences.enableJSPlugins()
-            )
-        }
-        
         // Auto Update
         item {
             SwitchPreferenceItem(
-                title = "Auto Update Plugins",
-                subtitle = "Automatically check for and install plugin updates",
+                title = localizeHelper.localize(Res.string.auto_update_plugins),
+                subtitle = localizeHelper.localize(Res.string.automatically_check_for_and_install_plugin_updates),
                 preference = uiPreferences.autoUpdateJSPlugins()
             )
         }
@@ -50,30 +45,18 @@ fun JSPluginSettingsScreen(
         // Debug Mode
         item {
             SwitchPreferenceItem(
-                title = "Debug Mode",
-                subtitle = "Enable detailed logging for troubleshooting",
+                title = localizeHelper.localize(Res.string.debug_mode),
+                subtitle = localizeHelper.localize(Res.string.enable_detailed_logging_for_troubleshooting),
                 preference = uiPreferences.jsPluginDebugMode()
             )
         }
 
         
-        // Max Concurrent Executions
-        item {
-            SliderPreferenceItem(
-                title = "Max Concurrent Executions",
-                subtitle = "Maximum number of parallel plugin operations",
-                preference = uiPreferences.jsPluginMaxConcurrent(),
-                valueRange = 1f..10f,
-                steps = 8,
-                valueLabel = { "${it.toInt()}" }
-            )
-        }
-        
         // Execution Timeout
         item {
             SliderPreferenceItem(
-                title = "Execution Timeout",
-                subtitle = "Maximum time for plugin operations (seconds)",
+                title = localizeHelper.localize(Res.string.execution_timeout),
+                subtitle = localizeHelper.localize(Res.string.maximum_time_for_plugin_operations_seconds),
                 preference = uiPreferences.jsPluginTimeout(),
                 valueRange = 10f..60f,
                 steps = 9,
@@ -84,8 +67,8 @@ fun JSPluginSettingsScreen(
         // Memory Limit
         item {
             SliderPreferenceItem(
-                title = "Memory Limit",
-                subtitle = "Maximum memory per plugin (MB)",
+                title = localizeHelper.localize(Res.string.memory_limit),
+                subtitle = localizeHelper.localize(Res.string.maximum_memory_per_plugin_mb),
                 preference = uiPreferences.jsPluginMemoryLimit(),
                 valueRange = 32f..256f,
                 steps = 6,
@@ -95,9 +78,10 @@ fun JSPluginSettingsScreen(
         
         // Repository Management Section
         item {
-            Divider(modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Text(
-                text = "Plugin Repositories",
+
+                text = localizeHelper.localize(Res.string.plugin_repositories),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(vertical = 8.dp)
             )
@@ -194,6 +178,7 @@ private fun RepositoryItem(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier.fillMaxWidth()
     ) {
@@ -224,7 +209,7 @@ private fun RepositoryItem(
                     onCheckedChange = onToggle
                 )
                 IconButton(onClick = onRemove) {
-                    Icon(Icons.Default.Delete, contentDescription = "Remove")
+                    Icon(Icons.Default.Delete, contentDescription = localizeHelper.localize(Res.string.remove))
                 }
             }
         }
@@ -236,24 +221,25 @@ private fun AddRepositoryDialog(
     onDismiss: () -> Unit,
     onAdd: (JSPluginRepository) -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Repository") },
+        title = { Text(localizeHelper.localize(Res.string.add_repository)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(localizeHelper.localize(Res.string.name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text("URL") },
+                    label = { Text(localizeHelper.localize(Res.string.url_1)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -267,12 +253,12 @@ private fun AddRepositoryDialog(
                 },
                 enabled = name.isNotBlank() && url.isNotBlank()
             ) {
-                Text("Add")
+                Text(localizeHelper.localize(Res.string.add))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localizeHelper.localize(Res.string.cancel))
             }
         }
     )

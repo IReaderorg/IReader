@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -26,6 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Settings component for reading break reminders
@@ -39,6 +44,7 @@ fun ReadingBreakSettings(
     onIntervalChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -52,11 +58,11 @@ fun ReadingBreakSettings(
         ) {
             Icon(
                 imageVector = Icons.Default.Timer,
-                contentDescription = "Reading Break",
+                contentDescription = localizeHelper.localize(Res.string.reading_break),
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = "Reading Break Reminder",
+                text = localizeHelper.localize(Res.string.reading_break_reminder),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -70,11 +76,11 @@ fun ReadingBreakSettings(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Enable Reminders",
+                    text = localizeHelper.localize(Res.string.enable_reminders),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = "Get gentle reminders to rest your eyes",
+                    text = localizeHelper.localize(Res.string.get_gentle_reminders_to_rest_your_eyes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -87,10 +93,11 @@ fun ReadingBreakSettings(
         
         // Interval Selection (only shown when enabled)
         if (enabled) {
-            Divider()
+            HorizontalDivider()
             
             Text(
-                text = "Reminder Interval",
+
+                text = localizeHelper.localize(Res.string.reminder_interval),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -121,7 +128,7 @@ fun ReadingBreakSettings(
             
             // Info text
             Text(
-                text = "You'll receive a gentle reminder after reading continuously for the selected duration.",
+                text = localizeHelper.localize(Res.string.youll_receive_a_gentle_reminder),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp)
@@ -142,6 +149,7 @@ fun ReadingBreakSettingsCompact(
     onIntervalChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -153,7 +161,7 @@ fun ReadingBreakSettingsCompact(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Reading Break Reminder",
+                text = localizeHelper.localize(Res.string.reading_break_reminder),
                 style = MaterialTheme.typography.bodyMedium
             )
             Switch(
@@ -175,11 +183,12 @@ fun ReadingBreakSettingsCompact(
                     value = "$intervalMinutes minutes",
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Interval") },
+                    label = { Text(localizeHelper.localize(Res.string.interval)) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(),
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+
                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
                 )
                 

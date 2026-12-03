@@ -34,6 +34,8 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.list.layouts.BookImage
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.home.sources.global_search.viewmodel.GlobalSearchScreenState
 import ireader.presentation.ui.home.sources.global_search.viewmodel.GlobalSearchViewModel
 import ireader.presentation.ui.home.sources.global_search.viewmodel.SearchItem
 
@@ -60,11 +62,13 @@ fun GlobalSearchScreenModern(
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    var searchQuery by remember { mutableStateOf(vm.query) }
+    val state by vm.screenState.collectAsState()
+    var searchQuery by remember { mutableStateOf(state.query) }
     
     // Function to trigger search
     val triggerSearch = {
         if (searchQuery.isNotBlank()) {
+            vm.query = searchQuery
             vm.searchBooks(searchQuery)
         }
     }
@@ -95,31 +99,36 @@ fun GlobalSearchScreenModern(
                 .padding(paddingValues)
         ) {
             when {
-                // Empty state - no search performed yet
-                searchQuery.isBlank() && vm.withResult.isEmpty() && 
-                vm.inProgress.isEmpty() && vm.noResult.isEmpty() -> {
-                    EmptySearchState()
-                }
-                
-                // Initial loading state - search started but no sources loaded yet
-                searchQuery.isNotBlank() && vm.withResult.isEmpty() && 
-                vm.inProgress.isEmpty() && vm.noResult.isEmpty() -> {
+                // Initial loading state - search started and waiting for first result
+                state.isLoading -> {
                     InitialLoadingState()
                 }
                 
-                // All sources finished with no results
-                searchQuery.isNotBlank() && vm.withResult.isEmpty() && 
-                vm.inProgress.isEmpty() && vm.noResult.isNotEmpty() -> {
-                    NoResultsState(query = searchQuery)
+                // Empty state - no search performed yet
+                state.query.isBlank() && state.withResult.isEmpty() && 
+                state.inProgress.isEmpty() && state.noResult.isEmpty() -> {
+                    EmptySearchState()
                 }
                 
-                // Show results
-                else -> {
+                // All sources finished with no results
+                state.query.isNotBlank() && state.withResult.isEmpty() && 
+                state.inProgress.isEmpty() && state.noResult.isNotEmpty() -> {
+                    NoResultsState(query = state.query)
+                }
+                
+                // Show results list when there are results, sources in progress, or sources with no results
+                // This ensures we show the loading cards for sources still searching
+                state.query.isNotBlank() && (state.withResult.isNotEmpty() || state.inProgress.isNotEmpty() || state.noResult.isNotEmpty()) -> {
                     SearchResultsList(
-                        vm = vm,
+                        state = state,
                         onBook = onBook,
                         onGoToExplore = onGoToExplore
                     )
+                }
+                
+                // Fallback empty state
+                else -> {
+                    EmptySearchState()
                 }
             }
         }
@@ -226,7 +235,7 @@ private fun ModernSearchTopBar(
 
 @Composable
 private fun SearchResultsList(
-    vm: GlobalSearchViewModel,
+    state: GlobalSearchScreenState,
     onBook: (Book) -> Unit,
     onGoToExplore: (SearchItem) -> Unit,
 ) {
@@ -237,8 +246,8 @@ private fun SearchResultsList(
     ) {
         // Results with books
         items(
-            items = vm.withResult,
-            key = { item -> "result-${item.source.getSourceKey()}-${vm.numberOfTries}" }
+            items = state.withResult,
+            key = { item -> "result-${item.source.getSourceKey()}-${state.numberOfTries}" }
         ) { item ->
             ModernSourceResultCard(
                 item = item,
@@ -250,8 +259,8 @@ private fun SearchResultsList(
         
         // Loading sources
         items(
-            items = vm.inProgress,
-            key = { item -> "loading-${item.source.getSourceKey()}-${vm.numberOfTries}" }
+            items = state.inProgress,
+            key = { item -> "loading-${item.source.getSourceKey()}-${state.numberOfTries}" }
         ) { item ->
             ModernSourceResultCard(
                 item = item,
@@ -263,8 +272,8 @@ private fun SearchResultsList(
         
         // Sources with no results
         items(
-            items = vm.noResult,
-            key = { item -> "empty-${item.source.getSourceKey()}-${vm.numberOfTries}" }
+            items = state.noResult,
+            key = { item -> "empty-${item.source.getSourceKey()}-${state.numberOfTries}" }
         ) { item ->
             ModernSourceResultCard(
                 item = item,
@@ -509,6 +518,7 @@ private fun BooksRow(
 
 @Composable
 private fun LoadingContent() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val infiniteTransition = rememberInfiniteTransition()
     val shimmerTranslate by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -516,7 +526,7 @@ private fun LoadingContent() {
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1500, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
-        ), label = "shimmer"
+        ), label = localizeHelper.localize(Res.string.shimmer)
     )
     
     val shimmerColors = listOf(
@@ -534,7 +544,7 @@ private fun LoadingContent() {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(4) {
+        items(4, key = { "shimmer-$it" }) {
             Box(
                 modifier = Modifier
                     .height(220.dp)
@@ -550,6 +560,7 @@ private fun LoadingContent() {
 private fun ErrorContent(
     onRetry: () -> Unit,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -558,7 +569,7 @@ private fun ErrorContent(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "Failed to search",
+            text = localizeHelper.localize(Res.string.failed_to_search),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error
         )
@@ -577,6 +588,7 @@ private fun ErrorContent(
 
 @Composable
 private fun InitialLoadingState() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -593,14 +605,14 @@ private fun InitialLoadingState() {
             )
             
             Text(
-                text = "Searching...",
+                text = localizeHelper.localize(Res.string.searching_1),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             
             Text(
-                text = "Loading sources",
+                text = localizeHelper.localize(Res.string.loading_sources),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -610,6 +622,7 @@ private fun InitialLoadingState() {
 
 @Composable
 private fun EmptySearchState() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -644,7 +657,7 @@ private fun EmptySearchState() {
             )
             
             Text(
-                text = "Enter a query to search across all your sources",
+                text = localizeHelper.localize(Res.string.enter_a_query_to_search_across_all_your_sources),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -657,6 +670,7 @@ private fun EmptySearchState() {
 private fun NoResultsState(
     query: String,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -684,14 +698,14 @@ private fun NoResultsState(
             }
             
             Text(
-                text = "No results found",
+                text = localizeHelper.localize(Res.string.no_results_found_1),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             
             Text(
-                text = "No results for \"$query\" in any source",
+                text = localizeHelper.localize(Res.string.no_results_for) + "$query\" in any source",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -706,3 +720,6 @@ private enum class SourceSearchState {
     EMPTY,
     ERROR
 }
+
+// Extension function to generate unique key for Source
+private fun Source.getSourceKey(): String = "${this.id}-${this.name}"

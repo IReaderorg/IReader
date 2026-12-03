@@ -1,13 +1,12 @@
 package ireader.domain.preferences.prefs
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import ireader.core.prefs.Preference
 import ireader.core.prefs.PreferenceStore
+import ireader.domain.models.common.DomainColor
 import ireader.domain.models.library.LibrarySort
 import ireader.domain.preferences.models.ReaderColors
 import ireader.domain.preferences.models.prefs.IReaderVoice
-import ireader.domain.preferences.models.prefs.asColor
+import ireader.domain.preferences.models.prefs.asDomainColor
 import ireader.domain.preferences.models.prefs.asReaderTheme
 import ireader.domain.preferences.models.prefs.asVoice
 
@@ -54,11 +53,11 @@ class AppPreferences(
     fun readerTheme(): Preference<ReaderColors> {
         return preferenceStore.getLong("readerTheme", 0).asReaderTheme()
     }
-    fun textColorReader(): Preference<Color> {
-        return preferenceStore.getInt(ReaderPreferences.SAVED_TEXT_COLOR, Color(0xFFE9E9E9).toArgb()).asColor()
+    fun textColorReader(): Preference<DomainColor> {
+        return preferenceStore.getInt(ReaderPreferences.SAVED_TEXT_COLOR, 0xFFE9E9E9.toInt()).asDomainColor()
     }
-     fun backgroundColorReader(): Preference<Color> {
-        return preferenceStore.getInt(SAVED_BACKGROUND_COLOR, Color(0xff262626).toArgb()).asColor()
+     fun backgroundColorReader(): Preference<DomainColor> {
+        return preferenceStore.getInt(SAVED_BACKGROUND_COLOR, 0xff262626.toInt()).asDomainColor()
     }
      fun backgroundColorTTS(): Preference<ReaderColors> {
         return preferenceStore.getLong("background_color_tts").asReaderTheme()
@@ -66,13 +65,13 @@ class AppPreferences(
     fun libraryLayoutType(): Preference<Long> {
         return preferenceStore.getLong(SAVED_LIBRARY_LAYOUT_KEY, 0)
     }
-    fun unselectedScrollBarColor(): Preference<Color> {
-        return preferenceStore.getInt(ReaderPreferences.SCROLL_INDICATOR_SELECTED_COLOR, Color(0xFF2A59B6).toArgb())
-                .asColor()
+    fun unselectedScrollBarColor(): Preference<DomainColor> {
+        return preferenceStore.getInt(ReaderPreferences.SCROLL_INDICATOR_SELECTED_COLOR, 0xFF2A59B6.toInt())
+                .asDomainColor()
     }
-    fun selectedScrollBarColor(): Preference<Color> {
-        return preferenceStore.getInt(ReaderPreferences.SCROLL_INDICATOR_UNSELECTED_COLOR, Color(0xFF5281CA).toArgb())
-                .asColor()
+    fun selectedScrollBarColor(): Preference<DomainColor> {
+        return preferenceStore.getInt(ReaderPreferences.SCROLL_INDICATOR_UNSELECTED_COLOR, 0xFF5281CA.toInt())
+                .asDomainColor()
     }
     fun orientation(): Preference<Int> {
         return preferenceStore.getInt(
@@ -186,6 +185,15 @@ class AppPreferences(
     }
     
     /**
+     * Selected Kokoro TTS voice ID
+     * Default: "af_bella" (Bella - American Female, warm and friendly)
+     * Available voices: af_bella, af_sarah, am_adam, bf_emma, bm_george, etc.
+     */
+    fun selectedKokoroVoice(): Preference<String> {
+        return preferenceStore.getString("selected_kokoro_voice", "af_bella")
+    }
+    
+    /**
      * Selected AI TTS provider
      */
     fun selectedAITTSProvider(): Preference<String> {
@@ -205,39 +213,87 @@ class AppPreferences(
     fun selectedAIVoiceId(): Preference<String> {
         return preferenceStore.getString("selected_ai_voice_id", "en_US-amy-low")
     }
+    // ==================== Gradio TTS Settings ====================
     
     /**
-     * Enable Coqui TTS (high-quality open-source TTS)
+     * Enable Gradio TTS (generic support for any Gradio-based TTS)
      */
-    fun useCoquiTTS(): Preference<Boolean> {
-        return preferenceStore.getBoolean("use_coqui_tts", false)
+    fun useGradioTTS(): Preference<Boolean> {
+        return preferenceStore.getBoolean("use_gradio_tts", false)
     }
     
     /**
-     * Coqui TTS Space URL
+     * Active Gradio TTS configuration ID
      */
-    fun coquiSpaceUrl(): Preference<String> {
-        return preferenceStore.getString("coqui_space_url", "")
+    fun activeGradioConfigId(): Preference<String> {
+        return preferenceStore.getString("active_gradio_config_id", "")
     }
     
     /**
-     * Coqui TTS API Key (for private spaces)
+     * Gradio TTS configurations JSON (stores all preset and custom configs)
      */
-    fun coquiApiKey(): Preference<String> {
-        return preferenceStore.getString("coqui_api_key", "")
+    fun gradioTTSConfigs(): Preference<String> {
+        return preferenceStore.getString("gradio_tts_configs", "")
     }
     
     /**
-     * Coqui TTS voice ID
+     * Gradio TTS speech speed (global override)
      */
-    fun coquiVoiceId(): Preference<String> {
-        return preferenceStore.getString("coqui_voice_id", "default")
+    fun gradioTTSSpeed(): Preference<Float> {
+        return preferenceStore.getFloat("gradio_tts_speed", 1.0f)
     }
     
     /**
-     * Coqui TTS speech speed
+     * Gradio TTS Space URL (direct URL input)
      */
-    fun coquiSpeed(): Preference<Float> {
-        return preferenceStore.getFloat("coqui_speed", 1.0f)
+    fun activeGradioSpaceUrl(): Preference<String> {
+        return preferenceStore.getString("active_gradio_space_url", "")
+    }
+    
+    /**
+     * Gradio TTS API Key (for private spaces)
+     */
+    fun activeGradioApiKey(): Preference<String> {
+        return preferenceStore.getString("active_gradio_api_key", "")
+    }
+
+    // ==================== Local Server TTS Settings ====================
+
+    /**
+     * Whether to use Local TTS server (e.g. Chatterbox Persian TTS)
+     */
+    fun useLocalTTS(): Preference<Boolean> {
+        return preferenceStore.getBoolean("use_local_tts", false)
+    }
+
+    /**
+     * Local TTS Server configurations JSON
+     */
+    fun localTTSConfig(): Preference<String> {
+        return preferenceStore.getString("local_tts_config", "")
+    }
+
+    // ==================== App Update Settings ====================
+    
+    /**
+     * Timestamp when user clicked "Remind me later" for app update
+     * Update dialog will be shown again after 7 days
+     */
+    fun updateRemindLaterTime(): Preference<Long> {
+        return preferenceStore.getLong("update_remind_later_time", 0L)
+    }
+    
+    /**
+     * Version that was skipped by user (won't show update dialog for this version)
+     */
+    fun skippedUpdateVersion(): Preference<String> {
+        return preferenceStore.getString("skipped_update_version", "")
+    }
+    
+    /**
+     * Whether to show the full-screen update dialog on app start
+     */
+    fun showUpdateDialog(): Preference<Boolean> {
+        return preferenceStore.getBoolean("show_update_dialog", true)
     }
 }

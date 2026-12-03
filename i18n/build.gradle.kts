@@ -1,20 +1,31 @@
-import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.*
-import java.io.ByteArrayOutputStream
+
+import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.BOOLEAN
+import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.INT
+import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.TimeZone
 
 @Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     kotlin("multiplatform")
-    id("com.android.library")
+    id("com.android.kotlin.multiplatform.library")
     alias(libs.plugins.jetbrainCompose)
     id(libs.plugins.buildkonfig.get().pluginId)
     alias(kotlinx.plugins.compose.compiler)
 }
 kotlin {
-    androidTarget {
-        publishLibraryVariants("release")
+    androidLibrary {
+        namespace = "ireader.i18n"
+        compileSdk = ProjectConfig.compileSdk
+        minSdk = ProjectConfig.minSdk
+        androidResources.enable = true
+
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
+        }
     }
+
     jvm("desktop") {
         compilations.all {
             compileTaskProvider.configure {
@@ -24,6 +35,18 @@ kotlin {
             }
         }
     }
+
+    // iOS targets
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "i18n"
+            isStatic = true
+        }
+    }
+
     sourceSets {
         commonMain {
             dependencies {
@@ -42,27 +65,24 @@ kotlin {
                 implementation(compose.components.resources)
             }
         }
+
+        val iosArm64Main by getting
+        val iosSimulatorArm64Main by getting
+        val iosMain by creating {
+            dependsOn(commonMain.get())
+            iosArm64Main.dependsOn(this)
+            iosSimulatorArm64Main.dependsOn(this)
+        }
     }
 
 }
 
-android {
-    namespace = "ireader.i18n"
-    compileSdk = ProjectConfig.compileSdk
-    defaultConfig {
-        minSdk = ProjectConfig.minSdk
-    }
-    lint {
-        targetSdk = ProjectConfig.targetSdk
-    }
-    compileOptions {
-        sourceCompatibility = ProjectConfig.androidJvmTarget
-        targetCompatibility = ProjectConfig.androidJvmTarget
-    }
-}
+
+
 // Git is needed in your system PATH for these commands to work.
 // If it's not installed, you can return a random value as a workaround
 // Cached to avoid running git commands on every configuration
+// IMPORTANT: Only compute these for release builds to avoid cache invalidation
 val commitCount: Provider<String> = providers.exec {
     commandLine("git", "rev-list", "--count", "HEAD")
     isIgnoreExitValue = true
@@ -75,20 +95,40 @@ val gitSha: Provider<String> = providers.exec {
 }.standardOutput.asText.map { it.trim().takeIf { it.isNotEmpty() } ?: "unknown" }
     .orElse("unknown")
 
+// Detect if this is a release build based on Gradle task names
+val isReleaseBuild: Boolean = gradle.startParameter.taskNames.any { taskName ->
+    taskName.contains("release", ignoreCase = true) || 
+    taskName.contains("Release") ||
+    taskName.contains("assemble") && !taskName.contains("debug", ignoreCase = true)
+}
+
+// Only compute build time for release builds to avoid cache invalidation
 val buildTime: Provider<String> = provider {
-    val df: java.text.SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm'Z'")
-    df.timeZone = TimeZone.getTimeZone("UTC")
-    df.format(Date())
+    if (isReleaseBuild) {
+        val df: java.text.SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm'Z'")
+        df.timeZone = TimeZone.getTimeZone("UTC")
+        df.format(Date())
+    } else {
+        "dev-build"
+    }
 }
 
 buildkonfig {
     packageName = "ireader.i18n"
     exposeObjectWithName = "BuildKonfig"
     defaultConfigs {
-        buildConfigField(BOOLEAN, "DEBUG", "true")
-        buildConfigField(STRING, "COMMIT_COUNT", "\"${commitCount.get()}\"")
-        buildConfigField(STRING, "COMMIT_SHA", "\"${gitSha.get()}\"")
-        buildConfigField(STRING, "BUILD_TIME", "\"${buildTime.get()}\"")
+        buildConfigField(BOOLEAN, "DEBUG", isReleaseBuild.not().toString())
+        // Only include dynamic values for release builds
+        if (isReleaseBuild) {
+            buildConfigField(STRING, "COMMIT_COUNT", "\"${commitCount.get()}\"")
+            buildConfigField(STRING, "COMMIT_SHA", "\"${gitSha.get()}\"")
+            buildConfigField(STRING, "BUILD_TIME", "\"${buildTime.get()}\"")
+        } else {
+            // Use static values for debug builds to enable caching
+            buildConfigField(STRING, "COMMIT_COUNT", "\"dev\"")
+            buildConfigField(STRING, "COMMIT_SHA", "\"dev\"")
+            buildConfigField(STRING, "BUILD_TIME", "\"dev-build\"")
+        }
         buildConfigField(BOOLEAN, "INCLUDE_UPDATER", "false")
         buildConfigField(BOOLEAN, "PREVIEW", "false")
         buildConfigField(STRING, "VERSION_NAME", "\"${ProjectConfig.versionName}\"")
@@ -100,5 +140,9 @@ buildkonfig {
 compose.resources {
     publicResClass = true
     packageOfResClass = "ireader.i18n.resources"
-    generateResClass = org.jetbrains.compose.resources.ResourcesExtension.ResourceClassGeneration.Auto
+    // Only generate resource accessors when needed (skip during fast development builds)
+    generateResClass = when {
+        project.hasProperty("skipI18n") -> org.jetbrains.compose.resources.ResourcesExtension.ResourceClassGeneration.Never
+        else -> org.jetbrains.compose.resources.ResourcesExtension.ResourceClassGeneration.Auto
+    }
 }

@@ -10,6 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.core.deeplink.DeepLink
 import ireader.core.deeplink.DeepLinkType
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Screen for handling deep links and external URLs
@@ -93,12 +96,13 @@ private fun DeepLinkError(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = modifier.padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Unable to Open Link",
+            text = localizeHelper.localize(Res.string.unable_to_open_link),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.error
         )
@@ -117,11 +121,11 @@ private fun DeepLinkError(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(onClick = onCancel) {
-                Text("Cancel")
+                Text(localizeHelper.localize(Res.string.cancel))
             }
             
             Button(onClick = onRetry) {
-                Text("Retry")
+                Text(localizeHelper.localize(Res.string.retry))
             }
         }
     }

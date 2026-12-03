@@ -15,6 +15,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.theme.ExtraColors
 import ireader.domain.models.theme.Theme
+import ireader.presentation.core.toComposeColor
+import ireader.presentation.core.toComposeColorScheme
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Preview composable for theme options
@@ -25,15 +30,16 @@ fun ThemePreview(
     theme: Theme,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     AppColors(
-        materialColors = theme.materialColors,
+        materialColors = theme.materialColors.toComposeColorScheme(),
         extraColors = theme.extraColors,
         typography = Typography(),
         shape = Shapes()
     ) {
         Surface(
             modifier = modifier,
-            color = theme.materialColors.background
+            color = theme.materialColors.background.toComposeColor()
         ) {
             Column(
                 modifier = Modifier
@@ -46,7 +52,7 @@ fun ThemePreview(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
-                    color = theme.extraColors.bars,
+                    color = theme.extraColors.bars.toComposeColor(),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Row(
@@ -56,9 +62,9 @@ fun ThemePreview(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Preview",
+                            text = localizeHelper.localize(Res.string.preview),
                             style = MaterialTheme.typography.titleLarge,
-                            color = theme.extraColors.onBars
+                            color = theme.extraColors.onBars.toComposeColor()
                         )
                     }
                 }
@@ -75,11 +81,11 @@ fun ThemePreview(
                         onClick = {},
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = theme.materialColors.primary,
-                            contentColor = theme.materialColors.onPrimary
+                            containerColor = theme.materialColors.primary.toComposeColor(),
+                            contentColor = theme.materialColors.onPrimary.toComposeColor()
                         )
                     ) {
-                        Text("Primary Button")
+                        Text(localizeHelper.localize(Res.string.primary_button))
                     }
                     
                     // Secondary button
@@ -87,18 +93,18 @@ fun ThemePreview(
                         onClick = {},
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = theme.materialColors.secondary
+                            contentColor = theme.materialColors.secondary.toComposeColor()
                         )
                     ) {
-                        Text("Secondary Button")
+                        Text(localizeHelper.localize(Res.string.secondary_button))
                     }
                     
                     // Card preview
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
-                            containerColor = theme.materialColors.surface,
-                            contentColor = theme.materialColors.onSurface
+                            containerColor = theme.materialColors.surface.toComposeColor(),
+                            contentColor = theme.materialColors.onSurface.toComposeColor()
                         )
                     ) {
                         Column(
@@ -106,14 +112,14 @@ fun ThemePreview(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Card Title",
+                                text = localizeHelper.localize(Res.string.card_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = theme.materialColors.onSurface
+                                color = theme.materialColors.onSurface.toComposeColor()
                             )
                             Text(
-                                text = "This is a preview of how text will look in cards with this theme.",
+                                text = localizeHelper.localize(Res.string.this_is_a_preview_of),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = theme.materialColors.onSurfaceVariant
+                                color = theme.materialColors.onSurfaceVariant.toComposeColor()
                             )
                         }
                     }
@@ -121,7 +127,7 @@ fun ThemePreview(
                     // Surface variant preview
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = theme.materialColors.surfaceVariant,
+                        color = theme.materialColors.surfaceVariant.toComposeColor(),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Row(
@@ -132,12 +138,12 @@ fun ThemePreview(
                             Icon(
                                 imageVector = Icons.Default.Favorite,
                                 contentDescription = null,
-                                tint = theme.materialColors.primary
+                                tint = theme.materialColors.primary.toComposeColor()
                             )
                             Text(
-                                text = "Surface Variant",
+                                text = localizeHelper.localize(Res.string.surface_variant),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = theme.materialColors.onSurfaceVariant
+                                color = theme.materialColors.onSurfaceVariant.toComposeColor()
                             )
                         }
                     }
@@ -148,7 +154,7 @@ fun ThemePreview(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(80.dp),
-                    color = theme.materialColors.surfaceVariant,
+                    color = theme.materialColors.surfaceVariant.toComposeColor(),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Row(
@@ -161,17 +167,17 @@ fun ThemePreview(
                         Icon(
                             imageVector = Icons.Default.Home,
                             contentDescription = null,
-                            tint = theme.materialColors.primary
+                            tint = theme.materialColors.primary.toComposeColor()
                         )
                         Icon(
                             imageVector = Icons.Default.Favorite,
                             contentDescription = null,
-                            tint = theme.materialColors.onSurfaceVariant
+                            tint = theme.materialColors.onSurfaceVariant.toComposeColor()
                         )
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = null,
-                            tint = theme.materialColors.onSurfaceVariant
+                            tint = theme.materialColors.onSurfaceVariant.toComposeColor()
                         )
                     }
                 }
@@ -191,7 +197,7 @@ fun ThemePreviewMini(
 ) {
     Surface(
         modifier = modifier,
-        color = theme.materialColors.background,
+        color = theme.materialColors.background.toComposeColor(),
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(
@@ -202,7 +208,7 @@ fun ThemePreviewMini(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(24.dp)
-                    .background(theme.extraColors.bars)
+                    .background(theme.extraColors.bars.toComposeColor())
             )
             
             // Content area with color samples
@@ -219,7 +225,7 @@ fun ThemePreviewMini(
                         .weight(1f)
                         .fillMaxHeight()
                         .background(
-                            theme.materialColors.primary,
+                            theme.materialColors.primary.toComposeColor(),
                             RoundedCornerShape(4.dp)
                         )
                 )
@@ -230,7 +236,7 @@ fun ThemePreviewMini(
                         .weight(1f)
                         .fillMaxHeight()
                         .background(
-                            theme.materialColors.secondary,
+                            theme.materialColors.secondary.toComposeColor(),
                             RoundedCornerShape(4.dp)
                         )
                 )
@@ -241,7 +247,7 @@ fun ThemePreviewMini(
                         .weight(1f)
                         .fillMaxHeight()
                         .background(
-                            theme.materialColors.tertiary,
+                            theme.materialColors.tertiary.toComposeColor(),
                             RoundedCornerShape(4.dp)
                         )
                 )

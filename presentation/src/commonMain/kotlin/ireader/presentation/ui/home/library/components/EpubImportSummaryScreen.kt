@@ -9,12 +9,14 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
 import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Result of an EPUB import operation
@@ -124,6 +126,9 @@ fun EpubImportSummaryDialog(
                 
                 // Failed imports list
                 if (summary.failureCount > 0) {
+                    // Cache filtered results to avoid filtering on every recomposition
+                    val failedResults = remember(summary.results) { summary.results.filter { !it.success } }
+                    
                     Text(
                         text = localize(Res.string.failed_files),
                         style = MaterialTheme.typography.titleSmall
@@ -135,7 +140,7 @@ fun EpubImportSummaryDialog(
                             .height(200.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(summary.results.filter { !it.success }) { result ->
+                        items(failedResults, key = { it.fileName }) { result ->
                             FailedImportItem(result)
                         }
                     }

@@ -18,6 +18,7 @@ import ireader.i18n.resources.*
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.TitleToolbar
 import ireader.presentation.ui.settings.components.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Enhanced security and privacy settings screen following Mihon's SecurityPreferences.
@@ -31,12 +32,9 @@ fun SettingsSecurityScreen(
     viewModel: SettingsSecurityViewModel,
     scaffoldPaddingValues: PaddingValues = PaddingValues()
 ) {
-    val listState = rememberSaveable(
-        key = "settings_security_scroll_state",
-        saver = LazyListState.Saver
-    ) {
-        LazyListState()
-    }
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val listState = rememberLazyListState()
+
 
     // Security preferences state
     val appLockEnabled by viewModel.appLockEnabled.collectAsState()
@@ -52,7 +50,7 @@ fun SettingsSecurityScreen(
         modifier = modifier,
         topBar = { scrollBehavior ->
             TitleToolbar(
-                title = "Security & Privacy",
+                title = localizeHelper.localize(Res.string.security_privacy),
                 popBackStack = onNavigateUp,
                 scrollBehavior = scrollBehavior
             )
@@ -69,14 +67,14 @@ fun SettingsSecurityScreen(
             // App Lock Section
             item {
                 SettingsSectionHeader(
-                    title = "App Lock",
+                    title = localizeHelper.localize(Res.string.app_lock),
                     icon = Icons.Outlined.Lock
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Enable App Lock",
+                    title = localizeHelper.localize(Res.string.enable_app_lock),
                     description = "Require authentication to open the app",
                     icon = Icons.Outlined.Lock,
                     checked = appLockEnabled,
@@ -86,7 +84,7 @@ fun SettingsSecurityScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Lock Method",
+                    title = localizeHelper.localize(Res.string.lock_method),
                     description = "Choose authentication method",
                     icon = Icons.Outlined.Security,
                     onClick = { viewModel.showLockMethodDialog() },
@@ -112,7 +110,7 @@ fun SettingsSecurityScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Biometric Authentication",
+                    title = localizeHelper.localize(Res.string.biometric_authentication),
                     description = "Use fingerprint or face unlock when available",
                     icon = Icons.Outlined.Fingerprint,
                     checked = biometricEnabled,
@@ -123,7 +121,7 @@ fun SettingsSecurityScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Lock After Inactivity",
+                    title = localizeHelper.localize(Res.string.lock_after_inactivity),
                     description = "Automatically lock app after period of inactivity",
                     icon = Icons.Outlined.Timer,
                     onClick = { viewModel.showLockAfterInactivityDialog() },
@@ -155,14 +153,14 @@ fun SettingsSecurityScreen(
             // Screen Security Section
             item {
                 SettingsSectionHeader(
-                    title = "Screen Security",
+                    title = localizeHelper.localize(Res.string.screen_security),
                     icon = Icons.Outlined.ScreenLockPortrait
                 )
             }
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Secure Screen",
+                    title = localizeHelper.localize(Res.string.secure_screen),
                     description = "Hide app content in recent apps and prevent screenshots",
                     icon = Icons.Outlined.ScreenLockPortrait,
                     onClick = { viewModel.showSecureScreenModeDialog() }
@@ -182,14 +180,14 @@ fun SettingsSecurityScreen(
             // Privacy Section
             item {
                 SettingsSectionHeader(
-                    title = "Privacy",
+                    title = localizeHelper.localize(Res.string.privacy),
                     icon = Icons.Outlined.VisibilityOff
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Hide Notification Content",
+                    title = localizeHelper.localize(Res.string.hide_notification_content),
                     description = "Hide book titles and chapter names in notifications",
                     icon = Icons.Outlined.NotificationsOff,
                     checked = hideNotificationContent,
@@ -199,7 +197,7 @@ fun SettingsSecurityScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Incognito Mode",
+                    title = localizeHelper.localize(Res.string.incognito_mode),
                     description = "Pause reading history and hide from recent apps",
                     icon = Icons.Outlined.VisibilityOff,
                     checked = incognitoMode,
@@ -210,14 +208,14 @@ fun SettingsSecurityScreen(
             // Content Restrictions Section
             item {
                 SettingsSectionHeader(
-                    title = "Content Restrictions",
+                    title = localizeHelper.localize(Res.string.content_restrictions),
                     icon = Icons.Outlined.Block
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Adult Content Lock",
+                    title = localizeHelper.localize(Res.string.adult_content_lock),
                     description = "Require authentication to access adult content sources",
                     icon = Icons.Outlined.Block,
                     checked = adultContentLock,
@@ -228,14 +226,14 @@ fun SettingsSecurityScreen(
             // Advanced Security Section
             item {
                 SettingsSectionHeader(
-                    title = "Advanced Security",
+                    title = localizeHelper.localize(Res.string.advanced_security),
                     icon = Icons.Outlined.AdminPanelSettings
                 )
             }
             
             item {
                 SettingsItem(
-                    title = "Clear Authentication Data",
+                    title = localizeHelper.localize(Res.string.clear_authentication_data),
                     description = "Remove all saved authentication tokens and sessions",
                     icon = Icons.Outlined.ClearAll,
                     onClick = { viewModel.showClearAuthDataDialog() }
@@ -244,7 +242,7 @@ fun SettingsSecurityScreen(
             
             item {
                 SettingsItem(
-                    title = "Security Audit",
+                    title = localizeHelper.localize(Res.string.security_audit),
                     description = "Review security settings and recommendations",
                     icon = Icons.Outlined.Security,
                     onClick = { viewModel.navigateToSecurityAudit() }
@@ -257,7 +255,7 @@ fun SettingsSecurityScreen(
     if (viewModel.showLockMethodDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissLockMethodDialog() },
-            title = { Text("Lock Method") },
+            title = { Text(localizeHelper.localize(Res.string.lock_method)) },
             text = {
                 Column {
                     val methods = listOf(
@@ -292,7 +290,7 @@ fun SettingsSecurityScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissLockMethodDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
@@ -302,7 +300,7 @@ fun SettingsSecurityScreen(
     if (viewModel.showLockAfterInactivityDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissLockAfterInactivityDialog() },
-            title = { Text("Lock After Inactivity") },
+            title = { Text(localizeHelper.localize(Res.string.lock_after_inactivity)) },
             text = {
                 Column {
                     val options = listOf(
@@ -340,7 +338,7 @@ fun SettingsSecurityScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissLockAfterInactivityDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
@@ -350,7 +348,7 @@ fun SettingsSecurityScreen(
     if (viewModel.showSecureScreenModeDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissSecureScreenModeDialog() },
-            title = { Text("Secure Screen") },
+            title = { Text(localizeHelper.localize(Res.string.secure_screen)) },
             text = {
                 Column {
                     PreferenceValues.SecureScreenMode.values().forEach { mode ->
@@ -393,7 +391,7 @@ fun SettingsSecurityScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissSecureScreenModeDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
@@ -403,9 +401,9 @@ fun SettingsSecurityScreen(
     if (viewModel.showClearAuthDataDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissClearAuthDataDialog() },
-            title = { Text("Clear Authentication Data") },
+            title = { Text(localizeHelper.localize(Res.string.clear_authentication_data)) },
             text = {
-                Text("This will remove all saved authentication tokens and sessions. You will need to log in again to access protected sources.")
+                Text(localizeHelper.localize(Res.string.clear_auth_data_confirmation))
             },
             confirmButton = {
                 TextButton(
@@ -414,12 +412,12 @@ fun SettingsSecurityScreen(
                         viewModel.dismissClearAuthDataDialog()
                     }
                 ) {
-                    Text("Clear")
+                    Text(localizeHelper.localize(Res.string.clear_1))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissClearAuthDataDialog() }) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         )

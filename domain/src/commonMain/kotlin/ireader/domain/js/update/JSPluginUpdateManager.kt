@@ -5,6 +5,8 @@ import ireader.domain.js.util.JSPluginLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import ireader.domain.utils.extensions.currentTimeToLong
+import okio.FileSystem
 
 /**
  * Manages plugin updates including checking, downloading, and installing.
@@ -14,7 +16,8 @@ class JSPluginUpdateManager(
     private val updateChecker: JSPluginUpdateChecker,
     private val scheduler: JSPluginUpdateScheduler,
     private val notifier: JSPluginUpdateNotifier,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val fileSystem: FileSystem
 ) {
     
     private var lastCheckTime: Long = 0
@@ -56,7 +59,7 @@ class JSPluginUpdateManager(
         JSPluginLogger.logInfo("update-manager", "Checking for plugin updates")
         
         val updates = updateChecker.checkForUpdates()
-        lastCheckTime = System.currentTimeMillis()
+        lastCheckTime = currentTimeToLong()
         availableUpdates = updates
         
         if (updates.isNotEmpty()) {
@@ -96,7 +99,7 @@ class JSPluginUpdateManager(
         val success = updateChecker.installUpdate(update, file)
         
         // Clean up temp file
-        file.delete()
+        fileSystem.delete(file)
         
         if (success) {
             // Remove from available updates
@@ -157,7 +160,7 @@ class JSPluginUpdateManager(
      * Performs a background update check (used by scheduler).
      */
     fun performBackgroundCheck() {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.Default) {
             try {
                 checkForUpdates(showNotification = true)
             } catch (e: Exception) {

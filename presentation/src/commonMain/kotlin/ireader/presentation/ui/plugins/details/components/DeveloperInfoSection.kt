@@ -16,6 +16,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import ireader.domain.plugins.PluginAuthor
 import ireader.domain.plugins.PluginInfo
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Developer information section with contact details and other plugins
@@ -28,12 +31,13 @@ fun DeveloperInfoSection(
     onPluginClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Developer",
+            text = localizeHelper.localize(Res.string.developer),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
@@ -54,7 +58,7 @@ fun DeveloperInfoSection(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Email,
-                        contentDescription = "Email",
+                        contentDescription = localizeHelper.localize(Res.string.email),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
@@ -73,7 +77,7 @@ fun DeveloperInfoSection(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Language,
-                        contentDescription = "Website",
+                        contentDescription = localizeHelper.localize(Res.string.website_1),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )
@@ -100,7 +104,7 @@ fun DeveloperInfoSection(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
-                items(otherPlugins) { plugin ->
+                items(otherPlugins, key = { it.id }) { plugin ->
                     OtherPluginCard(
                         plugin = plugin,
                         onClick = { onPluginClick(plugin.id) }

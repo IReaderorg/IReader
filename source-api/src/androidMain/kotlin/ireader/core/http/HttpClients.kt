@@ -20,6 +20,8 @@ import ireader.core.prefs.PreferenceStore
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
 actual class HttpClients(
@@ -28,44 +30,66 @@ actual class HttpClients(
     cookiesStorage: CookiesStorage,
     webViewCookieJar: WebViewCookieJar,
     preferencesStore: PreferenceStore,
-    webViewManager: WebViewManger? = null
+    webViewManager: WebViewManger? = null,
+    networkConfig: NetworkConfig = NetworkConfig()
 ) : HttpClientsInterface {
+
+    actual override val config: NetworkConfig = networkConfig
+    actual override val cloudflareBypassHandler: CloudflareBypassHandler = NoOpCloudflareBypassHandler
 
     private val cache = run {
         val dir = File(context.cacheDir, "network_cache")
-        val size = 15L * 1024 * 1024
-        Cache(dir, size)
+        Cache(dir, config.cacheSize)
     }
 
     private val cookieJar = webViewCookieJar
 
-    private val basicClient = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(5, TimeUnit.MINUTES)  // Increased for FlareSolverr
-        .callTimeout(5, TimeUnit.MINUTES)  // Increased for FlareSolverr (was 2 minutes)
-        .cookieJar(PersistentCookieJar(preferencesStore))
+    actual override val sslConfig = SSLConfiguration()
+    actual override val cookieSynchronizer = CookieSynchronizer(webViewCookieJar, cookiesStorage)
 
+    private val basicClient = OkHttpClient.Builder()
+        .addInterceptor(eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor())
+        .connectTimeout(config.connectTimeoutSeconds, TimeUnit.SECONDS)
+        .readTimeout(config.readTimeoutMinutes, TimeUnit.MINUTES)
+        .callTimeout(config.callTimeoutMinutes, TimeUnit.MINUTES)
+        .cookieJar(PersistentCookieJar(preferencesStore))
+        .apply {
+            sslConfig.applyTo(this)
+            // Apply proxy if configured
+            if (config.proxyHost != null && config.proxyPort != null && config.proxyPort > 0) {
+                proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(config.proxyHost, config.proxyPort)))
+            }
+        }
 
     actual override val browser = browseEngine
 
     actual override val default = HttpClient(OkHttp) {
         BrowserUserAgent()
         engine {
-            preconfigured = this@HttpClients.basicClient.cache(cache).build()
+            preconfigured = this@HttpClients.basicClient
+                .apply { if (config.enableCaching) cache(cache) }
+                .build()
         }
-        install(ContentNegotiation) {
-            gson()
+        if (config.enableCompression) {
+            install(ContentNegotiation) {
+                gson()
+            }
         }
-        install(HttpCookies) {
-            storage = cookiesStorage
+        if (config.enableCookies) {
+            install(HttpCookies) {
+                storage = cookiesStorage
+            }
         }
-        // Install HTTP response cache with 5 minute default
-        installCache(cacheDurationMs = 5 * 60 * 1000) {
-            enabled = true
-            cacheableMethods = setOf(io.ktor.http.HttpMethod.Get)
-            cacheableStatusCodes = setOf(io.ktor.http.HttpStatusCode.OK)
+        // Install HTTP response cache
+        if (config.enableCaching) {
+            installCache(cacheDurationMs = config.cacheDurationMs) {
+                enabled = true
+                cacheableMethods = setOf(io.ktor.http.HttpMethod.Get)
+                cacheableStatusCodes = setOf(io.ktor.http.HttpStatusCode.OK)
+            }
         }
     }
+    
     actual override val cloudflareClient = HttpClient(OkHttp) {
         BrowserUserAgent()
         engine {
@@ -73,18 +97,23 @@ actual class HttpClients(
                 CloudflareInterceptor(
                     context,
                     cookieJar,
-                    webViewManager // Pass WebViewManager for seamless integration
+                    webViewManager,
+                    { config.userAgent }
                 )
             ).build()
         }
-        install(HttpCookies) {
-            storage = cookiesStorage
+        if (config.enableCookies) {
+            install(HttpCookies) {
+                storage = cookiesStorage
+            }
         }
-        // Install HTTP response cache with 5 minute default
-        installCache(cacheDurationMs = 5 * 60 * 1000) {
-            enabled = true
-            cacheableMethods = setOf(io.ktor.http.HttpMethod.Get)
-            cacheableStatusCodes = setOf(io.ktor.http.HttpStatusCode.OK)
+        // Install HTTP response cache
+        if (config.enableCaching) {
+            installCache(cacheDurationMs = config.cacheDurationMs) {
+                enabled = true
+                cacheableMethods = setOf(io.ktor.http.HttpMethod.Get)
+                cacheableStatusCodes = setOf(io.ktor.http.HttpStatusCode.OK)
+            }
         }
     }
 }

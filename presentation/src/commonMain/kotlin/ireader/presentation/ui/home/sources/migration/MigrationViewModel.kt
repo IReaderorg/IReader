@@ -14,7 +14,7 @@ import ireader.domain.models.migration.MigrationProgress
 import ireader.domain.models.migration.MigrationRequest
 import ireader.domain.models.migration.MigrationResult
 import ireader.domain.models.migration.MigrationStatus
-import ireader.domain.use_cases.migration.MigrateNovelUseCase
+import ireader.domain.usecases.migration.MigrateNovelUseCase
 import ireader.i18n.UiText
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,7 +97,7 @@ class MigrationViewModel(
                 _targetSources.value = allSources
                 
             } catch (e: Exception) {
-                showSnackBar(UiText.DynamicString("Failed to load novels: ${e.message}"))
+                showSnackBar(UiText.DynamicString("Failed to load novels: ${e.message ?: "Unknown error"}"))
             } finally {
                 isLoadingNovels = false
             }
@@ -146,7 +146,7 @@ class MigrationViewModel(
         val source = sourceId
         
         if (target == null || source == null) {
-            showSnackBar(UiText.DynamicString("Please select a target source"))
+            showSnackBar(UiText.DynamicString("Please select target source"))
             return
         }
         
@@ -190,7 +190,7 @@ class MigrationViewModel(
                     // This is just the preparation phase
                 }
             } catch (e: Exception) {
-                showSnackBar(UiText.DynamicString("Migration failed: ${e.message}"))
+                showSnackBar(UiText.DynamicString("Migration failed: ${e.message ?: "Unknown error"}"))
             } finally {
                 isMigrating = false
                 _migrationResults.value = results

@@ -105,7 +105,6 @@ class LibreTranslateEngine(
     ) {
         // Validate inputs
         if (texts.isNullOrEmpty()) {
-            println("LibreTranslate error: No text to translate")
             onError(UiText.MStringResource(Res.string.no_text_to_translate))
             return
         }
@@ -148,8 +147,6 @@ class LibreTranslateEngine(
             if (currentBatch.isNotEmpty()) {
                 batches.add(currentBatch.toList())
             }
-            
-            println("LibreTranslate: Created ${batches.size} batches from ${texts.size} texts")
             
             // Process each batch
             batches.forEachIndexed { batchIndex, batch ->
@@ -272,22 +269,5 @@ class LibreTranslateEngine(
             onProgress(0)
             onError(errorMessage)
         }
-    }
-    
-    // Helper function to adjust paragraph count to match input
-    private fun adjustParagraphCount(translatedParagraphs: List<String>, originalTexts: List<String>): List<String> {
-        val result = translatedParagraphs.toMutableList()
-        
-        // If we have too few paragraphs, add original ones
-        while (result.size < originalTexts.size) {
-            result.add(originalTexts[result.size])
-        }
-        
-        // If we have too many paragraphs, remove extras
-        if (result.size > originalTexts.size) {
-            result.subList(originalTexts.size, result.size).clear()
-        }
-        
-        return result
     }
 } 

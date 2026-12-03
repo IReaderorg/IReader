@@ -2,21 +2,20 @@ package ireader.presentation.ui.settings.downloads
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ireader.i18n.localize
-import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.TitleToolbar
 import ireader.presentation.ui.settings.components.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.Res
 
 /**
  * Enhanced download settings screen following Mihon's comprehensive download management.
@@ -30,12 +29,9 @@ fun SettingsDownloadScreen(
     viewModel: SettingsDownloadViewModel,
     scaffoldPaddingValues: PaddingValues = PaddingValues()
 ) {
-    val listState = rememberSaveable(
-        key = "settings_download_scroll_state",
-        saver = LazyListState.Saver
-    ) {
-        LazyListState()
-    }
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val listState = rememberLazyListState()
+
 
     // Download preferences state
     val downloadLocation by viewModel.downloadLocation.collectAsState()
@@ -48,13 +44,12 @@ fun SettingsDownloadScreen(
     val removeExcludeCategories by viewModel.removeExcludeCategories.collectAsState()
     val saveChaptersAsCBZ by viewModel.saveChaptersAsCBZ.collectAsState()
     val splitTallImages by viewModel.splitTallImages.collectAsState()
-    val maxConcurrentDownloads by viewModel.maxConcurrentDownloads.collectAsState()
 
     IScaffold(
         modifier = modifier,
         topBar = { scrollBehavior ->
             TitleToolbar(
-                title = "Downloads",
+                title = localizeHelper.localize(Res.string.downloads),
                 popBackStack = onNavigateUp,
                 scrollBehavior = scrollBehavior
             )
@@ -71,14 +66,14 @@ fun SettingsDownloadScreen(
             // Storage Section
             item {
                 SettingsSectionHeader(
-                    title = "Storage",
+                    title = localizeHelper.localize(Res.string.storage),
                     icon = Icons.Outlined.Storage
                 )
             }
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Download Location",
+                    title = localizeHelper.localize(Res.string.download_location),
                     description = "Where downloaded chapters are stored",
                     icon = Icons.Outlined.Folder,
                     onClick = { viewModel.showDownloadLocationDialog() }
@@ -93,7 +88,7 @@ fun SettingsDownloadScreen(
             
             item {
                 SettingsItem(
-                    title = "Storage Usage",
+                    title = localizeHelper.localize(Res.string.storage_usage),
                     description = "View and manage downloaded content",
                     icon = Icons.Outlined.PieChart,
                     onClick = { viewModel.navigateToStorageUsage() }
@@ -103,47 +98,31 @@ fun SettingsDownloadScreen(
             // Download Behavior Section
             item {
                 SettingsSectionHeader(
-                    title = "Download Behavior",
+                    title = localizeHelper.localize(Res.string.download_behavior),
                     icon = Icons.Outlined.Download
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Download Only Over WiFi",
+                    title = localizeHelper.localize(Res.string.download_only_over_wifi),
                     description = "Restrict downloads to WiFi connections only",
                     icon = Icons.Outlined.Wifi,
                     checked = downloadOnlyOverWifi,
                     onCheckedChange = viewModel::setDownloadOnlyOverWifi
                 )
             }
-            
-            item {
-                SettingsItemWithTrailing(
-                    title = "Max Concurrent Downloads",
-                    description = "Number of simultaneous downloads",
-                    icon = Icons.Outlined.Speed,
-                    onClick = { viewModel.showMaxConcurrentDialog() }
-                ) {
-                    Text(
-                        text = maxConcurrentDownloads.toString(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-            
             // Automatic Downloads Section
             item {
                 SettingsSectionHeader(
-                    title = "Automatic Downloads",
+                    title = localizeHelper.localize(Res.string.automatic_downloads),
                     icon = Icons.Outlined.AutoMode
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Download New Chapters",
+                    title = localizeHelper.localize(Res.string.download_new_chapters),
                     description = "Automatically download newly detected chapters",
                     icon = Icons.Outlined.NewReleases,
                     checked = downloadNewChapters,
@@ -153,7 +132,7 @@ fun SettingsDownloadScreen(
             
             item {
                 SettingsItem(
-                    title = "Download Categories",
+                    title = localizeHelper.localize(Res.string.download_categories),
                     description = "Select which categories to auto-download",
                     icon = Icons.Outlined.Category,
                     onClick = { viewModel.showDownloadCategoriesDialog() },
@@ -164,14 +143,14 @@ fun SettingsDownloadScreen(
             // Auto Delete Section
             item {
                 SettingsSectionHeader(
-                    title = "Auto Delete",
+                    title = localizeHelper.localize(Res.string.auto_delete),
                     icon = Icons.Outlined.DeleteSweep
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Auto Delete Chapters",
+                    title = localizeHelper.localize(Res.string.auto_delete_chapters),
                     description = "Automatically remove downloaded chapters",
                     icon = Icons.Outlined.DeleteSweep,
                     checked = autoDeleteChapters,
@@ -181,7 +160,7 @@ fun SettingsDownloadScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Remove After Reading",
+                    title = localizeHelper.localize(Res.string.remove_after_reading),
                     description = "Delete chapters after reading them",
                     icon = Icons.Outlined.RemoveRedEye,
                     checked = removeAfterReading,
@@ -192,7 +171,7 @@ fun SettingsDownloadScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Remove After Marked as Read",
+                    title = localizeHelper.localize(Res.string.remove_after_marked_as_read),
                     description = "Delete chapters when marked as read",
                     icon = Icons.Outlined.DoneAll,
                     checked = removeAfterMarkedAsRead,
@@ -203,7 +182,7 @@ fun SettingsDownloadScreen(
             
             item {
                 SettingsItem(
-                    title = "Exclude Categories",
+                    title = localizeHelper.localize(Res.string.exclude_categories),
                     description = "Categories to exclude from auto-deletion",
                     icon = Icons.Outlined.Block,
                     onClick = { viewModel.showRemoveExcludeCategoriesDialog() },
@@ -214,14 +193,14 @@ fun SettingsDownloadScreen(
             // File Format Section
             item {
                 SettingsSectionHeader(
-                    title = "File Format",
+                    title = localizeHelper.localize(Res.string.file_format),
                     icon = Icons.Outlined.Archive
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Save Chapters as CBZ",
+                    title = localizeHelper.localize(Res.string.save_chapters_as_cbz),
                     description = "Save downloaded chapters in CBZ format",
                     icon = Icons.Outlined.Archive,
                     checked = saveChaptersAsCBZ,
@@ -231,25 +210,26 @@ fun SettingsDownloadScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Split Tall Images",
+                    title = localizeHelper.localize(Res.string.split_tall_images),
                     description = "Split very tall images into multiple pages",
-                    icon = Icons.Outlined.CallSplit,
+                    icon = Icons.AutoMirrored.Outlined.CallSplit,
                     checked = splitTallImages,
                     onCheckedChange = viewModel::setSplitTallImages
+
                 )
             }
             
             // Advanced Section
             item {
                 SettingsSectionHeader(
-                    title = "Advanced",
+                    title = localizeHelper.localize(Res.string.advanced),
                     icon = Icons.Outlined.Tune
                 )
             }
             
             item {
                 SettingsItem(
-                    title = "Download Queue",
+                    title = localizeHelper.localize(Res.string.download_queue),
                     description = "Manage current download queue",
                     icon = Icons.Outlined.Queue,
                     onClick = { viewModel.navigateToDownloadQueue() }
@@ -258,7 +238,7 @@ fun SettingsDownloadScreen(
             
             item {
                 SettingsItem(
-                    title = "Clear Download Cache",
+                    title = localizeHelper.localize(Res.string.clear_download_cache),
                     description = "Remove temporary download files",
                     icon = Icons.Outlined.ClearAll,
                     onClick = { viewModel.showClearCacheDialog() }
@@ -271,11 +251,11 @@ fun SettingsDownloadScreen(
     if (viewModel.showDownloadLocationDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissDownloadLocationDialog() },
-            title = { Text("Download Location") },
+            title = { Text(localizeHelper.localize(Res.string.download_location)) },
             text = {
                 Column {
                     Text(
-                        text = "Current location:",
+                        text = localizeHelper.localize(Res.string.current_location),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
@@ -289,63 +269,26 @@ fun SettingsDownloadScreen(
                         onClick = { viewModel.selectDownloadLocation() },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Choose Folder")
+                        Text(localizeHelper.localize(Res.string.choose_folder))
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissDownloadLocationDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
     }
-    
-    // Max Concurrent Downloads Dialog
-    if (viewModel.showMaxConcurrentDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissMaxConcurrentDialog() },
-            title = { Text("Max Concurrent Downloads") },
-            text = {
-                Column {
-                    val options = listOf(1, 2, 3, 4, 5, 6, 8, 10)
-                    options.forEach { count ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                        ) {
-                            RadioButton(
-                                selected = maxConcurrentDownloads == count,
-                                onClick = { 
-                                    viewModel.setMaxConcurrentDownloads(count)
-                                    viewModel.dismissMaxConcurrentDialog()
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = count.toString(),
-                                modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.dismissMaxConcurrentDialog() }) {
-                    Text("OK")
-                }
-            }
-        )
-    }
+
     
     // Clear Cache Confirmation Dialog
     if (viewModel.showClearCacheDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissClearCacheDialog() },
-            title = { Text("Clear Download Cache") },
+            title = { Text(localizeHelper.localize(Res.string.clear_download_cache)) },
             text = {
-                Text("This will remove all temporary download files. Downloaded chapters will not be affected.")
+                Text(localizeHelper.localize(Res.string.clear_download_cache_confirmation))
             },
             confirmButton = {
                 TextButton(
@@ -354,12 +297,12 @@ fun SettingsDownloadScreen(
                         viewModel.dismissClearCacheDialog()
                     }
                 ) {
-                    Text("Clear")
+                    Text(localizeHelper.localize(Res.string.clear_1))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissClearCacheDialog() }) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         )

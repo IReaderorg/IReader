@@ -29,4 +29,15 @@ interface SupabaseClientProvider {
     fun getDefaultClient(): Any {
         return getClient(SupabaseEndpoint.USERS)
     }
+    
+    /**
+     * Get the Supabase URL for security validation
+     * Used to verify app is using official backend
+     */
+    fun getSupabaseUrl(): String
+
+    /**
+     * Invalidate and close cached Supabase clients when configuration changes.
+     */
+    fun invalidateClients() {}
 }

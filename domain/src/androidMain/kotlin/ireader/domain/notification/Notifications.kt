@@ -30,6 +30,7 @@ import ireader.domain.notification.NotificationsIds.CHANNEL_LIBRARY_ERROR
 import ireader.domain.notification.NotificationsIds.CHANNEL_LIBRARY_PROGRESS
 import ireader.domain.notification.NotificationsIds.CHANNEL_NEW_CHAPTERS
 import ireader.domain.notification.NotificationsIds.CHANNEL_TTS
+import ireader.domain.notification.NotificationsIds.CHANNEL_TTS_DOWNLOAD
 import ireader.domain.notification.NotificationsIds.CHANNEL_TTS_ERROR
 import ireader.domain.notification.NotificationsIds.GROUP_APK_UPDATES
 import ireader.domain.notification.NotificationsIds.GROUP_DOWNLOADER
@@ -37,6 +38,10 @@ import ireader.domain.notification.NotificationsIds.GROUP_INSTALLER
 import ireader.domain.notification.NotificationsIds.GROUP_BACKUP_RESTORE
 import ireader.domain.notification.NotificationsIds.GROUP_LIBRARY
 import ireader.domain.notification.NotificationsIds.GROUP_TTS
+import ireader.domain.notification.NotificationsIds.GROUP_TRANSLATION
+import ireader.domain.notification.NotificationsIds.CHANNEL_TRANSLATION_PROGRESS
+import ireader.domain.notification.NotificationsIds.CHANNEL_TRANSLATION_COMPLETE
+import ireader.domain.notification.NotificationsIds.CHANNEL_TRANSLATION_ERROR
 import ireader.domain.utils.extensions.buildNotificationChannel
 import ireader.domain.utils.extensions.buildNotificationChannelGroup
 import ireader.i18n.LocalizeHelper
@@ -90,6 +95,9 @@ object Notifications {
                 buildNotificationChannelGroup(GROUP_APK_UPDATES) {
                     setName(localizeHelper.localize(Res.string.label_recent_updates))
                 },
+                buildNotificationChannelGroup(GROUP_TRANSLATION) {
+                    setName("Translation")
+                },
             )
         )
 
@@ -114,6 +122,14 @@ object Notifications {
                     IMPORTANCE_LOW
                 ) {
                     setName(localizeHelper.localize(Res.string.channel_errors))
+                    setGroup(GROUP_TTS)
+                    setShowBadge(false)
+                },
+                buildNotificationChannel(
+                    CHANNEL_TTS_DOWNLOAD,
+                    IMPORTANCE_LOW
+                ) {
+                    setName("TTS Download")
                     setGroup(GROUP_TTS)
                     setShowBadge(false)
                 },
@@ -232,6 +248,30 @@ object Notifications {
                 ) {
                     setGroup(GROUP_APK_UPDATES)
                     setName(localizeHelper.localize(Res.string.channel_ext_updates))
+                },
+                buildNotificationChannel(
+                    CHANNEL_TRANSLATION_PROGRESS,
+                    IMPORTANCE_LOW
+                ) {
+                    setName("Translation Progress")
+                    setGroup(GROUP_TRANSLATION)
+                    setShowBadge(false)
+                },
+                buildNotificationChannel(
+                    CHANNEL_TRANSLATION_COMPLETE,
+                    IMPORTANCE_DEFAULT
+                ) {
+                    setName("Translation Complete")
+                    setGroup(GROUP_TRANSLATION)
+                    setShowBadge(false)
+                },
+                buildNotificationChannel(
+                    CHANNEL_TRANSLATION_ERROR,
+                    IMPORTANCE_HIGH
+                ) {
+                    setName("Translation Errors")
+                    setGroup(GROUP_TRANSLATION)
+                    setShowBadge(false)
                 },
             )
         )

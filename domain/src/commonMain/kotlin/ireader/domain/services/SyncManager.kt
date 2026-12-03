@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import ireader.domain.utils.extensions.currentTimeToLong
 
 /**
  * Central manager for all sync operations
@@ -26,7 +27,7 @@ class SyncManager(
     private val syncBooksUseCase: SyncBooksUseCase,
     private val getSyncedDataUseCase: GetSyncedDataUseCase
 ) {
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(Dispatchers.Default)
     private var autoSyncJob: Job? = null
     private var debounceSyncJob: Job? = null
     
@@ -45,29 +46,30 @@ class SyncManager(
     }
     
     /**
+     * Check if Supabase features are globally enabled
+     */
+    private fun isSupabaseEnabled(): Boolean {
+        return supabasePreferences.supabaseEnabled().get()
+    }
+    
+    /**
      * Start automatic sync service
      * Reduced interval for more responsive syncing
      */
     fun startAutoSync() {
+        // Check global Supabase toggle first
+        if (!isSupabaseEnabled()) {
+            return
+        }
+        
         if (!supabasePreferences.autoSyncEnabled().get()) {
             return
         }
         
-        autoSyncJob?.cancel()
-        autoSyncJob = scope.launch {
-            while (true) {
-                delay(60_000) // Sync every 1 minute (reduced from 5 minutes)
-                
-                try {
-                    val user = remoteRepository.getCurrentUser().getOrNull()
-                    if (user != null) {
-                        // Auto sync will be triggered by individual operations
-                    }
-                } catch (e: Exception) {
-                    // Silently fail
-                }
-            }
-        }
+        // The previous loop was empty and didn't do anything.
+        // Auto sync is triggered by individual operations.
+        // Keeping this method as it might be used to initialize things in the future
+        // or we can remove it if unused. For now, removing the dead loop.
     }
     
     /**
@@ -89,17 +91,23 @@ class SyncManager(
         chapterSlug: String,
         scrollPosition: Float
     ): Result<Unit> {
+        // Check global Supabase toggle first
+        if (!isSupabaseEnabled()) {
+            return Result.success(Unit)
+        }
+        
         if (!supabasePreferences.autoSyncEnabled().get()) {
             return Result.success(Unit)
         }
         
         // Debounce: Skip if last sync was too recent
-        val currentTime = System.currentTimeMillis()
+        val currentTime = currentTimeToLong()
         if (currentTime - lastSyncRequestTime < minSyncIntervalMs) {
             // Cancel previous debounce job and schedule new one
             debounceSyncJob?.cancel()
             debounceSyncJob = scope.launch {
                 delay(minSyncIntervalMs)
+                lastSyncRequestTime = currentTimeToLong() // Update time for the delayed run
                 performSyncReadingProgress(userId, bookId, sourceId, chapterSlug, scrollPosition)
             }
             return Result.success(Unit)
@@ -124,7 +132,7 @@ class SyncManager(
                 bookId = normalizedBookId,
                 lastChapterSlug = chapterSlug,
                 lastScrollPosition = scrollPosition,
-                updatedAt = System.currentTimeMillis()
+                updatedAt = currentTimeToLong()
             )
             
             remoteRepository.syncReadingProgress(progress)
@@ -137,6 +145,11 @@ class SyncManager(
      * Sync a single book
      */
     suspend fun syncBook(userId: String, book: Book): Result<Unit> {
+        // Check global Supabase toggle first
+        if (!isSupabaseEnabled()) {
+            return Result.success(Unit)
+        }
+        
         if (!supabasePreferences.autoSyncEnabled().get()) {
             return Result.success(Unit)
         }
@@ -148,6 +161,11 @@ class SyncManager(
      * Sync multiple books
      */
     suspend fun syncBooks(userId: String, books: List<Book>): Result<Unit> {
+        // Check global Supabase toggle first
+        if (!isSupabaseEnabled()) {
+            return Result.success(Unit)
+        }
+        
         if (!supabasePreferences.autoSyncEnabled().get()) {
             return Result.success(Unit)
         }
@@ -171,10 +189,16 @@ class SyncManager(
      * Perform a full sync of all data
      */
     suspend fun performFullSync(userId: String, books: List<Book>): Result<Unit> {
+        // Check global Supabase toggle first
+        if (!isSupabaseEnabled()) {
+            return Result.success(Unit)
+        }
+        
         _isSyncing.value = true
         return try {
             // Sync all books (only essential metadata)
-            syncBooks(userId, books).getOrThrow()
+            // Call use case directly to avoid resetting _isSyncing prematurely
+            syncBooksUseCase(userId, books).getOrThrow()
             
             updateLastSyncTime()
             Result.success(Unit)
@@ -186,7 +210,7 @@ class SyncManager(
     }
     
     private fun updateLastSyncTime() {
-        val currentTime = System.currentTimeMillis()
+        val currentTime = currentTimeToLong()
         supabasePreferences.lastSyncTime().set(currentTime)
         _lastSyncTime.value = currentTime
     }

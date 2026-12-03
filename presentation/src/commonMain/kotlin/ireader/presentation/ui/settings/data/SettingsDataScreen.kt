@@ -5,10 +5,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
@@ -17,6 +17,7 @@ import ireader.i18n.resources.*
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.TitleToolbar
 import ireader.presentation.ui.settings.components.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Enhanced data and storage settings screen following Mihon's comprehensive data management.
@@ -30,12 +31,9 @@ fun SettingsDataScreen(
     viewModel: SettingsDataViewModel,
     scaffoldPaddingValues: PaddingValues = PaddingValues()
 ) {
-    val listState = rememberSaveable(
-        key = "settings_data_scroll_state",
-        saver = LazyListState.Saver
-    ) {
-        LazyListState()
-    }
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val listState = rememberLazyListState()
+
 
     // Data preferences state
     val imageCacheSize by viewModel.imageCacheSize.collectAsState()
@@ -55,7 +53,7 @@ fun SettingsDataScreen(
         modifier = modifier,
         topBar = { scrollBehavior ->
             TitleToolbar(
-                title = "Data & Storage",
+                title = localizeHelper.localize(Res.string.data_storage),
                 popBackStack = onNavigateUp,
                 scrollBehavior = scrollBehavior
             )
@@ -72,14 +70,14 @@ fun SettingsDataScreen(
             // Storage Usage Section
             item {
                 SettingsSectionHeader(
-                    title = "Storage Usage",
+                    title = localizeHelper.localize(Res.string.storage_usage),
                     icon = Icons.Outlined.Storage
                 )
             }
             
             item {
                 SettingsHighlightCard(
-                    title = "Total Cache Size",
+                    title = localizeHelper.localize(Res.string.total_cache_size),
                     description = formatFileSize(totalCacheSize),
                     icon = Icons.Outlined.PieChart,
                     onClick = { viewModel.navigateToStorageBreakdown() }
@@ -88,7 +86,7 @@ fun SettingsDataScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Image Cache",
+                    title = localizeHelper.localize(Res.string.image_cache),
                     description = "Cached book covers and chapter images",
                     icon = Icons.Outlined.Image,
                     onClick = { viewModel.showImageCacheDialog() }
@@ -103,10 +101,11 @@ fun SettingsDataScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Chapter Cache",
+                    title = localizeHelper.localize(Res.string.chapter_cache),
                     description = "Cached chapter content and metadata",
-                    icon = Icons.Outlined.Article,
+                    icon = Icons.AutoMirrored.Outlined.Article,
                     onClick = { viewModel.showChapterCacheDialog() }
+
                 ) {
                     Text(
                         text = formatFileSize(chapterCacheSize),
@@ -118,7 +117,7 @@ fun SettingsDataScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Network Cache",
+                    title = localizeHelper.localize(Res.string.network_cache),
                     description = "Cached API responses and web content",
                     icon = Icons.Outlined.Cloud,
                     onClick = { viewModel.showNetworkCacheDialog() }
@@ -134,14 +133,14 @@ fun SettingsDataScreen(
             // Cache Management Section
             item {
                 SettingsSectionHeader(
-                    title = "Cache Management",
+                    title = localizeHelper.localize(Res.string.cache_management),
                     icon = Icons.Outlined.CleaningServices
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Auto Cleanup",
+                    title = localizeHelper.localize(Res.string.auto_cleanup),
                     description = "Automatically clean old cache files",
                     icon = Icons.Outlined.AutoDelete,
                     checked = autoCleanupEnabled,
@@ -151,7 +150,7 @@ fun SettingsDataScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Cleanup Interval",
+                    title = localizeHelper.localize(Res.string.cleanup_interval),
                     description = "How often to run automatic cleanup",
                     icon = Icons.Outlined.Schedule,
                     onClick = { viewModel.showCleanupIntervalDialog() },
@@ -178,7 +177,7 @@ fun SettingsDataScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Max Cache Size",
+                    title = localizeHelper.localize(Res.string.max_cache_size),
                     description = "Maximum total cache size before cleanup",
                     icon = Icons.Outlined.Storage,
                     onClick = { viewModel.showMaxCacheSizeDialog() }
@@ -202,7 +201,7 @@ fun SettingsDataScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Clear Cache on Low Storage",
+                    title = localizeHelper.localize(Res.string.clear_cache_on_low_storage),
                     description = "Automatically clear cache when device storage is low",
                     icon = Icons.Outlined.Warning,
                     checked = clearCacheOnLowStorage,
@@ -213,14 +212,14 @@ fun SettingsDataScreen(
             // Image Settings Section
             item {
                 SettingsSectionHeader(
-                    title = "Image Settings",
+                    title = localizeHelper.localize(Res.string.image_settings),
                     icon = Icons.Outlined.Image
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Compress Images",
+                    title = localizeHelper.localize(Res.string.compress_images),
                     description = "Reduce image file sizes to save storage",
                     icon = Icons.Outlined.Compress,
                     checked = compressImages,
@@ -230,7 +229,7 @@ fun SettingsDataScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Image Quality",
+                    title = localizeHelper.localize(Res.string.image_quality),
                     description = "Balance between quality and file size",
                     icon = Icons.Outlined.HighQuality,
                     onClick = { viewModel.showImageQualityDialog() },
@@ -258,14 +257,14 @@ fun SettingsDataScreen(
             // Preloading Section
             item {
                 SettingsSectionHeader(
-                    title = "Preloading",
+                    title = localizeHelper.localize(Res.string.preloading),
                     icon = Icons.Outlined.Cached
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Preload Next Chapter",
+                    title = localizeHelper.localize(Res.string.preload_next_chapter),
                     description = "Load next chapter in background for faster reading",
                     icon = Icons.Outlined.SkipNext,
                     checked = preloadNextChapter,
@@ -275,7 +274,7 @@ fun SettingsDataScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Preload Previous Chapter",
+                    title = localizeHelper.localize(Res.string.preload_previous_chapter),
                     description = "Keep previous chapter in memory for quick access",
                     icon = Icons.Outlined.SkipPrevious,
                     checked = preloadPreviousChapter,
@@ -286,14 +285,14 @@ fun SettingsDataScreen(
             // Data Usage Section
             item {
                 SettingsSectionHeader(
-                    title = "Data Usage",
+                    title = localizeHelper.localize(Res.string.data_usage),
                     icon = Icons.Outlined.DataUsage
                 )
             }
             
             item {
                 SettingsItem(
-                    title = "Data Usage Statistics",
+                    title = localizeHelper.localize(Res.string.data_usage_statistics),
                     description = "View detailed data usage by feature",
                     icon = Icons.Outlined.Analytics,
                     onClick = { viewModel.navigateToDataUsageStats() }
@@ -302,7 +301,7 @@ fun SettingsDataScreen(
             
             item {
                 SettingsItem(
-                    title = "Network Settings",
+                    title = localizeHelper.localize(Res.string.network_settings),
                     description = "Configure network behavior and restrictions",
                     icon = Icons.Outlined.NetworkCheck,
                     onClick = { viewModel.navigateToNetworkSettings() }
@@ -312,14 +311,14 @@ fun SettingsDataScreen(
             // Maintenance Section
             item {
                 SettingsSectionHeader(
-                    title = "Maintenance",
+                    title = localizeHelper.localize(Res.string.maintenance),
                     icon = Icons.Outlined.Build
                 )
             }
             
             item {
                 SettingsItem(
-                    title = "Clear All Cache",
+                    title = localizeHelper.localize(Res.string.clear_all_cache),
                     description = "Remove all cached data to free up space",
                     icon = Icons.Outlined.ClearAll,
                     onClick = { viewModel.showClearAllCacheDialog() }
@@ -328,7 +327,7 @@ fun SettingsDataScreen(
             
             item {
                 SettingsItem(
-                    title = "Optimize Database",
+                    title = localizeHelper.localize(Res.string.optimize_database),
                     description = "Compact database and improve performance",
                     icon = Icons.Outlined.Tune,
                     onClick = { viewModel.showOptimizeDatabaseDialog() }
@@ -337,7 +336,7 @@ fun SettingsDataScreen(
             
             item {
                 SettingsItem(
-                    title = "Reset Data Settings",
+                    title = localizeHelper.localize(Res.string.reset_data_settings),
                     description = "Reset all data and storage settings to defaults",
                     icon = Icons.Outlined.RestartAlt,
                     onClick = { viewModel.showResetDataSettingsDialog() }
@@ -350,7 +349,7 @@ fun SettingsDataScreen(
     if (viewModel.showCleanupIntervalDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissCleanupIntervalDialog() },
-            title = { Text("Cleanup Interval") },
+            title = { Text(localizeHelper.localize(Res.string.cleanup_interval)) },
             text = {
                 Column {
                     val intervals = listOf(
@@ -384,7 +383,7 @@ fun SettingsDataScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissCleanupIntervalDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
@@ -394,7 +393,7 @@ fun SettingsDataScreen(
     if (viewModel.showMaxCacheSizeDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissMaxCacheSizeDialog() },
-            title = { Text("Max Cache Size") },
+            title = { Text(localizeHelper.localize(Res.string.max_cache_size)) },
             text = {
                 Column {
                     val sizes = listOf(
@@ -430,7 +429,7 @@ fun SettingsDataScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissMaxCacheSizeDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
@@ -440,7 +439,7 @@ fun SettingsDataScreen(
     if (viewModel.showImageQualityDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissImageQualityDialog() },
-            title = { Text("Image Quality") },
+            title = { Text(localizeHelper.localize(Res.string.image_quality)) },
             text = {
                 Column {
                     val qualities = listOf(
@@ -474,7 +473,7 @@ fun SettingsDataScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissImageQualityDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
@@ -484,9 +483,9 @@ fun SettingsDataScreen(
     if (viewModel.showClearAllCacheDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissClearAllCacheDialog() },
-            title = { Text("Clear All Cache") },
+            title = { Text(localizeHelper.localize(Res.string.clear_all_cache)) },
             text = {
-                Text("This will remove all cached images, chapters, and network data. This action cannot be undone.")
+                Text(localizeHelper.localize(Res.string.clear_all_cache_confirmation))
             },
             confirmButton = {
                 TextButton(
@@ -495,12 +494,12 @@ fun SettingsDataScreen(
                         viewModel.dismissClearAllCacheDialog()
                     }
                 ) {
-                    Text("Clear")
+                    Text(localizeHelper.localize(Res.string.clear_1))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissClearAllCacheDialog() }) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         )
@@ -510,9 +509,9 @@ fun SettingsDataScreen(
     if (viewModel.showOptimizeDatabaseDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissOptimizeDatabaseDialog() },
-            title = { Text("Optimize Database") },
+            title = { Text(localizeHelper.localize(Res.string.optimize_database)) },
             text = {
-                Text("This will compact the database and may improve performance. The process may take a few minutes.")
+                Text(localizeHelper.localize(Res.string.this_will_compact_the_database))
             },
             confirmButton = {
                 TextButton(
@@ -521,12 +520,12 @@ fun SettingsDataScreen(
                         viewModel.dismissOptimizeDatabaseDialog()
                     }
                 ) {
-                    Text("Optimize")
+                    Text(localizeHelper.localize(Res.string.optimize))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissOptimizeDatabaseDialog() }) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         )
@@ -536,9 +535,9 @@ fun SettingsDataScreen(
     if (viewModel.showResetDataSettingsDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissResetDataSettingsDialog() },
-            title = { Text("Reset Data Settings") },
+            title = { Text(localizeHelper.localize(Res.string.reset_data_settings)) },
             text = {
-                Text("This will reset all data and storage settings to their default values.")
+                Text(localizeHelper.localize(Res.string.this_will_reset_all_data))
             },
             confirmButton = {
                 TextButton(
@@ -547,12 +546,12 @@ fun SettingsDataScreen(
                         viewModel.dismissResetDataSettingsDialog()
                     }
                 ) {
-                    Text("Reset")
+                    Text(localizeHelper.localize(Res.string.reset))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissResetDataSettingsDialog() }) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         )
@@ -562,9 +561,9 @@ fun SettingsDataScreen(
 private fun formatFileSize(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"
     val kb = bytes / 1024.0
-    if (kb < 1024) return "%.1f KB".format(kb)
+    if (kb < 1024) return "${ireader.domain.utils.toDecimalString(kb, 1)} KB"
     val mb = kb / 1024.0
-    if (mb < 1024) return "%.1f MB".format(mb)
+    if (mb < 1024) return "${ireader.domain.utils.toDecimalString(mb, 1)} MB"
     val gb = mb / 1024.0
-    return "%.1f GB".format(gb)
+    return "${ireader.domain.utils.toDecimalString(gb, 1)} GB"
 }

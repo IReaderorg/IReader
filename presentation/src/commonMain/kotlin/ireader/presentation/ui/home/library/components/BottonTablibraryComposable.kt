@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
-import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -48,6 +47,7 @@ import ireader.i18n.asString
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import ireader.presentation.core.toComposeColor
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.component.text_related.TextSection
 import ireader.presentation.ui.core.theme.AppColors
@@ -57,8 +57,6 @@ import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
-
-@ExperimentalMaterialApi
 @Composable
 fun Tabs(libraryTabs: List<TabItem>, pagerState: androidx.compose.foundation.pager.PagerState) {
     val scope = rememberCoroutineScope()
@@ -81,7 +79,6 @@ fun Tabs(libraryTabs: List<TabItem>, pagerState: androidx.compose.foundation.pag
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@ExperimentalMaterialApi
 @Composable
 fun ScrollableTabs(
     modifier: Modifier = Modifier,
@@ -89,29 +86,23 @@ fun ScrollableTabs(
     pagerState: androidx.compose.foundation.pager.PagerState,
     visible: Boolean = true,
 ) {
+    if (!visible) return
     val scope = rememberCoroutineScope()
-    // OR ScrollableTabRow()
-    AnimatedVisibility(
-        visible = visible,
-        enter = expandVertically(),
-        exit = shrinkVertically()
+    androidx.compose.material3.ScrollableTabRow(
+        modifier = modifier,
+        selectedTabIndex = pagerState.currentPage,
+        containerColor = AppColors.current.bars.toComposeColor(),
+        contentColor = AppColors.current.onBars.toComposeColor(),
+        edgePadding = 0.dp,
     ) {
-        androidx.compose.material3.ScrollableTabRow(
-            modifier = modifier,
-            selectedTabIndex = pagerState.currentPage,
-            containerColor = AppColors.current.bars,
-            contentColor = AppColors.current.onBars,
-            edgePadding = 0.dp,
-        ) {
-            libraryTabs.forEachIndexed { index, tab ->
-                Tab(
-                    text = { MidSizeTextComposable(text = tab) },
-                    selected = pagerState.currentPage == index,
-                    unselectedContentColor = MaterialTheme.colorScheme.onBackground,
-                    selectedContentColor = MaterialTheme.colorScheme.primary,
-                    onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                )
-            }
+        libraryTabs.forEachIndexed { index, tab ->
+            Tab(
+                text = { MidSizeTextComposable(text = tab) },
+                selected = pagerState.currentPage == index,
+                unselectedContentColor = MaterialTheme.colorScheme.onBackground,
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+            )
         }
     }
 }
@@ -176,7 +167,7 @@ private fun LazyListScope.FiltersPage(
     filters: List<LibraryFilter>,
     onClick: (LibraryFilter.Type) -> Unit
 ) {
-    items(filters) { (filter, state) ->
+    items(filters, key = { it.type.name }) { (filter, state) ->
         val isActive = state == LibraryFilter.Value.Included
         ClickableRow(onClick = { onClick(filter) }) {
             TriStateCheckbox(
@@ -219,7 +210,7 @@ private fun LazyListScope.SortPage(
     localizeHelper: LocalizeHelper
 ) {
 
-    items(LibrarySort.types) { type ->
+    items(LibrarySort.types, key = { it.name }) { type ->
         val isSelected = sorting.type == type
         ClickableRow(onClick = { onClick(type) }) {
             val iconModifier = Modifier.requiredWidth(56.dp)
@@ -261,8 +252,12 @@ private fun LazyListScope.DispalyPage(
             toUpper = false
         )
     }
-    items(layouts) { layout ->
+    items(layouts, key = { it.name }) { layout ->
         val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+        // Read layout from layouts preference to ensure recomposition
+        val currentLayout = vm.layouts.value.let { flags ->
+            DisplayMode.getFlag(flags) ?: DisplayMode.CompactGrid
+        }
         Column(
             Modifier
                 .fillMaxSize()
@@ -270,7 +265,7 @@ private fun LazyListScope.DispalyPage(
         ) {
             ClickableRow(onClick = { onLayoutSelected(layout) }) {
                 RadioButton(
-                    selected = vm.layout == layout,
+                    selected = currentLayout == layout,
                     onClick = { onLayoutSelected(layout) },
                     modifier = Modifier.padding(horizontal = 15.dp)
                 )
@@ -301,9 +296,9 @@ private fun LazyListScope.DispalyPage(
         )
     }
     item {
-        Slider(modifier = Modifier.padding(horizontal = 20.dp), value = vm.columnInPortrait.lazyValue.toFloat(), onValueChange = {
-            vm.columnInPortrait.lazyValue = it.toInt()
-        }, valueRange = 0f..10f)
+        Slider(modifier = Modifier.padding(horizontal = 20.dp), value = vm.columnInPortrait.lazyValue.toFloat().coerceIn(1f, 10f), onValueChange = {
+            vm.columnInPortrait.lazyValue = it.toInt().coerceIn(1, 10)
+        }, valueRange = 1f..10f)
     }
     item {
         TextSection(
@@ -440,6 +435,19 @@ private fun LazyListScope.DispalyPage(
     }
     item {
         val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+        ClickableRow(onClick = { vm.hideCategorizedFromAll.value = !vm.hideCategorizedFromAll.value }) {
+            Checkbox(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                checked = vm.hideCategorizedFromAll.value,
+                onCheckedChange = {
+                    vm.hideCategorizedFromAll.value = it
+                }
+            )
+            MidSizeTextComposable(text = localizeHelper.localize(Res.string.hide_categorized_from_all))
+        }
+    }
+    item {
+        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
         ClickableRow(onClick = { vm.showCountInCategory.value = !vm.showCountInCategory.value }) {
             Checkbox(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -461,7 +469,7 @@ private fun LazyListScope.DispalyPage(
                     vm.toggleResumeReadingCard(it)
                 }
             )
-            MidSizeTextComposable(text = "Show Resume Card")
+            MidSizeTextComposable(text = localizeHelper.localize(Res.string.show_resume_card))
         }
     }
 }

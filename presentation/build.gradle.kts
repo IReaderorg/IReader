@@ -4,26 +4,37 @@ import org.jetbrains.compose.ExperimentalComposeLibrary
 
 plugins {
     kotlin("multiplatform")
-    id("com.android.library")
+    id("com.android.kotlin.multiplatform.library")
     alias(libs.plugins.jetbrainCompose)
     id("kotlinx-serialization")
-    id("com.google.devtools.ksp")
     alias(kotlinx.plugins.compose.compiler)
 }
 
+// Compose Compiler Reports - Enable for performance debugging
+// Run: ./gradlew :presentation:compileDebugKotlinAndroid -PcomposeCompilerReports=true
+// Reports will be in: build/compose_compiler/
+composeCompiler {
+    // Enable stability configuration file for marking external classes as stable
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability_config.conf"))
+    
+    // Generate reports only when explicitly requested (to avoid slowing down normal builds)
+    if (project.findProperty("composeCompilerReports") == "true") {
+        reportsDestination = layout.buildDirectory.dir("compose_compiler")
+        metricsDestination = layout.buildDirectory.dir("compose_compiler")
+    }
+}
+
 kotlin {
-    androidTarget {
-        publishLibraryVariants("release")
-        compilations {
-            all {
-                compileTaskProvider.configure {
-                    compilerOptions {
-                        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
-                    }
-                }
-            }
+    androidLibrary {
+        namespace = "ireader.presentation"
+        compileSdk = ProjectConfig.compileSdk
+        minSdk = ProjectConfig.minSdk
+        
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
         }
     }
+    
     jvm("desktop") {
         compilations {
             all {
@@ -35,59 +46,71 @@ kotlin {
             }
         }
     }
+    
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "presentation"
+            isStatic = true
+
+            // Note: We don't export data module to avoid SQLDelight cinterop issues
+            // The Main.kt entry point is self-contained for now
+        }
+    }
 
     sourceSets {
          commonMain {
             dependencies {
-                implementation(project(Modules.domain))
+                api(project(Modules.domain))
                 implementation(project(Modules.coreApi))
                 implementation(project(Modules.sourceApi))
                 implementation(project(Modules.data))
-                implementation(project(Modules.commonResources))
-                implementation(project(Modules.presentationCore))
+                api(project(Modules.commonResources))
+
 
                 api(compose.foundation)
                 api(compose.runtime)
                 api(compose.animation)
                 api(compose.animationGraphics)
                 api(compose.materialIconsExtended)
-                api(compose.preview)
                 api(compose.ui)
                 api(compose.components.resources)
-                // Material2 for backward compatibility (to be migrated to Material3)
-                api(compose.material)
                 @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
                 api(compose.material3)
-                // Removed duplicate compose.materialIconsExtended
-
 
                 implementation(libs.navigation.compose)
-                implementation(libs.voyager.tab.navigator)
                 api(libs.koin.core)
                 api(libs.koin.compose)
+                api(libs.koin.compose.viewmodel)
+                
+                // Immutable Collections - Critical for Compose performance (Mihon pattern)
+                api(libs.kotlinx.collections.immutable)
 
                 api(libs.coil.core)
                 api(libs.coil.compose)
                 api(libs.coil.network.ktor)
 
-                implementation(libs.zxing.core)
-
-
+                // Logging (was in presentation-core)
+                implementation(libs.kermit)
+                
+                // FileKit - Modern KMP file picker
+                api(libs.bundles.filekit)
             }
         }
         
         commonTest {
             dependencies {
                 implementation(kotlin("test"))
-                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-                implementation(compose.uiTest)
+                implementation(libs.coroutines.test)
+                implementation(libs.test.truth)
             }
         }
         androidMain {
             dependencies {
                 api(libs.koin.android)
                 api(androidx.biometric)
-                api(libs.bundles.simplestorage)
                 api(libs.core.splashscreen)
                 api(composeLib.compose.googlFonts)
                 api(composeLib.compose.activity)
@@ -95,20 +118,23 @@ kotlin {
 
                 api(composeLib.material3.windowsizeclass)
 
-
-
                 api(composeLib.compose.ui.util)
                 api(composeLib.compose.constraintlayout)
-                api(accompanist.permissions)
+                api(libs.permissions)
                 api(androidx.appCompat)
                 api(androidx.activity)
                 api(androidx.webkit)
                 api(androidx.media)
                 api(androidx.emoji)
                 api(androidx.work.runtime)
-
-
-
+                
+                // Guava ListenableFuture for WorkManager
+                api("com.google.guava:guava:33.7.2-android")
+                
+                // Preview only available on Android/Desktop
+                api(compose.preview)
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
             }
         }
         val desktopMain by getting {
@@ -116,6 +142,8 @@ kotlin {
             dependencies {
                 api(compose.desktop.currentOs)
                 api(libs.kotlinx.coroutines.swing)
+                // Preview only available on Android/Desktop
+                api(compose.preview)
 
                 val lwjglVersion = "3.3.1"
                 listOf("lwjgl", "lwjgl-nfd").forEach { lwjglDep ->
@@ -130,34 +158,20 @@ kotlin {
                 }
             }
         }
-    }
-}
-
-android {
-    namespace = "ireader.presentation"
-    compileSdk = ProjectConfig.compileSdk
-    defaultConfig {
-        minSdk = ProjectConfig.minSdk
-    }
-    
-
-    
-    compileOptions {
-        sourceCompatibility = ProjectConfig.androidJvmTarget
-        targetCompatibility = ProjectConfig.androidJvmTarget
-    }
-    lint {
-        baseline = file("lint-baseline.xml")
-        targetSdk = ProjectConfig.targetSdk
-    }
-    androidComponents.onVariants { variant ->
-        val name = variant.name
-        sourceSets {
-            getByName(name).kotlin.srcDir("${layout.buildDirectory.get().asFile.absolutePath}/generated/ksp/${name}/kotlin")
-
+        
+        val iosArm64Main by getting
+        val iosSimulatorArm64Main by getting
+        val iosMain by creating {
+            dependsOn(commonMain.get())
+            iosArm64Main.dependsOn(this)
+            iosSimulatorArm64Main.dependsOn(this)
+            dependencies {
+                // iOS-specific dependencies if needed
+            }
         }
     }
 }
+
 
 
 

@@ -34,7 +34,10 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Size
 import ireader.core.log.Log
+import ireader.presentation.ui.component.LocalPerformanceConfig
+import ireader.presentation.ui.component.PerformanceConfig
 import ireader.presentation.ui.component.components.LoadingScreen
 import kotlin.time.measureTime
 
@@ -85,6 +88,7 @@ fun IImageLoader(
     animationSpec: FiniteAnimationSpec<Float>? = tween(),
     enableMemoryCache: Boolean = true,
     enableDiskCache: Boolean = true,
+    crossfadeDurationMs: Int = 200,
 ) = ImageLoaderImage(
     data = model ?: "",
     contentDescription = contentDescription,
@@ -102,7 +106,8 @@ fun IImageLoader(
     animationSpec = animationSpec,
     enableMemoryCache = enableMemoryCache,
     enableDiskCache = enableDiskCache,
-    placeholder = placeholder
+    placeholder = placeholder,
+    crossfadeDurationMs = crossfadeDurationMs
 )
 
 private enum class ImageLoaderImageState {
@@ -111,6 +116,16 @@ private enum class ImageLoaderImageState {
     Failure
 }
 
+/**
+ * NATIVE-LIKE IMAGE LOADER
+ * 
+ * Key optimizations for instant display:
+ * 1. ZERO crossfade - images appear instantly like Settings app
+ * 2. Aggressive caching - memory + disk cache always enabled
+ * 3. No loading indicators - image renders immediately or shows placeholder color
+ * 4. Stable keys - prevent unnecessary recomposition
+ * 5. Hardware acceleration - use GPU for rendering
+ */
 @Composable
 fun ImageLoaderImage(
     data: Any,
@@ -122,12 +137,7 @@ fun ImageLoaderImage(
     alpha: Float = DefaultAlpha,
     colorFilter: ColorFilter? = null,
     filterQuality: FilterQuality = DefaultFilterQuality,
-    onLoading: (@Composable BoxScope.(Float) -> Unit)? = {
-        LoadingScreen(
-            progress = it.coerceIn(0.0F, 1.0F),
-            modifier = modifier then Modifier.fillMaxSize()
-        )
-    },
+    onLoading: (@Composable BoxScope.(Float) -> Unit)? = null, // Disabled by default for instant feel
     onSuccess: (@Composable BoxScope.() -> Unit) = {},
     onFailure: (@Composable BoxScope.(Throwable) -> Unit)? = {
         Box(
@@ -144,106 +154,83 @@ fun ImageLoaderImage(
         }
     },
     contentAlignment: Alignment = Alignment.Center,
-    animationSpec: FiniteAnimationSpec<Float>? = tween(),
+    animationSpec: FiniteAnimationSpec<Float>? = null, // Disabled by default
     enableMemoryCache: Boolean = true,
     enableDiskCache: Boolean = true,
     placeholder: ColorPainter? = null,
+    crossfadeDurationMs: Int = 0,
 ) {
+    val performanceConfig = LocalPerformanceConfig.current
+    
+    val effectiveCrossfade = if (crossfadeDurationMs > 0) {
+        crossfadeDurationMs
+    } else if (performanceConfig.enableImageCrossfade) {
+        performanceConfig.crossfadeDurationMs
+    } else {
+        0
+    }
+    
+    // Use medium filter quality - good balance of speed and quality
+    val effectiveFilterQuality = if (performanceConfig.enableHardwareAcceleration) {
+        FilterQuality.Medium
+    } else {
+        FilterQuality.Low
+    }
+    
     Box(modifier.fillMaxSize(), contentAlignment) {
-        key(data) {
-            val context = LocalPlatformContext.current
-            val loadStartTime = remember { System.currentTimeMillis() }
-            
-            val request = remember(data, enableMemoryCache, enableDiskCache) {
-                when (data) {
-                    is ImageRequest -> data.newBuilder()
-                        .memoryCachePolicy(if (enableMemoryCache) coil3.request.CachePolicy.ENABLED else coil3.request.CachePolicy.DISABLED)
-                        .diskCachePolicy(if (enableDiskCache) coil3.request.CachePolicy.ENABLED else coil3.request.CachePolicy.DISABLED)
-                        .crossfade(300) // Smooth transition
-                        .build()
-                    else -> ImageRequest.Builder(context = context)
-                        .data(data)
-                        .memoryCachePolicy(if (enableMemoryCache) coil3.request.CachePolicy.ENABLED else coil3.request.CachePolicy.DISABLED)
-                        .diskCachePolicy(if (enableDiskCache) coil3.request.CachePolicy.ENABLED else coil3.request.CachePolicy.DISABLED)
-                        .crossfade(300) // Smooth transition
-                        .build()
-                }
+        val context = LocalPlatformContext.current
+        
+        // Build optimized request - cached for performance
+        val request = remember(data, effectiveCrossfade, performanceConfig.thumbnailSize) {
+            val builder = when (data) {
+                is ImageRequest -> data.newBuilder()
+                else -> ImageRequest.Builder(context = context).data(data)
             }
             
-            var loadingState by remember { mutableStateOf(ImageLoaderImageState.Loading) }
-            val progress = remember { mutableStateOf(-1F) }
-            val error = remember { mutableStateOf<Throwable?>(null) }
-            
-            val painter = rememberAsyncImagePainter(
-                request,
-                contentScale = contentScale,
-                filterQuality = filterQuality,
-                onLoading = {
-                    progress.value = 0.0F
-                    loadingState = ImageLoaderImageState.Loading
-                },
-                onError = {
-                    progress.value = 0.0F
-                    error.value = it.result.throwable
-                    loadingState = ImageLoaderImageState.Failure
-                },
-                onSuccess = {
-                    progress.value = 1.0F
-                    loadingState = ImageLoaderImageState.Success
-                }
+            builder
+                .memoryCachePolicy(coil3.request.CachePolicy.ENABLED)
+                .diskCachePolicy(coil3.request.CachePolicy.ENABLED)
+                .crossfade(effectiveCrossfade)
+                .size(Size(performanceConfig.thumbnailSize, performanceConfig.thumbnailSize))
+                .precision(coil3.size.Precision.INEXACT)
+                .build()
+        }
+        
+        var error by remember { mutableStateOf<Throwable?>(null) }
+        
+        val painter = rememberAsyncImagePainter(
+            model = request,
+            contentScale = contentScale,
+            filterQuality = effectiveFilterQuality,
+            onError = { error = it.result.throwable },
+            onSuccess = {
+                if (error != null) error = null
+            }
+        )
+        
+        // Render placeholder underneath while image loads
+        if (placeholder != null) {
+            Image(
+                painter = placeholder,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale
             )
-            if (animationSpec != null) {
-                Crossfade(loadingState, animationSpec = animationSpec) { state ->
-                    when (state) {
-                        ImageLoaderImageState.Loading -> if (onLoading != null) {
-                            onLoading(progress.value)
-                        }
-
-                        ImageLoaderImageState.Success -> {
-                            onSuccess()
-//                            Image(
-//                                painter = painter,
-//                                contentDescription = contentDescription,
-//                                modifier = Modifier.fillMaxSize(),
-//                                alignment = alignment,
-//                                contentScale = contentScale,
-//                                alpha = alpha,
-//                                colorFilter = colorFilter,
-//
-//                                )
-                        }
-
-                        ImageLoaderImageState.Failure -> {
-                            if (onFailure != null) {
-                                onFailure(error.value ?: return@Crossfade)
-                            }
-                        }
-                    }
-                    Image(
-                        painter = painter,
-                        contentDescription = contentDescription,
-                        modifier = Modifier.fillMaxSize(),
-                        alignment = alignment,
-                        contentScale = contentScale,
-                        alpha = alpha,
-                        colorFilter = colorFilter,
-
-                        )
-                }
-
-            } else {
-
-                Image(
-                    painter = painter,
-                    contentDescription = contentDescription,
-                    modifier = Modifier.fillMaxSize(),
-                    alignment = alignment,
-                    contentScale = contentScale,
-                    alpha = alpha,
-                    colorFilter = colorFilter
-                )
-
-            }
+        }
+        
+        if (error != null) {
+            onFailure?.invoke(this, error ?: Exception("Unknown error"))
+        } else {
+            Image(
+                painter = painter,
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                alignment = alignment,
+                contentScale = contentScale,
+                alpha = alpha,
+                colorFilter = colorFilter
+            )
+            onSuccess()
         }
     }
 }

@@ -57,8 +57,8 @@ class WindowInsetsController(private val window: Window) {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                 window.isNavigationBarContrastEnforced = navigationBarContrastEnforced
             }
-        } catch (e: Exception) {
-            // Silently fail on unsupported devices
+        } catch (@Suppress("SwallowedException") e: Exception) {
+            // Silently fail on unsupported devices - this is expected behavior
         }
     }
     
@@ -83,8 +83,8 @@ class WindowInsetsController(private val window: Window) {
             window.decorView.post {
                 window.decorView.invalidate()
             }
-        } catch (e: Exception) {
-            // Silently fail on unsupported devices
+        } catch (@Suppress("SwallowedException") e: Exception) {
+            // Silently fail on unsupported devices - this is expected behavior
         }
     }
     
@@ -111,6 +111,10 @@ class WindowInsetsController(private val window: Window) {
     var isSystemBarsVisible: Boolean
         get() = true // Always return true as we can't directly query this
         set(value) {
+            if (!value) {
+                insetsController.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
             isStatusBarVisible = value
             isNavigationBarVisible = value
         }
@@ -126,7 +130,6 @@ class WindowInsetsController(private val window: Window) {
 @Composable
 fun rememberWindowInsetsController(): WindowInsetsController {
     val context = LocalContext.current
-    val view = LocalView.current
     val window = (context as Activity).window
     
     return remember { WindowInsetsController(window) }

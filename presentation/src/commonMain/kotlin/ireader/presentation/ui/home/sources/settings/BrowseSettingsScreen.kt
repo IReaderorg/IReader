@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
@@ -27,12 +28,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.home.sources.extension.Language
 import ireader.presentation.ui.home.sources.extension.LocaleHelper
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Browse Settings Screen - Modern UI
@@ -51,6 +55,7 @@ fun BrowseSettingsScreen(
     onDeselectAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var searchQuery by remember { mutableStateOf("") }
     
     // Remove duplicates and sort languages
@@ -78,15 +83,15 @@ fun BrowseSettingsScreen(
             TopAppBar(
                 title = { 
                     Text(
-                        text = "Language Preferences",
+                        text = localizeHelper.localize(Res.string.language_preferences),
                         fontWeight = FontWeight.SemiBold
                     ) 
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackPressed) {
                         Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Back"
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = localizeHelper.localize(Res.string.back)
                         )
                     }
                 }
@@ -124,13 +129,13 @@ fun BrowseSettingsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = "Choose Your Languages",
+                                text = localizeHelper.localize(Res.string.choose_your_languages),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                         Text(
-                            text = "Select the languages you want to see when browsing sources. Only languages with available sources are shown.",
+                            text = localizeHelper.localize(Res.string.select_the_languages_you_want_1),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -161,11 +166,11 @@ fun BrowseSettingsScreen(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Search languages...") },
+                        placeholder = { Text(localizeHelper.localize(Res.string.search_languages)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = "Search"
+                                contentDescription = localizeHelper.localize(Res.string.search)
                             )
                         },
                         singleLine = true,
@@ -215,6 +220,7 @@ private fun LanguageSelectionHeader(
     onDeselectAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -222,7 +228,7 @@ private fun LanguageSelectionHeader(
     ) {
         Column {
             Text(
-                text = "Selected Languages",
+                text = localizeHelper.localize(Res.string.selected_languages),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -245,7 +251,7 @@ private fun LanguageSelectionHeader(
             ) {
                 Icon(
                     imageVector = Icons.Default.SelectAll,
-                    contentDescription = "Select All",
+                    contentDescription = localizeHelper.localize(Res.string.select_all),
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
@@ -261,7 +267,7 @@ private fun LanguageSelectionHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Deselect,
-                        contentDescription = "Clear",
+                        contentDescription = localizeHelper.localize(Res.string.clear_1),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -279,6 +285,7 @@ private fun ModernLanguageCard(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val language = Language(languageCode)
     val emoji = language.toEmoji() ?: "🌐"
     val displayName = LocaleHelper.getDisplayName(languageCode)
@@ -309,7 +316,7 @@ private fun ModernLanguageCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .scale(scale)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onToggle)
             .border(
@@ -365,7 +372,7 @@ private fun ModernLanguageCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Selected",
+                    contentDescription = localizeHelper.localize(Res.string.selected),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp)
                 )
@@ -376,6 +383,7 @@ private fun ModernLanguageCard(
 
 @Composable
 private fun EmptySearchState(modifier: Modifier = Modifier) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -389,13 +397,13 @@ private fun EmptySearchState(modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "No languages found",
+            text = localizeHelper.localize(Res.string.no_languages_found),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         Text(
-            text = "Try a different search term",
+            text = localizeHelper.localize(Res.string.try_a_different_search_term),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             textAlign = TextAlign.Center
@@ -405,6 +413,7 @@ private fun EmptySearchState(modifier: Modifier = Modifier) {
 
 @Composable
 private fun EmptyLanguagesState(modifier: Modifier = Modifier) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -418,13 +427,13 @@ private fun EmptyLanguagesState(modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "No sources available",
+            text = localizeHelper.localize(Res.string.no_sources_available),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         Text(
-            text = "Install extensions to add sources",
+            text = localizeHelper.localize(Res.string.install_extensions_to_add_sources),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             textAlign = TextAlign.Center

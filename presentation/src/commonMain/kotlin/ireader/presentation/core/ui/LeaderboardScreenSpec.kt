@@ -5,9 +5,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import ireader.presentation.ui.leaderboard.LeaderboardScreen
 import ireader.presentation.ui.leaderboard.LeaderboardViewModel
-
+import ireader.presentation.core.safePopBackStack
 /**
- * Screen specification for the Leaderboard
+ * Screen specification for the Leaderboard with level system
  */
 class LeaderboardScreenSpec {
     
@@ -15,12 +15,15 @@ class LeaderboardScreenSpec {
     @Composable
     fun Content() {
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
-        val viewModel: LeaderboardViewModel = getIViewModel()
+        val readingViewModel: LeaderboardViewModel = getIViewModel()
         
         LeaderboardScreen(
-            vm = viewModel,
+            vm = readingViewModel,
             onBack = {
-                navController.popBackStack()
+                navController.safePopBackStack()
+            },
+            onNavigateToProfile = { userId: String ->
+                navController.navigate("userProfile/$userId")
             }
         )
     }

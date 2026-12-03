@@ -1,20 +1,19 @@
 package ireader.data.epub
 
 import ireader.core.log.Log
+import ireader.core.source.model.ImageUrl
+import ireader.core.util.randomUUID
 import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.models.common.Uri
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
 import ireader.domain.services.epub.EpubExportOptions
 import ireader.domain.services.epub.EpubExportService
-import ireader.domain.usecases.epub.HtmlContentCleaner
-import kotlinx.coroutines.Dispatchers
+import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.util.UUID
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.ExperimentalTime
 
 /**
  * Implementation of EpubExportService that generates EPUB files with beautified formatting.
@@ -36,7 +35,7 @@ class EpubExportServiceImpl(
         chapters: List<Chapter>,
         options: EpubExportOptions,
         onProgress: (Float, String) -> Unit
-    ): Result<Uri> = withContext(Dispatchers.IO) {
+    ): Result<Uri> = withContext(ioDispatcher) {
         try {
             onProgress(0.1f, "Preparing export...")
             
@@ -109,7 +108,8 @@ class EpubExportServiceImpl(
     }
     
     /**
-     * Generate complete EPUB content as byte array
+     * Generate complete EPUB content as byte array.
+     * Uses platform-specific ZIP writer for KMP compatibility.
      */
     private suspend fun generateEpubContent(
         book: Book,
@@ -117,70 +117,94 @@ class EpubExportServiceImpl(
         options: EpubExportOptions,
         onProgress: (Float, String) -> Unit
     ): ByteArray {
-        val outputStream = ByteArrayOutputStream()
-        val zipOutputStream = ZipOutputStream(outputStream)
+        val entries = mutableListOf<EpubZipEntry>()
         
-        try {
-            // 1. Write mimetype (must be first, uncompressed)
-            zipOutputStream.setLevel(0)
-            zipOutputStream.putNextEntry(ZipEntry("mimetype"))
-            zipOutputStream.write("application/epub+zip".toByteArray())
-            zipOutputStream.closeEntry()
-            
-            // Reset compression for other files
-            zipOutputStream.setLevel(9)
-            
-            // 2. Write META-INF/container.xml
-            zipOutputStream.putNextEntry(ZipEntry("META-INF/container.xml"))
-            zipOutputStream.write(generateContainerXml().toByteArray())
-            zipOutputStream.closeEntry()
-            
-            // 3. Write OEBPS/content.opf (metadata and manifest)
-            zipOutputStream.putNextEntry(ZipEntry("OEBPS/content.opf"))
-            zipOutputStream.write(generateContentOpf(book, chapters, options).toByteArray())
-            zipOutputStream.closeEntry()
-            
-            // 4. Write OEBPS/toc.ncx (table of contents)
-            zipOutputStream.putNextEntry(ZipEntry("OEBPS/toc.ncx"))
-            zipOutputStream.write(generateTocNcx(book, chapters).toByteArray())
-            zipOutputStream.closeEntry()
-            
-            // 5. Write OEBPS/stylesheet.css
-            zipOutputStream.putNextEntry(ZipEntry("OEBPS/stylesheet.css"))
-            zipOutputStream.write(generateStylesheet(options).toByteArray())
-            zipOutputStream.closeEntry()
-            
-            // 6. Write chapter XHTML files
-            chapters.forEachIndexed { index, chapter ->
-                val progress = 0.4f + (0.4f * (index.toFloat() / chapters.size))
-                onProgress(progress, "Writing chapter ${index + 1}/${chapters.size}...")
-                
-                zipOutputStream.putNextEntry(ZipEntry("OEBPS/chapter${index + 1}.xhtml"))
-                zipOutputStream.write(generateChapterXhtml(chapter, index + 1, options).toByteArray())
-                zipOutputStream.closeEntry()
+        // 1. Mimetype (must be first, uncompressed)
+        entries.add(EpubZipEntry("mimetype", "application/epub+zip".encodeToByteArray(), compressed = false))
+        
+        // 2. META-INF/container.xml
+        entries.add(EpubZipEntry("META-INF/container.xml", generateContainerXml().encodeToByteArray()))
+        
+        // 3. Cover image if available and requested (must be before OPF for hasCover flag)
+        var hasCover = false
+        if (options.includeCover && book.cover.isNotBlank()) {
+            try {
+                val coverData = fileProvider.downloadCoverImage(book.cover)
+                if (coverData != null) {
+                    val (extension, mimeType) = detectImageFormat(coverData)
+                    entries.add(EpubZipEntry("OEBPS/images/cover.$extension", coverData))
+                    hasCover = true
+                    Log.info { "Cover image added to EPUB (format: $mimeType)" }
+                }
+            } catch (e: Exception) {
+                Log.warn { "Failed to include cover image: ${e.message}" }
             }
-            
-            // 7. Write cover image if available and requested
-            if (options.includeCover && book.cover.isNotBlank()) {
-                try {
-                    val coverData = fileProvider.downloadCoverImage(book.cover)
-                    if (coverData != null) {
-                        zipOutputStream.putNextEntry(ZipEntry("OEBPS/images/cover.jpg"))
-                        zipOutputStream.write(coverData)
-                        zipOutputStream.closeEntry()
+        }
+        
+        // 4. Chapter images - download and embed images from chapter content
+        var imageCounter = 1
+        chapters.forEachIndexed { chapterIndex, chapter ->
+            chapter.content.forEach { page ->
+                if (page is ireader.core.source.model.ImageUrl) {
+                    try {
+                        val imageData = fileProvider.downloadCoverImage(page.url)
+                        if (imageData != null) {
+                            val (extension, _) = detectImageFormat(imageData)
+                            val imageName = "chapter${chapterIndex + 1}_image${imageCounter++}.$extension"
+                            entries.add(EpubZipEntry("OEBPS/images/$imageName", imageData))
+                        }
+                    } catch (e: Exception) {
+                        Log.warn { "Failed to download chapter image: ${e.message}" }
                     }
-                } catch (e: Exception) {
-                    Log.warn { "Failed to include cover image: ${e.message}" }
                 }
             }
-            
-            zipOutputStream.close()
-            return outputStream.toByteArray()
-        } finally {
-            zipOutputStream.close()
-            outputStream.close()
         }
+        
+        // 5. OEBPS/content.opf (metadata and manifest) - after images so hasCover is known
+        val coverFormat = if (hasCover) {
+            // Find the cover image entry to get its actual format
+            entries.firstOrNull { it.path.contains("cover.") }?.let { coverEntry ->
+                val ext = coverEntry.path.substringAfterLast(".")
+                val mime = when (ext) {
+                    "png" -> "image/png"
+                    "gif" -> "image/gif"
+                    "webp" -> "image/webp"
+                    else -> "image/jpeg"
+                }
+                ext to mime
+            }
+        } else null
+        entries.add(EpubZipEntry("OEBPS/content.opf", generateContentOpf(book, chapters, options, hasCover, coverFormat).encodeToByteArray()))
+        
+        // 6. OEBPS/toc.ncx (table of contents)
+        entries.add(EpubZipEntry("OEBPS/toc.ncx", generateTocNcx(book, chapters).encodeToByteArray()))
+        
+        // 7. OEBPS/stylesheet.css
+        entries.add(EpubZipEntry("OEBPS/stylesheet.css", generateStylesheet(options).encodeToByteArray()))
+        
+        // 8. Chapter XHTML files
+        chapters.forEachIndexed { index, chapter ->
+            val progress = 0.4f + (0.4f * (index.toFloat() / chapters.size))
+            onProgress(progress, "Writing chapter ${index + 1}/${chapters.size}...")
+            
+            entries.add(EpubZipEntry(
+                "OEBPS/chapter${index + 1}.xhtml",
+                generateChapterXhtml(chapter, index + 1, options).encodeToByteArray()
+            ))
+        }
+        
+        // Use platform-specific ZIP creation
+        return createEpubZip(entries)
     }
+    
+    /**
+     * Data class for ZIP entries
+     */
+    data class EpubZipEntry(
+        val path: String,
+        val content: ByteArray,
+        val compressed: Boolean = true
+    )
     
     /**
      * Generate META-INF/container.xml
@@ -197,16 +221,24 @@ class EpubExportServiceImpl(
     /**
      * Generate OEBPS/content.opf (metadata and manifest)
      */
-    private fun generateContentOpf(book: Book, chapters: List<Chapter>, options: EpubExportOptions): String {
-        val uuid = UUID.randomUUID().toString()
+    @OptIn(ExperimentalTime::class)
+    private fun generateContentOpf(book: Book, chapters: List<Chapter>, options: EpubExportOptions, hasCover: Boolean = false, coverFormat: Pair<String, String>? = null): String {
+        val uuid = randomUUID()
         val chapterManifest = chapters.indices.joinToString("\n") { index ->
             """        <item id="chapter${index + 1}" href="chapter${index + 1}.xhtml" media-type="application/xhtml+xml"/>"""
         }
         val chapterSpine = chapters.indices.joinToString("\n") { index ->
             """        <itemref idref="chapter${index + 1}"/>"""
         }
-        val coverItem = if (options.includeCover) {
-            """        <item id="cover" href="images/cover.jpg" media-type="image/jpeg"/>"""
+        val coverItem = if (hasCover && coverFormat != null) {
+            val (ext, mime) = coverFormat
+            """        <item id="cover-image" href="images/cover.$ext" media-type="$mime"/>"""
+        } else if (hasCover) {
+            // Fallback for backward compatibility
+            """        <item id="cover-image" href="images/cover.jpg" media-type="image/jpeg"/>"""
+        } else ""
+        val coverMeta = if (hasCover) {
+            """                    <meta name="cover" content="cover-image"/>"""
         } else ""
         
         return """
@@ -218,17 +250,18 @@ class EpubExportServiceImpl(
                     <dc:language>en</dc:language>
                     <dc:identifier id="BookId">urn:uuid:$uuid</dc:identifier>
                     <dc:description>${escapeXml(book.description)}</dc:description>
-                    <dc:date>${java.time.LocalDate.now()}</dc:date>
+                    <dc:date>${kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.UTC).date}</dc:date>
                     <meta name="generator" content="iReader"/>
+$coverMeta
                 </metadata>
                 <manifest>
                     <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
                     <item id="stylesheet" href="stylesheet.css" media-type="text/css"/>
-        $chapterManifest
-        $coverItem
+$chapterManifest
+$coverItem
                 </manifest>
                 <spine toc="ncx">
-        $chapterSpine
+$chapterSpine
                 </spine>
             </package>
         """.trimIndent()
@@ -253,7 +286,7 @@ class EpubExportServiceImpl(
             <?xml version="1.0" encoding="UTF-8"?>
             <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
                 <head>
-                    <meta name="dtb:uid" content="urn:uuid:${UUID.randomUUID()}"/>
+                    <meta name="dtb:uid" content="urn:uuid:${randomUUID()}"/>
                     <meta name="dtb:depth" content="1"/>
                     <meta name="dtb:totalPageCount" content="0"/>
                     <meta name="dtb:maxPageNumber" content="0"/>
@@ -315,6 +348,13 @@ class EpubExportServiceImpl(
             margin: 0 auto;
             max-width: 40em;
         }
+        
+        img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 1em auto;
+        }
     """.trimIndent()
     
     /**
@@ -351,26 +391,16 @@ class EpubExportServiceImpl(
     private fun formatContent(content: String): String {
         // Remove script tags and other unwanted elements
         var cleaned = content
-            .replace(Regex("<script[^>]*>.*?</script>", RegexOption.DOT_MATCHES_ALL), "")
-            .replace(Regex("<style[^>]*>.*?</style>", RegexOption.DOT_MATCHES_ALL), "")
+            .replace(Regex("(?s)<script[^>]*>.*?</script>"), "")
+            .replace(Regex("(?s)<style[^>]*>.*?</style>"), "")
         
         // If content doesn't have paragraph tags, add them
         if (!cleaned.contains("<p>") && !cleaned.contains("<p ")) {
-            // Split by double newlines and wrap in paragraphs
+            // Split by double newlines and wrap in paragraphs with XML escaping
             cleaned = cleaned.split(Regex("\n\n+"))
                 .filter { it.trim().isNotBlank() }
-                .joinToString("\n") { "<p>${it.trim()}</p>" }
+                .joinToString("\n") { "<p>${escapeXml(it.trim())}</p>" }
         }
-        
-        // Fix quotation marks
-        cleaned = cleaned
-            .replace("\"", """)
-            .replace("\"", """)
-            .replace("'", "'")
-            .replace("'", "'")
-        
-        // Fix em dashes
-        cleaned = cleaned.replace(" - ", "—")
         
         // Remove extra whitespace
         cleaned = cleaned.replace(Regex("\\s+"), " ")
@@ -382,6 +412,12 @@ class EpubExportServiceImpl(
      * Escape XML special characters
      */
     private fun escapeXml(text: String): String = text
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&#39;", "'")
         .replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
@@ -394,6 +430,43 @@ class EpubExportServiceImpl(
     private fun sanitizeFileName(fileName: String): String = fileName
         .replace(Regex("[^a-zA-Z0-9._\\- ]"), "")
         .take(200)
+    
+    /**
+     * Detect image format from byte array magic bytes.
+     * Returns (extension, mimeType) tuple.
+     */
+    private fun detectImageFormat(data: ByteArray): Pair<String, String> {
+        if (data.size < 4) return "jpg" to "image/jpeg"
+        
+        // JPEG: FF D8 FF
+        if (data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte() && data[2] == 0xFF.toByte()) {
+            return "jpg" to "image/jpeg"
+        }
+        
+        // PNG: 89 50 4E 47
+        if (data[0] == 0x89.toByte() && data[1] == 0x50.toByte() && 
+            data[2] == 0x4E.toByte() && data[3] == 0x47.toByte()) {
+            return "png" to "image/png"
+        }
+        
+        // GIF: 47 49 46 38
+        if (data[0] == 0x47.toByte() && data[1] == 0x49.toByte() && 
+            data[2] == 0x46.toByte() && data[3] == 0x38.toByte()) {
+            return "gif" to "image/gif"
+        }
+        
+        // WebP: RIFF....WEBP
+        if (data.size >= 12 && 
+            data[0] == 0x52.toByte() && data[1] == 0x49.toByte() && 
+            data[2] == 0x46.toByte() && data[3] == 0x46.toByte() &&
+            data[8] == 0x57.toByte() && data[9] == 0x45.toByte() &&
+            data[10] == 0x42.toByte() && data[11] == 0x50.toByte()) {
+            return "webp" to "image/webp"
+        }
+        
+        // Default to JPEG
+        return "jpg" to "image/jpeg"
+    }
 }
 
 /**
@@ -410,3 +483,10 @@ interface EpubFileProvider {
      */
     suspend fun downloadCoverImage(url: String): ByteArray?
 }
+
+
+/**
+ * Platform-specific ZIP creation for EPUB files.
+ * Implementations should handle proper ZIP format with mimetype uncompressed first.
+ */
+expect fun createEpubZip(entries: List<EpubExportServiceImpl.EpubZipEntry>): ByteArray

@@ -14,6 +14,9 @@ import coil3.compose.AsyncImage
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.migration.MigrationMatch
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 @Composable
 fun MigrationMatchDialog(
@@ -25,6 +28,7 @@ fun MigrationMatchDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = modifier
@@ -38,7 +42,7 @@ fun MigrationMatchDialog(
             ) {
                 // Title
                 Text(
-                    text = "Select Match",
+                    text = localizeHelper.localize(Res.string.select_match),
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
@@ -67,7 +71,7 @@ fun MigrationMatchDialog(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Original",
+                                text = localizeHelper.localize(Res.string.original),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
@@ -92,7 +96,7 @@ fun MigrationMatchDialog(
                 
                 // Matches section
                 Text(
-                    text = "Potential Matches",
+                    text = localizeHelper.localize(Res.string.potential_matches),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -111,7 +115,7 @@ fun MigrationMatchDialog(
                             ) {
                                 CircularProgressIndicator()
                                 Text(
-                                    text = "Searching for matches...",
+                                    text = localizeHelper.localize(Res.string.searching_for_matches),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                             }
@@ -125,7 +129,7 @@ fun MigrationMatchDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No matches found",
+                                text = localizeHelper.localize(Res.string.no_matches_found),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -136,7 +140,7 @@ fun MigrationMatchDialog(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(matches) { match ->
+                            items(matches, key = { it.novel.id }) { match ->
                                 MatchItem(
                                     match = match,
                                     onSelect = { onConfirm(match.novel) }
@@ -157,7 +161,7 @@ fun MigrationMatchDialog(
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Cancel")
+                        Text(localizeHelper.localize(Res.string.cancel))
                     }
                     
                     OutlinedButton(
@@ -165,7 +169,7 @@ fun MigrationMatchDialog(
                         modifier = Modifier.weight(1f),
                         enabled = !isSearching
                     ) {
-                        Text("Skip")
+                        Text(localizeHelper.localize(Res.string.skip))
                     }
                 }
             }
@@ -179,6 +183,7 @@ private fun MatchItem(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier.fillMaxWidth(),
         onClick = onSelect
@@ -239,7 +244,7 @@ private fun MatchItem(
             
             // Select button
             Button(onClick = onSelect) {
-                Text("Select")
+                Text(localizeHelper.localize(Res.string.select))
             }
         }
     }

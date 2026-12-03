@@ -1,27 +1,31 @@
 package ireader.domain.usecases.translate
 
-import io.ktor.client.call.body
-import io.ktor.client.request.headers
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import ireader.core.http.HttpClients
-import ireader.domain.data.engines.ContentType as TranslationContentType
+import ireader.core.log.Log
 import ireader.domain.data.engines.ToneType
 import ireader.domain.data.engines.TranslateEngine
 import ireader.domain.data.engines.TranslationContext
 import ireader.domain.preferences.prefs.ReaderPreferences
 import ireader.i18n.UiText
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.*
-import kotlinx.serialization.SerialName
+import ireader.i18n.resources.no_text_to_translate
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+import ireader.domain.data.engines.ContentType as TranslationContentType
 
 /**
  * Ollama Translation Engine
  * Uses the Ollama API for locally-hosted LLM translation
+ * Optimized to match Gemini's chunking and prompt patterns
  * https://github.com/ollama/ollama
  */
 class OllamaTranslateEngine(
@@ -29,26 +33,62 @@ class OllamaTranslateEngine(
     private val readerPreferences: ReaderPreferences,
 ) : TranslateEngine() {
 
-    override val id: Long = 5 // Unique ID for this engine
+    override val id: Long = 5
     override val engineName: String = "Ollama (Local LLM)"
     override val supportsAI: Boolean = true
     override val supportsContextAwareTranslation: Boolean = true
     override val supportsStylePreservation: Boolean = true
-    override val requiresApiKey: Boolean = false // Doesn't require an API key, but requires URL
+    override val requiresApiKey: Boolean = false
     
-    // Default Ollama API endpoint (typically local)
-    private val defaultApiUrl = "http://localhost:11434/api/generate"
+    // Ollama is local, can handle larger chunks
+    override val defaultMaxCharsPerRequest: Int = 10000
+    override val maxCharsPerRequest: Int
+        get() = readerPreferences.getEffectiveContextSize(id, defaultMaxCharsPerRequest)
+    override val maxParagraphsPerRequest: Int
+        get() = readerPreferences.getEffectiveParagraphChunkSize(id, DEFAULT_MAX_PARAGRAPHS_PER_CHUNK)
+    
+    // Local engine, minimal rate limiting
+    override val rateLimitDelayMs: Long = 100L
+    
+    // Ollama runs locally
+    override val isOffline: Boolean = true
+    
+    // Default Ollama API endpoint
+    private val defaultApiUrl = "http://localhost:11434"
+    
+    // JSON parser with lenient settings
+    private val json = Json { 
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
     
     // Get the configured Ollama URL from preferences or use default
     private fun getOllamaUrl(): String {
-        val configuredUrl = readerPreferences.ollamaUrl().get()
-        return if (configuredUrl.isNotBlank()) configuredUrl else defaultApiUrl
+        val configuredUrl = readerPreferences.ollamaServerUrl().get()
+        val cleanUrl = configuredUrl.trimEnd('/')
+            .removeSuffix("/api/chat")
+            .removeSuffix("/api/generate")
+        return if (cleanUrl.isNotBlank()) cleanUrl else defaultApiUrl
     }
     
     // Get the configured Ollama model from preferences or use default
     private fun getOllamaModel(): String {
         val configuredModel = readerPreferences.ollamaModel().get()
         return if (configuredModel.isNotBlank()) configuredModel else "mistral"
+    }
+    
+    companion object {
+        /** Maximum paragraphs per chunk (same as Gemini) */
+        const val MAX_CHUNK_SIZE = 20
+        
+        /** Request timeout in milliseconds (local LLM can be slow) */
+        const val REQUEST_TIMEOUT_MS = 800000L
+        
+        /** Max retries for network issues */
+        const val MAX_RETRIES = 3
+        
+        /** Paragraph separator marker */
+        const val MARKER = "---PARAGRAPH_BREAK---"
     }
     
     // Ollama supports a wide range of languages through its LLM capabilities
@@ -60,21 +100,27 @@ class OllamaTranslateEngine(
         "ar" to "Arabic",
         "hy" to "Armenian",
         "az" to "Azerbaijani",
+        "eu" to "Basque",
+        "be" to "Belarusian",
         "bn" to "Bengali",
         "bs" to "Bosnian",
         "bg" to "Bulgarian",
+        "my" to "Burmese",
         "ca" to "Catalan",
+        "ny" to "Chichewa",
         "zh" to "Chinese",
+        "co" to "Corsican",
         "hr" to "Croatian",
         "cs" to "Czech",
         "da" to "Danish",
         "nl" to "Dutch",
         "en" to "English",
+        "eo" to "Esperanto",
         "et" to "Estonian",
-        "fa" to "Farsi/Persian",
         "tl" to "Filipino",
         "fi" to "Finnish",
         "fr" to "French",
+        "gl" to "Galician",
         "ka" to "Georgian",
         "de" to "German",
         "el" to "Greek",
@@ -89,67 +135,263 @@ class OllamaTranslateEngine(
         "ga" to "Irish",
         "it" to "Italian",
         "ja" to "Japanese",
+        "jv" to "Javanese",
         "kn" to "Kannada",
         "kk" to "Kazakh",
+        "km" to "Khmer",
+        "rw" to "Kinyarwanda",
         "ko" to "Korean",
+        "ku" to "Kurdish",
+        "ky" to "Kyrgyz",
+        "lo" to "Lao",
+        "la" to "Latin",
         "lv" to "Latvian",
         "lt" to "Lithuanian",
+        "lb" to "Luxembourgish",
         "mk" to "Macedonian",
+        "mg" to "Malagasy",
         "ms" to "Malay",
         "ml" to "Malayalam",
         "mt" to "Maltese",
+        "mi" to "Māori",
         "mr" to "Marathi",
         "mn" to "Mongolian",
         "ne" to "Nepali",
         "no" to "Norwegian",
+        "or" to "Oriya",
         "ps" to "Pashto",
+        "fa" to "Persian",
         "pl" to "Polish",
         "pt" to "Portuguese",
         "pa" to "Punjabi",
         "ro" to "Romanian",
         "ru" to "Russian",
+        "sm" to "Samoan",
         "sr" to "Serbian",
+        "st" to "Sesotho",
+        "sn" to "Shona",
+        "sd" to "Sindhi",
         "si" to "Sinhala",
         "sk" to "Slovak",
-        "sl" to "Slovenian",
+        "sl" to "Slovene",
         "so" to "Somali",
         "es" to "Spanish",
+        "su" to "Sundanese",
         "sw" to "Swahili",
         "sv" to "Swedish",
         "tg" to "Tajik",
         "ta" to "Tamil",
+        "tt" to "Tatar",
         "te" to "Telugu",
         "th" to "Thai",
         "tr" to "Turkish",
+        "tk" to "Turkmen",
         "uk" to "Ukrainian",
         "ur" to "Urdu",
+        "ug" to "Uyghur",
         "uz" to "Uzbek",
         "vi" to "Vietnamese",
         "cy" to "Welsh",
+        "fy" to "Western Frisian",
+        "xh" to "Xhosa",
         "yi" to "Yiddish",
         "yo" to "Yoruba",
-        "zu" to "Zulu"
+        "zu" to "Zulu",
+    ).sortedBy { it.second }
+
+    @Serializable
+    private data class OllamaMessage(
+        val role: String,
+        val content: String
     )
 
     @Serializable
-    private data class OllamaRequest(
+    private data class OllamaChatRequest(
         val model: String,
-        val prompt: String,
+        val messages: List<OllamaMessage>,
         val stream: Boolean = false,
         val options: OllamaOptions? = null
     )
     
     @Serializable
     private data class OllamaOptions(
-        val temperature: Float = 0.1f
+        val temperature: Float = 0.1f,
+        val num_predict: Int = 8192
     )
     
     @Serializable
-    private data class OllamaResponse(
-        val model: String,
-        val response: String,
-        val done: Boolean
+    private data class OllamaChatResponse(
+        val model: String? = null,
+        val message: OllamaMessage? = null,
+        val done: Boolean = false,
+        val error: String? = null
     )
+    
+    // Response models for /api/tags endpoint
+    @Serializable
+    private data class OllamaTagsResponse(
+        val models: List<OllamaModel> = emptyList()
+    )
+    
+    @Serializable
+    private data class OllamaModel(
+        val name: String,
+        val modified_at: String? = null,
+        val size: Long? = null,
+        val digest: String? = null,
+        val details: OllamaModelDetails? = null
+    )
+    
+    @Serializable
+    private data class OllamaModelDetails(
+        val format: String? = null,
+        val family: String? = null,
+        val parameter_size: String? = null,
+        val quantization_level: String? = null
+    )
+    
+    // Cached available models
+    private var cachedModels: List<OllamaModelInfo>? = null
+    private var lastModelFetchTime: Long = 0
+    private val modelCacheDurationMs = 60000L // 1 minute cache
+    
+    /**
+     * Information about an available Ollama model
+     */
+    data class OllamaModelInfo(
+        val name: String,
+        val displayName: String,
+        val size: String?,
+        val details: String?
+    )
+    
+    /**
+     * Fetch available models from the Ollama server.
+     * Uses caching to avoid repeated API calls.
+     * 
+     * @param forceRefresh Force refresh the cache
+     * @return List of available models, or empty list if unavailable
+     */
+    @OptIn(ExperimentalTime::class)
+    suspend fun fetchAvailableModels(forceRefresh: Boolean = false): List<OllamaModelInfo> {
+        val now = Clock.System.now().toEpochMilliseconds()
+        
+        // Return cached models if still valid
+        if (!forceRefresh && cachedModels != null && (now - lastModelFetchTime) < modelCacheDurationMs) {
+            return cachedModels!!
+        }
+        
+        return try {
+            val url = getOllamaUrl()
+            val tagsUrl = "$url/api/tags"
+            
+            Log.info { "OllamaTranslateEngine: Fetching available models from $tagsUrl" }
+            
+            val response = client.default.get(tagsUrl) {
+                timeout {
+                    requestTimeoutMillis = 10000 // 10 seconds for model list
+                    connectTimeoutMillis = 5000
+                }
+            }
+            
+            if (response.status.value !in 200..299) {
+                Log.warn { "OllamaTranslateEngine: Failed to fetch models, status: ${response.status}" }
+                return getCachedOrDefaultModels()
+            }
+            
+            val responseText = response.bodyAsText()
+            val tagsResponse = json.decodeFromString<OllamaTagsResponse>(responseText)
+            
+            val models = tagsResponse.models.map { model ->
+                OllamaModelInfo(
+                    name = model.name,
+                    displayName = formatModelDisplayName(model),
+                    size = model.size?.let { formatSize(it) },
+                    details = model.details?.let { "${it.family ?: ""} ${it.parameter_size ?: ""}".trim() }
+                )
+            }
+            
+            Log.info { "OllamaTranslateEngine: Found ${models.size} models" }
+            
+            // Update cache
+            cachedModels = models
+            lastModelFetchTime = now
+            
+            models
+        } catch (e: Exception) {
+            Log.error { "OllamaTranslateEngine: Failed to fetch models: ${e.message}" }
+            getCachedOrDefaultModels()
+        }
+    }
+    
+    /**
+     * Get cached models or default models if cache is empty
+     */
+    private fun getCachedOrDefaultModels(): List<OllamaModelInfo> {
+        return cachedModels ?: listOf(
+            OllamaModelInfo("mistral", "Mistral (Default)", null, null),
+            OllamaModelInfo("llama2", "Llama 2", null, null),
+            OllamaModelInfo("llama3", "Llama 3", null, null),
+            OllamaModelInfo("codellama", "Code Llama", null, null),
+            OllamaModelInfo("qwen", "Qwen", null, null)
+        )
+    }
+    
+    /**
+     * Format model name for display
+     */
+    private fun formatModelDisplayName(model: OllamaModel): String {
+        val name = model.name
+        // Remove trailing :latest if present
+        val cleanName = name.removeSuffix(":latest")
+        
+        // Build display name with details if available
+        return buildString {
+            append(cleanName)
+            model.details?.parameter_size?.let { size ->
+                append(" ($size)")
+            }
+        }
+    }
+    
+    /**
+     * Format file size in human-readable format
+     */
+    private fun formatSize(bytes: Long): String {
+        return when {
+            bytes >= 1_073_741_824 -> {
+                val gb = bytes / 1_073_741_824.0
+                "${(gb * 10).toLong() / 10.0} GB"
+            }
+            bytes >= 1_048_576 -> {
+                val mb = bytes / 1_048_576.0
+                "${(mb * 10).toLong() / 10.0} MB"
+            }
+            bytes >= 1024 -> {
+                val kb = bytes / 1024.0
+                "${(kb * 10).toLong() / 10.0} KB"
+            }
+            else -> "$bytes B"
+        }
+    }
+    
+    /**
+     * Check if the Ollama server is reachable
+     */
+    suspend fun isServerAvailable(): Boolean {
+        return try {
+            val url = getOllamaUrl()
+            val response = client.default.get("$url/api/version") {
+                timeout {
+                    requestTimeoutMillis = 5000
+                    connectTimeoutMillis = 3000
+                }
+            }
+            response.status.value in 200..299
+        } catch (e: Exception) {
+            false
+        }
+    }
     
     override suspend fun translate(
         texts: List<String>,
@@ -159,13 +401,11 @@ class OllamaTranslateEngine(
         onSuccess: (List<String>) -> Unit,
         onError: (UiText) -> Unit
     ) {
-        // Create a basic context and delegate to the enhanced method
         val context = TranslationContext(
             contentType = TranslationContentType.GENERAL,
             toneType = ToneType.NEUTRAL,
-            preserveStyle = false
+            preserveStyle = true
         )
-        
         translateWithContext(texts, source, target, context, onProgress, onSuccess, onError)
     }
     
@@ -186,186 +426,168 @@ class OllamaTranslateEngine(
         try {
             onProgress(10)
             
-            // Get configuration from preferences
             val url = getOllamaUrl()
             val model = getOllamaModel()
             
-            // Get language names for better prompting
+            // Get language names for prompting
             val sourceLang = supportedLanguages.find { it.first == source }?.second ?: source
             val targetLang = supportedLanguages.find { it.first == target }?.second ?: target
             
-            onProgress(20)
+            // Chunk texts based on configured context size and paragraph limits
+            val chunks = chunkTexts(texts, maxCharsPerRequest, maxParagraphsPerRequest)
+            val allResults = mutableListOf<String>()
+            val totalChunks = chunks.size
             
-            // Batch texts together instead of processing individually
-            // For Ollama, we need to be careful with context window limits
-            // Let's set a reasonable batch size based on token count
-            val results = mutableListOf<String>()
-            val MAX_TOKENS_PER_BATCH = 2000 // Estimate for context window safety
-            val TOKENS_PER_CHAR_ESTIMATE = 0.25 // Rough estimate of tokens per character
-            
-            // Create batches based on estimated token count
-            val batches = mutableListOf<List<String>>()
-            val currentBatch = mutableListOf<String>()
-            var currentBatchTokens = 0
-            
-            for (text in texts) {
-                val estimatedTokens = (text.length * TOKENS_PER_CHAR_ESTIMATE).toInt()
+            chunks.forEachIndexed { chunkIndex, chunk ->
+                // Calculate progress: 10% start, 90% for chunks
+                val chunkProgress = 10 + ((chunkIndex + 1) * 80 / totalChunks)
+                onProgress(chunkProgress)
                 
-                if (estimatedTokens > MAX_TOKENS_PER_BATCH) {
-                    // Text is too long for a batch, process individually
-                    if (currentBatch.isNotEmpty()) {
-                        batches.add(currentBatch.toList())
-                        currentBatch.clear()
-                        currentBatchTokens = 0
-                    }
-                    batches.add(listOf(text))
-                } else if (currentBatchTokens + estimatedTokens > MAX_TOKENS_PER_BATCH) {
-                    // Current batch would exceed token limit, start new batch
-                    batches.add(currentBatch.toList())
-                    currentBatch.clear()
-                    currentBatch.add(text)
-                    currentBatchTokens = estimatedTokens
-                } else {
-                    // Add to current batch
-                    currentBatch.add(text)
-                    currentBatchTokens += estimatedTokens
-                }
+                val translatedChunk = translateChunkWithRetry(
+                    chunk, sourceLang, targetLang, context, url, model
+                )
+                allResults.addAll(translatedChunk)
             }
             
-            // Add any remaining texts
-            if (currentBatch.isNotEmpty()) {
-                batches.add(currentBatch.toList())
-            }
-            
-            println("Ollama: Created ${batches.size} batches from ${texts.size} texts")
-            
-            // Process each batch
-            for ((batchIndex, batch) in batches.withIndex()) {
-                val progressStart = 20 + (batchIndex * 70 / batches.size)
-                val progressEnd = 20 + ((batchIndex + 1) * 70 / batches.size)
-                onProgress(progressStart)
-                
-                if (batch.size == 1) {
-                    // Single text in batch
-                    val text = batch[0]
-                    val prompt = buildPrompt(text, sourceLang, targetLang, context)
-                    
-                    val request = OllamaRequest(
-                        model = model,
-                        prompt = prompt,
-                        options = OllamaOptions(temperature = 0.1f)
-                    )
-                    
-                    // Make the API request
-                    val response = client.default.post(url) {
-                        contentType(ContentType.Application.Json)
-                        setBody(request)
-                    }.body<OllamaResponse>()
-                    
-                    // Add the response to results
-                    results.add(response.response.trim())
-                } else {
-                    // Multiple texts in batch
-                    val combinedText = batch.joinToString("\n---PARAGRAPH_BREAK---\n")
-                    val prompt = buildPrompt(combinedText, sourceLang, targetLang, context)
-                    
-                    val request = OllamaRequest(
-                        model = model,
-                        prompt = prompt,
-                        options = OllamaOptions(temperature = 0.1f)
-                    )
-                    
-                    // Make the API request
-                    val response = client.default.post(url) {
-                        contentType(ContentType.Application.Json)
-                        setBody(request)
-                    }.body<OllamaResponse>()
-                    
-                    // Split the response into paragraphs
-                    val responseText = response.response.trim()
-                    val splitTexts = responseText.split("\n---PARAGRAPH_BREAK---\n")
-                    
-                    // Ensure we have the correct number of paragraphs
-                    val finalTexts = if (splitTexts.size == batch.size) {
-                        splitTexts
-                    } else {
-                        // If we didn't get the right number back, adjust
-                        adjustParagraphCount(splitTexts, batch)
-                    }
-                    
-                    results.addAll(finalTexts)
-                }
-                
-                onProgress(progressEnd)
+            // Ensure correct paragraph count
+            val sanitizedAll = sanitizeTranslatedParagraphs(allResults)
+            val finalResults = if (sanitizedAll.size == texts.size) {
+                sanitizedAll
+            } else {
+                adjustParagraphCount(sanitizedAll, texts)
             }
             
             onProgress(100)
-            onSuccess(results)
+            onSuccess(finalResults)
             
         } catch (e: Exception) {
             onProgress(0)
-            println("Ollama translation error: ${e.message}")
-            e.printStackTrace()
             onError(UiText.ExceptionString(e))
         }
     }
     
-    // Helper function to adjust paragraph count to match input
-    private fun adjustParagraphCount(translatedParagraphs: List<String>, originalTexts: List<String>): List<String> {
-        val result = translatedParagraphs.toMutableList()
+    /**
+     * Translate a chunk with retry logic (like Gemini)
+     */
+    private suspend fun translateChunkWithRetry(
+        chunk: List<String>,
+        sourceLang: String,
+        targetLang: String,
+        context: TranslationContext,
+        url: String,
+        model: String
+    ): List<String> {
+        var lastException: Exception? = null
         
-        // If we have too few paragraphs, add original ones
-        while (result.size < originalTexts.size) {
-            result.add(originalTexts[result.size])
+        for (attempt in 1..MAX_RETRIES) {
+            try {
+                return translateChunk(chunk, sourceLang, targetLang, context, url, model)
+            } catch (e: Exception) {
+                lastException = e
+                
+                // Check if retryable
+                val isRetryable = e.message?.let { msg ->
+                    msg.contains("timeout", ignoreCase = true) ||
+                    msg.contains("connection", ignoreCase = true) ||
+                    msg.contains("reset", ignoreCase = true)
+                } ?: false
+                
+                if (!isRetryable || attempt == MAX_RETRIES) {
+                    throw e
+                }
+                
+                // Exponential backoff
+                kotlinx.coroutines.delay((1000L * attempt))
+            }
         }
         
-        // If we have too many paragraphs, remove extras
-        if (result.size > originalTexts.size) {
-            result.subList(originalTexts.size, result.size).clear()
-        }
-        
-        return result
+        throw lastException ?: Exception("Translation failed after $MAX_RETRIES attempts")
     }
     
     /**
-     * Builds a prompt for the LLM based on the translation context
+     * Translate a single chunk of texts
      */
-    private fun buildPrompt(
-        text: String,
+    private suspend fun translateChunk(
+        chunk: List<String>,
         sourceLang: String,
         targetLang: String,
-        context: TranslationContext
-    ): String {
-        val contentTypeStr = when (context.contentType) {
-            TranslationContentType.LITERARY -> "literary text"
-            TranslationContentType.TECHNICAL -> "technical document"
-            TranslationContentType.CONVERSATION -> "conversation"
-            TranslationContentType.POETRY -> "poetry"
-            TranslationContentType.ACADEMIC -> "academic text"
-            else -> "general text"
+        context: TranslationContext,
+        url: String,
+        model: String
+    ): List<String> {
+        val chatUrl = url.trimEnd('/') + "/api/chat"
+        
+        // Join paragraphs with marker
+        val combinedText = chunk.joinToString("\n$MARKER\n")
+        
+        // Use system message with explicit translation instruction
+        val systemPrompt = """You are an expert literary translator. Your ONLY task is to translate text from $sourceLang to $targetLang.
+
+CRITICAL RULES:
+1. You MUST output ONLY in $targetLang language
+2. Do NOT output any $sourceLang text
+3. Do NOT explain or comment - just translate
+4. Preserve paragraph structure using $MARKER as separator
+5. Maintain narrative tone and style
+
+You are translating a novel/fiction text."""
+
+        val userPrompt = """Translate the following $sourceLang text to $targetLang.
+OUTPUT MUST BE IN $targetLang ONLY.
+
+Text to translate:
+
+$combinedText"""
+        
+        val numPredict = maxOf(8192, (maxCharsPerRequest * 0.75).toInt().coerceAtMost(32768))
+        val request = OllamaChatRequest(
+            model = model,
+            messages = listOf(
+                OllamaMessage(role = "system", content = systemPrompt),
+                OllamaMessage(role = "user", content = userPrompt)
+            ),
+            options = OllamaOptions(temperature = 0.1f, num_predict = numPredict)
+        )
+        
+        val response = client.default.post(chatUrl) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+            timeout {
+                requestTimeoutMillis = REQUEST_TIMEOUT_MS
+                connectTimeoutMillis = 30000
+                socketTimeoutMillis = REQUEST_TIMEOUT_MS
+            }
         }
         
-        val toneStr = when (context.toneType) {
-            ToneType.FORMAL -> "formal"
-            ToneType.CASUAL -> "casual"
-            ToneType.PROFESSIONAL -> "professional"
-            ToneType.HUMOROUS -> "humorous"
-            else -> "neutral"
+        // Handle response status
+        if (response.status.value !in 200..299) {
+            val errorBody = response.bodyAsText()
+            throw Exception("Ollama API error (${response.status.value}): $errorBody")
         }
         
-        val stylePreservation = if (context.preserveStyle) 
-            "Preserve the original writing style, formatting, and tone." 
-        else 
-            ""
+        val responseText = response.bodyAsText()
+        val ollamaResponse = try {
+            json.decodeFromString<OllamaChatResponse>(responseText)
+        } catch (e: Exception) {
+            throw Exception("Failed to parse Ollama response: ${e.message}")
+        }
         
-        return """
-            Translate the following $contentTypeStr from $sourceLang to $targetLang.
-            Use a $toneStr tone.
-            $stylePreservation
-            Return only the translated text without any additional comments or explanations.
-            
-            Text to translate:
-            $text
-        """.trimIndent()
+        // Check for errors
+        if (ollamaResponse.error != null) {
+            throw Exception("Ollama error: ${ollamaResponse.error}")
+        }
+        
+        val content = ollamaResponse.message?.content?.trim()
+        if (content.isNullOrEmpty()) {
+            throw Exception("Empty response from Ollama")
+        }
+        
+        val split = splitByParagraphMarkers(content, chunk.size)
+        val sanitized = sanitizeTranslatedParagraphs(split)
+        return if (sanitized.size == chunk.size) {
+            sanitized
+        } else {
+            adjustParagraphCount(sanitized, chunk)
+        }
     }
 } 

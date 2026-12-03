@@ -11,6 +11,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ireader.domain.plugins.PluginInfo
 import ireader.domain.plugins.PluginResourceUsage
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Section displaying performance metrics for all plugins
@@ -23,6 +26,11 @@ fun PerformanceMetricsSection(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    
+    // Cache plugin lookup map for O(1) access instead of O(n) find on each iteration
+    val pluginsById = androidx.compose.runtime.remember(plugins) { plugins.associateBy { it.id } }
+    
     Card(
         modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -37,7 +45,7 @@ fun PerformanceMetricsSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Performance Metrics",
+                    text = localizeHelper.localize(Res.string.performance_metrics),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -45,7 +53,7 @@ fun PerformanceMetricsSection(
                 IconButton(onClick = onRefresh) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh metrics"
+                        contentDescription = localizeHelper.localize(Res.string.refresh_metrics)
                     )
                 }
             }
@@ -54,7 +62,7 @@ fun PerformanceMetricsSection(
             
             // Metrics for each plugin with resource usage
             resourceUsage.forEach { (pluginId, usage) ->
-                val plugin = plugins.find { it.id == pluginId }
+                val plugin = pluginsById[pluginId]
                 if (plugin != null) {
                     PluginMetricItem(
                         pluginName = plugin.manifest.name,
@@ -66,13 +74,14 @@ fun PerformanceMetricsSection(
             
             // Summary
             Spacer(modifier = Modifier.height(8.dp))
-            Divider()
+            HorizontalDivider()
             Spacer(modifier = Modifier.height(8.dp))
             
-            val totalMemory = resourceUsage.values.sumOf { it.memoryUsageMB.toDouble() }
+            val totalMemory = resourceUsage.values.sumOf { it.memoryUsageMB }
             val avgCpu = if (resourceUsage.isNotEmpty()) {
-                resourceUsage.values.sumOf { it.cpuUsagePercent.toDouble() } / resourceUsage.size
+                resourceUsage.values.sumOf { it.cpuUsagePercent } / resourceUsage.size
             } else 0.0
+
             
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -80,7 +89,7 @@ fun PerformanceMetricsSection(
             ) {
                 Column {
                     Text(
-                        text = "Total Memory",
+                        text = localizeHelper.localize(Res.string.total_memory),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -93,7 +102,7 @@ fun PerformanceMetricsSection(
                 
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "Avg CPU",
+                        text = localizeHelper.localize(Res.string.avg_cpu),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -117,6 +126,7 @@ private fun PluginMetricItem(
     usage: PluginResourceUsage,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = pluginName,
@@ -136,7 +146,7 @@ private fun PluginMetricItem(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Memory",
+                        text = localizeHelper.localize(Res.string.memory),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -147,7 +157,7 @@ private fun PluginMetricItem(
                     )
                 }
                 LinearProgressIndicator(
-                    progress = { (usage.memoryUsageMB.toDouble() / usage.memoryLimitMB.toDouble()).toFloat().coerceIn(0f, 1f) },
+                    progress = { (usage.memoryUsageMB / usage.memoryLimitMB).toFloat().coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
                     color = if (usage.memoryUsageMB > usage.memoryLimitMB * 0.8f) {
                         MaterialTheme.colorScheme.error
@@ -164,7 +174,7 @@ private fun PluginMetricItem(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "CPU",
+                        text = localizeHelper.localize(Res.string.cpu),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -175,7 +185,7 @@ private fun PluginMetricItem(
                     )
                 }
                 LinearProgressIndicator(
-                    progress = { (usage.cpuUsagePercent.toDouble() / 100.0).toFloat().coerceIn(0f, 1f) },
+                    progress = { (usage.cpuUsagePercent / 100.0).toFloat().coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
                     color = if (usage.cpuUsagePercent > 80f) {
                         MaterialTheme.colorScheme.error
@@ -183,6 +193,7 @@ private fun PluginMetricItem(
                         MaterialTheme.colorScheme.primary
                     }
                 )
+
             }
         }
     }

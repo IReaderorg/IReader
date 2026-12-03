@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Dialog for adding a new repository
@@ -20,13 +21,14 @@ fun AddRepositoryDialog(
     onDismiss: () -> Unit,
     onAdd: (url: String) -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var repositoryUrl by remember { mutableStateOf("") }
     var isValidUrl by remember { mutableStateOf(true) }
     
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(text = "Add Repository")
+            Text(text = localizeHelper.localize(Res.string.add_repository))
         },
         text = {
             Column(
@@ -34,7 +36,7 @@ fun AddRepositoryDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Enter the URL of the repository you want to add. The repository should contain an index.min.json file with available sources.",
+                    text = localizeHelper.localize(Res.string.enter_the_url_of_the),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 
@@ -44,14 +46,14 @@ fun AddRepositoryDialog(
                         repositoryUrl = it
                         isValidUrl = isValidRepositoryUrl(it)
                     },
-                    label = { Text("Repository URL") },
+                    label = { Text(localizeHelper.localize(Res.string.repository_url)) },
                     placeholder = { Text("https://example.com/repo/index.min.json") },
                     singleLine = true,
                     isError = !isValidUrl && repositoryUrl.isNotBlank(),
                     supportingText = {
                         if (!isValidUrl && repositoryUrl.isNotBlank()) {
                             Text(
-                                text = "Please enter a valid URL",
+                                text = localizeHelper.localize(Res.string.please_enter_a_valid_url),
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
@@ -60,7 +62,7 @@ fun AddRepositoryDialog(
                 )
                 
                 Text(
-                    text = "Example: https://raw.githubusercontent.com/username/repo/main/index.min.json",
+                    text = localizeHelper.localize(Res.string.example_httpsrawgithubusercontentcomusernamerepomainindexminjson),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -75,7 +77,7 @@ fun AddRepositoryDialog(
                 },
                 enabled = isValidUrl && repositoryUrl.isNotBlank()
             ) {
-                Text("Add")
+                Text(localizeHelper.localize(Res.string.add))
             }
         },
         dismissButton = {

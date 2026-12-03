@@ -7,7 +7,11 @@ import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.TitleToolbar
 import ireader.presentation.ui.settings.security.SecuritySettingsScreen
 import ireader.presentation.ui.settings.security.SecuritySettingsViewModel
-
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
+import ireader.presentation.ui.core.theme.currentOrThrow
+import ireader.presentation.core.safePopBackStack
 actual class SecuritySettingSpec {
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -15,14 +19,14 @@ actual class SecuritySettingSpec {
     actual fun Content() {
         val vm: SecuritySettingsViewModel = getIViewModel()
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
-
+        val localizeHelper = LocalLocalizeHelper.currentOrThrow
         IScaffold(
             topBar = { scrollBehavior ->
                 TitleToolbar(
-                    title = "Security",
+                    title = localizeHelper.localize(Res.string.security),
                     scrollBehavior = scrollBehavior,
                     popBackStack = {
-                        navController.popBackStack()
+                        navController.safePopBackStack()
                     }
                 )
             }

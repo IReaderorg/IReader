@@ -2,8 +2,6 @@ package ireader.data.di
 
 import app.cash.sqldelight.db.SqlDriver
 import ireader.core.db.Transactions
-import ireader.core.http.BrowserEngine
-import ireader.core.http.HttpClients
 import ireader.core.http.WebViewCookieJar
 import ireader.core.os.PackageInstaller
 import ireader.data.catalog.CatalogGithubApi
@@ -14,6 +12,8 @@ import ireader.data.core.AndroidDatabaseHandler
 import ireader.data.core.AndroidTransaction
 import ireader.data.core.DatabaseDriverFactory
 import ireader.data.core.DatabaseHandler
+import ireader.data.core.DatabaseOptimizations
+import ireader.data.core.DatabasePreloader
 import ireader.data.monitoring.AndroidMemoryTracker
 import ireader.data.repository.NotificationRepositoryImpl
 import ireader.data.security.BiometricAuthenticator
@@ -29,32 +29,45 @@ import ireader.domain.monitoring.MemoryTracker
 import org.koin.dsl.module
 
 actual val dataPlatformModule = module {
-    single<AndroidDatabaseHandler> { 
-        val handler = AndroidDatabaseHandler(get(), get(), preferencesHelper = get())
-        handler.initialize()
-        handler
+    // SqlDriver - LAZY: Database driver creation is expensive
+    single<SqlDriver>(createdAtStart = false) { 
+        DatabaseDriverFactory(get()).create() 
     }
-    single<Transactions> { AndroidTransaction(get()) }
-    single<DatabaseHandler> { get<AndroidDatabaseHandler>() }
-    single<SqlDriver> { DatabaseDriverFactory(get()).create() }
-    single<CatalogLoader> {
+    
+    // Database handler - LAZY: depends on SqlDriver
+    single<AndroidDatabaseHandler>(createdAtStart = false) { 
+        AndroidDatabaseHandler(get(), get(), preferencesHelper = get())
+    }
+    single<Transactions>(createdAtStart = false) { AndroidTransaction(get()) }
+    single<DatabaseHandler>(createdAtStart = false) { get<AndroidDatabaseHandler>() }
+    
+    // Database optimizations - LAZY: not needed at startup
+    single<DatabaseOptimizations>(createdAtStart = false) { DatabaseOptimizations(get()) }
+    
+    // Database preloader - LAZY: runs in background
+    single<DatabasePreloader>(createdAtStart = false) { DatabasePreloader(get(), get(), get()) }
+
+    // CatalogLoader - LAZY: catalog loading is deferred
+    single<CatalogLoader>(createdAtStart = false) {
         ireader.data.catalog.impl.AndroidCatalogLoader(
             get(),
             get(),
             get(),
             get(),
             get(),
-            get()
+            get(),
+            get(),
+            get() // PluginManager for loading engine plugins
         )
     }
-    single<CatalogRemoteApi> { CatalogGithubApi(get(), get(), get()) }
-    single<UninstallCatalogs> {
+    single<CatalogRemoteApi>(createdAtStart = false) { CatalogGithubApi(get(), get(), get()) }
+    single<UninstallCatalogs>(createdAtStart = false) {
         ireader.data.catalog.impl.interactor.UninstallCatalogImpl(
             get(),
             get()
         )
     }
-    single<AndroidCatalogInstaller> {
+    single<AndroidCatalogInstaller>(createdAtStart = false) {
         AndroidCatalogInstaller(
             get(),
             get(),
@@ -65,11 +78,11 @@ actual val dataPlatformModule = module {
             get()
         )
     }
-    single<PackageInstaller> { PackageInstaller(get(), get()) }
-    single<WebViewCookieJar> { WebViewCookieJar(get()) }
-    single<InstallCatalog> { InstallCatalogImpl(get(), get(), get()) }
-    single<CatalogInstallationChanges> { get<AndroidCatalogInstallationChanges>() }
-    single<CatalogInstaller> {
+    single<PackageInstaller>(createdAtStart = false) { PackageInstaller(get(), get()) }
+    single<WebViewCookieJar>(createdAtStart = false) { WebViewCookieJar(get()) }
+    single<InstallCatalog>(createdAtStart = false) { InstallCatalogImpl(get(), get(), get()) }
+    single<CatalogInstallationChanges>(createdAtStart = false) { get<AndroidCatalogInstallationChanges>() }
+    single<CatalogInstaller>(createdAtStart = false) {
         AndroidCatalogInstaller(
             get(),
             get(),
@@ -80,17 +93,8 @@ actual val dataPlatformModule = module {
             get()
         )
     }
-    single<HttpClients> {
-        HttpClients(
-            get(),
-            BrowserEngine(get(), get()),
-            get(),
-            get(),
-            get(),
-            getOrNull() // WebViewManager is optional, may not be available yet
-        )
-    }
-    single<BiometricAuthenticator> { BiometricAuthenticatorImpl(get()) }
-    single<MemoryTracker> { AndroidMemoryTracker(get()) }
-    single<NotificationRepository> { NotificationRepositoryImpl(get()) }
+    // HttpClients is defined in DomainModule with complete dependencies
+    single<BiometricAuthenticator>(createdAtStart = false) { BiometricAuthenticatorImpl(get()) }
+    single<MemoryTracker>(createdAtStart = false) { AndroidMemoryTracker(get()) }
+    single<NotificationRepository>(createdAtStart = false) { NotificationRepositoryImpl(get()) }
 }

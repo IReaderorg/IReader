@@ -1,14 +1,20 @@
 package ireader.core.http
 
-import io.ktor.client.*
-import io.ktor.client.call.*
-import io.ktor.client.plugins.api.*
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
-import io.ktor.util.*
-import io.ktor.util.date.*
-import io.ktor.utils.io.*
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.call.HttpClientCall
+import io.ktor.client.plugins.api.Send
+import io.ktor.client.plugins.api.createClientPlugin
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.HttpResponseData
+import io.ktor.client.statement.readRawBytes
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpProtocolVersion
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.util.date.GMTDate
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.InternalAPI
+import ireader.core.util.currentTimeMillis
 
 /**
  * Configuration for HTTP cache plugin
@@ -62,31 +68,32 @@ val HttpCachePlugin = createClientPlugin("HttpCachePlugin", ::HttpCacheConfig) {
         
         // Generate cache key
         val cacheKey = cache.generateKey(request.url.toString(), request.method)
-        
+
         // Try to get from cache (unless force refresh)
         if (cacheControl?.forceRefresh != true) {
             val cachedEntry = cache.get(cacheKey)
             if (cachedEntry != null) {
-                // Return cached response as HttpClientCall
+                // Already-completed Job: request.executionContext never completes when we
+                // short-circuit before the engine runs, and readers hang forever awaiting it.
                 val responseData = HttpResponseData(
                     statusCode = cachedEntry.statusCode,
                     requestTime = GMTDate(),
                     headers = cachedEntry.headers,
                     version = HttpProtocolVersion.HTTP_1_1,
                     body = ByteReadChannel(cachedEntry.response),
-                    callContext = request.executionContext
+                    callContext = kotlinx.coroutines.Job().apply { complete() }
                 )
                 return@on HttpClientCall(client, request.build(), responseData)
             }
         }
-        
+
         // Proceed with actual request
         val call = proceed(request)
-        
+
         // Cache response if status code is cacheable
         if (call.response.status in pluginConfig.cacheableStatusCodes) {
             try {
-                val responseBody = call.response.readBytes()
+                val responseBody = call.response.readRawBytes()
                 // Use custom cache duration if specified
                 val cacheDuration = cacheControl?.cacheDurationMs ?: pluginConfig.cacheDurationMs
                 val entry = CacheEntry(
@@ -94,7 +101,7 @@ val HttpCachePlugin = createClientPlugin("HttpCachePlugin", ::HttpCacheConfig) {
                     contentType = call.response.contentType(),
                     headers = call.response.headers,
                     statusCode = call.response.status,
-                    expiresAt = System.currentTimeMillis() + cacheDuration
+                    expiresAt = currentTimeMillis() + cacheDuration
                 )
                 cache.put(cacheKey, entry)
                 

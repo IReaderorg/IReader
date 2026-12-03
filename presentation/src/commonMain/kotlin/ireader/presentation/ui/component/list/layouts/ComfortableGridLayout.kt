@@ -9,20 +9,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.BookItem
 import ireader.i18n.UiText
-import ireader.presentation.ui.component.list.isScrolledToTheEnd
+import ireader.presentation.ui.component.LocalPerformanceConfig
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+
+/**
+ * NATIVE-LIKE GRID LAYOUT
+ * 
+ * Optimizations for 60fps scroll with 800+ books:
+ * 1. Stable keys for efficient item recycling
+ * 2. contentType for better view recycling
+ * 3. Pre-computed selection set for O(1) lookup (cached with remember)
+ * 4. Minimal recomposition scope
+ * 5. No loading indicators during scroll
+ * 6. PAGINATION: Footer for loading more items
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ComfortableGridLayout(
@@ -42,58 +51,81 @@ fun ComfortableGridLayout(
     showUnreadChaptersBadge: Boolean = false,
     showLocalMangaBadge: Boolean = false,
     showLanguageBadge: Boolean = false,
-    headers: ((url: String) -> okhttp3.Headers?)? = null,
+    headers: ((url: String) -> Map<String, String>?)? = null,
     columns: Int = 3,
-    keys: ((item: BookItem) -> Any)
-
+    keys: ((item: BookItem) -> Any),
+    footer: (@Composable () -> Unit)? = null
 ) {
-    val cells = if (columns > 1) {
-        GridCells.Fixed(columns)
-    } else {
-        GridCells.Adaptive(130.dp)
+    // Cache cells calculation - stable reference
+    val cells = remember(columns) {
+        if (columns > 1) GridCells.Fixed(columns) else GridCells.Adaptive(130.dp)
     }
+    
+    // Get performance config
+    val performanceConfig = LocalPerformanceConfig.current
+    
+    // CRITICAL: Cache selection set with remember to avoid O(n) recreation on every recomposition
+    // This is essential for 800+ books where selection changes are frequent
+    val selectionSet = remember(selection) { 
+        if (selection.isEmpty()) emptySet() else selection.toHashSet() 
+    }
+    
+    // Pre-compute badge visibility flags - avoid recalculation per item
+    val showAnyBadge = remember(
+        showUnreadBadge, showReadBadge, showDownloadedChaptersBadge,
+        showUnreadChaptersBadge, showLocalMangaBadge, showLanguageBadge
+    ) {
+        showUnreadBadge || showReadBadge || showDownloadedChaptersBadge ||
+        showUnreadChaptersBadge || showLocalMangaBadge || showLanguageBadge
+    }
+    
+    // Stable content padding
+    val contentPadding = remember { androidx.compose.foundation.layout.PaddingValues(8.dp) }
+    
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = scrollState,
             modifier = modifier.fillMaxSize(),
             columns = cells,
+            contentPadding = contentPadding,
             content = {
                 items(
                     items = books,
                     key = keys,
-                    contentType = { "books" },
+                    contentType = { "book_item" }, // Same type for all items - better recycling
                 ) { book ->
-                    val height = remember {
-                        mutableStateOf(IntSize(0, 0))
+                    // Use derivedStateOf for selection check to minimize recomposition
+                    val isSelected = remember(book.id, selectionSet) { 
+                        book.id in selectionSet 
                     }
+                    
                     BookImage(
-                        modifier.onGloballyPositioned {
-                            height.value = it.size
-                        },
+                        modifier = Modifier,
                         onClick = { onClick(book) },
                         book = book,
                         ratio = 2f / 3f,
-                        selected = book.id in selection,
+                        selected = isSelected,
                         header = headers,
                         onlyCover = true,
                         comfortableMode = true,
                         onLongClick = { onLongClick(book) },
+                        performanceConfig = performanceConfig,
                     ) {
-
+                        // Badges - only render if needed
                         if (showGoToLastChapterBadge) {
                             GoToLastReadComposable(
-                                onClick = { goToLatestChapter(book) },
-                                size = (height.value.height / 20).dp
+                                onClick = { goToLatestChapter(book) }
                             )
                         }
-                        if (showUnreadBadge || showReadBadge || showDownloadedChaptersBadge || showUnreadChaptersBadge || showLocalMangaBadge || showLanguageBadge || book.isArchived) {
+                        
+                        if (showAnyBadge || book.isArchived) {
                             LibraryBadges(
                                 unread = if (showUnreadBadge || showUnreadChaptersBadge) book.unread else null,
                                 downloaded = if (showReadBadge || showDownloadedChaptersBadge) book.downloaded else null,
                                 isLocal = showLocalMangaBadge && book.sourceId == -1L,
                                 sourceId = book.sourceId,
                                 showLanguage = showLanguageBadge,
-                                isPinned = false, // Will be implemented in task 5.2
+                                isPinned = false,
                                 isArchived = book.isArchived
                             )
                         }
@@ -103,16 +135,18 @@ fun ComfortableGridLayout(
                         }
                     }
                 }
+                
+                // Pagination footer - spans full width
+                if (footer != null) {
+                    item(
+                        span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) },
+                        contentType = "footer"
+                    ) {
+                        footer()
+                    }
+                }
             }
-
         )
-        if (isLoading && scrollState.isScrolledToTheEnd()) {
-            Spacer(modifier = Modifier.height(45.dp))
-            CircularProgressIndicator(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp)
-            )
-        }
+        // NO loading indicator - native apps don't show loading for cached data
     }
 }

@@ -10,9 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 val dotSize = 8.dp // made it bigger for demo
 val delayUnit = 300 // you can change delay to change animation speed
@@ -26,7 +29,10 @@ fun DotsPulsing() {
     ) = Spacer(
         Modifier
             .size(dotSize)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .background(
                 color = MaterialTheme.colorScheme.primary,
                 shape = CircleShape
@@ -77,7 +83,10 @@ fun DotsElastic() {
     ) = Spacer(
         Modifier
             .size(dotSize)
-            .scale(scaleX = minScale, scaleY = scale)
+            .graphicsLayer {
+                scaleX = minScale
+                scaleY = scale
+            }
             .background(
                 color = MaterialTheme.colorScheme.primary,
                 shape = CircleShape
@@ -125,11 +134,11 @@ fun DotsFlashing(show: Boolean) {
 
         @Composable
         fun Dot(
-            alpha: Float,
+            alphaValue: Float,
         ) = Spacer(
             Modifier
                 .size(dotSize)
-                .alpha(alpha)
+                .graphicsLayer { alpha = alphaValue }
                 .background(
                     color = MaterialTheme.colorScheme.primary,
                     shape = CircleShape
@@ -181,7 +190,7 @@ fun DotsTyping() {
     ) = Spacer(
         Modifier
             .size(dotSize)
-            .offset(y = -offset.dp)
+            .offset { IntOffset(0, -offset.dp.roundToPx()) }
             .background(
                 color = MaterialTheme.colorScheme.primary,
                 shape = CircleShape
@@ -234,7 +243,7 @@ fun DotsCollision() {
     ) = Spacer(
         Modifier
             .size(dotSize)
-            .offset(x = offset.dp)
+            .offset { IntOffset(offset.dp.roundToPx(), 0) }
             .background(
                 color = MaterialTheme.colorScheme.primary,
                 shape = CircleShape
@@ -286,11 +295,12 @@ fun DotsCollision() {
 
 @Composable
 fun DotsPreview() = MaterialTheme {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(modifier = Modifier.padding(4.dp)) {
         val spaceSize = 16.dp
 
         Text(
-            text = "Dots pulsing",
+            text = localizeHelper.localize(Res.string.dots_pulsing),
             style = MaterialTheme.typography.bodyMedium
         )
         DotsPulsing()
@@ -298,7 +308,7 @@ fun DotsPreview() = MaterialTheme {
         Spacer(Modifier.height(spaceSize))
 
         Text(
-            text = "Dots elastic",
+            text = localizeHelper.localize(Res.string.dots_elastic),
             style = MaterialTheme.typography.bodyMedium
         )
         DotsElastic()
@@ -306,7 +316,7 @@ fun DotsPreview() = MaterialTheme {
         Spacer(Modifier.height(spaceSize))
 
         Text(
-            text = "Dots flashing",
+            text = localizeHelper.localize(Res.string.dots_flashing),
             style = MaterialTheme.typography.bodyMedium
         )
         DotsFlashing(true)
@@ -314,7 +324,7 @@ fun DotsPreview() = MaterialTheme {
         Spacer(Modifier.height(spaceSize))
 
         Text(
-            text = "Dots typing",
+            text = localizeHelper.localize(Res.string.dots_typing),
             style = MaterialTheme.typography.bodyMedium
         )
         DotsTyping()
@@ -322,7 +332,7 @@ fun DotsPreview() = MaterialTheme {
         Spacer(Modifier.height(spaceSize))
 
         Text(
-            text = "Dots collision",
+            text = localizeHelper.localize(Res.string.dots_collision),
             style = MaterialTheme.typography.bodyMedium
         )
         DotsCollision()

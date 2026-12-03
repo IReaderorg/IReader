@@ -6,6 +6,8 @@ import ireader.domain.models.entities.Catalog
 import ireader.domain.models.entities.CatalogInstalled
 import ireader.domain.models.entities.ExtensionSecurity
 import ireader.domain.models.entities.ExtensionTrustLevel
+import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.core.util.synchronized
 
 /**
  * Implementation of extension security management
@@ -14,6 +16,7 @@ class ExtensionSecurityManagerImpl(
     private val log: Log
 ) : ExtensionSecurityManager {
     
+    private val lock = Any()
     private val trustedExtensions = mutableSetOf<Long>()
     private val blockedExtensions = mutableSetOf<Long>()
     
@@ -34,21 +37,16 @@ class ExtensionSecurityManagerImpl(
             hasNetworkAccess = permissions.contains("INTERNET"),
             hasStorageAccess = permissions.any { it.contains("STORAGE") },
             securityWarnings = warnings,
-            lastSecurityCheck = System.currentTimeMillis()
+            lastSecurityCheck = currentTimeToLong()
         )
     }
     
     override suspend fun verifySignature(catalog: Catalog): Boolean {
-        // In a real implementation, this would verify APK signature
-        // For now, we'll do basic validation
-        return when (catalog) {
-            is CatalogInstalled -> {
-                // Check if package name follows expected pattern
-                catalog.pkgName.startsWith("ireader.extension") ||
-                catalog.pkgName.startsWith("eu.kanade.tachiyomi.extension")
-            }
-            else -> false
-        }
+        // Cryptographic signature verification (e.g. APK signing certificate pinning)
+        // is required before marking an extension as verified.
+        // Package name prefixes can be trivially forged by third-party APKs,
+        // so we fail closed (return false) until true cryptographic validation is available.
+        return false
     }
     
     override suspend fun analyzePermissions(catalog: Catalog): List<String> {
@@ -78,9 +76,13 @@ class ExtensionSecurityManagerImpl(
     override suspend fun getTrustLevel(catalog: Catalog): ExtensionTrustLevel {
         val extensionId = catalog.sourceId
         
+        val (isBlocked, isTrusted) = synchronized(lock) {
+            Pair(blockedExtensions.contains(extensionId), trustedExtensions.contains(extensionId))
+        }
+        
         return when {
-            blockedExtensions.contains(extensionId) -> ExtensionTrustLevel.BLOCKED
-            trustedExtensions.contains(extensionId) -> ExtensionTrustLevel.TRUSTED
+            isBlocked -> ExtensionTrustLevel.BLOCKED
+            isTrusted -> ExtensionTrustLevel.TRUSTED
             verifySignature(catalog) -> ExtensionTrustLevel.VERIFIED
             else -> ExtensionTrustLevel.UNTRUSTED
         }
@@ -88,18 +90,20 @@ class ExtensionSecurityManagerImpl(
     
     override suspend fun setTrustLevel(extensionId: Long, trustLevel: ExtensionTrustLevel): Result<Unit> {
         return try {
-            when (trustLevel) {
-                ExtensionTrustLevel.TRUSTED -> {
-                    trustedExtensions.add(extensionId)
-                    blockedExtensions.remove(extensionId)
-                }
-                ExtensionTrustLevel.BLOCKED -> {
-                    blockedExtensions.add(extensionId)
-                    trustedExtensions.remove(extensionId)
-                }
-                else -> {
-                    trustedExtensions.remove(extensionId)
-                    blockedExtensions.remove(extensionId)
+            synchronized(lock) {
+                when (trustLevel) {
+                    ExtensionTrustLevel.TRUSTED -> {
+                        trustedExtensions.add(extensionId)
+                        blockedExtensions.remove(extensionId)
+                    }
+                    ExtensionTrustLevel.BLOCKED -> {
+                        blockedExtensions.add(extensionId)
+                        trustedExtensions.remove(extensionId)
+                    }
+                    else -> {
+                        trustedExtensions.remove(extensionId)
+                        blockedExtensions.remove(extensionId)
+                    }
                 }
             }
             log.info("Set trust level for extension $extensionId to $trustLevel")
@@ -111,7 +115,7 @@ class ExtensionSecurityManagerImpl(
     }
     
     override suspend fun isTrusted(extensionId: Long): Boolean {
-        return trustedExtensions.contains(extensionId)
+        return synchronized(lock) { trustedExtensions.contains(extensionId) }
     }
     
     override suspend fun getSecurityWarnings(catalog: Catalog): List<String> {

@@ -1,4 +1,4 @@
-﻿package ireader.presentation.ui.settings
+package ireader.presentation.ui.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,6 +9,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Privacy settings screen for managing data collection and user consent
@@ -34,10 +37,11 @@ fun PrivacySettingsScreen(
     onDisablePrivacyMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Privacy Settings") }
+                title = { Text(localizeHelper.localize(Res.string.privacy_settings)) }
             )
         },
         modifier = modifier
@@ -58,7 +62,7 @@ fun PrivacySettingsScreen(
             
             // Data collection settings
             PrivacySettingItem(
-                title = "Analytics",
+                title = localizeHelper.localize(Res.string.analytics),
                 description = "Help improve the app by sharing anonymous usage data",
                 icon = Icons.Default.Analytics,
                 checked = analyticsEnabled,
@@ -66,7 +70,7 @@ fun PrivacySettingsScreen(
             )
             
             PrivacySettingItem(
-                title = "Crash Reporting",
+                title = localizeHelper.localize(Res.string.crash_reporting),
                 description = "Automatically send crash reports to help fix bugs",
                 icon = Icons.Default.BugReport,
                 checked = crashReportingEnabled,
@@ -74,7 +78,7 @@ fun PrivacySettingsScreen(
             )
             
             PrivacySettingItem(
-                title = "Performance Monitoring",
+                title = localizeHelper.localize(Res.string.performance_monitoring),
                 description = "Track app performance to identify slow operations",
                 icon = Icons.Default.Speed,
                 checked = performanceMonitoringEnabled,
@@ -82,7 +86,7 @@ fun PrivacySettingsScreen(
             )
             
             PrivacySettingItem(
-                title = "Usage Statistics",
+                title = localizeHelper.localize(Res.string.usage_statistics),
                 description = "Collect statistics about feature usage",
                 icon = Icons.Default.BarChart,
                 checked = usageStatisticsEnabled,
@@ -90,7 +94,7 @@ fun PrivacySettingsScreen(
             )
             
             PrivacySettingItem(
-                title = "Diagnostic Data",
+                title = localizeHelper.localize(Res.string.diagnostic_data),
                 description = "Collect diagnostic data for troubleshooting",
                 icon = Icons.Default.Healing,
                 checked = diagnosticDataEnabled,
@@ -98,7 +102,7 @@ fun PrivacySettingsScreen(
             )
             
             PrivacySettingItem(
-                title = "Automatic Error Reporting",
+                title = localizeHelper.localize(Res.string.automatic_error_reporting),
                 description = "Automatically report errors when they occur",
                 icon = Icons.Default.ErrorOutline,
                 checked = autoErrorReportingEnabled,
@@ -106,7 +110,7 @@ fun PrivacySettingsScreen(
             )
             
             PrivacySettingItem(
-                title = "Anonymous Tracking",
+                title = localizeHelper.localize(Res.string.anonymous_tracking),
                 description = "Track app usage without identifying information",
                 icon = Icons.Default.VisibilityOff,
                 checked = anonymousTrackingEnabled,
@@ -134,13 +138,13 @@ fun PrivacySettingsScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Your Privacy Matters",
+                                text = localizeHelper.localize(Res.string.your_privacy_matters),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "All data collection is optional and can be disabled at any time. " +
+                                text = localizeHelper.localize(Res.string.all_data_collection_is_optional) +
                                         "We never collect personally identifiable information without your explicit consent.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -159,6 +163,7 @@ private fun PrivacyModeSection(
     onDisablePrivacyMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var showDialog by remember { mutableStateOf(false) }
     
     Column(
@@ -167,14 +172,14 @@ private fun PrivacyModeSection(
             .padding(16.dp)
     ) {
         Text(
-            text = "Privacy Mode",
+            text = localizeHelper.localize(Res.string.privacy_mode),
             style = MaterialTheme.typography.titleMedium
         )
         
         Spacer(modifier = Modifier.height(8.dp))
         
         Text(
-            text = "Quickly disable all data collection features",
+            text = localizeHelper.localize(Res.string.quickly_disable_all_data_collection_features),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -194,14 +199,14 @@ private fun PrivacyModeSection(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Enable Privacy Mode")
+                Text(localizeHelper.localize(Res.string.enable_privacy_mode))
             }
             
             Button(
                 onClick = onDisablePrivacyMode,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Disable Privacy Mode")
+                Text(localizeHelper.localize(Res.string.disable_privacy_mode))
             }
         }
     }
@@ -210,9 +215,9 @@ private fun PrivacyModeSection(
         AlertDialog(
             onDismissRequest = { showDialog = false },
             icon = { Icon(Icons.Default.Shield, contentDescription = null) },
-            title = { Text("Enable Privacy Mode?") },
+            title = { Text(localizeHelper.localize(Res.string.enable_privacy_mode_question)) },
             text = {
-                Text("This will disable all data collection features including analytics, crash reporting, and diagnostics.")
+                Text(localizeHelper.localize(Res.string.privacy_mode_description))
             },
             confirmButton = {
                 TextButton(
@@ -221,12 +226,12 @@ private fun PrivacyModeSection(
                         showDialog = false
                     }
                 ) {
-                    Text("Enable")
+                    Text(localizeHelper.localize(Res.string.enable))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDialog = false }) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         )

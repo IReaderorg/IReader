@@ -35,6 +35,7 @@ fun Plugin.toPluginInfo(): PluginInfo {
         installDate = install_date,
         lastUpdate = last_update,
         isPurchased = false, // Will be set by repository based on purchase records
+
         rating = null, // Will be calculated by repository from reviews
         downloadCount = 0 // Will be fetched from remote source
     )
@@ -54,7 +55,7 @@ fun PluginInfo.toPluginEntity(): Plugin {
         description = manifest.description,
         icon_url = manifest.iconUrl,
         status = status.name,
-        install_date = installDate,
+        install_date = installDate ?: 0L,
         last_update = lastUpdate,
         manifest_json = json.encodeToString(manifest)
     )

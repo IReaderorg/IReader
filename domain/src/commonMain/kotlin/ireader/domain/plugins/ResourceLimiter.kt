@@ -4,6 +4,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import ireader.domain.utils.extensions.currentTimeToLong
 
 /**
  * Enforces resource limits for plugins
@@ -256,7 +257,7 @@ data class ResourceViolation(
     val type: ViolationType,
     val message: String,
     val usage: PluginResourceUsage? = null,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = currentTimeToLong()
 )
 
 /**
@@ -271,8 +272,16 @@ enum class ViolationType {
 }
 
 /**
- * Extension function to format doubles
+ * Extension function to format doubles (KMP-compatible)
  */
 private fun Double.format(decimals: Int): String {
-    return "%.${decimals}f".format(this)
+    if (decimals <= 0) {
+        return kotlin.math.round(this).toLong().toString()
+    }
+    var factor = 1.0
+    repeat(decimals) { factor *= 10.0 }
+    val rounded = kotlin.math.round(this * factor) / factor
+    val intPart = rounded.toLong()
+    val fracPart = ((rounded - intPart) * factor).toLong()
+    return "$intPart.${kotlin.math.abs(fracPart).toString().padStart(decimals, '0')}"
 }

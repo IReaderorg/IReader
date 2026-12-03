@@ -9,7 +9,7 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import ireader.core.log.Log
 import kotlinx.serialization.json.*
-import java.net.URLEncoder
+import io.ktor.http.encodeURLParameter
 
 /**
  * Supabase implementation of BackendService.
@@ -18,8 +18,18 @@ import java.net.URLEncoder
  * to avoid Kotlin reflection issues on Android.
  */
 class SupabaseBackendService(
-    private val client: SupabaseClient
+    private val clientProvider: () -> SupabaseClient
 ) : BackendService {
+    
+    constructor(client: SupabaseClient) : this({ client })
+    
+    private val client: SupabaseClient get() = clientProvider()
+
+    private fun getAccessToken(): String? = try {
+        client.auth.currentAccessTokenOrNull()
+    } catch (_: Throwable) {
+        null
+    }
     
     private val json = Json {
         ignoreUnknownKeys = true
@@ -45,7 +55,7 @@ class SupabaseBackendService(
             
             // Add filters
             filters.forEach { (key, value) ->
-                val encodedValue = URLEncoder.encode(value.toString(), "UTF-8")
+                val encodedValue = value.toString().encodeURLParameter()
                 queryParams.add("$key=eq.$encodedValue")
             }
             
@@ -68,7 +78,7 @@ class SupabaseBackendService(
             val queryString = queryParams.joinToString("&")
             
             // Use raw HTTP request
-            val accessToken = client.auth.currentAccessTokenOrNull()
+            val accessToken = getAccessToken()
             val baseUrl = client.supabaseUrl.let { url ->
                 when {
                     url.startsWith("http://") || url.startsWith("https://") -> url
@@ -80,11 +90,12 @@ class SupabaseBackendService(
             
             Log.debug("Supabase query: $url")
             
+            val token = accessToken ?: client.supabaseKey
             val response = client.httpClient.get(url) {
                 header("Content-Type", "application/json")
                 header("apikey", client.supabaseKey)
-                if (accessToken != null) {
-                    header("Authorization", "Bearer $accessToken")
+                if (token.isNotBlank()) {
+                    header("Authorization", "Bearer $token")
                 }
             }
             
@@ -125,9 +136,9 @@ class SupabaseBackendService(
         returning: Boolean
     ): Result<JsonElement?> {
         return try {
-            // Use raw HTTP request to avoid reflection
+            // Use raw HTTP request
             val jsonBody = data.toString()
-            val accessToken = client.auth.currentAccessTokenOrNull()
+            val accessToken = getAccessToken()
             val baseUrl = client.supabaseUrl.let { url ->
                 when {
                     url.startsWith("http://") || url.startsWith("https://") -> url
@@ -135,11 +146,12 @@ class SupabaseBackendService(
                 }
             }.trimEnd('/')
             
+            val token = accessToken ?: client.supabaseKey
             val response = client.httpClient.post("$baseUrl/rest/v1/$table") {
                 header("Content-Type", "application/json")
                 header("apikey", client.supabaseKey)
-                if (accessToken != null) {
-                    header("Authorization", "Bearer $accessToken")
+                if (token.isNotBlank()) {
+                    header("Authorization", "Bearer $token")
                 }
                 if (returning) {
                     header("Prefer", "return=representation")
@@ -191,13 +203,13 @@ class SupabaseBackendService(
         return try {
             // Build filter query string with URL encoding
             val filterQuery = filters.entries.joinToString("&") { (key, value) ->
-                val encodedValue = URLEncoder.encode(value.toString(), "UTF-8")
+                val encodedValue = value.toString().encodeURLParameter()
                 "$key=eq.$encodedValue"
             }
             
-            // Use raw HTTP request to avoid reflection
+            // Use raw HTTP request
             val jsonBody = data.toString()
-            val accessToken = client.auth.currentAccessTokenOrNull()
+            val accessToken = getAccessToken()
             val baseUrl = client.supabaseUrl.let { url ->
                 when {
                     url.startsWith("http://") || url.startsWith("https://") -> url
@@ -205,11 +217,12 @@ class SupabaseBackendService(
                 }
             }.trimEnd('/')
             
+            val token = accessToken ?: client.supabaseKey
             val response = client.httpClient.patch("$baseUrl/rest/v1/$table?$filterQuery") {
                 header("Content-Type", "application/json")
                 header("apikey", client.supabaseKey)
-                if (accessToken != null) {
-                    header("Authorization", "Bearer $accessToken")
+                if (token.isNotBlank()) {
+                    header("Authorization", "Bearer $token")
                 }
                 if (returning) {
                     header("Prefer", "return=representation")
@@ -291,7 +304,7 @@ class SupabaseBackendService(
                 }
             }.toString()
             
-            val accessToken = client.auth.currentAccessTokenOrNull()
+            val accessToken = getAccessToken()
             val baseUrl = client.supabaseUrl.let { url ->
                 when {
                     url.startsWith("http://") || url.startsWith("https://") -> url
@@ -299,11 +312,12 @@ class SupabaseBackendService(
                 }
             }.trimEnd('/')
             
+            val token = accessToken ?: client.supabaseKey
             val response = client.httpClient.post("$baseUrl/rest/v1/rpc/$function") {
                 header("Content-Type", "application/json")
                 header("apikey", client.supabaseKey)
-                if (accessToken != null) {
-                    header("Authorization", "Bearer $accessToken")
+                if (token.isNotBlank()) {
+                    header("Authorization", "Bearer $token")
                 }
                 setBody(jsonBody)
             }
@@ -340,7 +354,7 @@ class SupabaseBackendService(
     ): Result<JsonElement?> {
         return try {
             val jsonBody = data.toString()
-            val accessToken = client.auth.currentAccessTokenOrNull()
+            val accessToken = getAccessToken()
             val baseUrl = client.supabaseUrl.let { url ->
                 when {
                     url.startsWith("http://") || url.startsWith("https://") -> url
@@ -348,13 +362,22 @@ class SupabaseBackendService(
                 }
             }.trimEnd('/')
             
-            Log.debug("Supabase upsert to $table: $jsonBody")
+            // Build URL with on_conflict parameter if specified
+            val url = buildString {
+                append("$baseUrl/rest/v1/$table")
+                if (onConflict != null) {
+                    append("?on_conflict=$onConflict")
+                }
+            }
             
-            val response = client.httpClient.post("$baseUrl/rest/v1/$table") {
+            Log.debug("Supabase upsert to $url: $jsonBody")
+            
+            val token = accessToken ?: client.supabaseKey
+            val response = client.httpClient.post(url) {
                 header("Content-Type", "application/json")
                 header("apikey", client.supabaseKey)
-                if (accessToken != null) {
-                    header("Authorization", "Bearer $accessToken")
+                if (token.isNotBlank()) {
+                    header("Authorization", "Bearer $token")
                 }
                 // Upsert with resolution preference
                 val preferHeader = buildString {

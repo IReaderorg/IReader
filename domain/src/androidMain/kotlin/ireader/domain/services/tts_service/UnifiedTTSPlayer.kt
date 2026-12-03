@@ -6,6 +6,7 @@ import android.speech.tts.UtteranceProgressListener
 import ireader.core.log.Log
 import ireader.domain.models.entities.Chapter
 import ireader.domain.services.tts.CoquiTTSService
+import ireader.domain.services.tts_service.v2.TTSSentenceSplitter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,7 +14,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Unified TTS Player Interface
- * Abstracts Native TTS and Coqui TTS behind a single interface
+ * Abstracts Native TTS and Gradio TTS behind a single interface
  */
 interface UnifiedTTSPlayer {
     fun speak(text: String, utteranceId: String)
@@ -34,6 +35,8 @@ interface TTSCallback {
     fun onStart(utteranceId: String)
     fun onDone(utteranceId: String)
     fun onError(utteranceId: String, error: String)
+    /** Called when TTS engine becomes ready to speak */
+    fun onReady() {}
 }
 
 /**
@@ -47,18 +50,246 @@ class NativeTTSPlayer(
     private var callback: TTSCallback? = null
     private var isInitialized = false
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var pendingVoice: ireader.domain.preferences.models.prefs.IReaderVoice? = null
+    
+    // Pending speak request to execute when TTS is ready
+    private var pendingSpeak: Pair<String, String>? = null
+
+    // Track active chunked utterance for sentence/clause pipelining
+    private data class ActiveUtterance(
+        val utteranceId: String,
+        val chunks: List<String>,
+        var nextChunkToQueue: Int = 0,
+        var completedCount: Int = 0,
+        var hasStarted: Boolean = false,
+        var hasSuccessfulChunk: Boolean = false
+    )
+    private val utteranceLock = Any()
+    private var activeUtterance: ActiveUtterance? = null
+    private var isListenerConfigured = false
     
     init {
-        tts = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                isInitialized = true
-            } else {
-                Log.error { "Native TTS initialization failed with status: $status" }
+        try {
+            val appContext = context.applicationContext ?: context
+            tts = TextToSpeech(appContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    isInitialized = true
+                    ensureUtteranceListener()
+                    Log.info { "Native TTS initialized successfully" }
+                    
+                    // Apply pending voice if set before initialization
+                    pendingVoice?.let { voice ->
+                        applyVoice(voice)
+                        pendingVoice = null
+                    }
+                    
+                    // Notify that TTS is ready
+                    scope.launch {
+                        callback?.onReady()
+                    }
+                    
+                    // Execute pending speak request if any
+                    pendingSpeak?.let { (text, utteranceId) ->
+                        pendingSpeak = null
+                        speakInternal(text, utteranceId)
+                    }
+                } else {
+                    Log.error { "Native TTS initialization failed with status: $status" }
+                    // Notify error for pending request
+                    pendingSpeak?.let { (_, utteranceId) ->
+                        pendingSpeak = null
+                        scope.launch {
+                            callback?.onError(utteranceId, "TTS initialization failed with status: $status")
+                        }
+                    }
+                }
+            }
+        } catch (e: Throwable) {
+            Log.error { "Failed to initialize Native TTS: ${e.message}" }
+            pendingSpeak?.let { (_, utteranceId) ->
+                pendingSpeak = null
+                scope.launch {
+                    callback?.onError(utteranceId, "TTS initialization error: ${e.message}")
+                }
             }
         }
     }
     
+    /**
+     * Set voice by IReaderVoice
+     */
+    fun setVoice(voice: ireader.domain.preferences.models.prefs.IReaderVoice): Int {
+        if (!isInitialized) {
+            // Store voice to apply after initialization
+            pendingVoice = voice
+            Log.warn { "TTS not initialized yet, voice will be applied after initialization" }
+            return TextToSpeech.SUCCESS
+        }
+        
+        return applyVoice(voice)
+    }
+    
+    /**
+     * Apply voice to TTS engine
+     */
+    private fun applyVoice(voice: ireader.domain.preferences.models.prefs.IReaderVoice): Int {
+        val ttsVoice = tts?.voices?.find { it.name == voice.name }
+        return if (ttsVoice != null) {
+            val result = tts?.setVoice(ttsVoice)
+            if (result == TextToSpeech.SUCCESS) {
+                Log.info { "Voice applied successfully: ${voice.name}" }
+            } else {
+                Log.warn { "Failed to apply voice: ${voice.name}, result: $result" }
+            }
+            result ?: TextToSpeech.ERROR
+        } else {
+            Log.warn { "Voice not found: ${voice.name}" }
+            TextToSpeech.ERROR
+        }
+    }
+    
+    private fun ensureUtteranceListener() {
+        if (isListenerConfigured) return
+        isListenerConfigured = true
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                handleUtteranceStart(utteranceId)
+            }
+
+            override fun onDone(utteranceId: String?) {
+                handleUtteranceDone(utteranceId)
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                handleUtteranceError(utteranceId, TextToSpeech.ERROR)
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                handleUtteranceError(utteranceId, errorCode)
+            }
+        })
+    }
+
+    private fun handleUtteranceStart(subId: String?) {
+        val (parentUtteranceId, _) = parseSubUtteranceId(subId) ?: return
+        var shouldNotifyStart = false
+        synchronized(utteranceLock) {
+            val current = activeUtterance
+            if (current != null && current.utteranceId == parentUtteranceId) {
+                if (!current.hasStarted) {
+                    current.hasStarted = true
+                    shouldNotifyStart = true
+                }
+            }
+        }
+        if (shouldNotifyStart) {
+            scope.launch {
+                callback?.onStart(parentUtteranceId)
+            }
+        }
+    }
+
+    private fun handleUtteranceDone(subId: String?) {
+        val (parentUtteranceId, _) = parseSubUtteranceId(subId) ?: return
+        var shouldNotifyDone = false
+        var nextChunkToSpeak: Pair<String, String>? = null
+
+        synchronized(utteranceLock) {
+            val current = activeUtterance
+            if (current != null && current.utteranceId == parentUtteranceId) {
+                current.hasSuccessfulChunk = true
+                current.completedCount++
+
+                if (current.nextChunkToQueue < current.chunks.size) {
+                    val nextIdx = current.nextChunkToQueue
+                    val nextSubId = makeSubUtteranceId(parentUtteranceId, nextIdx)
+                    val nextText = current.chunks[nextIdx]
+                    current.nextChunkToQueue++
+                    nextChunkToSpeak = nextText to nextSubId
+                }
+
+                if (current.completedCount >= current.chunks.size) {
+                    shouldNotifyDone = true
+                    activeUtterance = null
+                }
+            }
+        }
+
+        nextChunkToSpeak?.let { (text, nextId) ->
+            tts?.speak(text, TextToSpeech.QUEUE_ADD, null, nextId)
+        }
+
+        if (shouldNotifyDone) {
+            scope.launch {
+                callback?.onDone(parentUtteranceId)
+            }
+        }
+    }
+
+    private fun handleUtteranceError(subId: String?, errorCode: Int) {
+        Log.error { "Native TTS error on chunk $subId, code=$errorCode" }
+        val (parentUtteranceId, _) = parseSubUtteranceId(subId) ?: return
+        var shouldNotifyDone = false
+        var shouldNotifyError = false
+        var nextChunkToSpeak: Pair<String, String>? = null
+
+        synchronized(utteranceLock) {
+            val current = activeUtterance
+            if (current != null && current.utteranceId == parentUtteranceId) {
+                current.completedCount++
+
+                if (current.nextChunkToQueue < current.chunks.size) {
+                    // Resiliency: skip the failed chunk and continue with next chunk
+                    val nextIdx = current.nextChunkToQueue
+                    val nextSubId = makeSubUtteranceId(parentUtteranceId, nextIdx)
+                    val nextText = current.chunks[nextIdx]
+                    current.nextChunkToQueue++
+                    nextChunkToSpeak = nextText to nextSubId
+                } else if (current.completedCount >= current.chunks.size) {
+                    if (current.hasSuccessfulChunk) {
+                        shouldNotifyDone = true
+                    } else {
+                        shouldNotifyError = true
+                    }
+                    activeUtterance = null
+                }
+            }
+        }
+
+        nextChunkToSpeak?.let { (text, nextId) ->
+            tts?.speak(text, TextToSpeech.QUEUE_ADD, null, nextId)
+        }
+
+        if (shouldNotifyError) {
+            scope.launch {
+                callback?.onError(parentUtteranceId, "TTS error code: $errorCode")
+            }
+        } else if (shouldNotifyDone) {
+            scope.launch {
+                callback?.onDone(parentUtteranceId)
+            }
+        }
+    }
+
     override fun speak(text: String, utteranceId: String) {
+        if (text.isBlank()) {
+            scope.launch {
+                callback?.onDone(utteranceId)
+            }
+            return
+        }
+        if (!isReady()) {
+            // Queue the request to be executed when TTS is ready
+            Log.info { "Native TTS not ready yet, queuing speak request: $utteranceId" }
+            pendingSpeak = text to utteranceId
+            return
+        }
+        
+        speakInternal(text, utteranceId)
+    }
+    
+    private fun speakInternal(text: String, utteranceId: String) {
         if (!isReady()) {
             scope.launch {
                 callback?.onError(utteranceId, "TTS not initialized")
@@ -66,50 +297,75 @@ class NativeTTSPlayer(
             return
         }
         
-        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {
-                utteranceId?.let { id ->
-                    scope.launch {
-                        callback?.onStart(id)
-                    }
-                }
+        val chunks = TTSSentenceSplitter.split(text)
+        if (chunks.isEmpty()) {
+            scope.launch {
+                callback?.onDone(utteranceId)
             }
-            
-            override fun onDone(utteranceId: String?) {
-                utteranceId?.let { id ->
-                    scope.launch {
-                        callback?.onDone(id)
-                    }
-                }
-            }
-            
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) {
-                utteranceId?.let { id ->
-                    scope.launch {
-                        callback?.onError(id, "TTS error")
-                    }
-                }
-            }
-            
-            override fun onError(utteranceId: String?, errorCode: Int) {
-                Log.error { "Native TTS error: $utteranceId, code=$errorCode" }
-                utteranceId?.let { id ->
-                    scope.launch {
-                        callback?.onError(id, "TTS error code: $errorCode")
-                    }
-                }
-            }
-        })
-        
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            return
+        }
+
+        ensureUtteranceListener()
+
+        val utterance = ActiveUtterance(
+            utteranceId = utteranceId,
+            chunks = chunks,
+            nextChunkToQueue = 1,
+            completedCount = 0,
+            hasStarted = false,
+            hasSuccessfulChunk = false
+        )
+
+        val firstSubId = makeSubUtteranceId(utteranceId, 0)
+        val firstChunk = chunks[0]
+
+        val secondChunkInfo: Pair<String, String>? = if (chunks.size > 1) {
+            utterance.nextChunkToQueue = 2
+            chunks[1] to makeSubUtteranceId(utteranceId, 1)
+        } else {
+            null
+        }
+
+        synchronized(utteranceLock) {
+            activeUtterance = utterance
+        }
+
+        // Chunk 0 flushes previous speech
+        tts?.speak(firstChunk, TextToSpeech.QUEUE_FLUSH, null, firstSubId)
+
+        // Chunk 1 is queued immediately with QUEUE_ADD so there is zero gap
+        secondChunkInfo?.let { (chunkText, chunkId) ->
+            tts?.speak(chunkText, TextToSpeech.QUEUE_ADD, null, chunkId)
+        }
+    }
+
+    private fun makeSubUtteranceId(parentUtteranceId: String, chunkIndex: Int): String {
+        return "${parentUtteranceId}__sub__${chunkIndex}"
+    }
+
+    private fun parseSubUtteranceId(subId: String?): Pair<String, Int>? {
+        if (subId == null) return null
+        val delimiter = "__sub__"
+        val idx = subId.lastIndexOf(delimiter)
+        if (idx == -1) return subId to 0
+        val parentId = subId.substring(0, idx)
+        val chunkIdx = subId.substring(idx + delimiter.length).toIntOrNull() ?: 0
+        return parentId to chunkIdx
     }
     
     override fun stop() {
+        pendingSpeak = null
+        synchronized(utteranceLock) {
+            activeUtterance = null
+        }
         tts?.stop()
     }
     
     override fun pause() {
+        pendingSpeak = null
+        synchronized(utteranceLock) {
+            activeUtterance = null
+        }
         tts?.stop()
     }
     
@@ -127,9 +383,20 @@ class NativeTTSPlayer(
     
     override fun setCallback(callback: TTSCallback) {
         this.callback = callback
+        // If TTS is already initialized, notify immediately
+        if (isInitialized) {
+            scope.launch {
+                callback.onReady()
+            }
+        }
     }
     
     override fun cleanup() {
+        pendingSpeak = null
+        synchronized(utteranceLock) {
+            activeUtterance = null
+        }
+        isListenerConfigured = false
         tts?.stop()
         tts?.shutdown()
         tts = null
@@ -140,7 +407,7 @@ class NativeTTSPlayer(
 }
 
 /**
- * Coqui TTS implementation
+ * Gradio TTS implementation
  */
 class CoquiTTSPlayer(
     private val context: Context,
@@ -157,6 +424,7 @@ class CoquiTTSPlayer(
     private val mainScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     
     // Cache for pre-synthesized audio
+    private val cacheLock = Any()
     private val audioCache = mutableMapOf<String, ireader.domain.models.tts.AudioData>()
     private val cacheSize = 3
     
@@ -172,10 +440,10 @@ class CoquiTTSPlayer(
                 if (coquiService?.isAvailable() == true) {
                     isInitialized = true
                 } else {
-                    Log.error { "Coqui TTS not available" }
+                    Log.error { "Gradio TTS not available" }
                 }
             } catch (e: Exception) {
-                Log.error { "Coqui TTS initialization failed: ${e.message}" }
+                Log.error { "Gradio TTS initialization failed: ${e.message}" }
             }
         }
     }
@@ -183,7 +451,7 @@ class CoquiTTSPlayer(
     override fun speak(text: String, utteranceId: String) {
         if (!isReady()) {
             mainScope.launch {
-                callback?.onError(utteranceId, "Coqui TTS not initialized")
+                callback?.onError(utteranceId, "Gradio TTS not initialized")
             }
             return
         }
@@ -194,8 +462,17 @@ class CoquiTTSPlayer(
                     callback?.onStart(utteranceId)
                 }
                 
+                Log.info { "Gradio TTS speaking: $utteranceId - ${text.take(50)}..." }
+                
                 // Check if audio is already cached
-                val audioData = audioCache[utteranceId] ?: run {
+                val cachedAudio = synchronized(cacheLock) {
+                    val data = audioCache.remove(utteranceId)
+                    cacheStatus.remove(utteranceId)
+                    data
+                }
+                
+                val audioData = cachedAudio ?: run {
+                    Log.info { "Gradio TTS synthesizing (not cached): $utteranceId" }
                     val result = coquiService?.synthesize(
                         text = text,
                         voiceId = "default",
@@ -211,31 +488,112 @@ class CoquiTTSPlayer(
                     }
                 }
                 
-                // Remove from cache after use
-                audioCache.remove(utteranceId)
+                Log.info { "Gradio TTS audio: ${audioData.samples.size} bytes, duration: ${audioData.duration}" }
                 
-                coquiService?.playAudio(audioData)
+                // Check if it's MP3 or PCM
+                val isMp3 = audioData.samples.size > 3 &&
+                           audioData.samples[0] == 0xFF.toByte() &&
+                           (audioData.samples[1].toInt() and 0xE0) == 0xE0
                 
-                // Wait for playback to complete
-                val duration = if (audioData.duration.inWholeMilliseconds > 0) {
-                    audioData.duration.inWholeMilliseconds
+                if (isMp3) {
+                    // For MP3, use MediaPlayer with proper completion callback
+                    val completionSignal = kotlinx.coroutines.CompletableDeferred<Unit>()
+                    
+                    playMp3WithCompletion(audioData.samples) {
+                        completionSignal.complete(Unit)
+                    }
+                    
+                    // Wait for actual completion with timeout
+                    kotlinx.coroutines.withTimeoutOrNull(120000L) {
+                        completionSignal.await()
+                    }
                 } else {
-                    // Estimate: 150 words per minute
-                    val words = text.split(" ").size
-                    (words * 60000L / 150).coerceAtLeast(1000L)
+                    // For PCM, calculate actual duration from audio data
+                    val bytesPerSample = audioData.bitsPerSample / 8
+                    val totalSamples = if (bytesPerSample > 0) audioData.samples.size / bytesPerSample else 0
+                    val calculatedDurationMs = if (audioData.sampleRate > 0 && audioData.channels > 0) {
+                        (totalSamples * 1000L) / (audioData.sampleRate * audioData.channels)
+                    } else {
+                        audioData.duration.inWholeMilliseconds
+                    }
+                    
+                    // Use the longer of calculated or reported duration
+                    val duration = maxOf(calculatedDurationMs, audioData.duration.inWholeMilliseconds)
+                        .coerceAtLeast(500L)
+                    
+                    Log.info { "Gradio TTS PCM duration: calculated=${calculatedDurationMs}ms, reported=${audioData.duration.inWholeMilliseconds}ms, using=${duration}ms" }
+                    
+                    // Play audio
+                    coquiService?.playAudio(audioData)
+                    
+                    // Wait for actual duration plus buffer
+                    kotlinx.coroutines.delay(duration + 300L)
                 }
                 
-                kotlinx.coroutines.delay(duration)
+                Log.info { "Gradio TTS completed: $utteranceId" }
                 
                 mainScope.launch {
                     callback?.onDone(utteranceId)
                 }
             } catch (e: Exception) {
-                Log.error { "Coqui TTS error: ${e.message}" }
+                Log.error { "Gradio TTS error: ${e.message}" }
                 mainScope.launch {
                     callback?.onError(utteranceId, e.message ?: "Unknown error")
                 }
             }
+        }
+    }
+    
+    /**
+     * Play MP3 audio with completion callback
+     */
+    private fun playMp3WithCompletion(mp3Bytes: ByteArray, onComplete: () -> Unit) {
+        try {
+            val tempFile = java.io.File.createTempFile("coqui_tts_", ".mp3", context.cacheDir)
+            tempFile.writeBytes(mp3Bytes)
+            
+            val mediaPlayer = android.media.MediaPlayer()
+            mediaPlayer.setDataSource(tempFile.absolutePath)
+            mediaPlayer.setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            
+            mediaPlayer.setOnPreparedListener { mp ->
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    try {
+                        val params = mp.playbackParams
+                        params.speed = currentSpeed
+                        mp.playbackParams = params
+                    } catch (e: Exception) {
+                        Log.warn { "Failed to set CoquiTTS MP3 playback speed: ${e.message}" }
+                    }
+                }
+                mp.start()
+                Log.info { "Gradio TTS MP3 playback started with speed $currentSpeed" }
+            }
+            
+            mediaPlayer.setOnCompletionListener { mp ->
+                mp.release()
+                tempFile.delete()
+                Log.info { "Gradio TTS MP3 playback completed" }
+                onComplete()
+            }
+            
+            mediaPlayer.setOnErrorListener { mp, what, extra ->
+                Log.error { "Gradio TTS MediaPlayer error: what=$what, extra=$extra" }
+                mp.release()
+                tempFile.delete()
+                onComplete()
+                true
+            }
+            
+            mediaPlayer.prepareAsync()
+        } catch (e: Exception) {
+            Log.error { "Failed to play MP3: ${e.message}" }
+            onComplete()
         }
     }
     
@@ -248,12 +606,15 @@ class CoquiTTSPlayer(
         scope.launch {
             paragraphs.take(cacheSize).forEach { (utteranceId, text) ->
                 // Skip if already cached or loading
-                if (audioCache.containsKey(utteranceId) || cacheStatus[utteranceId] == CacheStatus.LOADING) {
-                    return@forEach
+                val shouldSkip = synchronized(cacheLock) {
+                    audioCache.containsKey(utteranceId) || cacheStatus[utteranceId] == CacheStatus.LOADING
                 }
+                if (shouldSkip) return@forEach
                 
                 try {
-                    cacheStatus[utteranceId] = CacheStatus.LOADING
+                    synchronized(cacheLock) {
+                        cacheStatus[utteranceId] = CacheStatus.LOADING
+                    }
                     
                     val result = coquiService?.synthesize(
                         text = text,
@@ -263,15 +624,21 @@ class CoquiTTSPlayer(
                     )
                     
                     result?.onSuccess { audioData ->
-                        audioCache[utteranceId] = audioData
-                        cacheStatus[utteranceId] = CacheStatus.CACHED
+                        synchronized(cacheLock) {
+                            audioCache[utteranceId] = audioData
+                            cacheStatus[utteranceId] = CacheStatus.CACHED
+                        }
                     }?.onFailure { error ->
-                        cacheStatus[utteranceId] = CacheStatus.FAILED
-                        Log.error { "Coqui TTS cache failed: ${error.message}" }
+                        synchronized(cacheLock) {
+                            cacheStatus[utteranceId] = CacheStatus.FAILED
+                        }
+                        Log.error { "Gradio TTS cache failed: ${error.message}" }
                     }
                 } catch (e: Exception) {
-                    cacheStatus[utteranceId] = CacheStatus.FAILED
-                    Log.error { "Coqui TTS cache error: ${e.message}" }
+                    synchronized(cacheLock) {
+                        cacheStatus[utteranceId] = CacheStatus.FAILED
+                    }
+                    Log.error { "Gradio TTS cache error: ${e.message}" }
                 }
             }
         }
@@ -280,12 +647,12 @@ class CoquiTTSPlayer(
     /**
      * Get cache status for a specific utterance ID
      */
-    fun getCacheStatus(utteranceId: String): CacheStatus? = cacheStatus[utteranceId]
+    fun getCacheStatus(utteranceId: String): CacheStatus? = synchronized(cacheLock) { cacheStatus[utteranceId] }
     
     /**
      * Get all cached utterance IDs
      */
-    fun getCachedParagraphs(): Set<String> = audioCache.keys.toSet()
+    fun getCachedParagraphs(): Set<String> = synchronized(cacheLock) { audioCache.keys.toSet() }
     
     override fun stop() {
         coquiService?.stopAudio()
@@ -296,7 +663,7 @@ class CoquiTTSPlayer(
     }
     
     override fun resume() {
-        // Coqui doesn't support resume, caller should re-speak
+        // Gradio doesn't support resume, caller should re-speak
     }
     
     override fun setSpeed(speed: Float) {
@@ -312,6 +679,10 @@ class CoquiTTSPlayer(
     }
     
     override fun cleanup() {
+        synchronized(cacheLock) {
+            audioCache.clear()
+            cacheStatus.clear()
+        }
         coquiService?.cleanup()
         coquiService = null
         isInitialized = false

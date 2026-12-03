@@ -1,4 +1,5 @@
 package ireader.domain.services.downloaderService
+import ireader.domain.utils.extensions.ioDispatcher
 
 import ireader.domain.catalogs.CatalogStore
 import ireader.domain.data.repository.BookRepository
@@ -9,7 +10,7 @@ import ireader.domain.models.entities.buildSavedDownload
 import ireader.domain.notification.NotificationsIds.ID_DOWNLOAD_CHAPTER_PROGRESS
 import ireader.domain.usecases.download.DownloadUseCases
 import ireader.domain.usecases.remote.RemoteUseCases
-import ireader.domain.utils.NotificationManager
+import ireader.domain.notification.PlatformNotificationManager
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.asString
 import kotlinx.coroutines.Dispatchers
@@ -17,10 +18,31 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.first
 
 /**
- * Main download service function with proper pause/resume support
+ * Main download service function with proper pause/resume support.
+ * 
+ * @deprecated This function is deprecated and will be removed in a future version.
+ * Use [ireader.domain.services.download.DownloadManager] instead, which provides:
+ * - Queue persistence across app restarts
+ * - Filesystem cache for fast "is downloaded" checks
+ * - Parallel downloads per source
+ * - Exponential backoff retry (2s, 4s, 8s)
+ * - Network-aware downloads (WiFi-only option)
+ * - Disk space validation
+ * 
+ * Migration: Replace calls to runDownloadService() with DownloadManager.startDownloads()
+ * after adding chapters to the queue via DownloadManager.addToQueue().
  */
+@Deprecated(
+    message = "Use DownloadManager.startDownloads() instead for enhanced download functionality",
+    replaceWith = ReplaceWith(
+        "downloadManager.startDownloads()",
+        "ireader.domain.services.download.DownloadManager"
+    ),
+    level = DeprecationLevel.WARNING
+)
 suspend fun runDownloadService(
     inputtedChapterIds: LongArray?,
     inputtedBooksIds: LongArray?,
@@ -32,8 +54,8 @@ suspend fun runDownloadService(
     extensions: CatalogStore,
     insertUseCases: ireader.domain.usecases.local.LocalInsertUseCases,
     downloadUseCases: DownloadUseCases,
-    downloadServiceState: DownloadServiceStateImpl,
-    notificationManager: NotificationManager,
+    downloadServiceState: DownloadStateHolder,
+    notificationManager: PlatformNotificationManager,
     updateProgress: (max: Int, current: Int, inProgress: Boolean) -> Unit,
     updateTitle: (String) -> Unit,
     updateSubtitle: (String) -> Unit,
@@ -41,271 +63,322 @@ suspend fun runDownloadService(
     onSuccess: () -> Unit,
     updateNotification: (Int) -> Unit,
     downloadDelayMs: Long = 1000L,
-    concurrentLimit: Int = 1 // Sequential downloads for simplicity
+    checkCancellation: () -> Boolean = { false }
 ): Boolean {
     try {
-        // Get chapters to download
-        val chapters: List<Chapter> = withContext(Dispatchers.IO) {
-            when {
-                inputtedBooksIds != null -> {
-                    inputtedBooksIds.toList().flatMap { bookId ->
-                        chapterRepo.findChaptersByBookId(bookId)
-                    }
-                }
-                inputtedChapterIds != null -> {
-                    inputtedChapterIds.toList().mapNotNull { chapterId ->
-                        chapterRepo.findChapterById(chapterId)
-                    }
-                }
-                inputtedDownloaderMode -> {
-                    val downloads = downloadUseCases.findAllDownloadsUseCase()
-                    downloads.mapNotNull { download ->
-                        chapterRepo.findChapterById(download.chapterId)
-                    }
-                }
-                else -> {
-                    throw Exception("No chapters specified for download")
-                }
-            }
-        }
-
-        if (chapters.isEmpty()) {
-            withContext(Dispatchers.Main) {
-                downloadServiceState.isRunning = false
-                downloadServiceState.isPaused = false
-            }
-            return true
-        }
-
-        // Get books and sources
-        val distinctBookIds = chapters.map { it.bookId }.distinct()
-        val books = withContext(Dispatchers.IO) {
-            distinctBookIds.mapNotNull { bookId -> bookRepo.findBookById(bookId) }
-        }
-        val distinctSources = books.mapNotNull { it.sourceId }.distinct()
-        val sources = extensions.catalogs.filter { it.sourceId in distinctSources }
-
-        // Filter chapters that need downloading
-        val downloads = chapters
-            .filter { chapter ->
-                val contentText = chapter.content.joinToString("")
-                contentText.isEmpty() || contentText.length < 50
-            }
-            .mapNotNull { chapter ->
-                val book = books.find { it.id == chapter.bookId }
-                book?.let { buildSavedDownload(it, chapter) }
-            }
-
-        if (downloads.isEmpty()) {
-            withContext(Dispatchers.Main) {
-                downloadServiceState.isRunning = false
-                downloadServiceState.isPaused = false
-            }
-            return true
-        }
-
-        // Initialize download state
-        withContext(Dispatchers.Main) {
-            downloadServiceState.downloads = downloads
-            downloadServiceState.isRunning = true
-            downloadServiceState.isPaused = false
-            downloadServiceState.downloadProgress = downloads.associate {
-                it.chapterId to DownloadProgress(
-                    chapterId = it.chapterId,
-                    status = DownloadStatus.QUEUED
-                )
-            }
-        }
-
-        // Insert downloads into database
-        downloadUseCases.insertDownloads(downloads.map { it.toDownload() })
-        updateProgress(downloads.size, 0, true)
-        updateNotification(ID_DOWNLOAD_CHAPTER_PROGRESS)
-
+        val failedChapterIds = mutableSetOf<Long>()
         var completedCount = 0
+        var isFirstBatch = true
 
-        // Download chapters sequentially
-        for (download in downloads) {
-            // Check if service is still running
-            if (!downloadServiceState.isRunning) {
+        withContext(Dispatchers.Main) {
+            downloadServiceState.setRunning(true)
+            downloadServiceState.setPaused(false)
+        }
+
+        while (downloadServiceState.isRunning.value && !checkCancellation()) {
+            val chapters: List<Chapter> = withContext(ioDispatcher) {
+                when {
+                    inputtedBooksIds != null -> {
+                        if (!isFirstBatch) emptyList()
+                        else inputtedBooksIds.toList().flatMap { bookId ->
+                            chapterRepo.findChaptersByBookId(bookId)
+                        }
+                    }
+                    inputtedChapterIds != null -> {
+                        if (!isFirstBatch) emptyList()
+                        else inputtedChapterIds.toList().mapNotNull { chapterId ->
+                            chapterRepo.findChapterById(chapterId)
+                        }
+                    }
+                    inputtedDownloaderMode -> {
+                        val pending = downloadUseCases.subscribeDownloadsUseCase().first()
+                            .filter { it.chapterId !in failedChapterIds }
+                        pending.mapNotNull { download ->
+                            chapterRepo.findChapterById(download.chapterId)
+                        }
+                    }
+                    else -> emptyList()
+                }
+            }
+
+            isFirstBatch = false
+
+            if (chapters.isEmpty()) {
                 break
             }
 
-            // Wait while paused
-            while (downloadServiceState.isPaused && downloadServiceState.isRunning) {
-                delay(500)
+            // Get books and sources
+            val distinctBookIds = chapters.map { it.bookId }.distinct()
+            val books = withContext(ioDispatcher) {
+                distinctBookIds.mapNotNull { bookId -> bookRepo.findBookById(bookId) }
             }
+            val distinctSources = books.mapNotNull { it.sourceId }.distinct()
+            val sources = extensions.catalogs.filter { it.sourceId in distinctSources }
 
-            // Check again after pause
-            if (!downloadServiceState.isRunning) {
+            // Filter chapters that need downloading
+            val downloads = chapters
+                .filter { chapter ->
+                    val contentText = chapter.content.joinToString("")
+                    contentText.isEmpty() || contentText.length < 50
+                }
+                .mapNotNull { chapter ->
+                    val book = books.find { it.id == chapter.bookId }
+                    book?.let { buildSavedDownload(it, chapter) }
+                }
+
+            if (downloads.isEmpty()) {
+                if (!inputtedDownloaderMode) break
+                // Clean up any already downloaded chapters that remained in the database
+                withContext(ioDispatcher) {
+                    chapters.forEach { chapter ->
+                        val book = books.find { it.id == chapter.bookId }
+                        if (book != null) {
+                            downloadUseCases.deleteSavedDownload(buildSavedDownload(book, chapter).toDownload())
+                        }
+                    }
+                }
                 break
             }
 
-            val chapter = chapters.find { it.id == download.chapterId } ?: continue
-            val book = books.find { it.id == chapter.bookId } ?: continue
-            val source = sources.find { it.sourceId == book.sourceId } ?: continue
-
-            // Update status to downloading
-            withContext(Dispatchers.Main) {
-                downloadServiceState.downloadProgress = downloadServiceState.downloadProgress + 
-                    (download.chapterId to DownloadProgress(
-                        chapterId = download.chapterId,
-                        status = DownloadStatus.DOWNLOADING,
-                        progress = 0f
+            // Update state atomically
+            downloadServiceState.updateDownloads { current ->
+                (current + downloads).distinctBy { it.chapterId }
+            }
+            downloadServiceState.updateDownloadProgress { existingProgress ->
+                val newProgress = downloads.associate {
+                    it.chapterId to (existingProgress[it.chapterId] ?: DownloadProgress(
+                        chapterId = it.chapterId,
+                        status = DownloadStatus.QUEUED
                     ))
+                }
+                existingProgress + newProgress
             }
 
-            updateTitle("${download.bookName} - ${chapter.name}")
-            updateSubtitle("${completedCount + 1}/${downloads.size}")
+            // Insert downloads into database so they appear in the download screen
+            withContext(ioDispatcher) {
+                downloadUseCases.insertDownloads(downloads.map { it.toDownload() })
+            }
+            updateProgress(downloads.size, completedCount, true)
             updateNotification(ID_DOWNLOAD_CHAPTER_PROGRESS)
 
-            // Try downloading with retries
-            var success = false
-            var lastError: Exception? = null
-            val maxRetries = 3
-
-            for (attempt in 1..maxRetries) {
-                // Check if still running
-                if (!downloadServiceState.isRunning) {
+            // Download chapters sequentially
+            for (download in downloads) {
+                if (!downloadServiceState.isRunning.value || !withContext(Dispatchers.Main) { isActive } || checkCancellation()) {
                     break
                 }
 
                 // Wait while paused
-                while (downloadServiceState.isPaused && downloadServiceState.isRunning) {
+                while (downloadServiceState.isPaused.value && downloadServiceState.isRunning.value) {
                     delay(500)
+                    if (!withContext(Dispatchers.Main) { isActive } || checkCancellation()) {
+                        break
+                    }
                 }
 
-                try {
-                    // Download chapter content
-                    var downloadedChapter: Chapter? = null
-                    var downloadError: Exception? = null
+                if (!downloadServiceState.isRunning.value || !withContext(Dispatchers.Main) { isActive } || checkCancellation()) {
+                    break
+                }
 
-                    remoteUseCases.getRemoteReadingContent(
-                        chapter = chapter,
-                        catalog = source,
-                        onSuccess = { content ->
-                            downloadedChapter = content
-                        },
-                        onError = { message ->
-                            val errorMsg = message?.asString(localizeHelper) ?: "Download failed"
-                            downloadError = Exception(errorMsg)
-                        }
-                    )
+                val chapter = chapters.find { it.id == download.chapterId } ?: continue
+                val book = books.find { it.id == chapter.bookId } ?: continue
+                val source = sources.find { it.sourceId == book.sourceId } ?: continue
 
-                    // Check result
-                    if (downloadError != null) {
-                        throw downloadError!!
-                    }
-
-                    if (downloadedChapter == null) {
-                        throw Exception("No content received from source")
-                    }
-
-                    val finalChapter = downloadedChapter!!
-                    val downloadedContent = finalChapter.content.joinToString("")
-                    
-                    if (downloadedContent.isEmpty() || downloadedContent.length < 50) {
-                        throw Exception("Downloaded content is too short or empty")
-                    }
-
-                    // Save chapter
-                    withContext(Dispatchers.IO) {
-                        insertUseCases.insertChapter(chapter = finalChapter)
-                    }
-
-                    // Mark as completed
-                    withContext(Dispatchers.IO) {
-                        downloadUseCases.insertDownload(
-                            download.copy(priority = 1).toDownload()
-                        )
-                    }
-
-                    // Update progress
-                    completedCount++
-                    updateProgress(downloads.size, completedCount, false)
-                    updateNotification(ID_DOWNLOAD_CHAPTER_PROGRESS)
-
-                    // Update status to completed
-                    withContext(Dispatchers.Main) {
-                        downloadServiceState.downloadProgress = downloadServiceState.downloadProgress + 
-                            (download.chapterId to DownloadProgress(
+                // Double-check if chapter is already downloaded
+                val freshChapter = withContext(ioDispatcher) {
+                    chapterRepo.findChapterById(download.chapterId)
+                }
+                if (freshChapter != null) {
+                    val freshContent = freshChapter.content.joinToString("")
+                    if (freshContent.isNotEmpty() && freshContent.length >= 50) {
+                        downloadServiceState.updateChapterProgress(
+                            download.chapterId,
+                            DownloadProgress(
                                 chapterId = download.chapterId,
                                 status = DownloadStatus.COMPLETED,
                                 progress = 1f
-                            ))
+                            )
+                        )
+                        withContext(ioDispatcher) {
+                            downloadUseCases.deleteSavedDownload(download.toDownload())
+                        }
+                        completedCount++
+                        updateProgress(downloads.size, completedCount, false)
+                        continue
+                    }
+                }
+
+                // Update status to downloading
+                downloadServiceState.updateChapterProgress(
+                    download.chapterId,
+                    DownloadProgress(
+                        chapterId = download.chapterId,
+                        status = DownloadStatus.DOWNLOADING,
+                        progress = 0f
+                    )
+                )
+
+                updateTitle("${download.bookName} - ${chapter.name}")
+                updateSubtitle("${completedCount + 1}/${downloads.size}")
+                updateNotification(ID_DOWNLOAD_CHAPTER_PROGRESS)
+
+                var success = false
+                var lastError: Exception? = null
+                val maxRetries = 3
+
+                for (attempt in 1..maxRetries) {
+                    if (!downloadServiceState.isRunning.value || !withContext(Dispatchers.Main) { isActive } || checkCancellation()) {
+                        break
                     }
 
-                    success = true
-                    ireader.core.log.Log.debug { "Successfully downloaded ${download.bookName} - ${download.chapterName}" }
-                    break
+                    while (downloadServiceState.isPaused.value && downloadServiceState.isRunning.value) {
+                        delay(500)
+                        if (!withContext(Dispatchers.Main) { isActive } || checkCancellation()) {
+                            break
+                        }
+                    }
 
-                } catch (e: Exception) {
-                    lastError = e
-                    ireader.core.log.Log.error { "Download attempt $attempt/$maxRetries failed: ${e.message}" }
+                    try {
+                        var downloadedChapter: Chapter? = null
+                        var downloadError: Exception? = null
 
-                    if (attempt < maxRetries) {
-                        // Update retry count
-                        withContext(Dispatchers.Main) {
-                            downloadServiceState.downloadProgress = downloadServiceState.downloadProgress + 
-                                (download.chapterId to DownloadProgress(
+                        remoteUseCases.getRemoteReadingContent(
+                            chapter = chapter,
+                            catalog = source,
+                            onSuccess = { content ->
+                                downloadedChapter = content
+                            },
+                            onError = { message ->
+                                val errorMsg = message?.asString(localizeHelper) ?: "Download failed"
+                                downloadError = Exception(errorMsg)
+                            }
+                        )
+
+                        if (!downloadServiceState.isRunning.value || !withContext(Dispatchers.Main) { isActive } || checkCancellation()) {
+                            break
+                        }
+
+                        if (downloadError != null) throw downloadError
+                        if (downloadedChapter == null) throw Exception("No content received from source")
+
+                        val downloadedContent = downloadedChapter?.content?.joinToString("") ?: ""
+                        if (downloadedContent.isEmpty() || downloadedContent.length < 50) {
+                            throw Exception("Downloaded content is too short or empty")
+                        }
+
+                        val finalChapter = chapter.copy(
+                            content = downloadedChapter?.content ?: emptyList()
+                        )
+
+                        withContext(ioDispatcher) {
+                            insertUseCases.insertChapter(chapter = finalChapter)
+                        }
+
+                        withContext(ioDispatcher) {
+                            downloadUseCases.deleteSavedDownload(download.toDownload())
+                        }
+
+                        completedCount++
+                        updateProgress(downloads.size, completedCount, false)
+                        updateNotification(ID_DOWNLOAD_CHAPTER_PROGRESS)
+
+                        downloadServiceState.updateChapterProgress(
+                            download.chapterId,
+                            DownloadProgress(
+                                chapterId = download.chapterId,
+                                status = DownloadStatus.COMPLETED,
+                                progress = 1f
+                            )
+                        )
+
+                        success = true
+                        ireader.core.log.Log.debug { "Successfully downloaded ${download.bookName} - ${download.chapterName}" }
+                        break
+
+                    } catch (e: Exception) {
+                        lastError = e
+                        ireader.core.log.Log.error { "Download attempt $attempt/$maxRetries failed: ${e.message}" }
+
+                        if (attempt < maxRetries) {
+                            downloadServiceState.updateChapterProgress(
+                                download.chapterId,
+                                DownloadProgress(
                                     chapterId = download.chapterId,
                                     status = DownloadStatus.DOWNLOADING,
                                     progress = 0f,
                                     retryCount = attempt
-                                ))
+                                )
+                            )
+                            delay(1000L * attempt)
                         }
-                        delay(1000L * attempt)
                     }
                 }
-            }
 
-            // Handle failure
-            if (!success) {
-                val errorMessage = getUserFriendlyErrorMessage(lastError ?: Exception("Unknown error"))
-                
-                withContext(Dispatchers.Main) {
-                    downloadServiceState.downloadProgress = downloadServiceState.downloadProgress + 
-                        (download.chapterId to DownloadProgress(
+                if (!success) {
+                    val errorMessage = getUserFriendlyErrorMessage(lastError ?: Exception("Unknown error"))
+                    failedChapterIds.add(download.chapterId)
+
+                    downloadServiceState.updateChapterProgress(
+                        download.chapterId,
+                        DownloadProgress(
                             chapterId = download.chapterId,
                             status = DownloadStatus.FAILED,
                             progress = 0f,
                             errorMessage = errorMessage,
                             retryCount = maxRetries
-                        ))
-                }
-
-                withContext(Dispatchers.IO) {
-                    downloadUseCases.insertDownload(
-                        download.copy(priority = 0).toDownload()
+                        )
                     )
+
+                    withContext(ioDispatcher) {
+                        downloadUseCases.insertDownload(
+                            download.copy(priority = 0).toDownload()
+                        )
+                    }
+
+                    ireader.core.log.Log.error { "Failed to download ${download.chapterName}: $errorMessage" }
                 }
 
-                ireader.core.log.Log.error { "Failed to download ${download.chapterName}: $errorMessage" }
+                // Delay between chapter downloads with responsive pause/cancel checking
+                if (downloadDelayMs > 0L && !checkCancellation() && downloadServiceState.isRunning.value) {
+                    var remaining = downloadDelayMs
+                    while (remaining > 0L && !checkCancellation() && downloadServiceState.isRunning.value) {
+                        val step = minOf(remaining, 200L)
+                        delay(step)
+                        remaining -= step
+                        while (downloadServiceState.isPaused.value && downloadServiceState.isRunning.value && !checkCancellation()) {
+                            delay(500L)
+                        }
+                    }
+                }
             }
 
-            // Delay between downloads
-            if (success) {
-                delay(downloadDelayMs)
+            if (!inputtedDownloaderMode) {
+                break
             }
         }
 
         // Clean up
         withContext(Dispatchers.Main) {
-            downloadServiceState.isRunning = false
-            downloadServiceState.isPaused = false
+            downloadServiceState.setRunning(false)
+            downloadServiceState.setPaused(false)
         }
 
+        val wasCancelled = checkCancellation()
         notificationManager.cancel(ID_DOWNLOAD_CHAPTER_PROGRESS)
-        onSuccess()
-        return true
+
+        if (!wasCancelled) {
+            onSuccess()
+        } else {
+            ireader.core.log.Log.info { "Download service was cancelled, skipping onSuccess callback" }
+        }
+
+        return !wasCancelled
 
     } catch (e: Throwable) {
         ireader.core.log.Log.error { "Download service error: ${e.message}" }
         
         withContext(Dispatchers.Main) {
-            downloadServiceState.isRunning = false
-            downloadServiceState.isPaused = false
-            downloadServiceState.downloadProgress = emptyMap()
+            downloadServiceState.setRunning(false)
+            downloadServiceState.setPaused(false)
         }
 
         notificationManager.cancel(ID_DOWNLOAD_CHAPTER_PROGRESS)

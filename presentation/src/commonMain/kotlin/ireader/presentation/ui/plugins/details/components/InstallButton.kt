@@ -8,9 +8,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ireader.domain.plugins.PluginInfo
-import ireader.domain.plugins.PluginMonetization
 import ireader.domain.plugins.PluginStatus
+import ireader.plugin.api.PluginMonetization
 import ireader.presentation.ui.plugins.details.InstallationState
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Install button handling different states and plugin types
@@ -25,6 +28,9 @@ fun InstallButton(
     onPurchase: () -> Unit,
     onOpen: () -> Unit,
     onRetry: () -> Unit,
+    onEnable: () -> Unit = {},
+    onDisable: () -> Unit = {},
+    onUninstall: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -49,7 +55,10 @@ fun InstallButton(
             is InstallationState.Installed -> {
                 InstalledButton(
                     plugin = plugin,
-                    onOpen = onOpen
+                    onOpen = onOpen,
+                    onEnable = onEnable,
+                    onDisable = onDisable,
+                    onUninstall = onUninstall
                 )
             }
             is InstallationState.Error -> {
@@ -71,6 +80,7 @@ private fun NotInstalledButton(
     onInstall: () -> Unit,
     onPurchase: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val monetization = plugin.manifest.monetization
     
     when (monetization) {
@@ -80,14 +90,14 @@ private fun NotInstalledButton(
                     onClick = onInstall,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Install")
+                    Text(localizeHelper.localize(Res.string.install))
                 }
             } else {
                 Button(
                     onClick = onPurchase,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Buy for ${monetization.currency} ${String.format("%.2f", monetization.price)}")
+                    Text("Buy for ${monetization.currency} ${ireader.domain.utils.toDecimalString(monetization.price, 2)}")
                 }
             }
         }
@@ -96,7 +106,7 @@ private fun NotInstalledButton(
                 onClick = onInstall,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Install (Free with in-app purchases)")
+                Text(localizeHelper.localize(Res.string.install_free_with_in_app_purchases))
             }
         }
         is PluginMonetization.Free, null -> {
@@ -104,7 +114,7 @@ private fun NotInstalledButton(
                 onClick = onInstall,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Install")
+                Text(localizeHelper.localize(Res.string.install))
             }
         }
     }
@@ -115,6 +125,7 @@ private fun NotInstalledButton(
  */
 @Composable
 private fun DownloadingButton(progress: Float) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -130,7 +141,7 @@ private fun DownloadingButton(progress: Float) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Downloading...",
+                text = localizeHelper.localize(Res.string.downloading_1),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )
@@ -148,6 +159,7 @@ private fun DownloadingButton(progress: Float) {
  */
 @Composable
 private fun InstallingButton() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -159,7 +171,7 @@ private fun InstallingButton() {
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
-            text = "Installing...",
+            text = localizeHelper.localize(Res.string.installing_1),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium
         )
@@ -167,48 +179,110 @@ private fun InstallingButton() {
 }
 
 /**
- * Button for installed plugins
+ * Button for installed plugins with enable/disable/uninstall options
  */
 @Composable
 private fun InstalledButton(
     plugin: PluginInfo,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    onEnable: () -> Unit,
+    onDisable: () -> Unit,
+    onUninstall: () -> Unit
 ) {
-    when (plugin.status) {
-        PluginStatus.ENABLED -> {
-            OutlinedButton(
-                onClick = onOpen,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Enabled")
-            }
-        }
-        PluginStatus.DISABLED -> {
-            Button(
-                onClick = onOpen,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Enable")
-            }
-        }
-        PluginStatus.ERROR -> {
-            Button(
-                onClick = onOpen,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        when (plugin.status) {
+            PluginStatus.ENABLED -> {
+                // Primary action: Disable
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onDisable,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(localizeHelper.localize(Res.string.disable))
+                    }
+                    OutlinedButton(
+                        onClick = onUninstall,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text(localizeHelper.localize(Res.string.uninstall))
+                    }
+                }
+                // Status indicator
+                Text(
+                    text = "✓ ${localizeHelper.localize(Res.string.enabled)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
-            ) {
-                Text("Error - Tap to retry")
             }
-        }
-        PluginStatus.UPDATING -> {
-            OutlinedButton(
-                onClick = {},
-                enabled = false,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Updating...")
+            PluginStatus.DISABLED -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onEnable,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(localizeHelper.localize(Res.string.enable))
+                    }
+                    OutlinedButton(
+                        onClick = onUninstall,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text(localizeHelper.localize(Res.string.uninstall))
+                    }
+                }
+                // Status indicator
+                Text(
+                    text = localizeHelper.localize(Res.string.disabled),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+            PluginStatus.ERROR -> {
+                Button(
+                    onClick = onOpen,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text(localizeHelper.localize(Res.string.error_tap_to_retry))
+                }
+            }
+            PluginStatus.UPDATING -> {
+                OutlinedButton(
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(localizeHelper.localize(Res.string.updating))
+                }
+            }
+            PluginStatus.NOT_INSTALLED -> {
+                // This shouldn't happen for InstalledButton, but handle it gracefully
+                Button(
+                    onClick = onOpen,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(localizeHelper.localize(Res.string.install))
+                }
             }
         }
     }
@@ -222,6 +296,7 @@ private fun ErrorButton(
     message: String,
     onRetry: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -239,7 +314,7 @@ private fun ErrorButton(
                 containerColor = MaterialTheme.colorScheme.error
             )
         ) {
-            Text("Retry")
+            Text(localizeHelper.localize(Res.string.retry))
         }
     }
 }

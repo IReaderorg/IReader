@@ -1,10 +1,17 @@
 package ireader.presentation.ui.reader
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,16 +19,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ContentAlpha
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.ModalBottomSheetLayout
-import androidx.compose.material.ModalBottomSheetValue
-import androidx.compose.material.rememberModalBottomSheetState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,86 +33,107 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import ireader.domain.models.entities.Chapter
 import ireader.domain.preferences.prefs.ReadingMode
-import ireader.presentation.ui.core.ui.Colour.Transparent
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.analyzing_chapter_with_gemini_ai
+import ireader.i18n.resources.generating_art_prompt
+import ireader.presentation.core.toComposeColor
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.reader.components.AutoScrollSpeedControl
-import ireader.presentation.ui.reader.components.BrightnessControl
+import ireader.presentation.ui.reader.components.ChapterArtErrorDialog
+import ireader.presentation.ui.reader.components.ChapterArtFocusDialog
+import ireader.presentation.ui.reader.components.ChapterArtGeneratingDialog
+import ireader.presentation.ui.reader.components.ChapterArtPromptResultDialog
 import ireader.presentation.ui.reader.components.FindInChapterBar
 import ireader.presentation.ui.reader.components.FindInChapterState
 import ireader.presentation.ui.reader.components.GlossaryDialogWithFilePickers
 import ireader.presentation.ui.reader.components.MainBottomSettingComposable
 import ireader.presentation.ui.reader.components.PreloadIndicator
-import ireader.presentation.ui.reader.components.QuickFontSizeAdjuster
 import ireader.presentation.ui.reader.components.ReaderSettingsBottomSheet
 import ireader.presentation.ui.reader.components.ReadingTimeEstimator
+import ireader.presentation.ui.reader.components.ReadingTimeIndicator
+import ireader.presentation.ui.reader.components.ReadingTimeIndicator
 import ireader.presentation.ui.reader.components.ReportBrokenChapterDialog
-import ireader.presentation.ui.reader.components.TranslationBadge
 import ireader.presentation.ui.reader.components.TranslationProgressIndicator
 import ireader.presentation.ui.reader.components.TranslationToggleButton
 import ireader.presentation.ui.reader.reverse_swip_refresh.SwipeRefreshState
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
-import ireader.presentation.ui.reader.viewmodel.dismissRepairBanner
-import ireader.presentation.ui.reader.viewmodel.dismissRepairSuccessBanner
-import ireader.presentation.ui.reader.viewmodel.repairChapter
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+
+/**
+ * Pre-computed modifiers for ReaderScreen to avoid recreation on each recomposition
+ */
+private object ReaderScreenModifiers {
+    val fillMaxSize = Modifier.fillMaxSize()
+    val loadingIndicator = Modifier.size(48.dp)
+    val bottomSheetHandle = Modifier
+        .width(40.dp)
+        .height(4.dp)
+        .clip(RoundedCornerShape(2.dp))
+}
 
 @ExperimentalAnimationApi
 @OptIn(
-    ExperimentalMaterialApi::class,
+
     ExperimentalMaterial3Api::class
 )
 @Composable
 fun ReadingScreen(
-        vm: ReaderScreenViewModel,
-        scrollState: ScrollState,
-        lazyListState: LazyListState,
-        swipeState: SwipeRefreshState,
-        onNext: (reset: Boolean) -> Unit,
-        onPrev: (reset: Boolean) -> Unit,
-        readerScreenPreferencesState: ReaderScreenViewModel,
-        toggleReaderMode: () -> Unit,
-        onBackgroundColorAndTextColorApply: (bgColor: String, txtColor: String) -> Unit,
-        snackBarHostState: SnackbarHostState,
-        drawerState: DrawerState,
-        onReaderBottomOnSetting: () -> Unit,
-        onSliderFinished: () -> Unit,
-        onSliderChange: (index: Float) -> Unit,
-        onReaderPlay: () -> Unit,
-        onChapterShown: (chapter: Chapter) -> Unit,
-        paddingValues: PaddingValues,
-        onNavigateToTranslationSettings: () -> Unit
+    vm: ReaderScreenViewModel,
+    scrollState: ScrollState,
+    lazyListState: LazyListState,
+    swipeState: SwipeRefreshState,
+    onNext: (reset: Boolean) -> Unit,
+    onPrev: (reset: Boolean) -> Unit,
+    readerScreenPreferencesState: ReaderScreenViewModel,
+    toggleReaderMode: () -> Unit,
+    onBackgroundColorAndTextColorApply: (bgColor: String, txtColor: String) -> Unit,
+    snackBarHostState: SnackbarHostState,
+    drawerState: DrawerState,
+    onReaderBottomOnSetting: () -> Unit,
+    onSliderFinished: () -> Unit,
+    onSliderChange: (index: Float) -> Unit,
+    onReaderPlay: () -> Unit,
+    onChapterShown: (chapter: Chapter) -> Unit,
+    paddingValues: PaddingValues,
+    onNavigateToTranslationSettings: () -> Unit,
+    onNavigateToCharacterArtUpload: (bookTitle: String, chapterTitle: String, prompt: String) -> Unit = { _, _, _ -> },
+    onChangeBrightness: (Float) -> Unit = {},
+    onToggleAutoBrightness: () -> Unit = {},
+    onNavigateToQuoteCreation: ((ireader.domain.models.quote.QuoteCreationParams) -> Unit)? = null,
+    onNavigate: ((String) -> Unit)
 ) {
 
-    val modalBottomSheetState = rememberModalBottomSheetState(
-        initialValue = ModalBottomSheetValue.Hidden,
-        animationSpec = tween(durationMillis = 250)
-    )
-
-    DisposableEffect(key1 = modalBottomSheetState.hashCode()) {
-        vm.modalBottomSheetState = modalBottomSheetState
-        onDispose { }
-    }
-    
     val scope = rememberCoroutineScope()
     val context = LocalPlatformContext.current
-    val chapter = vm.stateChapter
-    var showChapterReviews = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    
+    val readerState by vm.state.collectAsState()
+    val infiniteScrollChapter by vm.contentVM.infiniteScrollVisibleChapter.collectAsState()
+    val chapter = if (vm.readingMode.value == ireader.domain.preferences.prefs.ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
+        infiniteScrollChapter
+    } else {
+        (readerState as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success)?.currentChapter ?: vm.stateChapter
+    }
+    var showChapterReviews =
+        androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+
     // Handle status bar for reading screen with proper colors based on background
     ireader.presentation.ui.core.theme.CustomSystemColor(
         enable = true,
-        statusBar = vm.backgroundColor.value,
-        navigationBar = vm.backgroundColor.value
+        statusBar = vm.backgroundColor.value.toComposeColor(),
+        navigationBar = vm.backgroundColor.value.toComposeColor()
     ) {
         ReadingScreenContent(
             vm = vm,
@@ -127,43 +152,75 @@ fun ReadingScreen(
             onChapterShown = onChapterShown,
             paddingValues = paddingValues,
             onNavigateToTranslationSettings = onNavigateToTranslationSettings,
-            modalBottomSheetState = modalBottomSheetState,
+            onNavigateToCharacterArtUpload = onNavigateToCharacterArtUpload,
             scope = scope,
             chapter = chapter,
-            showChapterReviews = showChapterReviews
+            showChapterReviews = showChapterReviews,
+            onChangeBrightness = onChangeBrightness,
+            onToggleAutoBrightness = onToggleAutoBrightness,
+            onNavigateToQuoteCreation = onNavigateToQuoteCreation,
+            onNavigate = onNavigate
         )
     }
 }
 
 @ExperimentalAnimationApi
 @OptIn(
-    ExperimentalMaterialApi::class,
+
     ExperimentalMaterial3Api::class
 )
 @Composable
 private fun ReadingScreenContent(
-        vm: ReaderScreenViewModel,
-        scrollState: ScrollState,
-        lazyListState: LazyListState,
-        swipeState: SwipeRefreshState,
-        onNext: (reset: Boolean) -> Unit,
-        onPrev: (reset: Boolean) -> Unit,
-        readerScreenPreferencesState: ReaderScreenViewModel,
-        toggleReaderMode: () -> Unit,
-        snackBarHostState: SnackbarHostState,
-        drawerState: DrawerState,
-        onSliderFinished: () -> Unit,
-        onSliderChange: (index: Float) -> Unit,
-        onReaderPlay: () -> Unit,
-        onChapterShown: (chapter: Chapter) -> Unit,
-        paddingValues: PaddingValues,
-        onNavigateToTranslationSettings: () -> Unit,
-        modalBottomSheetState: androidx.compose.material.ModalBottomSheetState,
-        scope: kotlinx.coroutines.CoroutineScope,
-        chapter: Chapter?,
-        showChapterReviews: androidx.compose.runtime.MutableState<Boolean>
+    vm: ReaderScreenViewModel,
+    scrollState: ScrollState,
+    lazyListState: LazyListState,
+    swipeState: SwipeRefreshState,
+    onNext: (reset: Boolean) -> Unit,
+    onPrev: (reset: Boolean) -> Unit,
+    readerScreenPreferencesState: ReaderScreenViewModel,
+    toggleReaderMode: () -> Unit,
+    snackBarHostState: SnackbarHostState,
+    drawerState: DrawerState,
+    onSliderFinished: () -> Unit,
+    onSliderChange: (index: Float) -> Unit,
+    onReaderPlay: () -> Unit,
+    onChapterShown: (chapter: Chapter) -> Unit,
+    paddingValues: PaddingValues,
+    onNavigateToTranslationSettings: () -> Unit,
+    onNavigateToCharacterArtUpload: (bookTitle: String, chapterTitle: String, prompt: String) -> Unit,
+    scope: kotlinx.coroutines.CoroutineScope,
+    chapter: Chapter?,
+    showChapterReviews: androidx.compose.runtime.MutableState<Boolean>,
+    onChangeBrightness: (Float) -> Unit,
+    onToggleAutoBrightness: () -> Unit,
+    onNavigateToQuoteCreation: ((ireader.domain.models.quote.QuoteCreationParams) -> Unit)? = null,
+    onNavigate: ((String) -> Unit),
 ) {
-    
+    val localizeHelper =
+        requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    // Pre-compute background color to avoid repeated conversions
+    val backgroundColor = remember(vm.backgroundColor.value) {
+        vm.backgroundColor.value.toComposeColor()
+    }
+
+    // Derive loading state for efficient Crossfade
+    val isContentLoading by remember(vm.isLoading, vm.readingMode.value, vm.chapterShell) {
+        derivedStateOf {
+            vm.isLoading && if (vm.readingMode.value == ReadingMode.Continues) vm.chapterShell.isEmpty() else true
+        }
+    }
+
+    // Use rememberUpdatedState to always have the latest callback references
+    // This ensures the callbacks use the current state values, not stale captured values
+    val currentOnNext by rememberUpdatedState(onNext)
+    val currentOnPrev by rememberUpdatedState(onPrev)
+
+    // Create stable callback wrappers that always call the latest callback
+    val onNextWithReset = remember { { currentOnNext(true) } }
+    val onPrevWithReset = remember { { currentOnPrev(true) } }
+    val onNextWithoutReset = remember { { currentOnNext(false) } }
+    val onPrevWithoutReset = remember { { currentOnPrev(false) } }
+
     // Calculate reading time when chapter changes
     LaunchedEffect(key1 = chapter?.id, key2 = vm.isLoading) {
         if (chapter != null && !vm.isLoading && vm.initialized) {
@@ -171,93 +228,81 @@ private fun ReadingScreenContent(
         }
     }
 
-    // Initialize the modal sheet state based on reader mode
-    LaunchedEffect(key1 = vm.isReaderModeEnable) {
-        // Ensure that on initialization, the bottom sheet state is set correctly
-        // Only show on first composition if reader mode is disabled
-        if (!vm.isReaderModeEnable && !vm.initialized) {
-            modalBottomSheetState.show()
-        }
-    }
-    
-    // Handle changes from modal sheet to reader mode
-    LaunchedEffect(key1 = modalBottomSheetState.currentValue, key2 = vm.initialized) {
-        // Only sync state after initialization to prevent conflicts
-        if (vm.initialized) {
-            when (modalBottomSheetState.currentValue) {
-                ModalBottomSheetValue.Expanded -> {
-                    if (vm.isReaderModeEnable) vm.isReaderModeEnable = false
-                }
-                ModalBottomSheetValue.Hidden -> {
-                    if (!vm.isReaderModeEnable) vm.isReaderModeEnable = true
-                }
-                else -> {}
-            }
-        }
-    }
-    
-    // Handle changes from reader mode to modal sheet
-    LaunchedEffect(key1 = vm.isReaderModeEnable, key2 = vm.initialized) {
-        // Only sync state after initialization to prevent conflicts
-        if (vm.initialized) {
-            when (vm.isReaderModeEnable) {
-                false -> {
-                    if (modalBottomSheetState.currentValue != ModalBottomSheetValue.Expanded) {
-                        scope.launch {
-                            try {
-                                modalBottomSheetState.show()
-                            } catch (e: Exception) {
-                                ireader.core.log.Log.error("Error showing modal sheet", e)
-                            }
-                        }
-                    }
-                }
-                true -> {
-                    if (modalBottomSheetState.currentValue != ModalBottomSheetValue.Hidden) {
-                        scope.launch {
-                            try {
-                                modalBottomSheetState.hide()
-                            } catch (e: Exception) {
-                                ireader.core.log.Log.error("Error hiding modal sheet", e)
-                            }
-                        }
+    // No complex syncing needed - Material3 ModalBottomSheet is controlled by boolean condition
+    // The sheet visibility is controlled by !vm.isReaderModeEnable
+
+    fun handleVolumeAction(isVolumeUp: Boolean) {
+        val action = determineVolumeKeyAction(
+            isVolumeUp = isVolumeUp,
+            volumeKeyInverted = vm.volumeKeyInverted.value,
+            readingMode = vm.readingMode.value,
+            canScrollForward = lazyListState.canScrollForward,
+            canScrollBackward = lazyListState.canScrollBackward,
+        )
+        when (action) {
+            VolumeKeyAction.PAGE_NEXT -> vm.navigatePageNext()
+            VolumeKeyAction.PAGE_PREV -> vm.navigatePagePrev()
+            VolumeKeyAction.NEXT_CHAPTER -> onNextWithReset()
+            VolumeKeyAction.PREV_CHAPTER -> onPrevWithReset()
+            VolumeKeyAction.SCROLL_FORWARD -> {
+                scope.launch {
+                    if (!vm.verticalScrolling.value && scrollState.maxValue > 0) {
+                        val viewportWidth = scrollState.maxValue.toFloat()
+                        val scrollDistance = (viewportWidth * 0.85f).coerceAtLeast(300f)
+                        scrollState.animateScrollBy(scrollDistance)
+                    } else {
+                        val viewportHeight = lazyListState.layoutInfo.viewportSize.height
+                        val scrollDistance = if (viewportHeight > 0) (viewportHeight * 0.85f) else 600f
+                        lazyListState.animateScrollBy(scrollDistance)
                     }
                 }
             }
+            VolumeKeyAction.SCROLL_BACKWARD -> {
+                scope.launch {
+                    if (!vm.verticalScrolling.value && scrollState.maxValue > 0) {
+                        val viewportWidth = scrollState.maxValue.toFloat()
+                        val scrollDistance = (viewportWidth * 0.85f).coerceAtLeast(300f)
+                        scrollState.animateScrollBy(-scrollDistance)
+                    } else {
+                        val viewportHeight = lazyListState.layoutInfo.viewportSize.height
+                        val scrollDistance = if (viewportHeight > 0) (viewportHeight * 0.85f) else 600f
+                        lazyListState.animateScrollBy(-scrollDistance)
+                    }
+                }
+            }
+            VolumeKeyAction.NONE -> Unit
         }
     }
-    
+
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(vm.backgroundColor.value)
+        modifier = ReaderScreenModifiers.fillMaxSize
+            .background(backgroundColor)
             .volumeKeyHandler(
                 enabled = vm.volumeKeyNavigation.value,
-                onVolumeUp = { onPrev(true) },
-                onVolumeDown = { onNext(true) }
+                onVolumeUp = { handleVolumeAction(isVolumeUp = true) },
+                onVolumeDown = { handleVolumeAction(isVolumeUp = false) }
             ),
         contentAlignment = Alignment.Center,
     ) {
-        
+
         Crossfade(
-            modifier = Modifier.fillMaxSize(),
-            targetState = vm.isLoading && if (vm.readingMode.value == ReadingMode.Continues) vm.chapterShell.isEmpty() else true,
+            modifier = ReaderScreenModifiers.fillMaxSize,
+            targetState = isContentLoading,
             animationSpec = tween(durationMillis = 300)
         ) { isLoading ->
 
             when (isLoading) {
                 true -> {
                     Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = vm.backgroundColor.value
+                        modifier = ReaderScreenModifiers.fillMaxSize,
+                        color = backgroundColor
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = ReaderScreenModifiers.fillMaxSize,
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(48.dp)
+                                modifier = ReaderScreenModifiers.loadingIndicator
                                     .align(Alignment.Center),
                                 color = MaterialTheme.colorScheme.primary,
                                 strokeWidth = 3.dp
@@ -265,98 +310,59 @@ private fun ReadingScreenContent(
                         }
                     }
                 }
+
                 else -> {
-                    ModalBottomSheetLayout(
-                        modifier = Modifier
-                            .padding(if (vm.immersiveMode.value) PaddingValues() else paddingValues)
-                            .fillMaxWidth(),
-                        sheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                        sheetBackgroundColor = if(vm.isSettingChanging) 
-                            MaterialTheme.colorScheme.Transparent.copy(0f) 
-                        else 
-                            MaterialTheme.colorScheme.surface.copy(ContentAlpha.high),
-                        sheetContentColor = if(vm.isSettingChanging) 
-                            MaterialTheme.colorScheme.Transparent.copy(0f) 
-                        else 
-                            MaterialTheme.colorScheme.onSurface,
-                        scrimColor = Color.Black.copy(alpha = 0.32f),
-                        sheetElevation = 8.dp,
-                        sheetState = modalBottomSheetState,
-                        sheetContent = {
-                            Column(
-                                modifier = Modifier
-                                    .height(140.dp)
-                                    .padding(horizontal = 16.dp)
-                            ) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .width(40.dp)
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                                        .align(Alignment.CenterHorizontally)
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                MainBottomSettingComposable(
-                                    scope = scope,
-                                    drawerState = drawerState,
-                                    chapter = chapter,
-                                    chapters = vm.stateChapters,
-                                    currentChapterIndex = vm.currentChapterIndex,
-                                    onSetting = { vm.showSettingsBottomSheet = true },
-                                    onNext = { onNext(true) },
-                                    onPrev = { onPrev(true) },
-                                    onSliderChange = onSliderChange,
-                                    onSliderFinished = onSliderFinished,
-                                    onPlay = onReaderPlay,
-                                    onAutoScrollToggle = { vm.toggleAutoScroll() },
-                                    onReviews = if (vm.book != null && vm.stateChapter != null) {
-                                        { showChapterReviews.value = true }
-                                    } else null
-                                )
-                            }
-                        },
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(if (vm.immersiveMode.value) PaddingValues() else paddingValues)
+                        ) {
                             ReaderText(
                                 vm = readerScreenPreferencesState,
-                                onNext = { onNext(false) },
+                                onNext = onNextWithoutReset,
                                 swipeState = swipeState,
-                                onPrev = { onPrev(false) },
+                                onPrev = onPrevWithoutReset,
                                 scrollState = scrollState,
-                                modalState = modalBottomSheetState,
                                 toggleReaderMode = toggleReaderMode,
                                 uiState = vm,
                                 lazyListState = lazyListState,
-                                onChapterShown = onChapterShown
+                                onChapterShown = onChapterShown,
+                                onShowComments = {
+                                    if (vm.book != null && chapter != null) {
+                                        showChapterReviews.value = true
+                                    }
+                                },
+                                onOpenDrawer = { scope.launch { drawerState.open() } },
+                                onCopyModeDone = onNavigateToQuoteCreation
                             )
-                            
+
                             // Settings Bottom Sheet
                             if (vm.showSettingsBottomSheet) {
                                 ReaderSettingsBottomSheet(
                                     vm = vm,
                                     onDismiss = { vm.showSettingsBottomSheet = false },
                                     onFontSelected = { /* Handle font selection */ },
-                                    onToggleAutoBrightness = { /* Handle brightness toggle */ },
-                                    onChangeBrightness = { /* Handle brightness change */ },
+                                    onToggleAutoBrightness = onToggleAutoBrightness,
+                                    onChangeBrightness = onChangeBrightness,
                                     onBackgroundChange = { themeId ->
                                         vm.changeBackgroundColor(themeId)
                                     },
                                     onTextAlign = { alignment ->
                                         vm.saveTextAlignment(alignment)
-                                    }
+                                    },
+                                    onNavigate = onNavigate
                                 )
                             }
-                            
+
                             // Chapter Reviews Modal
                             if (showChapterReviews.value) {
                                 val currentBook = vm.book
-                                val currentChapter = vm.stateChapter
+                                val currentChapter = chapter
                                 if (currentBook != null && currentChapter != null) {
                                     androidx.compose.material3.ModalBottomSheet(
                                         onDismissRequest = { showChapterReviews.value = false },
-                                        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                                        sheetState = androidx.compose.material3.rememberModalBottomSheetState()
                                     ) {
                                         ireader.presentation.ui.reader.components.ChapterReviewsFullSheet(
                                             bookTitle = currentBook.title,
@@ -366,46 +372,42 @@ private fun ReadingScreenContent(
                                     }
                                 }
                             }
-                            
-                            // Translation toggle button
-                            TranslationToggleButton(
-                                isTranslated = vm.translationState.isShowingTranslation,
-                                hasTranslation = vm.translationState.hasTranslation,
-                                onToggle = { vm.toggleTranslation() },
+
+                            // Translation toggle button (hidden during active reading)
+                            AnimatedVisibility(
+                                visible = !vm.isReaderModeEnable,
+                                enter = fadeIn(),
+                                exit = fadeOut(),
                                 modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(paddingValues)
-
-                            )
-                            
-                            // Translation badge
-                            if (vm.translationState.isShowingTranslation) {
-                                TranslationBadge(
-                                    isTranslated = true,
-                                    textColor = vm.textColor.value,
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(paddingValues)
-
+                                    .align(Alignment.TopEnd)
+                                    .statusBarsPadding()
+                                    .padding(top = 56.dp, end = 16.dp)
+                            ) {
+                                TranslationToggleButton(
+                                    isTranslated = vm.showTranslatedContent.value,
+                                    hasTranslation = vm.translationViewModel.translationState.hasTranslation,
+                                    onToggle = { vm.toggleTranslation() }
                                 )
                             }
-                            
+
                             // Translation progress indicator
                             TranslationProgressIndicator(
-                                isVisible = vm.translationState.isTranslating,
-                                progress = vm.translationState.translationProgress,
-                                completedItems = (vm.translationState.translationProgress * 100).toInt(),
+                                isVisible = vm.translationViewModel.isTranslating,
+                                progress = vm.translationViewModel.translationProgress,
+                                completedItems = (vm.translationViewModel.translationProgress * 100).toInt(),
                                 totalItems = 100,
                                 engine = vm.translationEnginesManager.get(),
-                                textColor = vm.textColor.value,
-                                onCancel = { 
-                                    vm.translationState.isTranslating = false
+                                textColor = vm.textColor.value.toComposeColor(),
+                                onCancel = {
+                                    vm.scope.launch {
+                                        vm.translationViewModel.cancelTranslation()
+                                    }
                                 },
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(horizontal = 16.dp)
                             )
-                            
+
                             // Preload indicator
                             PreloadIndicator(
                                 isVisible = vm.isPreloading,
@@ -413,19 +415,20 @@ private fun ReadingScreenContent(
                                     .align(Alignment.BottomCenter)
                                     .padding(bottom = 16.dp)
                             )
-                            
+
                             // Chapter repair banner
                             ireader.presentation.ui.reader.components.ChapterRepairBanner(
                                 visible = vm.showRepairBanner,
-                                message = vm.chapterBreakReason ?: "This chapter appears to be broken",
+                                message = vm.chapterBreakReason
+                                    ?: "This chapter appears to be broken",
                                 isRepairing = vm.isRepairing,
-                                onRepairClick = { vm.repairChapter(vm.autoRepairChapterUseCase) },
+                                onRepairClick = { vm.repairChapter() },
                                 onDismiss = { vm.dismissRepairBanner() },
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .padding(top = 16.dp)
                             )
-                            
+
                             // Chapter repair success banner
                             ireader.presentation.ui.reader.components.ChapterRepairSuccessBanner(
                                 visible = vm.showRepairSuccess,
@@ -435,34 +438,43 @@ private fun ReadingScreenContent(
                                     .align(Alignment.TopCenter)
                                     .padding(top = 16.dp)
                             )
-                            
-                            // Brightness control
-                            BrightnessControl(
-                                visible = vm.showBrightnessControl,
-                                brightness = vm.brightness.value,
-                                onBrightnessChange = { newBrightness ->
-                                    vm.updateBrightness( newBrightness)
-                                },
-                                onDismiss = { vm.showBrightnessControl = false },
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 80.dp)
-                            )
-                            
-                            // Quick font size adjuster
-                            QuickFontSizeAdjuster(
-                                visible = vm.showFontSizeAdjuster,
-                                fontSize = vm.fontSize.value,
-                                onFontSizeChange = { newSize ->
-                                    vm.fontSize.value = newSize
-                                    vm.makeSettingTransparent()
-                                },
-                                onDismiss = { vm.showFontSizeAdjuster = false },
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 80.dp)
-                            )
-                            
+
+                            // Chapter Art Generation progress indicator
+                            if (vm.isGeneratingArtPrompt) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .background(
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                                            RoundedCornerShape(16.dp)
+                                        )
+                                        .padding(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(
+                                            12.dp
+                                        )
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(48.dp),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        androidx.compose.material3.Text(
+                                            text = localizeHelper.localize(Res.string.generating_art_prompt),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        androidx.compose.material3.Text(
+                                            text = localizeHelper.localize(Res.string.analyzing_chapter_with_gemini_ai),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
                             // Autoscroll speed control
                             AutoScrollSpeedControl(
                                 visible = vm.autoScrollMode,
@@ -475,7 +487,7 @@ private fun ReadingScreenContent(
                                     .align(Alignment.BottomCenter)
                                     .padding(bottom = 80.dp)
                             )
-                            
+
                             // Find in chapter bar
                             if (vm.showFindInChapter) {
                                 FindInChapterBar(
@@ -493,7 +505,7 @@ private fun ReadingScreenContent(
                                         .padding(top = 56.dp)
                                 )
                             }
-                            
+
                             // Reading time estimator
                             ReadingTimeEstimator(
                                 visible = vm.showReadingTime && !vm.isLoading,
@@ -503,14 +515,38 @@ private fun ReadingScreenContent(
                                     .align(Alignment.BottomCenter)
                                     .padding(bottom = 16.dp)
                             )
+
+                            // Reading timer indicator (hourglass)
+                            ReadingTimeIndicator(
+                                sessionStartTime = vm.statisticsViewModel.currentSessionStartTime,
+                                isVisible = vm.showReadingTimeIndicator.value && !vm.isLoading,
+                                textColor = vm.textColorCompose.value,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 12.dp, bottom = 12.dp)
+                            )
+
+                            // Reading time indicator (circular fill/empty timer)
+                            ReadingTimeIndicator(
+                                sessionStartTime = vm.statisticsViewModel.currentSessionStartTime,
+                                isVisible = vm.showReadingTimeIndicator.value,
+                                textColor = vm.textColorCompose.value,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 12.dp, bottom = 12.dp)
+                            )
+
                         }
-                        
+
                         // Glossary dialog
-                        if (vm.translationState.showGlossaryDialog) {
+                        if (vm.translationViewModel.translationState.showGlossaryDialog) {
                             GlossaryDialogWithFilePickers(
-                                glossaryEntries = vm.translationState.glossaryEntries,
+                                glossaryEntries = vm.translationViewModel.glossaryEntries.toImmutableList(),
                                 bookTitle = vm.book?.title,
-                                onDismiss = { vm.translationState.showGlossaryDialog = false },
+                                onDismiss = {
+                                    vm.translationViewModel.translationState.showGlossaryDialog =
+                                        false
+                                },
                                 onAddEntry = { source, target, type, notes ->
                                     vm.addGlossaryEntry(source, target, type, notes)
                                 },
@@ -531,18 +567,72 @@ private fun ReadingScreenContent(
                                 }
                             )
                         }
-                        
+
                         // Report broken chapter dialog
                         if (vm.showReportDialog) {
                             ReportBrokenChapterDialog(
-                                chapterName = vm.stateChapter?.name ?: "Unknown Chapter",
+                                chapterName = chapter?.name ?: "Unknown Chapter",
                                 onDismiss = { vm.toggleReportDialog() },
                                 onReport = { category, description ->
                                     vm.reportBrokenChapter(category, description)
                                 }
                             )
                         }
-                        
+
+                        // Chapter Art Generation - Focus selection dialog
+                        if (vm.showChapterArtDialog) {
+                            ChapterArtFocusDialog(
+                                bookTitle = vm.book?.title ?: "Unknown Book",
+                                chapterTitle = chapter?.name ?: "Unknown Chapter",
+                                onDismiss = { vm.dismissChapterArtDialog() },
+                                onGenerate = { focus ->
+                                    vm.generateChapterArtPrompt(focus)
+                                }
+                            )
+                        }
+
+                        // Chapter Art Generation - Loading dialog
+                        if (vm.isGeneratingArtPrompt) {
+                            ChapterArtGeneratingDialog(
+                                onDismiss = { vm.dismissChapterArtDialog() }
+                            )
+                        }
+
+                        // Chapter Art Generation - Result dialog
+                        vm.generatedArtPrompt?.let { prompt ->
+                            val bookTitle = vm.book?.title ?: "Unknown Book"
+                            val chapterTitle = chapter?.name ?: "Unknown Chapter"
+                            ChapterArtPromptResultDialog(
+                                prompt = prompt,
+                                bookTitle = bookTitle,
+                                chapterTitle = chapterTitle,
+                                onDismiss = { vm.clearGeneratedArtPrompt() },
+                                onProceedToUpload = {
+                                    // Navigate to upload screen with pre-filled data
+                                    vm.clearGeneratedArtPrompt()
+                                    onNavigateToCharacterArtUpload(bookTitle, chapterTitle, prompt)
+                                },
+                                onCopyPrompt = {
+                                    // Show success message when copied
+                                    scope.launch {
+                                        snackBarHostState.showSnackbar(
+                                            message = "Prompt copied to clipboard!",
+                                            duration = androidx.compose.material3.SnackbarDuration.Short
+                                        )
+                                    }
+                                }
+                            )
+                        }
+
+                        // Chapter Art Generation - Error dialog
+                        vm.chapterArtError?.let { error ->
+                            ChapterArtErrorDialog(
+                                error = error,
+                                onDismiss = { vm.clearGeneratedArtPrompt() },
+                                onRetry = { vm.showChapterArtDialog() }
+                            )
+                        }
+
                         // Paragraph translation dialog
                         if (vm.showParagraphTranslationDialog) {
                             ireader.presentation.ui.reader.components.TranslationResultDialog(
@@ -554,7 +644,7 @@ private fun ReadingScreenContent(
                                 onRetry = { vm.retryParagraphTranslation() }
                             )
                         }
-                        
+
                         // Translation API key prompt dialog
                         if (vm.showTranslationApiKeyPrompt) {
                             ireader.presentation.ui.reader.components.TranslationApiKeyPromptDialog(
@@ -566,7 +656,7 @@ private fun ReadingScreenContent(
                                 }
                             )
                         }
-                        
+
                         // Reading break reminder dialog
                         if (vm.showReadingBreakDialog) {
                             ireader.presentation.ui.reader.components.ReadingBreakReminderDialog(
@@ -577,10 +667,78 @@ private fun ReadingScreenContent(
                                 onDismiss = { vm.dismissReadingBreakDialog() }
                             )
                         }
+
+                        // Reader controls bottom bar (non-modal) with fast animation
+                        AnimatedVisibility(
+                            visible = !vm.isReaderModeEnable,
+                            enter = slideInVertically(
+                                initialOffsetY = { fullHeight -> fullHeight },
+                                animationSpec = tween(
+                                    durationMillis = 150,
+                                    easing = androidx.compose.animation.core.FastOutSlowInEasing
+                                )
+                            ),
+                            exit = slideOutVertically(
+                                targetOffsetY = { fullHeight -> fullHeight },
+                                animationSpec = tween(
+                                    durationMillis = 100,
+                                    easing = androidx.compose.animation.core.FastOutLinearInEasing
+                                )
+                            ),
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        ) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                shadowElevation = 16.dp,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .navigationBarsPadding()
+                                        .padding(horizontal = 16.dp)
+                                ) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .width(40.dp)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(
+                                                MaterialTheme.colorScheme.onSurface.copy(
+                                                    alpha = 0.5f
+                                                )
+                                            )
+                                            .align(Alignment.CenterHorizontally)
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    val currentPage by vm.pagedCurrentPage.collectAsState()
+                                    val totalPages by vm.pagedTotalPages.collectAsState()
+                                    MainBottomSettingComposable(
+                                        scope = scope,
+                                        drawerState = drawerState,
+                                        chapter = chapter,
+                                        chapters = vm.stateChapters,
+                                        currentChapterIndex = vm.currentChapterIndex,
+                                        onSetting = { vm.showSettingsBottomSheet = true },
+                                        onNext = onNextWithReset,
+                                        onPrev = onPrevWithReset,
+                                        onSliderChange = onSliderChange,
+                                        onSliderFinished = onSliderFinished,
+                                        onPlay = onReaderPlay,
+                                        onAutoScrollToggle = { vm.toggleAutoScroll() },
+                                        currentPage = currentPage,
+                                        totalPages = totalPages
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
 

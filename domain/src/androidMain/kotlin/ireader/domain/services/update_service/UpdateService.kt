@@ -13,14 +13,14 @@ import ireader.domain.notification.NotificationsIds.CHANNEL_APP_UPDATE
 import ireader.domain.notification.NotificationsIds.ID_APP_UPDATER
 import ireader.domain.notification.legacyFlags
 import ireader.domain.preferences.prefs.AppPreferences
-import ireader.domain.utils.NotificationManager
-import ireader.i18n.R
-import kotlin.time.Instant
+import ireader.domain.notification.PlatformNotificationManager
+import kotlinx.datetime.Instant
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.time.DurationUnit
 import kotlin.time.ExperimentalTime
 import kotlin.time.toDuration
+import ireader.domain.utils.DrawableResources
 
 class UpdateService constructor(
     private val context: Context,
@@ -29,41 +29,66 @@ class UpdateService constructor(
     ) : CoroutineWorker(context, params), KoinComponent {
     private val appPreferences: AppPreferences by inject()
     private val api: UpdateApi by inject()
-    private val notificationManager: NotificationManager by inject()
+    private val notificationManager: PlatformNotificationManager by inject()
+    
     @OptIn(ExperimentalTime::class)
     override suspend fun doWork(): Result {
-        val lastCheck = Instant.fromEpochMilliseconds(appPreferences.lastUpdateCheck().get())
-        val now = kotlin.time.Clock.System.now()
+        ireader.core.log.Log.info { "UpdateService: Starting update check" }
+        return try {
+            val lastCheck = Instant.fromEpochMilliseconds(appPreferences.lastUpdateCheck().get())
+            val now = kotlin.time.Clock.System.now()
 
-        if ((!ireader.i18n.BuildKonfig.DEBUG || !ireader.i18n.BuildKonfig.PREVIEW) && now - lastCheck < minTimeUpdateCheck) {
-            return Result.success()
+            // Skip check if not enough time has passed (except in debug/preview builds)
+            val isDebugOrPreview = ireader.i18n.BuildKonfig.DEBUG || ireader.i18n.BuildKonfig.PREVIEW
+            if (!isDebugOrPreview && now - lastCheck < minTimeUpdateCheck) {
+                ireader.core.log.Log.info { "UpdateService: Skipping check - last check was ${now - lastCheck} ago (min interval: $minTimeUpdateCheck)" }
+                return Result.success()
+            }
+
+            ireader.core.log.Log.info { "UpdateService: Fetching latest release from GitHub API" }
+            val release = api.checkRelease()
+
+            // Skip if tag_name is null or empty
+            if (release.tag_name.isNullOrBlank()) {
+                ireader.core.log.Log.warn { "UpdateService: Release tag_name is null or empty, skipping" }
+                return Result.success()
+            }
+
+            val versionCode: String = ireader.i18n.BuildKonfig.VERSION_NAME
+            ireader.core.log.Log.info { "UpdateService: Current version: $versionCode, Latest release: ${release.tag_name}" }
+            
+            // Check if new version is available
+            if (Version.isNewVersion(release.tag_name, versionCode)) {
+                val current = Version.create(versionCode)
+                val newVersion = Version.create(release.tag_name)
+                
+                ireader.core.log.Log.info { "UpdateService: New version available! ${current.version} -> ${newVersion.version}" }
+                
+                // Update last check time before showing notification
+                appPreferences.lastUpdateCheck().set(now.toEpochMilliseconds())
+                
+                notificationManager.showPlatformNotification(
+                    ID_APP_UPDATER, 
+                    createNotification(current, newVersion, createIntent(release))
+                )
+                ireader.core.log.Log.info { "UpdateService: Update notification sent" }
+            } else {
+                ireader.core.log.Log.info { "UpdateService: App is up to date" }
+                // Still update last check time even if no update available
+                appPreferences.lastUpdateCheck().set(now.toEpochMilliseconds())
+            }
+
+            Result.success()
+        } catch (e: Exception) {
+            // Log error and retry later
+            ireader.core.log.Log.error("UpdateService: Error checking for updates", e)
+            Result.retry()
         }
-
-        val release = api.checkRelease()
-
-        // Skip if tag_name is null or empty
-        if (release.tag_name.isNullOrBlank()) {
-            return Result.success()
-        }
-
-        val version = Version.create(release.tag_name)
-
-
-        val versionCode: String = ireader.i18n.BuildKonfig.VERSION_NAME
-        val current = Version.create(versionCode)
-
-        if (Version.isNewVersion(release.tag_name, versionCode)) {
-            appPreferences.lastUpdateCheck().set(kotlin.time.Clock.System.now().toEpochMilliseconds())
-            notificationManager.show(ID_APP_UPDATER, createNotification(current, version, createIntent(release)))
-
-        }
-
-        return Result.success()
     }
 
     private fun createNotification(old: Version, new: Version, intent: PendingIntent) =
         NotificationCompat.Builder(context, CHANNEL_APP_UPDATE)
-            .setSmallIcon(R.drawable.ic_infinity)
+            .setSmallIcon(DrawableResources.ic_infinity)
             .setContentTitle("Update available - ${new.simpleText}")
             .setContentText("Download new version to update from ${old.simpleText}")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -81,6 +106,6 @@ class UpdateService constructor(
         get() = "v$version"
 
     internal companion object {
-        val minTimeUpdateCheck = 1.toDuration(DurationUnit.HOURS)
+        val minTimeUpdateCheck = 6.toDuration(DurationUnit.HOURS)
     }
 }

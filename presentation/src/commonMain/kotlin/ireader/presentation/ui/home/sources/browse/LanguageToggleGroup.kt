@@ -23,11 +23,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 data class Language(
     val code: String,
@@ -42,27 +45,44 @@ fun LanguageToggleGroup(
     onLanguageToggle: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var searchQuery by remember { mutableStateOf("") }
     
     val availableLanguages = listOf(
         Language("en", "English", "English", "🇬🇧"),
-        Language("fr", "French", "Français", "🇫🇷"),
-        Language("es", "Spanish", "Español", "🇪🇸"),
-        Language("de", "German", "Deutsch", "🇩🇪"),
-        Language("ja", "Japanese", "日本語", "🇯🇵"),
-        Language("zh", "Chinese", "中文", "🇨🇳"),
-        Language("ko", "Korean", "한국어", "🇰🇷"),
-        Language("pt", "Portuguese", "Português", "🇵🇹"),
-        Language("ru", "Russian", "Русский", "🇷🇺"),
-        Language("it", "Italian", "Italiano", "🇮🇹"),
         Language("ar", "Arabic", "العربية", "🇸🇦"),
+        Language("bn", "Bengali", "বাংলা", "🇧🇩"),
+        Language("de", "German", "Deutsch", "🇩🇪"),
+        Language("es", "Spanish", "Español", "🇪🇸"),
+        Language("fa", "Persian", "فارسی", "🇮🇷"),
+        Language("fi", "Finnish", "Suomi", "🇫🇮"),
+        Language("fil", "Filipino", "Filipino", "🇵🇭"),
+        Language("fr", "French", "Français", "🇫🇷"),
+        Language("hi", "Hindi", "हिन्दी", "🇮🇳"),
+        Language("hr", "Croatian", "Hrvatski", "🇭🇷"),
+        Language("hu", "Hungarian", "Magyar", "🇭🇺"),
+        Language("id", "Indonesian", "Bahasa Indonesia", "🇮🇩"),
+        Language("in", "Indonesian", "Bahasa Indonesia", "🇮🇩"),
+        Language("it", "Italian", "Italiano", "🇮🇹"),
+        Language("ja", "Japanese", "日本語", "🇯🇵"),
+        Language("ko", "Korean", "한국어", "🇰🇷"),
+        Language("ml", "Malayalam", "മലയാളം", "🇮🇳"),
+        Language("my", "Burmese", "မြန်မာဘာသာ", "🇲🇲"),
         Language("nl", "Dutch", "Nederlands", "🇳🇱"),
         Language("pl", "Polish", "Polski", "🇵🇱"),
-        Language("tr", "Turkish", "Türkçe", "🇹🇷"),
-        Language("vi", "Vietnamese", "Tiếng Việt", "🇻🇳"),
+        Language("pt", "Portuguese", "Português", "🇵🇹"),
+        Language("ro", "Romanian", "Română", "🇷🇴"),
+        Language("ru", "Russian", "Русский", "🇷🇺"),
+        Language("si", "Sinhala", "සිංහල", "🇱🇰"),
+        Language("sk", "Slovak", "Slovenčina", "🇸🇰"),
         Language("th", "Thai", "ไทย", "🇹🇭"),
-        Language("id", "Indonesian", "Bahasa Indonesia", "🇮🇩"),
-        Language("hi", "Hindi", "हिन्दी", "🇮🇳")
+        Language("tr", "Turkish", "Türkçe", "🇹🇷"),
+        Language("uk", "Ukrainian", "Українська", "🇺🇦"),
+        Language("uz", "Uzbek", "Oʻzbekcha", "🇺🇿"),
+        Language("vi", "Vietnamese", "Tiếng Việt", "🇻🇳"),
+        Language("zh", "Chinese", "中文", "🇨🇳"),
+        Language("zh-CN", "Chinese (Simplified)", "简体中文", "🇨🇳"),
+        Language("zh-TW", "Chinese (Traditional)", "繁體中文", "🇹🇼")
     )
 
     val filteredLanguages = remember(searchQuery) {
@@ -110,11 +130,11 @@ fun LanguageToggleGroup(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search languages...") },
+            placeholder = { Text(localizeHelper.localize(Res.string.search_languages)) },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
-                    contentDescription = "Search"
+                    contentDescription = localizeHelper.localize(Res.string.search)
                 )
             },
             singleLine = true,
@@ -161,6 +181,7 @@ private fun LanguageSelectionHeader(
     onDeselectAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -168,7 +189,7 @@ private fun LanguageSelectionHeader(
     ) {
         Column {
             Text(
-                text = "Selected Languages",
+                text = localizeHelper.localize(Res.string.selected_languages),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -191,7 +212,7 @@ private fun LanguageSelectionHeader(
             ) {
                 Icon(
                     imageVector = Icons.Default.SelectAll,
-                    contentDescription = "Select All",
+                    contentDescription = localizeHelper.localize(Res.string.select_all),
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
@@ -207,7 +228,7 @@ private fun LanguageSelectionHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Deselect,
-                        contentDescription = "Clear",
+                        contentDescription = localizeHelper.localize(Res.string.clear_1),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -225,6 +246,7 @@ private fun ModernLanguageChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val backgroundColor by animateColorAsState(
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer
@@ -250,7 +272,7 @@ private fun ModernLanguageChip(
 
     Surface(
         modifier = modifier
-            .scale(scale)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .border(
@@ -305,7 +327,7 @@ private fun ModernLanguageChip(
             ) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Selected",
+                    contentDescription = localizeHelper.localize(Res.string.selected),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -316,6 +338,7 @@ private fun ModernLanguageChip(
 
 @Composable
 private fun EmptySearchState(modifier: Modifier = Modifier) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -329,13 +352,13 @@ private fun EmptySearchState(modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "No languages found",
+            text = localizeHelper.localize(Res.string.no_languages_found),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         Text(
-            text = "Try a different search term",
+            text = localizeHelper.localize(Res.string.try_a_different_search_term),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             textAlign = TextAlign.Center

@@ -5,7 +5,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -27,6 +26,7 @@ import ireader.i18n.resources.*
 import ireader.presentation.imageloader.IImageLoader
 import ireader.presentation.ui.component.components.SourceStatusIndicator
 import ireader.presentation.ui.home.sources.extension.Language
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Flat, modern source item without cards
@@ -49,27 +49,27 @@ fun CleanCatalogCard(
     sourceStatus: SourceStatus? = null,
     onLogin: (() -> Unit)? = null,
     onMigrate: (() -> Unit)? = null,
-    isLoading: Boolean = false,
+    onDeleteUserSource: (() -> Unit)? = null,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val lang = when (catalog) {
         is CatalogBundled -> null
+        is ireader.domain.models.entities.CommunityCatalog -> catalog.source.lang
         is CatalogInstalled -> catalog.source?.lang
         is CatalogRemote -> catalog.lang
+        is ireader.domain.models.entities.UserSourceCatalog -> catalog.source?.lang
     }?.let { Language(it) }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if ((onClick != null || onShowDetails != null) && !isLoading) {
+                if (onClick != null || onShowDetails != null) {
                     Modifier.combinedClickable(
                         onClick = { onClick?.invoke() },
                         onLongClick = { onShowDetails?.invoke() }
                     )
                 } else Modifier
-            )
-            .then(
-                if (isLoading) Modifier.alpha(0.6f) else Modifier
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -99,23 +99,6 @@ fun CleanCatalogCard(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 
-                if (isLoading) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp
-                        )
-                        Text(
-                            text = "Loading...",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                
                 if (sourceStatus != null && catalog is CatalogInstalled) {
                     SourceStatusIndicator(
                         status = sourceStatus,
@@ -124,12 +107,53 @@ fun CleanCatalogCard(
                 }
             }
 
-            if (lang != null) {
-                Text(
-                    text = lang.code.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (lang != null && lang.code.isNotBlank()) {
+                    Text(
+                        text = lang.code.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                val version = when (catalog) {
+                    is CatalogInstalled -> catalog.versionName
+                    is CatalogRemote -> catalog.versionName
+                    else -> null
+                }
+                if (!version.isNullOrBlank()) {
+                    Text(
+                        text = "v$version",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                val typeBadge = when {
+                    catalog.description.contains("Tsundoku", ignoreCase = true) || 
+                        (catalog as? CatalogRemote)?.repositoryType.equals("TSUNDOKU", ignoreCase = true) -> "Tsundoku"
+                    catalog is JSPluginCatalog -> "JS"
+                    catalog is UserSourceCatalog -> "Custom"
+                    catalog is CatalogInstalled -> "IReader"
+                    else -> null
+                }
+                if (typeBadge != null) {
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                    ) {
+                        Text(
+                            text = typeBadge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -143,6 +167,7 @@ fun CleanCatalogCard(
             onCancelInstaller = onCancelInstaller,
             sourceStatus = sourceStatus,
             onLogin = onLogin,
+            onDeleteUserSource = onDeleteUserSource,
         )
     }
 }
@@ -177,6 +202,19 @@ private fun CleanSourceIcon(
                     model = catalog,
                     contentDescription = catalog.name,
                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                    onError = {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Text(
+                                text = catalog.name.take(2).uppercase(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 )
             }
         }
@@ -193,7 +231,9 @@ private fun CleanActions(
     onCancelInstaller: (() -> Unit)?,
     sourceStatus: SourceStatus?,
     onLogin: (() -> Unit)?,
+    onDeleteUserSource: (() -> Unit)?,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -217,7 +257,7 @@ private fun CleanActions(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Cancel",
+                        contentDescription = localizeHelper.localize(Res.string.cancel),
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -248,9 +288,23 @@ private fun CleanActions(
                     style = MaterialTheme.typography.labelMedium
                 )
             }
+        } else if (onDeleteUserSource != null && catalog is ireader.domain.models.entities.UserSourceCatalog) {
+            // Uninstall button for user sources (same style as other sources)
+            TextButton(
+                onClick = onDeleteUserSource,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text(
+                    text = localize(Res.string.uninstall),
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
         }
         
-        if (onPinToggle != null && catalog is CatalogLocal && onUninstall == null) {
+        if (onPinToggle != null && catalog is CatalogLocal && onUninstall == null && onDeleteUserSource == null) {
             IconButton(
                 onClick = onPinToggle,
                 modifier = Modifier.size(32.dp)

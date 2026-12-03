@@ -5,16 +5,21 @@ import ireader.domain.catalogs.CatalogStore
 import ireader.domain.data.repository.BookRepository
 import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.models.entities.SavedDownload
-import ireader.domain.services.downloaderService.DownloadServiceStateImpl
+import ireader.domain.services.downloaderService.DownloadStateHolder
 import ireader.domain.services.downloaderService.runDownloadService
 import ireader.domain.usecases.download.DownloadUseCases
 import ireader.domain.usecases.remote.RemoteUseCases
-import ireader.domain.utils.NotificationManager
+import ireader.domain.notification.PlatformNotificationManager
 import ireader.domain.utils.extensions.launchIO
 import ireader.i18n.LocalizeHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 
+/**
+ * Desktop implementation of StartDownloadServicesUseCase
+ * 
+ * Uses DownloadStateHolder to share state with DownloadService implementations.
+ */
 actual class StartDownloadServicesUseCase(
     private val bookRepo: BookRepository,
     private val chapterRepo: ChapterRepository,
@@ -23,8 +28,8 @@ actual class StartDownloadServicesUseCase(
     private val extensions: CatalogStore,
     private val insertUseCases: ireader.domain.usecases.local.LocalInsertUseCases,
     private val downloadUseCases: DownloadUseCases,
-    private val downloadServiceState: DownloadServiceStateImpl,
-    private val notificationManager: NotificationManager,
+    private val downloadServiceState: DownloadStateHolder,
+    private val notificationManager: PlatformNotificationManager,
     private val downloadPreferences: ireader.domain.preferences.prefs.DownloadPreferences
 ) {
     private val parentJob = Job()
@@ -62,9 +67,9 @@ actual class StartDownloadServicesUseCase(
                 },
                 onSuccess = {
                     // Count completed and failed downloads
-                    val completedCount = downloadServiceState.downloadProgress.values
+                    val completedCount = downloadServiceState.downloadProgress.value.values
                         .count { it.status == ireader.domain.services.downloaderService.DownloadStatus.COMPLETED }
-                    val failedCount = downloadServiceState.downloadProgress.values
+                    val failedCount = downloadServiceState.downloadProgress.value.values
                         .count { it.status == ireader.domain.services.downloaderService.DownloadStatus.FAILED }
                     
                     // Log success for desktop
@@ -89,7 +94,6 @@ actual class StartDownloadServicesUseCase(
 
                 }, updateNotification = {},
                 downloadDelayMs = downloadPreferences.downloadDelayMs().get(),
-                concurrentLimit = downloadPreferences.concurrentDownloadsLimit().get()
             )
         }
         

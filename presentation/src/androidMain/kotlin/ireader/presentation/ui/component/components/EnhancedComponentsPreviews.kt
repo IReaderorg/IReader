@@ -22,6 +22,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Android-specific preview functions for EnhancedComponents.
@@ -37,20 +40,21 @@ import androidx.compose.ui.unit.dp
 @Preview(name = "Row Preference - Light", showBackground = true)
 @Preview(name = "Row Preference - Dark", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun RowPreferencePreviewAndroid() {
+private fun RowPreferencePreviewAndroid() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     MaterialTheme {
         Surface {
             Column {
                 RowPreference(
-                    title = "Theme",
-                    subtitle = "Choose your preferred theme",
+                    title = localizeHelper.localize(Res.string.theme),
+                    subtitle = localizeHelper.localize(Res.string.choose_your_preferred_theme),
                     icon = Icons.Default.Palette,
                     onClick = { }
                 )
                 
                 RowPreference(
-                    title = "Notifications",
-                    subtitle = "Manage notification settings",
+                    title = localizeHelper.localize(Res.string.notifications),
+                    subtitle = localizeHelper.localize(Res.string.manage_notification_settings),
                     icon = Icons.Default.Notifications,
                     onClick = { },
                     trailing = {
@@ -62,16 +66,16 @@ fun RowPreferencePreviewAndroid() {
                 )
                 
                 RowPreference(
-                    title = "Disabled Option",
-                    subtitle = "This option is currently disabled",
+                    title = localizeHelper.localize(Res.string.disabled_option),
+                    subtitle = localizeHelper.localize(Res.string.this_option_is_currently_disabled),
                     icon = Icons.Default.Block,
                     enabled = false,
                     onClick = { }
                 )
                 
                 RowPreference(
-                    title = "Simple Row",
-                    subtitle = "No icon, just text",
+                    title = localizeHelper.localize(Res.string.simple_row),
+                    subtitle = localizeHelper.localize(Res.string.no_icon_just_text),
                     onClick = { }
                 )
             }
@@ -84,13 +88,14 @@ fun RowPreferencePreviewAndroid() {
  */
 @Preview(name = "Row Preference - Long Text", showBackground = true)
 @Composable
-fun RowPreferenceLongTextPreview() {
+private fun RowPreferenceLongTextPreview() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     MaterialTheme {
         Surface {
             Column {
                 RowPreference(
-                    title = "Very Long Title That Might Wrap To Multiple Lines In Some Cases",
-                    subtitle = "This is a very long subtitle that demonstrates how the component handles text overflow and wrapping when the content is too long to fit on a single line",
+                    title = localizeHelper.localize(Res.string.very_long_title_that_might),
+                    subtitle = localizeHelper.localize(Res.string.this_is_a_very_long),
                     icon = Icons.Default.Settings,
                     onClick = { }
                 )
@@ -105,26 +110,27 @@ fun RowPreferenceLongTextPreview() {
 @Preview(name = "Navigation Row Preference", showBackground = true)
 @Preview(name = "Navigation Row Preference - Dark", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun NavigationRowPreferencePreviewAndroid() {
+private fun NavigationRowPreferencePreviewAndroid() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     MaterialTheme {
         Surface {
             Column {
                 NavigationRowPreference(
-                    title = "Advanced Settings",
-                    subtitle = "Configure advanced options",
+                    title = localizeHelper.localize(Res.string.advanced_settings),
+                    subtitle = localizeHelper.localize(Res.string.configure_advanced_options),
                     icon = Icons.Default.Settings,
                     onClick = { }
                 )
                 
                 NavigationRowPreference(
-                    title = "About",
+                    title = localizeHelper.localize(Res.string.about),
                     icon = Icons.Default.Info,
                     onClick = { }
                 )
                 
                 NavigationRowPreference(
-                    title = "Disabled Navigation",
-                    subtitle = "This option is disabled",
+                    title = localizeHelper.localize(Res.string.disabled_navigation),
+                    subtitle = localizeHelper.localize(Res.string.this_option_is_disabled),
                     icon = Icons.Default.Block,
                     enabled = false,
                     onClick = { }
@@ -140,21 +146,22 @@ fun NavigationRowPreferencePreviewAndroid() {
 @Preview(name = "Section Header", showBackground = true)
 @Preview(name = "Section Header - Dark", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun SectionHeaderPreviewAndroid() {
+private fun SectionHeaderPreviewAndroid() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     MaterialTheme {
         Surface {
             Column {
                 SectionHeader(
-                    text = "Appearance",
+                    text = localizeHelper.localize(Res.string.appearance),
                     icon = Icons.Default.Palette
                 )
                 
                 SectionHeader(
-                    text = "General Settings"
+                    text = localizeHelper.localize(Res.string.general_settings)
                 )
                 
                 SectionHeader(
-                    text = "Advanced Options",
+                    text = localizeHelper.localize(Res.string.advanced_options),
                     icon = Icons.Default.Settings
                 )
             }
@@ -168,7 +175,8 @@ fun SectionHeaderPreviewAndroid() {
 @Preview(name = "Enhanced Card", showBackground = true)
 @Preview(name = "Enhanced Card - Dark", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun EnhancedCardPreviewAndroid() {
+private fun EnhancedCardPreviewAndroid() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     MaterialTheme {
         Surface {
             Column(
@@ -177,12 +185,12 @@ fun EnhancedCardPreviewAndroid() {
             ) {
                 EnhancedCard {
                     Text(
-                        text = "Card Title",
+                        text = localizeHelper.localize(Res.string.card_title),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "This is an example of an enhanced card with Material Design 3 styling.",
+                        text = localizeHelper.localize(Res.string.this_is_an_example_of),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -191,12 +199,12 @@ fun EnhancedCardPreviewAndroid() {
                     onClick = { }
                 ) {
                     Text(
-                        text = "Clickable Card",
+                        text = localizeHelper.localize(Res.string.clickable_card),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "This card can be clicked.",
+                        text = localizeHelper.localize(Res.string.this_card_can_be_clicked),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -211,22 +219,23 @@ fun EnhancedCardPreviewAndroid() {
 @Preview(name = "Preference Group", showBackground = true)
 @Preview(name = "Preference Group - Dark", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun PreferenceGroupPreviewAndroid() {
+private fun PreferenceGroupPreviewAndroid() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     MaterialTheme {
         Surface {
             Column {
                 PreferenceGroup(
-                    title = "Display",
+                    title = localizeHelper.localize(Res.string.display),
                     icon = Icons.Default.Palette
                 ) {
                     RowPreference(
-                        title = "Theme",
-                        subtitle = "Dark",
+                        title = localizeHelper.localize(Res.string.theme),
+                        subtitle = localizeHelper.localize(Res.string.dark_1),
                         onClick = { }
                     )
                     RowPreference(
-                        title = "Font Size",
-                        subtitle = "Medium",
+                        title = localizeHelper.localize(Res.string.font_size),
+                        subtitle = localizeHelper.localize(Res.string.medium),
                         onClick = { }
                     )
                 }
@@ -234,11 +243,11 @@ fun PreferenceGroupPreviewAndroid() {
                 PreferenceDivider()
                 
                 PreferenceGroup(
-                    title = "Notifications",
+                    title = localizeHelper.localize(Res.string.notifications),
                     icon = Icons.Default.Notifications
                 ) {
                     RowPreference(
-                        title = "Enable Notifications",
+                        title = localizeHelper.localize(Res.string.enable_notifications),
                         onClick = { },
                         trailing = {
                             Switch(
@@ -258,15 +267,16 @@ fun PreferenceGroupPreviewAndroid() {
  */
 @Preview(name = "Preference Divider", showBackground = true)
 @Composable
-fun PreferenceDividerPreviewAndroid() {
+private fun PreferenceDividerPreviewAndroid() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     MaterialTheme {
         Surface {
             Column {
-                RowPreference(title = "Option 1", onClick = { })
-                RowPreference(title = "Option 2", onClick = { })
+                RowPreference(title = localizeHelper.localize(Res.string.option_1), onClick = { })
+                RowPreference(title = localizeHelper.localize(Res.string.option_2), onClick = { })
                 PreferenceDivider()
-                RowPreference(title = "Option 3", onClick = { })
-                RowPreference(title = "Option 4", onClick = { })
+                RowPreference(title = localizeHelper.localize(Res.string.option_3), onClick = { })
+                RowPreference(title = localizeHelper.localize(Res.string.option_4), onClick = { })
             }
         }
     }
@@ -278,27 +288,29 @@ fun PreferenceDividerPreviewAndroid() {
 @Preview(name = "Complete Settings Screen", showBackground = true, heightDp = 800)
 @Preview(name = "Complete Settings Screen - Dark", showBackground = true, heightDp = 800, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun CompleteSettingsScreenPreviewAndroid() {
+@Suppress("LongMethod")
+private fun CompleteSettingsScreenPreviewAndroid() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     MaterialTheme {
         Surface {
             Column {
                 // Header section
                 SectionHeader(
-                    text = "Appearance",
+                    text = localizeHelper.localize(Res.string.appearance),
                     icon = Icons.Default.Palette
                 )
                 
                 // Navigation preferences
                 NavigationRowPreference(
-                    title = "Theme",
-                    subtitle = "Dark mode",
+                    title = localizeHelper.localize(Res.string.theme),
+                    subtitle = localizeHelper.localize(Res.string.dark_mode),
                     icon = Icons.Default.Palette,
                     onClick = { }
                 )
                 
                 RowPreference(
-                    title = "Auto-rotate",
-                    subtitle = "Rotate screen automatically",
+                    title = localizeHelper.localize(Res.string.auto_rotate),
+                    subtitle = localizeHelper.localize(Res.string.rotate_screen_automatically),
                     onClick = { },
                     trailing = {
                         Switch(
@@ -314,13 +326,13 @@ fun CompleteSettingsScreenPreviewAndroid() {
                 Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     EnhancedCard {
                         Text(
-                            text = "Pro Tip",
+                            text = localizeHelper.localize(Res.string.pro_tip),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Long press on any preference to see additional options.",
+                            text = localizeHelper.localize(Res.string.long_press_on_any_preference),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -330,20 +342,20 @@ fun CompleteSettingsScreenPreviewAndroid() {
                 
                 // Another section
                 SectionHeader(
-                    text = "Advanced",
+                    text = localizeHelper.localize(Res.string.advanced),
                     icon = Icons.Default.Settings
                 )
                 
                 NavigationRowPreference(
-                    title = "Advanced Settings",
-                    subtitle = "Configure advanced options",
+                    title = localizeHelper.localize(Res.string.advanced_settings),
+                    subtitle = localizeHelper.localize(Res.string.configure_advanced_options),
                     icon = Icons.Default.Settings,
                     onClick = { }
                 )
                 
                 RowPreference(
-                    title = "Disabled Feature",
-                    subtitle = "This feature is not available",
+                    title = localizeHelper.localize(Res.string.disabled_feature),
+                    subtitle = localizeHelper.localize(Res.string.this_feature_is_not_available),
                     icon = Icons.Default.Block,
                     enabled = false,
                     onClick = { }
@@ -358,14 +370,15 @@ fun CompleteSettingsScreenPreviewAndroid() {
  */
 @Preview(name = "Component States", showBackground = true)
 @Composable
-fun ComponentStatesPreview() {
+private fun ComponentStatesPreview() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     MaterialTheme {
         Surface {
             Column {
-                SectionHeader(text = "Enabled State")
+                SectionHeader(text = localizeHelper.localize(Res.string.enabled_state))
                 RowPreference(
-                    title = "Enabled Preference",
-                    subtitle = "This is enabled",
+                    title = localizeHelper.localize(Res.string.enabled_preference),
+                    subtitle = localizeHelper.localize(Res.string.this_is_enabled),
                     icon = Icons.Default.Settings,
                     enabled = true,
                     onClick = { }
@@ -373,10 +386,10 @@ fun ComponentStatesPreview() {
                 
                 PreferenceDivider()
                 
-                SectionHeader(text = "Disabled State")
+                SectionHeader(text = localizeHelper.localize(Res.string.disabled_state))
                 RowPreference(
-                    title = "Disabled Preference",
-                    subtitle = "This is disabled",
+                    title = localizeHelper.localize(Res.string.disabled_preference),
+                    subtitle = localizeHelper.localize(Res.string.this_is_disabled),
                     icon = Icons.Default.Block,
                     enabled = false,
                     onClick = { }
@@ -384,10 +397,10 @@ fun ComponentStatesPreview() {
                 
                 PreferenceDivider()
                 
-                SectionHeader(text = "With Trailing Content")
+                SectionHeader(text = localizeHelper.localize(Res.string.with_trailing_content))
                 RowPreference(
-                    title = "Switch Preference",
-                    subtitle = "Toggle this option",
+                    title = localizeHelper.localize(Res.string.switch_preference),
+                    subtitle = localizeHelper.localize(Res.string.toggle_this_option),
                     icon = Icons.Default.Notifications,
                     onClick = { },
                     trailing = {
@@ -396,13 +409,13 @@ fun ComponentStatesPreview() {
                 )
                 
                 RowPreference(
-                    title = "Text Trailing",
-                    subtitle = "Shows value",
+                    title = localizeHelper.localize(Res.string.text_trailing),
+                    subtitle = localizeHelper.localize(Res.string.shows_value),
                     icon = Icons.Default.Palette,
                     onClick = { },
                     trailing = {
                         Text(
-                            text = "Dark",
+                            text = localizeHelper.localize(Res.string.dark_1),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

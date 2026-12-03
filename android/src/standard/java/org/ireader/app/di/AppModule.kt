@@ -9,6 +9,8 @@ import ireader.data.catalog.impl.AndroidLocalInstaller
 import ireader.domain.preferences.prefs.AndroidUiPreferences
 import ireader.i18n.ProjectConfig
 import ireader.presentation.imageloader.LibraryCovers
+import ireader.presentation.ui.update.AndroidAppUpdateChecker
+import ireader.presentation.ui.update.AppUpdateChecker
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import org.ireader.app.BuildConfig
@@ -40,7 +42,7 @@ import java.io.File
             provider = get()
         )
     }
-    factory<CatalogStoreInitializer>  { CatalogStoreInitializer(get(),get()) }
+    factory<CatalogStoreInitializer>  { CatalogStoreInitializer(get(), get(), get(), get()) }
     factory<CrashHandler>  { org.ireader.app.initiators.CrashHandler(androidApplication()) }
     factory<EmojiCompatInitializer>  { org.ireader.app.initiators.EmojiCompatInitializer(androidApplication()) }
     factory<FirebaseInitializer>  { org.ireader.app.initiators.FirebaseInitializer(androidApplication()) }
@@ -74,4 +76,7 @@ import java.io.File
         )
     }
     single<PreferenceStoreFactory> { PreferenceStoreFactory(androidContext()) }
+    
+    // App Update Checker
+    single<AppUpdateChecker> { AndroidAppUpdateChecker(androidApplication(), get(), get()) }
 }

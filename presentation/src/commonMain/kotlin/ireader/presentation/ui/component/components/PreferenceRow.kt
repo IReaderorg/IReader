@@ -19,11 +19,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.reusable_composable.CaptionTextComposable
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
+import ireader.presentation.ui.core.modifier.supportDesktopHorizontalLazyListScroll
 import ireader.presentation.ui.core.theme.ContentAlpha
 import ireader.presentation.ui.core.ui.PreferenceMutableState
 import ireader.presentation.ui.core.utils.horizontalPadding
@@ -32,10 +34,11 @@ import ireader.presentation.ui.core.utils.horizontalPadding
 fun Divider(
         modifier: Modifier = Modifier,
 ) {
-    androidx.compose.material3.Divider(
+    androidx.compose.material3.HorizontalDivider(
             modifier = modifier,
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
     )
+
 }
 //@OptIn(ExperimentalFoundationApi::class)
 //@Composable
@@ -243,6 +246,59 @@ fun SwitchPreference(
     )
 }
 
+/**
+ * SwitchPreference with onValueChanged callback
+ * Allows executing custom logic when the switch value changes
+ */
+@Composable
+fun SwitchPreference(
+        modifier: Modifier = Modifier,
+        preference: PreferenceMutableState<Boolean>,
+        title: String,
+        subtitle: String? = null,
+        painter: Painter? = null,
+        icon: ImageVector? = null,
+        onValueChanged: ((Boolean) -> Unit)? = null,
+) {
+    // Build content description for accessibility
+    val contentDesc = buildString {
+        append(title)
+        if (subtitle != null) {
+            append(". ")
+            append(subtitle)
+        }
+        append(". ")
+        append(if (preference.value) "Enabled" else "Disabled")
+    }
+    
+    PreferenceRow(
+            modifier = modifier.semantics(mergeDescendants = true) {
+                contentDescription = contentDesc
+                role = androidx.compose.ui.semantics.Role.Switch
+            },
+            title = title,
+            subtitle = subtitle,
+            painter = painter,
+            icon = icon,
+            action = {
+                Switch(
+                        checked = preference.value,
+                        onCheckedChange = { 
+                            val newValue = !preference.value
+                            preference.value = newValue
+                            onValueChanged?.invoke(newValue)
+                        },
+                )
+            },
+            onClick = { 
+                val newValue = !preference.value
+                preference.value = newValue
+                onValueChanged?.invoke(newValue)
+            },
+            clickable = true,
+    )
+}
+
 // @Composable
 // fun SliderPreference(
 //    preference: MutableState<Float>,
@@ -349,6 +405,8 @@ fun SliderPreference(
         valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
         onValueChangeFinished: ((Float) -> Unit)? = null,
         steps: Int = 0,
+        style: TextStyle = MaterialTheme.typography.labelMedium,
+        color: Color = MaterialTheme.colorScheme.primary,
         isEnable: Boolean = true
 ) {
     // Calculate minimum height based on subtitle presence (ensure 48dp minimum for accessibility)
@@ -426,7 +484,7 @@ fun SliderPreference(
                     text = title,
                     overflow = Ellipsis,
                     maxLines = 1,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = style,
                     color = if (isEnable) {
                         MaterialTheme.colorScheme.onSurface
                     } else {
@@ -439,7 +497,7 @@ fun SliderPreference(
                         text = subtitle,
                         overflow = Ellipsis,
                         maxLines = 2,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = style,
                         color = if (isEnable) {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         } else {
@@ -480,6 +538,7 @@ fun SliderPreference(
         Spacer(modifier = Modifier.height(8.dp))
         
         // Slider with enhanced visual feedback
+        // Uses lazyValue for immediate UI updates, commits on drag end for persistence
         Slider(
             modifier = Modifier
                 .fillMaxWidth()
@@ -488,6 +547,7 @@ fun SliderPreference(
                 ?: preferenceAsLong?.lazyValue?.toFloat() ?: mutablePreferences?.value ?: 0F,
             onValueChange = {
                 isInteracting = true
+                // Update lazy value for immediate UI feedback (debounced persistence)
                 preferenceAsFloat?.lazyValue = it
                 preferenceAsInt?.lazyValue = it.toInt()
                 preferenceAsLong?.lazyValue = it.toLong()
@@ -497,11 +557,16 @@ fun SliderPreference(
             valueRange = valueRange,
             onValueChangeFinished = {
                 isInteracting = false
+                // Commit lazy values to ensure persistence when drag ends
+                preferenceAsFloat?.commitLazyValue()
+                preferenceAsInt?.commitLazyValue()
+                preferenceAsLong?.commitLazyValue()
+                
                 if (onValueChangeFinished != null) {
                     onValueChangeFinished(
-                        preferenceAsFloat?.value?.toFloat()
-                            ?: preferenceAsInt?.value?.toFloat()
-                            ?: preferenceAsLong?.value?.toFloat()
+                        preferenceAsFloat?.lazyValue
+                            ?: preferenceAsInt?.lazyValue?.toFloat()
+                            ?: preferenceAsLong?.lazyValue?.toFloat()
                             ?: mutablePreferences?.value ?: 0F
                     )
                 }
@@ -546,6 +611,9 @@ fun ChipPreference(
         append(preference.getOrNull(selected) ?: "None")
     }
     
+    val lazyRowState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    
     PreferenceRow(
             modifier = Modifier.semantics(mergeDescendants = true) {
                 contentDescription = contentDesc
@@ -554,8 +622,11 @@ fun ChipPreference(
             subtitle = subtitle,
             icon = icon,
             action = {
-                LazyRow {
-                    items(count = preference.size) { index ->
+                LazyRow(
+                    state = lazyRowState,
+                    modifier = Modifier.supportDesktopHorizontalLazyListScroll(lazyRowState, scope)
+                ) {
+                    items(count = preference.size, key = { "chip-$it" }) { index ->
                         FilterChip(
                                 modifier = Modifier.semantics {
                                     contentDescription = "${preference[index]}. ${if (index == selected) "Selected" else "Not selected"}"
@@ -804,6 +875,7 @@ fun <Key> ChoicePreference(
         choices: Map<Key, String>,
         title: String,
         subtitle: String? = null,
+        icon: ImageVector? = null,
         onValue: ((Key) -> Unit)? = null,
         confirmText: String = "",
         onConfirm: (() -> Unit)? = null,
@@ -834,6 +906,7 @@ fun <Key> ChoicePreference(
             },
             title = title,
             subtitle = if (subtitle == null) selectedValue else null,
+            icon = icon,
             onClick = {
                 onShowDialog()
                 showDialog = true
@@ -901,6 +974,7 @@ fun <Key> ChoicePreference(
         choices: Map<Key, String>,
         title: String,
         subtitle: String? = null,
+        icon: ImageVector? = null,
         onValue: ((Key) -> Unit)? = null,
         confirmText: String = "",
         onConfirm: (() -> Unit)? = null,
@@ -931,6 +1005,7 @@ fun <Key> ChoicePreference(
             },
             title = title,
             subtitle = if (subtitle == null) selectedValue else null,
+            icon = icon,
             onClick = {
                 showDialog = true
                 onShowDialog()
@@ -996,6 +1071,7 @@ fun <Key> ChoicePreference(
         choices: Map<Key, String>,
         title: String,
         subtitle: String? = null,
+        icon: ImageVector? = null,
         onValue: ((Key) -> Unit)? = null,
         confirmText: String = "",
         onConfirm: (() -> Unit)? = null,
@@ -1026,6 +1102,7 @@ fun <Key> ChoicePreference(
             },
             title = title,
             subtitle = if (subtitle == null) selectedValue else null,
+            icon = icon,
             onClick = {
                 showDialog = true
                 onShowDialog()

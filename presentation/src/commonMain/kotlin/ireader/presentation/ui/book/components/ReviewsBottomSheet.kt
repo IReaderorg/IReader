@@ -16,6 +16,9 @@ import ireader.domain.models.remote.UserBadge
 import ireader.presentation.ui.component.RatingStars
 import ireader.presentation.ui.component.ReviewCard
 import ireader.presentation.ui.component.getDisplayName
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Bottom sheet modal for displaying all book reviews
@@ -29,6 +32,7 @@ fun ReviewsBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -44,7 +48,7 @@ fun ReviewsBottomSheet(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Reviews",
+                    text = localizeHelper.localize(Res.string.reviews),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -57,7 +61,7 @@ fun ReviewsBottomSheet(
                     ) {
                         RatingStars(rating = averageRating.toInt(), size = 18.dp)
                         Text(
-                            text = String.format("%.1f (%d reviews)", averageRating, reviews.size),
+                            text = ireader.domain.utils.formatRatingWithReviews(averageRating, reviews.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -68,7 +72,7 @@ fun ReviewsBottomSheet(
             IconButton(onClick = onDismiss) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Close"
+                    contentDescription = localizeHelper.localize(Res.string.close)
                 )
             }
         }
@@ -84,7 +88,7 @@ fun ReviewsBottomSheet(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "No reviews yet. Be the first to review!",
+                    text = localizeHelper.localize(Res.string.no_reviews_yet_be_the_first_to_review),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -95,7 +99,7 @@ fun ReviewsBottomSheet(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(reviews) { review ->
+                items(reviews, key = { it.id ?: it.hashCode() }) { review ->
                     val userBadges = userBadgesMap[review.userId] ?: emptyList()
                     val primaryBadge = userBadges.find { it.isPrimary }?.let { userBadge ->
                         ireader.domain.models.remote.Badge(

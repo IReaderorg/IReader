@@ -36,4 +36,18 @@ expect object PlatformConfig {
     // Project 7 - Analytics
     fun getSupabaseAnalyticsUrl(): String
     fun getSupabaseAnalyticsKey(): String
+    
+    // Cloudflare D1 + R2 (Community Translations)
+    fun getCommunityCloudflareAccountId(): String
+    fun getCommunityCloudflareApiToken(): String
+    fun getCommunityD1DatabaseId(): String
+    fun getCommunityR2BucketName(): String
+    fun getCommunityR2PublicUrl(): String
+    
+    // Discord Webhooks
+    fun getDiscordCharacterArtWebhookUrl(): String
+    fun getDiscordQuoteWebhookUrl(): String
+    
+    // Device identification for license binding
+    fun getDeviceId(): String
 }

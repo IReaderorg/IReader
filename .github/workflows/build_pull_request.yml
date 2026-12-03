@@ -1,107 +1,93 @@
 name: PR build check
+
 on:
   pull_request:
+    branches: [master, main, develop]
     paths-ignore:
       - '**.md'
       - 'android/src/main/res/**/strings.xml'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full commit SHA to package (defaults to the selected branch tip)
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: "${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.source_sha || github.ref }}"
   cancel-in-progress: true
 
 jobs:
   BuildBinaries:
-    name: Build application packages
-    strategy:
-      matrix:
-        runtime: [ linux-x64, win-x64, android ]
-        include:
-          - runtime: linux-x64
-            arch: x64
-            os: ubuntu-latest
-            shell: bash
-            build: :desktop:packageUberJarForCurrentOS :desktop:packageDeb
-            setupCl: ./.github/scripts/SetupClUnix.sh
-
-          #          - runtime: linux-fedora-x64
-          #            arch: x64
-          #            os: ubuntu-latest
-          #            shell: bash
-          #            build: :desktop:packageRpm
-          #            setupCl: ./.github/scripts/SetupClUnix.sh
-
-
-
-          - runtime: win-x64
-            arch: x64
-            os: windows-latest
-            shell: powershell
-            build: :desktop:packageUberJarForCurrentOS :desktop:packageMsi
-            setupCl: ./.github/scripts/SetupClWindows.ps1
-
-          - runtime: android
-            arch: x64
-            os: ubuntu-latest
-            shell: bash
-            build: :android:assembleStandardRelease
-            setupCl: ./.github/scripts/SetupClUnix.sh
-
+    name: Build application packages (${{ matrix.runtime }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: linux-x64
+            os: ubuntu-latest
+            shell: bash
+            setup: ./.github/scripts/SetupClUnix.sh
+            build: ./gradlew :desktop:packageDeb
+            artifact: desktop/build/compose/binaries/main/deb/*.deb
+          - runtime: win-x64
+            os: windows-latest
+            shell: pwsh
+            setup: ./.github/scripts/SetupClWindows.ps1
+            build: .\gradlew.bat :desktop:packageMsi
+            artifact: desktop/build/compose/binaries/main/msi/*.msi
+          - runtime: android
+            os: ubuntu-latest
+            shell: bash
+            setup: ./.github/scripts/SetupClUnix.sh
+            build: ./gradlew :android:assembleStandardRelease
+            artifact: android/build/outputs/apk/standard/release/*.apk
     defaults:
       run:
         shell: ${{ matrix.shell }}
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
+          ref: ${{ env.SOURCE_SHA }}
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify source revision
+        shell: bash
+        run: |
+          actual=$(git rev-parse HEAD)
+          if [[ "$actual" != "$SOURCE_SHA" ]]; then
+            echo 'The checked-out commit does not match the requested full SHA.' >&2
+            exit 1
+          fi
+          echo "Building commit $actual"
 
       - uses: actions/setup-java@v4
-        if: ${{ matrix.runtime != 'linux-fedora-x64' }}
         with:
-          java-version: 21
+          java-version: '21'
           distribution: temurin
-          architecture: ${{ matrix.arch }}
 
-      - name: Setup Cl
-        run: ${{ matrix.setupCl }}
-
-
-
-      - name: Build rpm Package
-        if: ${{ matrix.runtime == 'linux-fedora-x64' }}
-        uses: Syer10/Fedora-Java21-Action@v1
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          SUPABASE_BOOKS_URL: ${{ secrets.SUPABASE_BOOKS_URL }}
-          SUPABASE_BOOKS_KEY: ${{ secrets.SUPABASE_BOOKS_KEY }}
-          SUPABASE_PROGRESS_URL: ${{ secrets.SUPABASE_PROGRESS_URL }}
-          SUPABASE_PROGRESS_KEY: ${{ secrets.SUPABASE_PROGRESS_KEY }}
-          SUPABASE_REVIEWS_URL: ${{ secrets.SUPABASE_REVIEWS_URL }}
-          SUPABASE_REVIEWS_KEY: ${{ secrets.SUPABASE_REVIEWS_KEY }}
-          SUPABASE_COMMUNITY_URL: ${{ secrets.SUPABASE_COMMUNITY_URL }}
-          SUPABASE_COMMUNITY_KEY: ${{ secrets.SUPABASE_COMMUNITY_KEY }}
+      - uses: gradle/actions/setup-gradle@v6
         with:
-          command: ./gradlew ${{ matrix.build }} --stacktrace
+          cache-provider: basic
+          cache-read-only: true
 
-      - name: Build
-        if: ${{ matrix.runtime != 'linux-fedora-x64' }}
-        uses: gradle/gradle-build-action@v2
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          SUPABASE_BOOKS_URL: ${{ secrets.SUPABASE_BOOKS_URL }}
-          SUPABASE_BOOKS_KEY: ${{ secrets.SUPABASE_BOOKS_KEY }}
-          SUPABASE_PROGRESS_URL: ${{ secrets.SUPABASE_PROGRESS_URL }}
-          SUPABASE_PROGRESS_KEY: ${{ secrets.SUPABASE_PROGRESS_KEY }}
-          SUPABASE_REVIEWS_URL: ${{ secrets.SUPABASE_REVIEWS_URL }}
-          SUPABASE_REVIEWS_KEY: ${{ secrets.SUPABASE_REVIEWS_KEY }}
-          SUPABASE_COMMUNITY_URL: ${{ secrets.SUPABASE_COMMUNITY_URL }}
-          SUPABASE_COMMUNITY_KEY: ${{ secrets.SUPABASE_COMMUNITY_KEY }}
+      - name: Set up Gradle properties
+        run: ${{ matrix.setup }}
+
+      - name: Build package
+        run: ${{ matrix.build }}
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
         with:
-          arguments: >
-            ${{ matrix.build }}
+          name: package-${{ matrix.runtime }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import ireader.domain.models.migration.MigrationMatch
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Source migration screen - allows users to migrate books from one source to another
@@ -30,6 +32,7 @@ fun SourceMigrationScreen(
     onBackPressed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val novels by viewModel.novels.collectAsState()
     val selectedNovels by viewModel.selectedNovels.collectAsState()
     val targetSources by viewModel.targetSources.collectAsState()
@@ -53,7 +56,7 @@ fun SourceMigrationScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackPressed) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizeHelper.localize(Res.string.back))
                     }
                 },
                 actions = {
@@ -91,12 +94,12 @@ fun SourceMigrationScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Select Target Source",
+                            text = localizeHelper.localize(Res.string.select_target_source),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Choose where to migrate your books",
+                            text = localizeHelper.localize(Res.string.choose_where_to_migrate_your_books),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -163,7 +166,7 @@ fun SourceMigrationScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Select Books to Migrate",
+                                text = localizeHelper.localize(Res.string.select_books_to_migrate),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -177,7 +180,7 @@ fun SourceMigrationScreen(
                         LazyColumn(
                             modifier = Modifier.weight(1f)
                         ) {
-                            items(novels) { novel ->
+                            items(novels, key = { it.id }) { novel ->
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -275,7 +278,7 @@ fun SourceMigrationScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No novels found in this source",
+                        text = localizeHelper.localize(Res.string.no_novels_found_in_this_source),
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
@@ -293,6 +296,7 @@ private fun MigrationProgressView(
     onSkip: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -304,7 +308,7 @@ private fun MigrationProgressView(
         Column(modifier = Modifier.padding(16.dp)) {
             if (currentNovel != null) {
                 Text(
-                    text = "Migrating Book",
+                    text = localizeHelper.localize(Res.string.migrating_book),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -345,7 +349,7 @@ private fun MigrationProgressView(
                             CircularProgressIndicator(modifier = Modifier.size(24.dp))
                             Spacer(modifier = Modifier.width(16.dp))
                             Text(
-                                text = "Searching for matches in target source...",
+                                text = localizeHelper.localize(Res.string.searching_for_matches_in_target_source),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -417,7 +421,7 @@ private fun MigrationProgressView(
                             onClick = onSkip,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Skip This Book")
+                            Text(localizeHelper.localize(Res.string.skip_this_book))
                         }
                         Button(
                             onClick = onCancel,
@@ -426,7 +430,7 @@ private fun MigrationProgressView(
                                 containerColor = MaterialTheme.colorScheme.error
                             )
                         ) {
-                            Text("Cancel Migration")
+                            Text(localizeHelper.localize(Res.string.cancel_migration))
                         }
                     }
                 } else {
@@ -437,12 +441,12 @@ private fun MigrationProgressView(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "No matches found",
+                                text = localizeHelper.localize(Res.string.no_matches_found),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             Text(
-                                text = "The book could not be found in the target source",
+                                text = localizeHelper.localize(Res.string.the_book_could_not_be_found_in_the_target_source),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
@@ -457,7 +461,7 @@ private fun MigrationProgressView(
                             onClick = onSkip,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Skip This Book")
+                            Text(localizeHelper.localize(Res.string.skip_this_book))
                         }
                         Button(
                             onClick = onCancel,
@@ -466,7 +470,7 @@ private fun MigrationProgressView(
                                 containerColor = MaterialTheme.colorScheme.error
                             )
                         ) {
-                            Text("Cancel Migration")
+                            Text(localizeHelper.localize(Res.string.cancel_migration))
                         }
                     }
                 }

@@ -9,8 +9,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 @Composable
 fun TTSSettingsPanel(
@@ -39,6 +45,7 @@ fun TTSSettingsPanel(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
@@ -61,7 +68,7 @@ fun TTSSettingsPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "TTS Settings",
+                        text = localizeHelper.localize(Res.string.tts_settings),
                         style = MaterialTheme.typography.headlineSmall
                     )
                     IconButton(onClick = onDismiss) {
@@ -69,9 +76,10 @@ fun TTSSettingsPanel(
                     }
                 }
                 
-                Divider()
+                HorizontalDivider()
                 
                 // Settings content
+
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -79,7 +87,7 @@ fun TTSSettingsPanel(
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     // Custom Colors Toggle
-                    SettingSection(title = "Color Theme") {
+                    SettingSection(title = localizeHelper.localize(Res.string.color_theme)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -87,7 +95,7 @@ fun TTSSettingsPanel(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Use Custom Colors",
+                                    text = localizeHelper.localize(Res.string.use_custom_colors),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Text(
@@ -105,7 +113,7 @@ fun TTSSettingsPanel(
                     
                     // Background Color (only if custom colors enabled)
                     if (useCustomColors) {
-                        SettingSection(title = "Background Color") {
+                        SettingSection(title = localizeHelper.localize(Res.string.background_color)) {
                             ColorPicker(
                                 selectedColor = customBackgroundColor,
                                 onColorSelected = onBackgroundColorChange,
@@ -123,7 +131,7 @@ fun TTSSettingsPanel(
                         }
                         
                         // Text Color
-                        SettingSection(title = "Text Color") {
+                        SettingSection(title = localizeHelper.localize(Res.string.text_color_1)) {
                             ColorPicker(
                                 selectedColor = customTextColor,
                                 onColorSelected = onTextColorChange,
@@ -153,32 +161,33 @@ fun TTSSettingsPanel(
                     }
                     
                     // Text Alignment
-                    SettingSection(title = "Text Alignment") {
+                    SettingSection(title = localizeHelper.localize(Res.string.text_alignment)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             AlignmentButton(
-                                icon = Icons.Default.FormatAlignLeft,
-                                label = "Left",
+                                icon = Icons.AutoMirrored.Filled.FormatAlignLeft,
+                                label = localizeHelper.localize(Res.string.left),
                                 isSelected = textAlignment == TextAlign.Start,
                                 onClick = { onTextAlignmentChange(TextAlign.Start) }
                             )
                             AlignmentButton(
                                 icon = Icons.Default.FormatAlignCenter,
-                                label = "Center",
+                                label = localizeHelper.localize(Res.string.center),
                                 isSelected = textAlignment == TextAlign.Center,
                                 onClick = { onTextAlignmentChange(TextAlign.Center) }
                             )
                             AlignmentButton(
-                                icon = Icons.Default.FormatAlignRight,
-                                label = "Right",
+                                icon = Icons.AutoMirrored.Filled.FormatAlignRight,
+                                label = localizeHelper.localize(Res.string.right),
                                 isSelected = textAlignment == TextAlign.End,
                                 onClick = { onTextAlignmentChange(TextAlign.End) }
                             )
+
                             AlignmentButton(
                                 icon = Icons.Default.FormatAlignJustify,
-                                label = "Justify",
+                                label = localizeHelper.localize(Res.string.justify),
                                 isSelected = textAlignment == TextAlign.Justify,
                                 onClick = { onTextAlignmentChange(TextAlign.Justify) }
                             )
@@ -186,7 +195,7 @@ fun TTSSettingsPanel(
                     }
                     
                     // Sleep Mode
-                    SettingSection(title = "Sleep Mode") {
+                    SettingSection(title = localizeHelper.localize(Res.string.enable_sleep_timer)) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -195,7 +204,7 @@ fun TTSSettingsPanel(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Enable Sleep Timer")
+                                Text(localizeHelper.localize(Res.string.enable_sleep_timer_1))
                                 Switch(
                                     checked = sleepModeEnabled,
                                     onCheckedChange = onSleepModeChange
@@ -249,13 +258,14 @@ private fun ColorPicker(
     colors: List<Color>,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     LazyVerticalGrid(
         columns = GridCells.Fixed(4),
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(colors) { color ->
+        items(colors, key = { it.hashCode() }) { color ->
             Box(
                 modifier = Modifier
                     .size(56.dp)
@@ -275,7 +285,7 @@ private fun ColorPicker(
                 if (color == selectedColor) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = "Selected",
+                        contentDescription = localizeHelper.localize(Res.string.selected),
                         tint = if (color.luminance() > 0.5f) Color.Black else Color.White
                     )
                 }

@@ -11,6 +11,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Dialog that reminds users to take a reading break with snooze functionality
@@ -25,6 +28,7 @@ fun ReadingBreakReminderDialog(
     onSnooze: (minutes: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var countdown by remember { mutableStateOf(15) }
     var showSnoozeOptions by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -47,7 +51,7 @@ fun ReadingBreakReminderDialog(
             onDismissRequest = { showSnoozeOptions = false },
             title = {
                 Text(
-                    text = "Snooze Reminder",
+                    text = localizeHelper.localize(Res.string.snooze_reminder),
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center
                 )
@@ -58,7 +62,7 @@ fun ReadingBreakReminderDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Remind me again in:",
+                        text = localizeHelper.localize(Res.string.remind_me_again_in),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center
                     )
@@ -75,7 +79,7 @@ fun ReadingBreakReminderDialog(
                                 showSnoozeOptions = false
                             }
                         ) {
-                            Text("5 min")
+                            Text(localizeHelper.localize(Res.string.five_min))
                         }
                         OutlinedButton(
                             onClick = {
@@ -83,7 +87,7 @@ fun ReadingBreakReminderDialog(
                                 showSnoozeOptions = false
                             }
                         ) {
-                            Text("10 min")
+                            Text(localizeHelper.localize(Res.string.ten_min))
                         }
                     }
                     Row(
@@ -96,7 +100,7 @@ fun ReadingBreakReminderDialog(
                                 showSnoozeOptions = false
                             }
                         ) {
-                            Text("15 min")
+                            Text(localizeHelper.localize(Res.string.fifteen_min))
                         }
                         OutlinedButton(
                             onClick = {
@@ -104,14 +108,14 @@ fun ReadingBreakReminderDialog(
                                 showSnoozeOptions = false
                             }
                         ) {
-                            Text("30 min")
+                            Text(localizeHelper.localize(Res.string.thirty_min))
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showSnoozeOptions = false }) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         )
@@ -122,14 +126,14 @@ fun ReadingBreakReminderDialog(
             icon = {
                 Icon(
                     imageVector = Icons.Default.Visibility,
-                    contentDescription = "Reading Break",
+                    contentDescription = localizeHelper.localize(Res.string.reading_break),
                     modifier = Modifier.size(48.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
             },
             title = {
                 Text(
-                    text = "Time for a Break!",
+                    text = localizeHelper.localize(Res.string.time_for_a_break),
                     style = MaterialTheme.typography.headlineSmall,
                     textAlign = TextAlign.Center
                 )
@@ -145,7 +149,7 @@ fun ReadingBreakReminderDialog(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Time to stretch your eyes and rest a bit! 👀",
+                        text = localizeHelper.localize(Res.string.time_to_stretch_your_eyes_and_rest_a_bit),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -166,7 +170,7 @@ fun ReadingBreakReminderDialog(
                         containerColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Text("Continue Reading")
+                    Text(localizeHelper.localize(Res.string.continue_reading))
                 }
             },
             dismissButton = {
@@ -176,12 +180,12 @@ fun ReadingBreakReminderDialog(
                     OutlinedButton(
                         onClick = { showSnoozeOptions = true }
                     ) {
-                        Text("Snooze")
+                        Text(localizeHelper.localize(Res.string.snooze))
                     }
                     OutlinedButton(
                         onClick = onTakeBreak
                     ) {
-                        Text("Take a Break")
+                        Text(localizeHelper.localize(Res.string.take_a_break))
                     }
                 }
             }

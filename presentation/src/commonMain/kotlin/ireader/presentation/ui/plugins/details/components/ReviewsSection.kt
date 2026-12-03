@@ -12,9 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ireader.presentation.ui.plugins.details.PluginReview
-import java.text.SimpleDateFormat
-import java.util.*
+import ireader.domain.models.remote.PluginReview
+import ireader.domain.utils.extensions.formatRelativeTime
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Reviews section header with average rating and write review button
@@ -27,6 +29,7 @@ fun ReviewsSectionHeader(
     onWriteReview: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -38,7 +41,7 @@ fun ReviewsSectionHeader(
         ) {
             Column {
                 Text(
-                    text = "Reviews",
+                    text = localizeHelper.localize(Res.string.reviews),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -50,12 +53,12 @@ fun ReviewsSectionHeader(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Star,
-                            contentDescription = "Rating",
+                            contentDescription = localizeHelper.localize(Res.string.rating),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = String.format("%.1f", averageRating),
+                            text = ireader.domain.utils.toDecimalString(averageRating.toDouble(), 1),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
@@ -69,7 +72,7 @@ fun ReviewsSectionHeader(
             }
             
             Button(onClick = onWriteReview) {
-                Text("Write Review")
+                Text(localizeHelper.localize(Res.string.write_review))
             }
         }
     }
@@ -85,6 +88,7 @@ fun ReviewItem(
     onMarkHelpful: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -100,13 +104,13 @@ fun ReviewItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = review.userName,
+                    text = review.username,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
                 
                 RatingStars(
-                    rating = review.rating,
+                    rating = review.rating.toFloat(),
                     size = 16.dp
                 )
             }
@@ -126,7 +130,7 @@ fun ReviewItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = formatTimestamp(review.timestamp),
+                    text = formatTimestamp(review.createdAt),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -138,7 +142,7 @@ fun ReviewItem(
                 ) {
                     Icon(
                         imageVector = if (review.isHelpful) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
-                        contentDescription = "Helpful",
+                        contentDescription = localizeHelper.localize(Res.string.helpful),
                         tint = if (review.isHelpful) 
                             MaterialTheme.colorScheme.primary 
                         else 
@@ -191,6 +195,7 @@ private fun RatingStars(
  */
 @Composable
 fun EmptyReviewsState(modifier: Modifier = Modifier) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -198,7 +203,7 @@ fun EmptyReviewsState(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "No reviews yet. Be the first to review!",
+            text = localizeHelper.localize(Res.string.no_reviews_yet_be_the_first_to_review),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -209,17 +214,5 @@ fun EmptyReviewsState(modifier: Modifier = Modifier) {
  * Format timestamp to relative time
  */
 private fun formatTimestamp(timestamp: Long): String {
-    val now = System.currentTimeMillis()
-    val diff = now - timestamp
-    
-    return when {
-        diff < 60_000 -> "Just now"
-        diff < 3600_000 -> "${diff / 60_000} minutes ago"
-        diff < 86400_000 -> "${diff / 3600_000} hours ago"
-        diff < 604800_000 -> "${diff / 86400_000} days ago"
-        else -> {
-            val dateFormat = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
-            dateFormat.format(Date(timestamp))
-        }
-    }
+    return timestamp.formatRelativeTime()
 }

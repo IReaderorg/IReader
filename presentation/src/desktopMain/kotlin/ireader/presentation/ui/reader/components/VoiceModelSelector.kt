@@ -30,6 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ireader.domain.services.tts_service.piper.VoiceModel
 import kotlin.math.roundToInt
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Composable that displays a list of available voice models with metadata
@@ -50,6 +53,7 @@ fun VoiceModelSelector(
     onDeleteModel: (VoiceModel) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -60,7 +64,7 @@ fun VoiceModelSelector(
                 .padding(16.dp)
         ) {
             Text(
-                text = "Voice Models",
+                text = localizeHelper.localize(Res.string.voice_models),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -70,7 +74,7 @@ fun VoiceModelSelector(
             
             if (models.isEmpty()) {
                 Text(
-                    text = "No voice models available",
+                    text = localizeHelper.localize(Res.string.no_voice_models_available),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 16.dp)
@@ -82,7 +86,7 @@ fun VoiceModelSelector(
                         .heightIn(max = 400.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(models) { model ->
+                    items(models, key = { it.id }) { model ->
                         VoiceModelItem(
                             model = model,
                             isSelected = model.id == selectedModelId,
@@ -109,6 +113,7 @@ private fun VoiceModelItem(
     onDeleteModel: (VoiceModel) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -161,7 +166,7 @@ private fun VoiceModelItem(
                     if (model.isDownloaded) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Downloaded",
+                            contentDescription = localizeHelper.localize(Res.string.downloaded),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
@@ -216,7 +221,7 @@ private fun VoiceModelItem(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CloudDownload,
-                            contentDescription = "Download",
+                            contentDescription = localizeHelper.localize(Res.string.download),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -227,7 +232,7 @@ private fun VoiceModelItem(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete",
+                            contentDescription = localizeHelper.localize(Res.string.delete),
                             tint = MaterialTheme.colorScheme.error
                         )
                     }

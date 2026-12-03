@@ -4,21 +4,23 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.LocalContentAlpha
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ireader.core.os.InstallStep
@@ -33,7 +35,7 @@ import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.core.theme.ContentAlpha
 import ireader.presentation.ui.home.sources.extension.composables.LetterIcon
-import java.util.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @Composable
 fun CatalogItem(
@@ -51,13 +53,16 @@ fun CatalogItem(
     onMigrate: (() -> Unit)? = null,
     isLoading: Boolean = false,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val title = buildAnnotatedString {
         append("${catalog.name} ")
     }
     val lang = when (catalog) {
         is CatalogBundled -> null
+        is ireader.domain.models.entities.CommunityCatalog -> catalog.source.lang
         is CatalogInstalled -> catalog.source?.lang
         is CatalogRemote -> catalog.lang
+        is ireader.domain.models.entities.UserSourceCatalog -> catalog.source?.lang
     }?.let { Language(it) }
 
     @OptIn(ExperimentalFoundationApi::class)
@@ -108,7 +113,7 @@ fun CatalogItem(
                             strokeWidth = 2.dp
                         )
                         Text(
-                            text = "Loading...",
+                            text = localizeHelper.localize(Res.string.loading_1),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -124,15 +129,55 @@ fun CatalogItem(
                 }
             }
 
-            Text(
-                text = lang?.code?.uppercase(Locale.getDefault()) ?: "",
-                style = MaterialTheme.typography.labelMedium,
-                color = LocalContentColor.current.copy(alpha = ContentAlpha.medium()),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(bottom = 12.dp, end = 12.dp)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(bottom = 12.dp, end = 12.dp)
+            ) {
+                if (lang != null && lang.code.isNotBlank()) {
+                    Text(
+                        text = lang.code.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                val version = when (catalog) {
+                    is CatalogInstalled -> catalog.versionName
+                    is CatalogRemote -> catalog.versionName
+                    else -> null
+                }
+                if (!version.isNullOrBlank()) {
+                    Text(
+                        text = "v$version",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                val typeBadge = when {
+                    catalog.description.contains("Tsundoku", ignoreCase = true) || 
+                        (catalog as? CatalogRemote)?.repositoryType.equals("TSUNDOKU", ignoreCase = true) -> "Tsundoku"
+                    catalog is JSPluginCatalog -> "JS"
+                    catalog is UserSourceCatalog -> "Custom"
+                    catalog is CatalogInstalled -> "IReader"
+                    else -> null
+                }
+                if (typeBadge != null) {
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                    ) {
+                        Text(
+                            text = typeBadge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
         }
 
         CatalogButtons(
@@ -182,12 +227,13 @@ private fun CatalogButtons(
     onLogin: (() -> Unit)? = null,
     onMigrate: (() -> Unit)? = null,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(modifier = modifier) {
-        CompositionLocalProvider(LocalContentAlpha provides ContentAlpha.medium()) {
+        CompositionLocalProvider(LocalContentColor provides LocalContentColor.current.copy(alpha = ContentAlpha.medium())) {
             // Show login button if source requires authentication
             if (sourceStatus is SourceStatus.LoginRequired && onLogin != null) {
                 MidSizeTextComposable(
-                    text = "Login",
+                    text = localizeHelper.localize(Res.string.login),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.clickable { onLogin() }
                 )

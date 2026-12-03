@@ -1,18 +1,21 @@
 package ireader.presentation.ui.reader.viewmodel
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.ExperimentalTextApi
 import ireader.core.http.WebViewManger
+import ireader.core.log.Log
+import ireader.core.source.model.Page
+import ireader.core.source.model.Text
 import ireader.domain.catalogs.interactor.GetLocalCatalog
+import ireader.domain.data.repository.ChapterHealthRepository
 import ireader.domain.data.repository.ReaderThemeRepository
+import ireader.domain.models.entities.Book
+import ireader.domain.models.entities.CatalogLocal
 import ireader.domain.models.entities.Chapter
-import ireader.domain.models.prefs.PreferenceValues
 import ireader.domain.preferences.models.ReaderColors
 import ireader.domain.preferences.models.prefs.readerThemes
 import ireader.domain.preferences.prefs.AppPreferences
@@ -20,299 +23,606 @@ import ireader.domain.preferences.prefs.PlatformUiPreferences
 import ireader.domain.preferences.prefs.ReaderPreferences
 import ireader.domain.preferences.prefs.ReadingMode
 import ireader.domain.preferences.prefs.UiPreferences
-import ireader.domain.usecases.history.HistoryUseCase
+import ireader.domain.services.ChapterHealthChecker
+import ireader.domain.services.chapter.ChapterCommand
+import ireader.domain.services.chapter.ChapterController
+import ireader.domain.services.chapter.ChapterEvent
+import ireader.domain.services.preferences.PreferenceCommand
+import ireader.domain.services.preferences.PreferenceEvent
+import ireader.domain.services.preferences.ReaderPreferencesController
+import ireader.domain.usecases.chapter.AutoRepairChapterUseCase
+import ireader.domain.usecases.fonts.FontManagementUseCase
+import ireader.domain.usecases.fonts.FontUseCase
 import ireader.domain.usecases.preferences.reader_preferences.ReaderPrefUseCases
+import ireader.domain.usecases.reader.ReaderUseCasesAggregate
 import ireader.domain.usecases.reader.ScreenAlwaysOn
-import ireader.domain.usecases.remote.RemoteUseCases
 import ireader.domain.usecases.translate.TranslationEnginesManager
-import ireader.domain.utils.extensions.async.nextAfter
-import ireader.domain.utils.extensions.async.prevBefore
+import ireader.domain.utils.extensions.ioDispatcher
 import ireader.i18n.LAST_CHAPTER
 import ireader.i18n.NO_VALUE
 import ireader.i18n.UiText
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.*
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import ireader.i18n.resources.something_wrong_with_book
+import ireader.presentation.core.toComposeColor
+import ireader.presentation.core.toDomainColor
+import ireader.presentation.ui.core.viewmodel.BaseViewModel
+import ireader.presentation.ui.reader.ReaderConstants
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import ireader.presentation.ui.reader.PageNavigationEvent
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlin.time.ExperimentalTime
-import ireader.presentation.core.toComposeColor
 
-@OptIn(ExperimentalTextApi::class)
-
+/**
+ * ViewModel for the Reader screen using sealed state pattern.
+ *
+ * Refactored to use ReaderUseCasesAggregate to reduce constructor parameters.
+ * Target: ≤15 constructor parameters (Requirements: 1.2, 1.4, 1.5)
+ *
+ * Uses a single immutable StateFlow<ReaderState> instead of multiple mutable states.
+ * This provides:
+ * - Single source of truth for reader state
+ * - Atomic state updates
+ * - Better Compose performance with @Immutable state
+ * - Clear Loading/Success/Error states
+ */
 class ReaderScreenViewModel(
-        val getBookUseCases: ireader.domain.usecases.local.LocalGetBookUseCases,
-        val getChapterUseCase: ireader.domain.usecases.local.LocalGetChapterUseCase,
-        val remoteUseCases: RemoteUseCases,
-        val historyUseCase: HistoryUseCase,
-        val getLocalCatalog: GetLocalCatalog,
-        val readerUseCases: ReaderPrefUseCases,
-        val insertUseCases: ireader.domain.usecases.local.LocalInsertUseCases,
-        val prefState: ReaderScreenPreferencesStateImpl,
-        val state: ReaderScreenStateImpl,
-        val prefFunc: PlatformReaderSettingReader,
-        val readerPreferences: ReaderPreferences,
-        val androidUiPreferences: AppPreferences,
-        val platformUiPreferences: PlatformUiPreferences,
-        val uiPreferences: UiPreferences,
-        val screenAlwaysOnUseCase: ScreenAlwaysOn,
-        val webViewManger: WebViewManger,
-        val readerThemeRepository: ReaderThemeRepository,
-        val bookMarkChapterUseCase: ireader.domain.usecases.local.book_usecases.BookMarkChapterUseCase,
-        val translationEnginesManager: TranslationEnginesManager,
-        val preloadChapterUseCase: ireader.domain.usecases.reader.PreloadChapterUseCase,
-        // Translation use cases
-        val translateChapterWithStorageUseCase: ireader.domain.usecases.translate.TranslateChapterWithStorageUseCase,
-        val translateParagraphUseCase: ireader.domain.usecases.translate.TranslateParagraphUseCase,
-        val getTranslatedChapterUseCase: ireader.domain.usecases.translation.GetTranslatedChapterUseCase,
-        val getGlossaryByBookIdUseCase: ireader.domain.usecases.glossary.GetGlossaryByBookIdUseCase,
-        val saveGlossaryEntryUseCase: ireader.domain.usecases.glossary.SaveGlossaryEntryUseCase,
-        val deleteGlossaryEntryUseCase: ireader.domain.usecases.glossary.DeleteGlossaryEntryUseCase,
-        val exportGlossaryUseCase: ireader.domain.usecases.glossary.ExportGlossaryUseCase,
-        val importGlossaryUseCase: ireader.domain.usecases.glossary.ImportGlossaryUseCase,
-        // Statistics use case
-        val trackReadingProgressUseCase: ireader.domain.usecases.statistics.TrackReadingProgressUseCase,
-        // Report use case
-        val reportBrokenChapterUseCase: ireader.domain.usecases.chapter.ReportBrokenChapterUseCase,
-        // Font management use case
-        val fontManagementUseCase: ireader.domain.usecases.fonts.FontManagementUseCase,
-        val fontUseCase: ireader.domain.usecases.fonts.FontUseCase,
-        // Chapter health and repair
-        val chapterHealthChecker: ireader.domain.services.ChapterHealthChecker,
-        val chapterHealthRepository: ireader.domain.data.repository.ChapterHealthRepository,
-        val autoRepairChapterUseCase: ireader.domain.usecases.chapter.AutoRepairChapterUseCase,
-        val params: Param,
-        val globalScope: CoroutineScope
-) : ireader.presentation.ui.core.viewmodel.BaseViewModel(),
-    ReaderScreenPreferencesState by prefState,
-    ReaderScreenState by state {
+    // Use case aggregate - groups 18 related use cases (Requirements: 1.2, 1.4, 1.5)
+    private val readerUseCasesAggregate: ReaderUseCasesAggregate,
+    val getLocalCatalog: GetLocalCatalog,
+    val readerUseCases: ReaderPrefUseCases,
+    val readerPreferences: ReaderPreferences,
+    val androidUiPreferences: AppPreferences,
+    val platformUiPreferences: PlatformUiPreferences,
+    val uiPreferences: UiPreferences,
+    val screenAlwaysOnUseCase: ScreenAlwaysOn,
+    val webViewManger: WebViewManger,
+    val readerThemeRepository: ReaderThemeRepository,
+    val translationEnginesManager: TranslationEnginesManager,
+    val fontManagementUseCase: FontManagementUseCase,
+    val fontUseCase: FontUseCase,
+    val chapterHealthChecker: ChapterHealthChecker,
+    val chapterHealthRepository: ChapterHealthRepository,
+    val autoRepairChapterUseCase: AutoRepairChapterUseCase,
+    val params: Param,
+    private val systemInteractionService: ireader.domain.services.platform.SystemInteractionService,
+    // ChapterController - Reader's own instance for chapter operations
+    private val chapterController: ChapterController,
+    // ReaderPreferencesController - single source of truth for reader preferences
+    private val preferencesController: ReaderPreferencesController,
+    // TTSController - for syncing chapter when returning from TTS screen
+    private val ttsController: ireader.domain.services.tts_service.v2.TTSController,
+    // ChapterNotifier - for reactive chapter change notifications
+    private val chapterNotifier: ireader.domain.services.chapter.ChapterNotifier,
+    // Sub-ViewModels
+    val settingsViewModel: ReaderSettingsViewModel,
+    val translationViewModel: ReaderTranslationViewModel,
+    val ttsViewModel: ReaderTTSViewModel,
+    val statisticsViewModel: ReaderStatisticsViewModel,
+) : BaseViewModel() {
+
+    /** Scroll VM for scroll state, auto-scroll, reading time estimation, and reading break */
+    val scrollVM = ReaderScrollViewModel(
+        scope = scope,
+        readerUseCasesAggregate = readerUseCasesAggregate,
+        statisticsViewModel = statisticsViewModel,
+        readerPreferences = readerPreferences,
+        settingsViewModel = settingsViewModel,
+        getState = { _state.value },
+        updateSuccessState = { update -> updateSuccessState(update) },
+    )
+
+    /** Content VM for chapter loading, navigation, and health */
+    val contentVM = ReaderContentViewModel(
+        scope = scope,
+        readerUseCasesAggregate = readerUseCasesAggregate,
+        chapterHealthChecker = chapterHealthChecker,
+        autoRepairChapterUseCase = autoRepairChapterUseCase,
+        chapterController = chapterController,
+        chapterNotifier = chapterNotifier,
+        getLocalCatalog = getLocalCatalog,
+        readingMode = { readingMode.value },
+        autoPreloadNextChapter = { autoPreloadNextChapter.value },
+        getState = { _state.value },
+        setState = { newState -> _state.value = newState },
+        updateSuccessState = { update -> updateSuccessState(update) },
+        showSnackBar = { msg -> showSnackBar(msg) },
+        onBeforeChapterLoad = {
+            saveCurrentScrollPositionToDatabase()
+            statisticsViewModel.onChapterClosed()
+            translationViewModel.translationState.reset()
+        },
+        onAfterChapterLoad = { chapter, isLastChapter ->
+            statisticsViewModel.onChapterOpened(chapter, isLastChapter)
+            loadTranslationForChapter(chapter.id)
+        },
+    )
+
+    // Convenience accessors for aggregate use cases (backward compatibility)
+    val getBookUseCases get() = readerUseCasesAggregate.getBookUseCases
+    val getChapterUseCase get() = readerUseCasesAggregate.getChapterUseCase
+    val insertUseCases get() = readerUseCasesAggregate.insertUseCases
+    val remoteUseCases get() = readerUseCasesAggregate.remoteUseCases
+    val historyUseCase get() = readerUseCasesAggregate.historyUseCase
+    val preloadChapterUseCase get() = readerUseCasesAggregate.preloadChapter
+    val bookMarkChapterUseCase get() = readerUseCasesAggregate.bookmarkChapter
+    val reportBrokenChapterUseCase get() = readerUseCasesAggregate.reportBrokenChapter
+    val trackReadingProgressUseCase get() = readerUseCasesAggregate.trackReadingProgress
+    val translateChapterWithStorageUseCase get() = readerUseCasesAggregate.translateChapterWithStorage
+    val translateParagraphUseCase get() = readerUseCasesAggregate.translateParagraph
+    val getTranslatedChapterUseCase get() = readerUseCasesAggregate.getTranslatedChapter
+    val getGlossaryByBookIdUseCase get() = readerUseCasesAggregate.getGlossaryByBookId
+    val saveGlossaryEntryUseCase get() = readerUseCasesAggregate.saveGlossaryEntry
+    val deleteGlossaryEntryUseCase get() = readerUseCasesAggregate.deleteGlossaryEntry
+    val exportGlossaryUseCase get() = readerUseCasesAggregate.exportGlossary
+    val importGlossaryUseCase get() = readerUseCasesAggregate.importGlossary
+    val contentFilterUseCase get() = readerUseCasesAggregate.contentFilter
+    val textReplacementUseCase get() = readerUseCasesAggregate.textReplacement
+
     data class Param(val chapterId: Long?, val bookId: Long?)
 
-    val globalChapterId : State<Long?> = mutableStateOf(params.chapterId)
-    val globalBookId : State<Long?> = mutableStateOf(params.bookId)
+    // ==================== State Management ====================
 
-    val readerColors: SnapshotStateList<ReaderColors> = androidx.compose.runtime.mutableStateListOf<ReaderColors>().apply { addAll(readerThemes) }
+    private val _state = MutableStateFlow<ReaderState>(ReaderState.Loading)
+    val state: StateFlow<ReaderState> = _state.asStateFlow()
 
-    var isSettingChanging by mutableStateOf(false)
-
-    var isSettingChangingJob : Job? = null
-    
-    var showBrightnessControl by mutableStateOf(false)
-    var showFontSizeAdjuster by mutableStateOf(false)
-    var showFontPicker by mutableStateOf(false)
-    
-    // Reading statistics tracking
-    private var chapterOpenTimestamp: Long? = null
-    
-    // Font management state
-    var customFonts by mutableStateOf<List<ireader.domain.models.fonts.CustomFont>>(emptyList())
+    // Dialog state (separate for simpler updates)
+    var currentDialog by mutableStateOf<ReaderDialog>(ReaderDialog.None)
         private set
-    var systemFonts by mutableStateOf<List<ireader.domain.models.fonts.CustomFont>>(emptyList())
-        private set
-    val selectedFontId = readerPreferences.selectedFontId().asState()
-    
-    // Reading break reminder
-    private val readingTimerManager = ireader.domain.services.ReadingTimerManager(
-        scope = scope,
-        onIntervalReached = { onReadingBreakIntervalReached() }
-    )
-    val readingBreakReminderEnabled = readerPreferences.readingBreakReminderEnabled().asState()
-    val readingBreakInterval = readerPreferences.readingBreakInterval().asState()
-    
-    // Autoscroll speed control
-    fun increaseAutoScrollSpeed() {
-        val currentSpeed = autoScrollOffset.value
-        if (currentSpeed < 20) {
-            val newSpeed = (currentSpeed + 1).coerceAtMost(100)
-            autoScrollOffset.value = newSpeed
-            readerPreferences.autoScrollOffset().set(newSpeed)
+
+    // Helper to update Success state only
+    private inline fun updateSuccessState(crossinline update: (ReaderState.Success) -> ReaderState.Success) {
+        _state.update { current ->
+            when (current) {
+                is ReaderState.Success -> update(current)
+                else -> current
+            }
         }
     }
-    
-    fun decreaseAutoScrollSpeed() {
-        val currentSpeed = autoScrollOffset.value
-        if (currentSpeed > 1) {
-            val newSpeed = (currentSpeed - 1).coerceAtLeast(1)
-            autoScrollOffset.value = newSpeed
-            readerPreferences.autoScrollOffset().set(newSpeed)
-        }
-    }
-    
-    fun toggleAutoScroll() {
-        autoScrollMode = !autoScrollMode
-    }
-    
-    /**
-     * Update brightness value and save to preferences
-     */
-    fun updateBrightness( newBrightness: Float) {
-        readerUseCases.brightnessStateUseCase.saveBrightness(newBrightness)
-    }
-    
-    fun makeSettingTransparent() {
-        isSettingChangingJob?.cancel()
-        isSettingChangingJob = scope.launch {
-            isSettingChanging = true
-            delay(500)
-            isSettingChanging = false
-        }
-    }
+
+    // ==================== Reader Themes ====================
+
+    val readerColors = mutableStateListOf<ReaderColors>().apply { addAll(readerThemes) }
+
+    // ==================== Preferences (exposed as State) ====================
+
     val dateFormat by uiPreferences.dateFormat().asState()
     val relativeTime by uiPreferences.relativeTime().asState()
     val translatorOriginLanguage = readerPreferences.translatorOriginLanguage().asState()
     val translatorTargetLanguage = readerPreferences.translatorTargetLanguage().asState()
     val translatorEngine = readerPreferences.translatorEngine().asState()
-    val translatorContentType = readerPreferences.translatorContentType().asState()
-    val translatorToneType = readerPreferences.translatorToneType().asState()
-    val translatorPreserveStyle = readerPreferences.translatorPreserveStyle().asState()
     val readerTheme = androidUiPreferences.readerTheme().asState()
     val backgroundColor = androidUiPreferences.backgroundColorReader().asState()
-    val openAIApiKey = readerPreferences.openAIApiKey().asState()
-    val deepSeekApiKey = readerPreferences.deepSeekApiKey().asState()
-    val topContentPadding = readerPreferences.topContentPadding().asState()
+    val textColor = androidUiPreferences.textColorReader().asState()
     val screenAlwaysOn = readerPreferences.screenAlwaysOn().asState()
     val autoPreloadNextChapter = readerPreferences.autoPreloadNextChapter().asState()
-    val preloadOnlyOnWifi = readerPreferences.preloadOnlyOnWifi().asState()
-    val bottomContentPadding = readerPreferences.bottomContentPadding().asState()
-    val topMargin = readerPreferences.topMargin().asState()
-    val leftMargin = readerPreferences.leftMargin().asState()
-    val rightMargin = readerPreferences.rightMargin().asState()
-    val bottomMargin = readerPreferences.bottomMargin().asState()
-    val textColor = androidUiPreferences.textColorReader().asState()
-    var readerThemeSavable by mutableStateOf(false)
-    val selectedScrollBarColor = androidUiPreferences.selectedScrollBarColor().asState()
-    val unselectedScrollBarColor = androidUiPreferences.unselectedScrollBarColor().asState()
-    val lineHeight = readerPreferences.lineHeight().asState()
-    val betweenLetterSpaces = readerPreferences.betweenLetterSpaces().asState()
-    val textWeight = readerPreferences.textWeight().asState()
-    val paragraphsIndent = readerPreferences.paragraphIndent().asState()
-    val showScrollIndicator = readerPreferences.showScrollIndicator().asState()
+    val fontSize = readerPreferences.fontSize().asStateDebounced()
+    val lineHeight = readerPreferences.lineHeight().asStateDebounced()
     val textAlignment = readerPreferences.textAlign().asState()
     val orientation = androidUiPreferences.orientation().asState()
-    @OptIn(ExperimentalTime::class)
-    var lastOrientationChangedTime =
-        mutableStateOf(kotlin.time.Clock.System.now().toEpochMilliseconds())
-    val scrollIndicatorWith = readerPreferences.scrollIndicatorWith().asState()
-    val scrollIndicatorPadding = readerPreferences.scrollIndicatorPadding().asState()
-    val scrollIndicatorAlignment = readerPreferences.scrollBarAlignment().asState()
-    val autoScrollOffset = readerPreferences.autoScrollOffset().asState()
-    var autoScrollInterval = readerPreferences.autoScrollInterval().asState()
-    val autoBrightnessMode = readerPreferences.autoBrightness().asState()
     val immersiveMode = readerPreferences.immersiveMode().asState()
-    val brightness = readerPreferences.brightness().asState()
-    var chapterNumberMode by readerPreferences.showChapterNumberPreferences().asState()
-    val isScrollIndicatorDraggable = readerPreferences.scrollbarMode().asState()
-    val font = platformUiPreferences.font()?.asState()
-    var customFont by mutableStateOf<ireader.domain.models.fonts.CustomFont?>(null)
-    // Font version to force recomposition when font changes
-    var fontVersion by mutableStateOf(0)
-        private set
-    val webViewIntegration = readerPreferences.webViewIntegration().asState()
-    val webViewBackgroundMode = readerPreferences.webViewBackgroundMode().asState()
-    val selectableMode = readerPreferences.selectableText().asState()
-    val fontSize = readerPreferences.fontSize().asState()
-    val distanceBetweenParagraphs = readerPreferences.paragraphDistance().asState()
-    val bionicReadingMode = readerPreferences.bionicReading().asState()
+    val brightness = readerPreferences.brightness().asStateDebounced()
     val verticalScrolling = readerPreferences.scrollMode().asState()
     val readingMode = readerPreferences.readingMode().asState()
-    
-    // Dynamic font list loaded from Google Fonts API with caching
-    var fonts by mutableStateOf<List<String>>(emptyList())
-        private set
-    var fontsLoading by mutableStateOf(false)
-        private set
-    
-    init {
-        // Load fonts asynchronously
-        scope.launch {
-            fontsLoading = true
-            try {
-                // Fetch fonts from Google Fonts API (with caching)
-                val remoteFonts = fontUseCase.getRemoteFonts()
-                
-                // Add popular fonts at the top
-                val popularFonts = listOf(
-                    "Roboto", "Open Sans", "Lato", "Montserrat", "Poppins",
-                    "Raleway", "Merriweather", "PT Serif", "Playfair Display",
-                    "Noto Sans", "Ubuntu", "Nunito", "Source Sans Pro"
-                )
-                
-                fonts = (popularFonts + remoteFonts).distinct().sorted()
-            } catch (e: Exception) {
-                ireader.core.log.Log.error("Failed to load fonts in reader", e)
-                // Fallback to popular fonts
-                fonts = listOf(
-                    "Roboto", "Open Sans", "Lato", "Montserrat", "Poppins",
-                    "Raleway", "Merriweather", "PT Serif", "Playfair Display",
-                    "Noto Sans", "Ubuntu", "Nunito", "Source Sans Pro",
-                    "Crimson Text", "Libre Baskerville", "Lora"
-                )
-            } finally {
-                fontsLoading = false
-            }
-        }
-    }
-
-    // Translation state and preferences
-    val translationState = TranslationStateImpl()
+    val showCurrentTime = readerPreferences.showCurrentTime().asState()
     val showTranslatedContent = readerPreferences.showTranslatedContent().asState()
-    val autoSaveTranslations = readerPreferences.autoSaveTranslations().asState()
-    val applyGlossaryToTranslations = readerPreferences.applyGlossaryToTranslations().asState()
     val bilingualModeEnabled = readerPreferences.bilingualModeEnabled().asState()
     val bilingualModeLayout = readerPreferences.bilingualModeLayout().asState()
     val volumeKeyNavigation = readerPreferences.volumeKeyNavigation().asState()
-    val paragraphTranslationEnabled = readerPreferences.paragraphTranslationEnabled().asState()
-    val useTTSWithTranslatedText = readerPreferences.useTTSWithTranslatedText().asState()
-    
-    // Override to provide translation-aware content
-    override fun getCurrentContent(): List<ireader.core.source.model.Page> {
-        return getCurrentChapterContent()
+    val volumeKeyInverted = readerPreferences.volumeKeyInverted().asState()
+
+    private val _pageNavigationEvents = MutableSharedFlow<PageNavigationEvent>(extraBufferCapacity = 1)
+    val pageNavigationEvents: SharedFlow<PageNavigationEvent> = _pageNavigationEvents.asSharedFlow()
+
+    fun navigatePageNext() {
+        _pageNavigationEvents.tryEmit(PageNavigationEvent.Next)
     }
 
-    var isToggleInProgress by mutableStateOf(false)
+    fun navigatePagePrev() {
+        _pageNavigationEvents.tryEmit(PageNavigationEvent.Prev)
+    }
+    val autoTranslateNextChapter = readerPreferences.autoTranslateNextChapter().asState()
+    val openAIApiKey = readerPreferences.openAIApiKey().asState()
+    val deepSeekApiKey = readerPreferences.deepSeekApiKey().asState()
+    val geminiApiKey = readerPreferences.geminiApiKey().asState()
+    val claudeApiKey = readerPreferences.claudeApiKey().asState()
+    val openRouterApiKey = readerPreferences.openRouterApiKey().asState()
+    val nvidiaApiKey = readerPreferences.nvidiaApiKey().asState()
+    val ollamaServerUrl = readerPreferences.ollamaServerUrl().asState()
+    val openAIBaseUrl = readerPreferences.openAIBaseUrl().asState()
 
-    // Translation progress states
-    var isTranslating by mutableStateOf(false)
-    var translationProgress by mutableStateOf(0f)
-    var translationTotal by mutableStateOf(0)
-    var translationCompleted by mutableStateOf(0)
+    /** Effective AI translation endpoint URL (OpenAI-compatible, or Ollama fallback). */
+    val translationEndpointUrl: String
+        get() = openAIBaseUrl.value.ifBlank { ollamaServerUrl.value }
+    
+    // Content filter preferences
+    val contentFilterEnabled = readerPreferences.contentFilterEnabled().asState()
+    val contentFilterPatterns = readerPreferences.contentFilterPatterns().asState()
+
+    // Compose color wrappers
+    val backgroundColorCompose = object : androidx.compose.runtime.MutableState<Color> {
+        override var value: Color
+            get() = backgroundColor.value.toComposeColor()
+            set(value) { backgroundColor.value = value.toDomainColor() }
+        override fun component1(): Color = value
+        override fun component2(): (Color) -> Unit = { value = it }
+    }
+
+    val textColorCompose = object : androidx.compose.runtime.MutableState<Color> {
+        override var value: Color
+            get() = textColor.value.toComposeColor()
+            set(value) { textColor.value = value.toDomainColor() }
+        override fun component1(): Color = value
+        override fun component2(): (Color) -> Unit = { value = it }
+    }
+
+    // ==================== Custom Fonts ==================== - must be declared before init block to ensure proper initialization
+    var customFonts by mutableStateOf<List<ireader.domain.models.fonts.CustomFont>>(emptyList())
+        private set
+    val selectedFontId = mutableStateOf("")
+
+    // ==================== Initialization ====================
 
     init {
-        val chapterId = globalChapterId.value
-        val bookId = globalBookId.value
-
+        val chapterId = params.chapterId
+        val bookId = params.bookId
 
         if (bookId != null && chapterId != null) {
-            val source = runBlocking {
-                getBookUseCases.findBookById(bookId)?.let {
-                     getLocalCatalog.get(it.sourceId)
-                }
-
-            }
-                state.catalog = source
-                subscribeReaderThemes()
-                subscribeChapters(bookId)
-                scope.launch {
-                    state.book = getBookUseCases.findBookById(bookId)
-                    setupChapters(bookId, chapterId)
-                    loadGlossary()
-                    loadFonts()
-                }
+            subscribeReaderThemes()
+            // Subscribe to ReaderPreferencesController events (Requirements: 4.1, 4.2)
+            subscribeToPreferencesControllerEvents()
+            // Chapter loading, navigation, health managed by contentVM
+            contentVM.initializeReader(bookId, chapterId)
+            // Subscribe to TTS chapter changes for sync
+            subscribeTTSChapterChanges()
         } else {
             scope.launch {
-                showSnackBar(UiText.MStringResource(Res.string.something_is_wrong_with_this_book))
+                showSnackBar(UiText.MStringResource(Res.string.something_wrong_with_book))
+                _state.value = ReaderState.Error(
+                    message = UiText.MStringResource(Res.string.something_wrong_with_book)
+                )
             }
+        }
+        
+        // Set up next chapter provider for auto-translate feature
+        translationViewModel.setNextChapterProvider {
+            getNextChapter()
+        }
+        
+        // Load custom fonts (deferred to ensure property is initialized)
+        loadCustomFonts()
+        
+        // Subscribe to content filter changes to re-filter content
+        subscribeToContentFilterChanges()
+
+        // Subscribe to text replacement changes to re-apply replacements
+        subscribeToTextReplacementChanges()
+    }
+
+    /**
+     * Subscribe to text replacement changes and re-apply replacements when rules change.
+     */
+    private fun subscribeToTextReplacementChanges() {
+        val flow = if (params.bookId != null) {
+            textReplacementUseCase.getReplacementsForBook(params.bookId)
+        } else {
+            textReplacementUseCase.getGlobalReplacements()
+        }
+        flow
+            ?.drop(1)
+            ?.onEach { replacements ->
+                Log.debug { "Text replacements changed: ${replacements.size} rules" }
+                textReplacementUseCase.invalidateCache()
+                contentVM.clearPreloadCache()
+                refilterCurrentContent()
+            }
+            ?.launchIn(scope)
+    }
+
+    /**
+     * Subscribe to content filter preference changes and re-filter content when they change.
+     */
+    private fun subscribeToContentFilterChanges() {
+        // Watch for filter enabled/disabled changes
+        readerPreferences.contentFilterEnabled().changes()
+            .onEach { 
+                Log.debug { "Content filter enabled changed: $it" }
+                contentFilterUseCase.invalidateCache()
+                refilterCurrentContent()
+            }
+            .launchIn(scope)
+        
+        // Watch for filter patterns changes
+        readerPreferences.contentFilterPatterns().changes()
+            .onEach { 
+                Log.debug { "Content filter patterns changed" }
+                contentFilterUseCase.invalidateCache()
+                refilterCurrentContent()
+            }
+            .launchIn(scope)
+    }
+    
+    /**
+     * Re-apply content filter to current chapter content.
+     * Called when filter settings change.
+     * Reloads the chapter from the use case to get freshly filtered content.
+     */
+    private fun refilterCurrentContent() {
+        val currentState = _state.value as? ReaderState.Success ?: return
+        val chapter = currentState.currentChapter
+        
+        // Invalidate both filter and replacement caches so new settings are applied
+        contentFilterUseCase.invalidateCache()
+        textReplacementUseCase.invalidateCache()
+        
+        // Reload the chapter to get freshly filtered content
+        scope.launch {
+            val freshChapter = getChapterUseCase.findChapterById(chapter.id)
+            if (freshChapter != null) {
+                updateSuccessState { state ->
+                    val updatedShell = state.chapterShell.map { ch ->
+                        if (ch.id == freshChapter.id) freshChapter else ch
+                    }
+                    val updatedChapters = state.chapters.map { ch ->
+                        if (ch.id == freshChapter.id) freshChapter else ch
+                    }
+                    state.copy(
+                        currentChapter = freshChapter,
+                        content = freshChapter.content,
+                        chapterShell = updatedShell,
+                        chapters = updatedChapters
+                    )
+                }
+                Log.debug { "Re-filtered content by reloading chapter: ${freshChapter.content.size} pages" }
+            }
+        }
+    }
+    
+    /**
+     * Saves the current scroll position for the current chapter.
+     * Delegates to scrollVM.
+     */
+    fun saveScrollPosition(scrollPosition: Long) {
+        scrollVM.saveScrollPosition(scrollPosition)
+    }
+
+    /** Current scroll position (delegated to scrollVM) */
+    val currentScrollPosition: Long get() = scrollVM.currentScrollPosition
+
+    /**
+     * Force save the current scroll position to the database immediately.
+     * Delegates to scrollVM.
+     */
+    fun saveCurrentScrollPositionToDatabase() {
+        scrollVM.saveCurrentScrollPositionToDatabase()
+    }
+    
+    /**
+     * Load custom fonts asynchronously.
+     * Separated from init to ensure customFonts property delegate is fully initialized.
+     */
+    private fun loadCustomFonts() {
+        scope.launch {
+            try {
+                customFonts = fontManagementUseCase.getCustomFonts()
+            } catch (e: Exception) {
+                // Log but don't crash - fonts are optional
+                ireader.core.log.Log.warn { "Failed to load custom fonts: ${e.message}" }
+            }
+        }
+    }
+    
+    // ==================== ChapterController Integration ====================
+    // ChapterController events now managed by contentVM
+
+    // ==================== ChapterNotifier Integration ====================
+    // ChapterNotifier subscription now managed by contentVM
+    
+    fun refreshCurrentChapterFromDatabase() = contentVM.refreshCurrentChapterFromDatabase()
+    
+    // ==================== ReaderPreferencesController Integration ====================
+    // Requirements: 4.1, 4.2, 4.4, 4.5, 5.4
+    
+    private var preferencesControllerEventJob: Job? = null
+    
+    /**
+     * Subscribe to ReaderPreferencesController events for preference change notifications.
+     * This handles events like PreferenceSaved, Error, etc.
+     * Requirements: 4.1, 4.2
+     */
+    private fun subscribeToPreferencesControllerEvents() {
+        // Ensure preferences are loaded (lazy initialization for startup performance)
+        preferencesController.ensurePreferencesLoaded()
+        
+        preferencesControllerEventJob?.cancel()
+        preferencesControllerEventJob = scope.launch {
+            // Subscribe to events
+            launch {
+                preferencesController.events.collect { event ->
+                    when (event) {
+                        is PreferenceEvent.PreferenceSaved -> {
+                            Log.debug { "PreferencesController: Preference saved - ${event.key}" }
+                        }
+                        is PreferenceEvent.PreferencesLoaded -> {
+                            Log.debug { "PreferencesController: All preferences loaded" }
+                        }
+                        is PreferenceEvent.Error -> {
+                            Log.error { "PreferencesController: Error - ${event.error.toUserMessage()}" }
+                            showSnackBar(UiText.DynamicString(event.error.toUserMessage()))
+                        }
+                    }
+                }
+            }
+            
+            // Subscribe to state changes for preference sync
+            launch {
+                preferencesController.state.collect { prefState ->
+                    // Preferences are synced through the Controller state
+                    // UI components can observe preferencesController.state directly
+                    Log.debug { "PreferencesController: State updated - fontSize=${prefState.fontSize}, brightness=${prefState.brightness}" }
+                }
+            }
+        }
+    }
+    
+    // ==================== Preference Delegation to Controller ====================
+    // Requirements: 4.2
+    
+    /**
+     * Set font size via ReaderPreferencesController.
+     * Delegates to Controller for SSOT pattern.
+     */
+    fun setFontSize(size: Int) {
+        preferencesController.dispatch(PreferenceCommand.SetFontSize(size))
+    }
+    
+    /**
+     * Set line height via ReaderPreferencesController.
+     * Delegates to Controller for SSOT pattern.
+     */
+    fun setLineHeight(height: Int) {
+        preferencesController.dispatch(PreferenceCommand.SetLineHeight(height))
+    }
+    
+    /**
+     * Set brightness via ReaderPreferencesController.
+     * Delegates to Controller for SSOT pattern.
+     */
+    fun setBrightness(brightness: Float) {
+        preferencesController.dispatch(PreferenceCommand.SetBrightness(brightness))
+    }
+    
+    /**
+     * Set immersive mode via ReaderPreferencesController.
+     * Delegates to Controller for SSOT pattern.
+     */
+    fun setImmersiveMode(enabled: Boolean) {
+        preferencesController.dispatch(PreferenceCommand.SetImmersiveMode(enabled))
+    }
+    
+    /**
+     * Set screen always on via ReaderPreferencesController.
+     * Delegates to Controller for SSOT pattern.
+     */
+    fun setScreenAlwaysOn(enabled: Boolean) {
+        preferencesController.dispatch(PreferenceCommand.SetScreenAlwaysOn(enabled))
+    }
+    
+    /**
+     * Set reading mode via ReaderPreferencesController.
+     * Delegates to Controller for SSOT pattern.
+     */
+    fun setReadingMode(mode: ReadingMode) {
+        preferencesController.dispatch(PreferenceCommand.SetReadingMode(mode))
+    }
+    
+    /**
+     * Set scroll mode via ReaderPreferencesController.
+     * Delegates to Controller for SSOT pattern.
+     */
+    fun setScrollMode(vertical: Boolean) {
+        preferencesController.dispatch(PreferenceCommand.SetScrollMode(vertical))
+    }
+    
+    /**
+     * Get the ReaderPreferencesController for direct state observation.
+     * UI components can use this to observe preference state.
+     */
+    fun getPreferencesController(): ReaderPreferencesController = preferencesController
+    
+    // ==================== TTS Chapter Sync ====================
+    
+    private var ttsChapterSyncJob: Job? = null
+    
+    /**
+     * Subscribe to TTS state changes to sync when TTS stops playing.
+     * This syncs Reader with TTS chapter when user returns from TTS screen.
+     * Only syncs when TTS is idle/stopped (not while actively playing).
+     */
+    private fun subscribeTTSChapterChanges() {
+        ttsChapterSyncJob?.cancel()
+        ttsChapterSyncJob = scope.launch {
+            var lastTTSChapterId: Long? = null
+            
+            ttsController.state.collect { ttsState ->
+                val ttsChapter = ttsState.chapter
+                val readerState = _state.value
+                
+                // Track when TTS chapter changes
+                if (ttsChapter != null && ttsChapter.id != lastTTSChapterId) {
+                    lastTTSChapterId = ttsChapter.id
+                    
+                    // Only sync when TTS is NOT playing (user has left TTS or stopped playback)
+                    // This prevents sync while TTS is actively navigating chapters
+                    if (!ttsState.isPlaying && readerState is ReaderState.Success &&
+                        ttsState.book?.id == readerState.book.id &&
+                        ttsChapter.id != readerState.currentChapter.id) {
+                        
+                        Log.debug { "TTS stopped on chapter ${ttsChapter.id}, syncing Reader" }
+                        contentVM.loadChapter(
+                            readerState.book,
+                            readerState.catalog,
+                            ttsChapter.id,
+                            next = false,
+                            force = false,
+                            scrollToEnd = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+    
+    /**
+     * Sync Reader with TTS's current chapter.
+     * Called explicitly when user returns from TTS screen.
+     */
+    /**
+     * Marks the open chapter as last read when the reader closes, unless TTS has moved this
+     * book on to another chapter: TTS saves its own progress, and re-saving the reader's older
+     * chapter here would make it the latest again, so the book resumed chapters back.
+     */
+    suspend fun saveLastReadOnExit(chapter: Chapter) {
+        val ttsChapter = ttsController.state.value.chapter
+        if (ttsChapter != null && ttsChapter.bookId == chapter.bookId && ttsChapter.id != chapter.id) return
+        getChapterUseCase.updateLastReadTime(chapter)
+    }
+
+    suspend fun syncWithTTSChapter() {
+        val ttsState = ttsController.state.value
+        val ttsChapter = ttsState.chapter ?: return
+        val readerState = _state.value
+        
+        if (readerState !is ReaderState.Success) return
+        
+        // Only sync if same book and different chapter
+        if (ttsState.book?.id == readerState.book.id &&
+            ttsChapter.id != readerState.currentChapter.id) {
+            
+            Log.debug { "Syncing Reader with TTS chapter ${ttsChapter.id}" }
+            contentVM.loadChapter(
+                readerState.book,
+                readerState.catalog,
+                ttsChapter.id,
+                next = false,
+                force = false,
+                scrollToEnd = false
+            )
         }
     }
 
     private fun subscribeReaderThemes() {
         readerThemeRepository.subscribe().onEach { list ->
-            readerColors.removeIf { !it.isDefault }
+            readerColors.removeAll { !it.isDefault }
             readerColors.addAll(0, list.map { theme ->
                 ReaderColors(
                     id = theme.id,
@@ -324,693 +634,785 @@ class ReaderScreenViewModel(
         }.launchIn(scope)
     }
 
-    private suspend fun setupChapters(bookId: Long, chapterId: Long) {
-        val last = historyUseCase.findHistoryByBookId(bookId)
-        if (chapterId != LAST_CHAPTER && chapterId != NO_VALUE) {
-            getLocalChapter(chapterId)
-        } else if (last != null) {
-            getLocalChapter(chapterId = last.chapterId)
-        } else {
-            val chapters = getChapterUseCase.findChaptersByBookId(bookId)
-            if (chapters.isNotEmpty()) {
-                getLocalChapter(chapters.first().id)
-            }
+    // ==================== Chapter Content Delegation (to contentVM) ====================
+
+    fun getNextChapter(): Chapter? = contentVM.getNextChapter()
+    fun getPrevChapter(): Chapter? = contentVM.getPrevChapter()
+    fun dispatchNextChapter() = contentVM.dispatchNextChapter()
+    fun dispatchPrevChapter() = contentVM.dispatchPrevChapter()
+    fun navigateToChapter(chapterId: Long, next: Boolean = true, onComplete: () -> Unit = {}) =
+        contentVM.navigateToChapter(chapterId, next, onComplete)
+    suspend fun getLocalChapter(chapterId: Long?, next: Boolean = true, force: Boolean = false): Chapter? =
+        contentVM.getLocalChapter(chapterId, next, force)
+    suspend fun fetchChapterFromRemote(chapterId: Long?): Chapter? = contentVM.fetchChapterFromRemote(chapterId)
+    suspend fun loadChapterFromLocal(chapterId: Long?): Chapter? = contentVM.loadChapterFromLocal(chapterId)
+    suspend fun clearChapterShell(scrollState: ScrollState?, force: Boolean = false) =
+        contentVM.clearChapterShell(scrollState, force)
+    fun preloadNextChapters(count: Int = 3) = contentVM.preloadNextChapters(count)
+    fun clearPreloadCache() = contentVM.clearPreloadCache()
+    fun repairChapter() = contentVM.repairChapter()
+    fun dismissRepairBanner() = contentVM.dismissRepairBanner()
+    fun dismissRepairSuccessBanner() = contentVM.dismissRepairSuccessBanner()
+    fun toggleReportDialog() = contentVM.toggleReportDialog()
+    fun reportBrokenChapter(category: ireader.domain.models.entities.IssueCategory, description: String) =
+        contentVM.reportBrokenChapter(category, description)
+
+    // ==================== Reader Themes ====================
+
+    // ==================== UI State Management ====================
+
+    /**
+     * Toggle reader mode (show/hide controls)
+     */
+    fun toggleReaderMode(enable: Boolean? = null) {
+        updateSuccessState { state ->
+            val newState = enable ?: !state.isReaderModeEnabled
+            state.copy(
+                isReaderModeEnabled = newState,
+                isMainBottomModeEnabled = !newState,
+                isSettingModeEnabled = false
+            )
         }
     }
 
-    suspend fun getLocalChapter(
-        chapterId: Long?,
-        next: Boolean = true,
-        force: Boolean = false
-    ): Chapter? {
-        if (chapterId == null) return null
-
-        isLoading = true
-        
-        // Track chapter close before loading new chapter
-        onChapterClosed()
-        
-        // Reset translation state for new chapter
-        translationState.reset()
-        
-        // Check if chapter is already preloaded
-        val preloadedChapter = preloadedChapters[chapterId]
-        val chapter = if (preloadedChapter != null && !preloadedChapter.isEmpty()) {
-            ireader.core.log.Log.debug("Using preloaded chapter: ${preloadedChapter.name}")
-            preloadedChapters.remove(chapterId) // Remove from cache after use
-            preloadedChapter
-        } else {
-            getChapterUseCase.findChapterById(chapterId)
-        }
-        
-        chapter.let {
-            stateChapter = it
-        }
-        if (chapter != null && (chapter.isEmpty() || force)) {
-            state.source?.let { source -> getRemoteChapter(chapter) }
-        }
-        stateChapter?.let { ch -> getChapterUseCase.updateLastReadTime(ch) }
-        val index = stateChapters.indexOfFirst { it.id == chapter?.id }
-        if (index != -1) {
-            currentChapterIndex = index
-        }
-
-        isLoading = false
-        initialized = true
-
-        stateChapter?.let {
-            if (next) {
-                chapterShell.add(it)
-            } else {
-                chapterShell.add(0, it)
-            }
-        }
-        
-        // Track chapter open
-        onChapterOpened()
-        
-        // Check chapter health after loading
-        stateChapter?.let { ch ->
-            checkChapterHealth(ch, chapterHealthChecker, chapterHealthRepository)
-        }
-        
-        // Clear old preloaded chapters to prevent memory buildup
-        if (preloadedChapters.size > 3) {
-            val oldestKeys = preloadedChapters.keys.take(preloadedChapters.size - 3)
-            oldestKeys.forEach { preloadedChapters.remove(it) }
-            ireader.core.log.Log.debug("Cleared ${oldestKeys.size} old preloaded chapters from cache")
-        }
-        
-        // Trigger preload of next chapter
-        triggerPreloadNextChapter()
-        
-        // Load translation if available
-        chapterId?.let { id ->
-            loadTranslationForChapter(id)
-        }
-        
-        // Update reading time estimation for new chapter
-        updateReadingTimeEstimation(0f)
-        
-        return stateChapter
+    /**
+     * Toggle settings bottom sheet
+     */
+    fun toggleSettingsBottomSheet(show: Boolean) {
+        updateSuccessState { it.copy(showSettingsBottomSheet = show) }
     }
 
-    private suspend fun getRemoteChapter(
-            chapter: Chapter,
-    ) {
-        val catalog = catalog
-        remoteUseCases.getRemoteReadingContent(
-            chapter,
-            catalog,
-            onSuccess = { result ->
-                state.stateChapter = result
-            },
-            onError = { message ->
-                if (message != null) {
-                    showSnackBar(message)
+    /**
+     * Toggle drawer sort order
+     */
+    fun toggleDrawerAsc() {
+        updateSuccessState { it.copy(isDrawerAsc = !it.isDrawerAsc) }
+    }
+
+    // ==================== Find in Chapter ====================
+
+    fun toggleFindInChapter() {
+        updateSuccessState { state ->
+            val newShow = !state.showFindInChapter
+            state.copy(
+                showFindInChapter = newShow,
+                findQuery = if (!newShow) "" else state.findQuery,
+                findMatches = if (!newShow) emptyList() else state.findMatches,
+                currentFindMatchIndex = if (!newShow) 0 else state.currentFindMatchIndex
+            )
+        }
+    }
+
+    fun updateFindQuery(query: String) {
+        updateSuccessState { state ->
+            if (query.isEmpty()) {
+                return@updateSuccessState state.copy(
+                    findQuery = "",
+                    findMatches = emptyList(),
+                    currentFindMatchIndex = 0
+                )
+            }
+
+            val fullText = state.currentContent.filterIsInstance<Text>()
+                .joinToString("\n") { it.text }
+
+            val matches = mutableListOf<IntRange>()
+            val regex = Regex(Regex.escape(query), RegexOption.IGNORE_CASE)
+            var matchResult = regex.find(fullText)
+
+            while (matchResult != null) {
+                matches.add(matchResult.range)
+                matchResult = matchResult.next()
+            }
+
+            state.copy(
+                findQuery = query,
+                findMatches = matches,
+                currentFindMatchIndex = if (matches.isNotEmpty()) 0 else 0
+            )
+        }
+    }
+
+    fun findNext() {
+        updateSuccessState { state ->
+            if (state.findMatches.isEmpty()) return@updateSuccessState state
+            state.copy(
+                currentFindMatchIndex = (state.currentFindMatchIndex + 1) % state.findMatches.size
+            )
+        }
+    }
+
+    fun findPrevious() {
+        updateSuccessState { state ->
+            if (state.findMatches.isEmpty()) return@updateSuccessState state
+            state.copy(
+                currentFindMatchIndex = if (state.currentFindMatchIndex == 0) {
+                    state.findMatches.size - 1
+                } else {
+                    state.currentFindMatchIndex - 1
                 }
-            }
+            )
+        }
+    }
+
+    // ==================== Chapter Health ====================
+    // Chapter health, repair, and report managed by contentVM (see delegation methods above)
+
+    // ==================== Chapter Art Generation ====================
+    
+    /**
+     * Show the chapter art generation dialog.
+     * This allows users to generate an AI image prompt from the current chapter.
+     */
+    fun showChapterArtDialog() {
+        updateSuccessState { it.copy(showChapterArtDialog = true) }
+    }
+    
+    /**
+     * Dismiss the chapter art dialog
+     */
+    fun dismissChapterArtDialog() {
+        updateSuccessState { 
+            it.copy(
+                showChapterArtDialog = false,
+                isGeneratingArtPrompt = false,
+                generatedArtPrompt = null,
+                chapterArtError = null
+            ) 
+        }
+    }
+    
+    /**
+     * Get chapter art dialog visibility
+     */
+    val showChapterArtDialog: Boolean
+        get() = (_state.value as? ReaderState.Success)?.showChapterArtDialog ?: false
+    
+    /**
+     * Get chapter art generation loading state
+     */
+    val isGeneratingArtPrompt: Boolean
+        get() = (_state.value as? ReaderState.Success)?.isGeneratingArtPrompt ?: false
+    
+    /**
+     * Get generated art prompt
+     */
+    val generatedArtPrompt: String?
+        get() = (_state.value as? ReaderState.Success)?.generatedArtPrompt
+    
+    /**
+     * Get chapter art error
+     */
+    val chapterArtError: String?
+        get() = (_state.value as? ReaderState.Success)?.chapterArtError
+    
+    // Lazy-initialized prompt generator
+    private val chapterArtPromptGenerator by lazy {
+        ireader.data.characterart.ChapterArtPromptGenerator(
+            translationEnginesManager = translationEnginesManager
         )
     }
-
-    private fun subscribeChapters(bookId: Long) {
-        getChapterJob?.cancel()
-        getChapterJob = scope.launch {
-            getChapterUseCase.subscribeChaptersByBookId(
-                bookId = bookId,
-                sort = if (prefState.isAsc) "default" else "defaultDesc",
-            )
-                .collect {
-                    stateChapters = it
-                }
-        }
-    }
-
-    var getContentJob: Job? = null
-    var getChapterJob: Job? = null
-    var preloadJob: Job? = null
     
-    // Preload state
-    var isPreloading by mutableStateOf(false)
-    private val preloadedChapters = mutableMapOf<Long, Chapter>()
-
-    fun nextChapter(): Chapter {
-        val chapter =
-            if (readingMode.value == ReadingMode.Continues) chapterShell.lastOrNull() else stateChapter
-        val index = stateChapters.indexOfFirst { it.id == chapter?.id }
-        if (index != -1) {
-            currentChapterIndex = index
-            return stateChapters.nextAfter(index)
-                ?: throw IllegalAccessException("List doesn't contains ${chapter?.name}")
+    /**
+     * Generate an image prompt from the current chapter using the configured translation engine.
+     * @param focus The type of visual element to focus on (CHARACTER, SCENE, SETTING, or AUTO)
+     */
+    fun generateChapterArtPrompt(focus: ireader.data.characterart.PromptFocus) {
+        val currentState = _state.value as? ReaderState.Success ?: return
+        
+        // Check if translation engine is configured
+        val apiKey = translationEnginesManager.getApiKeyForCurrentEngine()
+        if (apiKey.isBlank()) {
+            updateSuccessState { 
+                it.copy(
+                    showChapterArtDialog = false,
+                    chapterArtError = "Please configure your translation engine API key in Settings > Translation"
+                )
+            }
+            showSnackBar(UiText.DynamicString("Please configure your translation engine API key in Settings > Translation"))
+            return
         }
-        throw IllegalAccessException("List doesn't contains ${chapter?.name}")
-    }
-
-    fun prevChapter(): Chapter {
-        val chapter =
-            if (readingMode.value == ReadingMode.Continues) chapterShell.getOrNull(0) else stateChapter
-        val index = stateChapters.indexOfFirst { it.id == chapter?.id }
-        if (index != -1) {
-            currentChapterIndex = index
-            return stateChapters.prevBefore(index)
-                ?: throw IllegalAccessException("List doesn't contains ${chapter?.name}")
+        
+        // Extract text from chapter content
+        val chapterText = currentState.content
+            .filterIsInstance<Text>()
+            .joinToString("\n\n") { it.text }
+        
+        if (chapterText.length < 100) {
+            updateSuccessState { 
+                it.copy(
+                    showChapterArtDialog = false,
+                    chapterArtError = "Chapter text is too short to analyze"
+                )
+            }
+            showSnackBar(UiText.DynamicString("Chapter text is too short to analyze"))
+            return
         }
-        throw IllegalAccessException("List doesn't contains ${chapter?.name}")
+        
+        // Show loading state
+        updateSuccessState { 
+            it.copy(
+                showChapterArtDialog = false,
+                isGeneratingArtPrompt = true,
+                chapterArtError = null
+            )
+        }
+        
+        scope.launch {
+            try {
+                chapterArtPromptGenerator.generateImagePrompt(
+                    chapterText = chapterText,
+                    bookTitle = currentState.book.title,
+                    chapterTitle = currentState.currentChapter.name,
+                    preferredFocus = focus
+                ).onSuccess { result ->
+                    updateSuccessState { 
+                        it.copy(
+                            isGeneratingArtPrompt = false,
+                            generatedArtPrompt = result.imagePrompt
+                        )
+                    }
+                }.onFailure { error ->
+                    updateSuccessState { 
+                        it.copy(
+                            isGeneratingArtPrompt = false,
+                            chapterArtError = error.message ?: "Failed to generate prompt"
+                        )
+                    }
+                    showSnackBar(UiText.DynamicString("Failed to generate prompt: ${error.message}"))
+                }
+            } catch (e: Exception) {
+                updateSuccessState { 
+                    it.copy(
+                        isGeneratingArtPrompt = false,
+                        chapterArtError = e.message ?: "Failed to generate prompt"
+                    )
+                }
+                showSnackBar(UiText.DynamicString("Failed to generate prompt: ${e.message}"))
+            }
+        }
     }
+    
+    /**
+     * Clear the generated art prompt (after navigating to upload screen)
+     */
+    fun clearGeneratedArtPrompt() {
+        updateSuccessState { 
+            it.copy(
+                generatedArtPrompt = null,
+                chapterArtError = null
+            )
+        }
+    }
+    
+    // ==================== Bookmark ====================
 
     fun bookmarkChapter() {
-        scope.launch(Dispatchers.IO) {
-            bookMarkChapterUseCase.bookMarkChapter(stateChapter)?.let {
-                stateChapter = it
+        scope.launch(ioDispatcher) {
+            val currentState = _state.value
+            if (currentState !is ReaderState.Success) return@launch
+
+            bookMarkChapterUseCase.bookMarkChapter(currentState.currentChapter)?.let { updated ->
+                updateSuccessState { it.copy(currentChapter = updated) }
             }
         }
     }
 
-    suspend fun clearChapterShell(scrollState: ScrollState?, force: Boolean = false) {
-        if (readingMode.value == ReadingMode.Continues || force) {
-            scrollState?.scrollTo(0)
-            chapterShell.clear()
-        }
-    }
-    fun ReaderScreenViewModel.toggleReaderMode(enable: Boolean?) {
-        // Prevent rapid toggling with debounce
-        if (isToggleInProgress) {
-            ireader.core.log.Log.debug("Toggle in progress, ignoring request")
-            return
-        }
-        isToggleInProgress = true
-        
-        // Set the reader mode state - this will trigger the LaunchedEffect in ReaderScreen
-        val newState = enable ?: !isReaderModeEnable
-        ireader.core.log.Log.debug("Toggling reader mode: $isReaderModeEnable -> $newState")
-        isReaderModeEnable = newState
-        
-        // Make sure the bottom content is accessible when reader mode is off
-        isMainBottomModeEnable = !isReaderModeEnable
-        isSettingModeEnable = false
-        
-        // Release the toggle lock after a delay
-        scope.launch {
-            delay(500)
-            isToggleInProgress = false
-        }
-    }
-    fun changeBackgroundColor(themeId:Long) {
-        readerColors.firstOrNull { it.id == themeId }?.let { theme ->
-            readerTheme.value = theme
-            val bgColor = theme.backgroundColor
-            val textColor = theme.onTextColor
-            backgroundColor.value = bgColor.toComposeColor()
-            this.textColor.value = textColor.toComposeColor()
-            setReaderBackgroundColor(bgColor.toComposeColor())
-            setReaderTextColor(textColor.toComposeColor())
-        }
+    // ==================== Translation ====================
 
-    }
-     fun setReaderBackgroundColor(color: Color) {
-        readerUseCases.backgroundColorUseCase.save(color)
-    }
-
-     fun setReaderTextColor(color: Color) {
-        readerUseCases.textColorUseCase.save(color)
-    }
-    fun saveTextAlignment(textAlign: PreferenceValues.PreferenceTextAlignment) {
-        readerUseCases.textAlignmentUseCase.save(textAlign)
-    }
-    suspend fun translate() {
-        stateChapter?.let { chapter ->
-            // Reset translation progress
-            isTranslating = true
-            translationProgress = 0f
-            translationCompleted = 0
-            
-            try {
-                showSnackBar(UiText.MStringResource(Res.string.translating))
-                
-                val contentType = ireader.domain.data.engines.ContentType.values().getOrElse(translatorContentType.value) { 
-                    ireader.domain.data.engines.ContentType.GENERAL 
-                }
-                
-                val toneType = ireader.domain.data.engines.ToneType.values().getOrElse(translatorToneType.value) { 
-                    ireader.domain.data.engines.ToneType.NEUTRAL 
-                }
-                
-                val preserveStyle = translatorPreserveStyle.value
-                
-                // Get the active translation engine
-                val engine = translationEnginesManager.get()
-                
-                // Extract text content with null safety
-                val content = chapter.content ?: emptyList()
-                val texts = content.filterIsInstance<ireader.core.source.model.Text>().map { it.text }
-                
-                if (texts.isEmpty()) {
-                    showSnackBar(UiText.MStringResource(Res.string.no_text_to_translate))
-                    isTranslating = false
-                    return
-                }
-                
-                translationTotal = texts.size
-                
-                // Log which engine is being used
-                println("Using translation engine: ${engine.engineName} (ID: ${engine.id})")
-                
-                if (engine.supportsContextAwareTranslation) {
-                    // Use advanced translation with context for AI-powered engines
-                    translationEnginesManager.translateWithContext(
-                        texts = texts,
-                        source = translatorOriginLanguage.value,
-                        target = translatorTargetLanguage.value,
-                        contentType = contentType,
-                        toneType = toneType,
-                        preserveStyle = preserveStyle,
-                        onProgress = { completed ->
-                            translationCompleted = completed
-                            translationProgress = completed.toFloat() / translationTotal.toFloat()
-                            // Ensure isTranslating stays true during the process
-                            if (completed < 100) isTranslating = true
-                        },
-                        onSuccess = { result ->
-                            stateChapter = stateChapter!!.copy(content = result.map { ireader.core.source.model.Text(it) })
-                            showSnackBar(UiText.MStringResource(Res.string.translation_complete))
-                            translationProgress = 1f
-                            isTranslating = false
-                        },
-                        onError = { errorMessage ->
-                            // Show error message and log detailed info
-                            showSnackBar(errorMessage)
-                            
-                            // Log the error in a readable format - convert MR strings if needed
-                            if (errorMessage is UiText.MStringResource) {
-                                val stringRes = when (errorMessage.res) {
-                                    Res.string.no_text_to_translate -> "No text to translate"
-                                    Res.string.empty_response -> "Empty response from translation service"
-                                    Res.string.api_response_error -> "Error processing API response"
-                                    Res.string.deepseek_api_key_not_set -> "DeepSeek API key not set"
-                                    Res.string.deepseek_api_key_invalid -> "DeepSeek API key invalid or quota exceeded"
-                                    Res.string.openai_api_key_not_set -> "OpenAI API key not set"
-                                    Res.string.openai_api_key_invalid -> "OpenAI API key invalid"
-                                    Res.string.api_rate_limit_exceeded -> "API rate limit exceeded"
-                                    Res.string.openai_quota_exceeded -> "OpenAI quota exceeded"
-                                    else -> "Translation error: ${errorMessage.res}"
-                                }
-                                println("Translation error: $stringRes")
-                            } else {
-                                println("Translation error: $errorMessage")
-                            }
-                            
-                            // Reset progress on error
-                            translationProgress = 0f
-                            translationCompleted = 0
-                            isTranslating = false
-                        }
-                    )
-                } else {
-                    // Fall back to standard translation for basic engines
-                    engine.translate(
-                        texts = texts,
-                        source = translatorOriginLanguage.value,
-                        target = translatorTargetLanguage.value,
-                        onProgress = { completed ->
-                            translationCompleted = completed
-                            translationProgress = completed.toFloat() / translationTotal.toFloat()
-                            // Ensure isTranslating stays true during the process
-                            if (completed < 100) isTranslating = true
-                        },
-                        onSuccess = { result ->
-                            stateChapter = stateChapter!!.copy(content = result.map { ireader.core.source.model.Text(it) })
-                            showSnackBar(UiText.MStringResource(Res.string.translation_complete))
-                            translationProgress = 1f
-                            isTranslating = false
-                        },
-                        onError = { errorMessage ->
-                            // Show error message and log detailed info
-                            showSnackBar(errorMessage)
-                            
-                            // Log the error in a readable format - convert MR strings if needed
-                            if (errorMessage is UiText.MStringResource) {
-                                val stringRes = when (errorMessage.res) {
-                                    Res.string.no_text_to_translate -> "No text to translate"
-                                    Res.string.empty_response -> "Empty response from translation service"
-                                    Res.string.api_response_error -> "Error processing API response"
-                                    Res.string.deepseek_api_key_not_set -> "DeepSeek API key not set"
-                                    Res.string.deepseek_api_key_invalid -> "DeepSeek API key invalid"
-                                    Res.string.openai_api_key_not_set -> "OpenAI API key not set"
-                                    Res.string.openai_api_key_invalid -> "OpenAI API key invalid"
-                                    Res.string.api_rate_limit_exceeded -> "API rate limit exceeded"
-                                    Res.string.openai_quota_exceeded -> "OpenAI quota exceeded"
-                                    else -> "Translation error: ${errorMessage.res}"
-                                }
-                                println("Translation error: $stringRes")
-                            } else {
-                                println("Translation error: $errorMessage")
-                            }
-                            
-                            // Reset progress on error
-                            translationProgress = 0f
-                            translationCompleted = 0
-                            isTranslating = false
-                        }
-                    )
-                }
-            } catch (e: Exception) {
-                showSnackBar(UiText.ExceptionString(e))
-                // Also reset translation state if an error occurs
-                translationProgress = 0f
-                translationCompleted = 0
-                isTranslating = false
-                println("Translation error: $e")
-                e.printStackTrace()
-            }
-        }
-    }
-
-    /**
-     * Trigger preloading of the next chapter in background
-     */
-    private fun triggerPreloadNextChapter() {
-        // Check if auto-preload is enabled
-        if (!autoPreloadNextChapter.value) {
-            ireader.core.log.Log.debug("Auto-preload is disabled")
-            return
-        }
-        
-        preloadJob?.cancel()
-        preloadJob = scope.launch {
-            try {
-                val nextChapter = kotlin.runCatching { nextChapter() }.getOrNull()
-                if (nextChapter != null && !preloadedChapters.containsKey(nextChapter.id)) {
-                    preloadChapter(nextChapter)
-                }
-            } catch (e: Exception) {
-                ireader.core.log.Log.debug("No next chapter to preload: ${e.message}")
-            }
-        }
-    }
-    
-    /**
-     * Preload a specific chapter in the background
-     */
-    private suspend fun preloadChapter(chapter: Chapter) {
-        if (chapter.isEmpty() && state.catalog != null) {
-            isPreloading = true
-            ireader.core.log.Log.debug("Preloading chapter: ${chapter.name}")
-            
-            preloadChapterUseCase(
-                chapter = chapter,
-                catalog = state.catalog,
-                onSuccess = { preloadedChapter ->
-                    preloadedChapters[chapter.id] = preloadedChapter
-                    // Save to database for offline access
-                    scope.launch {
-                        insertUseCases.insertChapter(preloadedChapter)
-                    }
-                    ireader.core.log.Log.debug("Successfully preloaded and cached chapter: ${chapter.name}")
-                    isPreloading = false
-                },
-                onError = { error ->
-                    ireader.core.log.Log.error("Failed to preload chapter: ${chapter.name} - $error")
-                    isPreloading = false
-                }
-            )
-        } else if (!chapter.isEmpty()) {
-            // Chapter already has content, just cache it
-            preloadedChapters[chapter.id] = chapter
-            ireader.core.log.Log.debug("Chapter already loaded, added to cache: ${chapter.name}")
-        }
-    }
-    
-    /**
-     * Manually preload next N chapters (for user-triggered preload)
-     */
-    fun preloadNextChapters(count: Int = 3) {
-        scope.launch {
-            try {
-                val currentIndex = stateChapters.indexOfFirst { it.id == stateChapter?.id }
-                if (currentIndex != -1) {
-                    val chaptersToPreload = stateChapters.drop(currentIndex + 1).take(count)
-                    chaptersToPreload.forEach { chapter ->
-                        if (!preloadedChapters.containsKey(chapter.id)) {
-                            preloadChapter(chapter)
-                            delay(500) // Small delay between preloads to avoid overwhelming the source
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                ireader.core.log.Log.error("Error preloading multiple chapters: ${e.message}")
-            }
-        }
-    }
-    
-    /**
-     * Clear preloaded chapters cache
-     */
-    fun clearPreloadCache() {
-        preloadedChapters.clear()
-        ireader.core.log.Log.debug("Preload cache cleared")
-    }
-
-    // ==================== Translation Methods ====================
-    
-    /**
-     * Load translation for the current chapter if available
-     */
-    suspend fun loadTranslationForChapter(chapterId: Long) {
-        translationState.reset()
-        
-        try {
-            val translation = getTranslatedChapterUseCase.execute(
-                chapterId = chapterId,
-                targetLanguage = translatorTargetLanguage.value,
-                engineId = translatorEngine.value
-            )
-            
-            // Note: Glossary is applied during translation, not when loading saved translations
-            // If you want to see glossary changes, you need to re-translate the chapter
-            translationState.translatedChapter = translation
-            translationState.hasTranslation = translation != null
-            translationState.isShowingTranslation = 
-                showTranslatedContent.value && translation != null
-        } catch (e: Exception) {
-            // Silently fail if table doesn't exist yet (migration not run)
-            if (e.message?.contains("no such table") == true) {
-                ireader.core.log.Log.debug("Translation table not yet created, skipping translation load")
-            } else {
-                ireader.core.log.Log.error("Error loading translation: ${e.message}")
-            }
-            translationState.hasTranslation = false
-        }
-    }
-    
-    /**
-     * Toggle between original and translated content
-     */
     fun toggleTranslation() {
-        if (translationState.hasTranslation) {
-            translationState.isShowingTranslation = !translationState.isShowingTranslation
-            readerPreferences.showTranslatedContent().set(translationState.isShowingTranslation)
+        val newValue = !showTranslatedContent.value
+        // Update preference
+        scope.launch {
+            readerPreferences.showTranslatedContent().set(newValue)
+        }
+        // Sync translation state from translationViewModel and update showTranslatedContent
+        val translationState = translationViewModel.translationState
+        updateSuccessState { state ->
+            state.copy(
+                showTranslatedContent = newValue,
+                hasTranslation = translationState.hasTranslation,
+                translatedContent = translationState.translatedContent
+            )
         }
     }
-    
-    /**
-     * Toggle bilingual mode
-     */
+
     fun toggleBilingualMode() {
         val currentValue = bilingualModeEnabled.value
-        readerPreferences.bilingualModeEnabled().set(!currentValue)
+        translationViewModel.toggleBilingualMode(!currentValue)
     }
-    
-    /**
-     * Switch bilingual mode layout
-     */
+
     fun switchBilingualLayout() {
         val currentLayout = bilingualModeLayout.value
-        // Toggle between 0 (SIDE_BY_SIDE) and 1 (PARAGRAPH_BY_PARAGRAPH)
-        readerPreferences.bilingualModeLayout().set(if (currentLayout == 0) 1 else 0)
-    }
-    
-    /**
-     * Get current chapter content (original or translated)
-     */
-    fun getCurrentChapterContent(): List<ireader.core.source.model.Page> {
-        return try {
-            if (translationState.isShowingTranslation && 
-                translationState.translatedChapter != null &&
-                translationState.translatedChapter!!.translatedContent.isNotEmpty()) {
-                translationState.translatedChapter!!.translatedContent
-            } else {
-                stateChapter?.content ?: emptyList()
-            }
-        } catch (e: Exception) {
-            ireader.core.log.Log.error("Error getting chapter content", e)
-            stateChapter?.content ?: emptyList()
+        val newLayout = if (currentLayout == 0) 1 else 0
+        scope.launch {
+            readerPreferences.bilingualModeLayout().set(newLayout)
         }
     }
-    
-    /**
-     * Re-translate the current chapter with current glossary
-     * This will force a new translation with the latest glossary entries
-     */
-    fun retranslateWithGlossary() {
-        translateCurrentChapter(forceRetranslate = true)
+
+    fun setSourceLanguage(language: String) = translationViewModel.setSourceLanguage(language)
+    fun setTargetLanguage(language: String) = translationViewModel.setTargetLanguage(language)
+    fun setTranslationEngine(engineId: Long) = translationViewModel.setTranslationEngine(engineId)
+
+    fun translateCurrentChapter(forceRetranslate: Boolean = false) {
+        val currentState = _state.value
+        if (currentState !is ReaderState.Success) return
+
+        scope.launch {
+            translationViewModel.translateChapter(currentState.currentChapter, forceRetranslate)
+        }
     }
-    
-    /**
-     * Check if API key is required and set for the current translation engine
-     */
-    fun isApiKeyRequired(): Boolean {
-        val engine = translationEnginesManager.get()
-        return engine.requiresApiKey
-    }
-    
-    /**
-     * Check if API key is set for the current translation engine
-     */
-    fun isApiKeySet(): Boolean {
-        val engine = translationEnginesManager.get()
-        if (!engine.requiresApiKey) return true
+
+    private suspend fun loadTranslationForChapter(chapterId: Long) {
+        // First, clear any existing translation state to prevent showing stale content
+        // This is critical to fix the sync bug where chapter 200's translation shows for chapter 220
+        translationViewModel.translationState.clearTranslation()
+        updateSuccessState { state ->
+            state.copy(
+                hasTranslation = false,
+                translatedContent = emptyList(),
+                isTranslating = false,
+                translationProgress = 0f
+            )
+        }
         
-        return when (engine.id) {
-            2L -> openAIApiKey.value.isNotBlank() // OpenAI
-            3L -> deepSeekApiKey.value.isNotBlank() // DeepSeek
-            else -> true
+        // Now load the translation for the new chapter
+        translationViewModel.loadTranslationForChapter(chapterId)
+
+        // After loading completes, sync the state
+        val translationState = translationViewModel.translationState
+        updateSuccessState { state ->
+            state.copy(
+                hasTranslation = translationState.hasTranslation,
+                translatedContent = translationState.translatedContent,
+                isTranslating = translationState.isTranslating,
+                translationProgress = translationState.translationProgress
+            )
         }
+        
+        // If user wants translated content or auto-translate is on, and no translation exists yet, auto-translate!
+        if ((showTranslatedContent.value || autoTranslateNextChapter.value) && !translationState.hasTranslation) {
+            val successState = _state.value as? ReaderState.Success
+            if (successState != null && successState.currentChapter.id == chapterId) {
+                translateCurrentChapter(forceRetranslate = false)
+            }
+        }
+    }
+
+    // ==================== Glossary ====================
+    // loadGlossary(bookId) now managed by contentVM
+
+    // ==================== Platform Compatibility Properties ====================
+    
+    // These properties are required by platform-specific code (ReaderPrefFunctions.kt)
+    val stateChapter: Chapter?
+        get() {
+            val infiniteScrollChapter = contentVM.infiniteScrollVisibleChapter.value
+            return if (readingMode.value == ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
+                infiniteScrollChapter
+            } else {
+                (_state.value as? ReaderState.Success)?.currentChapter
+            }
+        }
+    
+    val stateChapters: List<Chapter>
+        get() = (_state.value as? ReaderState.Success)?.chapters ?: emptyList()
+    
+    val autoBrightnessMode = readerPreferences.autoBrightness().asState()
+    val lastOrientationChangedTime = mutableStateOf(0L)
+    
+    // ==================== UI Compatibility Properties ====================
+    // These delegate to settingsViewModel for backward compatibility with UI components
+    
+    // Loading and initialization state
+    val isLoading: Boolean
+        get() = (_state.value as? ReaderState.Success)?.isLoadingContent ?: (_state.value is ReaderState.Loading)
+    
+    val initialized: Boolean
+        get() = _state.value is ReaderState.Success
+    
+    val isPreloading: Boolean
+        get() = (_state.value as? ReaderState.Success)?.isPreloading ?: false
+    
+    val chapterShell: List<Chapter>
+        get() = (_state.value as? ReaderState.Success)?.chapterShell ?: emptyList()
+    
+    val currentChapterIndex: Int
+        get() {
+            val infiniteScrollChapter = contentVM.infiniteScrollVisibleChapter.value
+            return if (readingMode.value == ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
+                val chapters = (_state.value as? ReaderState.Success)?.chapters ?: emptyList()
+                chapters.indexOfFirst { it.id == infiniteScrollChapter.id }.coerceAtLeast(0)
+            } else {
+                (_state.value as? ReaderState.Success)?.currentChapterIndex ?: 0
+            }
+        }
+    
+    val book: Book?
+        get() = (_state.value as? ReaderState.Success)?.book
+    
+    // Settings delegations
+    val font get() = settingsViewModel.font
+    val fontVersion get() = 0 // Simplified - font version tracking
+    val fonts get() = settingsViewModel.fonts
+    val fontsLoading get() = settingsViewModel.fontsLoading
+    val topMargin get() = settingsViewModel.topMargin
+    val bottomMargin get() = settingsViewModel.bottomMargin
+    val leftMargin get() = settingsViewModel.leftMargin
+    val rightMargin get() = settingsViewModel.rightMargin
+    val topContentPadding get() = settingsViewModel.topContentPadding
+    val bottomContentPadding get() = settingsViewModel.bottomContentPadding
+    val distanceBetweenParagraphs get() = settingsViewModel.distanceBetweenParagraphs
+    val paragraphsIndent get() = settingsViewModel.paragraphsIndent
+    val betweenLetterSpaces get() = settingsViewModel.betweenLetterSpaces
+    val textWeight get() = settingsViewModel.textWeight
+    val scrollIndicatorPadding get() = settingsViewModel.scrollIndicatorPadding
+    val scrollIndicatorWith get() = settingsViewModel.scrollIndicatorWith
+    val showScrollIndicator get() = settingsViewModel.showScrollIndicator
+    val unselectedScrollBarColor get() = settingsViewModel.unselectedScrollBarColor
+    val selectedScrollBarColor get() = settingsViewModel.selectedScrollBarColor
+    val isScrollIndicatorDraggable get() = settingsViewModel.isScrollIndicatorDraggable
+    val scrollIndicatorAlignment get() = settingsViewModel.scrollIndicatorAlignment
+    val selectableMode get() = settingsViewModel.selectableMode
+    val bionicReadingMode get() = settingsViewModel.bionicReadingMode
+    val webViewIntegration get() = settingsViewModel.webViewIntegration
+    val webViewBackgroundMode get() = settingsViewModel.webViewBackgroundMode
+    
+    // Reading Presets
+    val presets get() = settingsViewModel.presets
+    fun isPresetActive(preset: ireader.domain.models.reading.ReadingPreset) = settingsViewModel.isPresetActive(preset)
+    fun applyPreset(preset: ireader.domain.models.reading.ReadingPreset) = settingsViewModel.applyPreset(preset)
+    fun decreaseFontSize() = settingsViewModel.decreaseFontSize()
+    fun increaseFontSize() = settingsViewModel.increaseFontSize()
+    fun toggleFontPicker() = settingsViewModel.toggleFontPicker()
+    
+    // Auto-scroll delegations (via scrollVM)
+    var autoScrollMode: Boolean
+        get() = scrollVM.autoScrollMode
+        set(value) { scrollVM.autoScrollMode = value }
+    val autoScrollOffset get() = scrollVM.autoScrollOffset
+    val autoScrollInterval get() = scrollVM.autoScrollInterval
+    
+    // UI state from sealed state
+    val isReaderModeEnable: Boolean
+        get() = (_state.value as? ReaderState.Success)?.isReaderModeEnabled ?: true
+    
+    // Scroll target when chapter changes (true = scroll to end, false = scroll to start) - delegated to scrollVM
+    var scrollToEndOnChapterChange: Boolean
+        get() = scrollVM.scrollToEndOnChapterChange
+        set(value) { scrollVM.scrollToEndOnChapterChange = value }
+    
+    var showSettingsBottomSheet: Boolean
+        get() = (_state.value as? ReaderState.Success)?.showSettingsBottomSheet ?: false
+        set(value) { updateSuccessState { it.copy(showSettingsBottomSheet = value) } }
+    
+    val showRepairBanner: Boolean
+        get() = (_state.value as? ReaderState.Success)?.showRepairBanner ?: false
+    
+    val chapterBreakReason: String?
+        get() = (_state.value as? ReaderState.Success)?.chapterBreakReason
+    
+    val isRepairing: Boolean
+        get() = (_state.value as? ReaderState.Success)?.isRepairing ?: false
+    
+    val showRepairSuccess: Boolean
+        get() = (_state.value as? ReaderState.Success)?.showRepairSuccess ?: false
+    
+    val repairSuccessSourceName: String?
+        get() = (_state.value as? ReaderState.Success)?.repairSuccessSourceName
+    
+    val showFindInChapter: Boolean
+        get() = (_state.value as? ReaderState.Success)?.showFindInChapter ?: false
+    
+    val findQuery: String
+        get() = (_state.value as? ReaderState.Success)?.findQuery ?: ""
+    
+    val findMatches: List<IntRange>
+        get() = (_state.value as? ReaderState.Success)?.findMatches ?: emptyList()
+    
+    val currentFindMatchIndex: Int
+        get() = (_state.value as? ReaderState.Success)?.currentFindMatchIndex ?: 0
+    
+    var showReadingTime: Boolean
+        get() = scrollVM.showReadingTime
+        set(value) { scrollVM.showReadingTime = value }
+    
+    val estimatedReadingMinutes: Int
+        get() = scrollVM.estimatedReadingMinutes
+    
+    val wordsRemaining: Int
+        get() = scrollVM.wordsRemaining
+    
+    val showReportDialog: Boolean
+        get() = (_state.value as? ReaderState.Success)?.showReportDialog ?: false
+    
+    val showParagraphTranslationDialog: Boolean
+        get() = (_state.value as? ReaderState.Success)?.showParagraphTranslationDialog ?: false
+    
+    val paragraphToTranslate: String
+        get() = (_state.value as? ReaderState.Success)?.paragraphToTranslate ?: ""
+    
+    val translatedParagraph: String?
+        get() = (_state.value as? ReaderState.Success)?.translatedParagraph
+    
+    val isParagraphTranslating: Boolean
+        get() = (_state.value as? ReaderState.Success)?.isParagraphTranslating ?: false
+    
+    val paragraphTranslationError: String?
+        get() = (_state.value as? ReaderState.Success)?.paragraphTranslationError
+    
+    val showTranslationApiKeyPrompt: Boolean
+        get() = (_state.value as? ReaderState.Success)?.showTranslationApiKeyPrompt ?: false
+    
+    val showReadingBreakDialog: Boolean
+        get() = scrollVM.showReadingBreakDialog
+    
+    // Expand top menu state
+    var expandTopMenu by mutableStateOf(false)
+    
+    // Reader theme savable state
+    var readerThemeSavable by mutableStateOf(false)
+    
+    // ==================== Quote Copy Mode ====================
+    
+    /**
+     * Whether copy mode is active (text selection enabled for quote capture)
+     */
+    var copyModeActive by mutableStateOf(false)
+        private set
+    
+    /**
+     * Enter copy mode - enables text selection for quote capture
+     */
+    fun enterCopyMode() {
+        // Enable reader mode so the UI is visible for copy mode
+        updateSuccessState { it.copy(isReaderModeEnabled = true) }
+        // Close settings bottom sheet if open
+        showSettingsBottomSheet = false
+        // Activate copy mode
+        copyModeActive = true
     }
     
     /**
-     * Get the name of the current translation engine
+     * Exit copy mode without saving
      */
+    fun exitCopyMode() {
+        copyModeActive = false
+    }
+    
+    /**
+     * Finish copy mode and return params for quote creation
+     */
+    fun finishCopyMode(): ireader.domain.models.quote.QuoteCreationParams? {
+        copyModeActive = false
+        
+        val successState = _state.value as? ReaderState.Success ?: return null
+        val currentBook = successState.book
+        val currentChapter = successState.currentChapter
+        val chapters = successState.chapters
+        val currentIndex = chapters.indexOfFirst { it.id == currentChapter.id }
+        
+        return ireader.domain.models.quote.QuoteCreationParams(
+            bookId = currentBook.id,
+            bookTitle = currentBook.title,
+            chapterTitle = currentChapter.name,
+            chapterNumber = currentChapter.number.toInt(),
+            author = currentBook.author,
+
+            currentChapterId = currentChapter.id,
+            prevChapterId = chapters.getOrNull(currentIndex - 1)?.id,
+            nextChapterId = chapters.getOrNull(currentIndex + 1)?.id
+        )
+    }
+    
+    // Reading time preference (delegated to scrollVM)
+    val readingBreakInterval get() = scrollVM.readingBreakInterval
+    
+    // Paragraph translation preference
+    val paragraphTranslationEnabled = readerPreferences.paragraphTranslationEnabled().asState()
+    
+    // TTS with translated text preference
+    val useTTSWithTranslatedText = readerPreferences.useTTSWithTranslatedText().asState()
+    
+    // Show reading time indicator preference (delegated to scrollVM)
+    val showReadingTimeIndicator get() = scrollVM.showReadingTimeIndicator
+    
+    // Note: customFonts and selectedFontId are declared before init block
+    
+    // ==================== UI Action Methods ====================
+    
+    fun updateBrightness(brightness: Float) {
+        settingsViewModel.updateBrightness(brightness)
+    }
+    
+    fun makeSettingTransparent() {
+        settingsViewModel.isSettingChanging = true
+        scope.launch {
+            delay(ReaderConstants.SETTINGS_CHANGE_RESET_DELAY_MS)
+            settingsViewModel.isSettingChanging = false
+        }
+    }
+    
+    fun increaseAutoScrollSpeed() {
+        scrollVM.increaseAutoScrollSpeed()
+    }
+    
+    fun decreaseAutoScrollSpeed() {
+        scrollVM.decreaseAutoScrollSpeed()
+    }
+    
+    fun toggleAutoScroll() {
+        scrollVM.toggleAutoScroll()
+    }
+    
+    fun changeBackgroundColor(themeId: Long) {
+        settingsViewModel.changeBackgroundColor(themeId, readerColors)
+    }
+    
+    fun saveTextAlignment(alignment: ireader.domain.models.prefs.PreferenceValues.PreferenceTextAlignment) {
+        settingsViewModel.saveTextAlignment(alignment)
+    }
+    
+    fun hideParagraphTranslation() {
+        updateSuccessState { it.copy(showParagraphTranslationDialog = false) }
+    }
+    
+    fun retryParagraphTranslation() {
+        // Retry translation logic
+    }
+    
     fun getCurrentEngineName(): String {
         return translationEnginesManager.get().engineName
     }
     
-    /**
-     * Test the translation API connection
-     */
-    fun testTranslationConnection(
-        onSuccess: (String) -> Unit,
-        onError: (String) -> Unit
-    ) {
+    fun dismissTranslationApiKeyPrompt() {
+        updateSuccessState { it.copy(showTranslationApiKeyPrompt = false) }
+    }
+    
+    fun navigateToTranslationSettings() {
+        // Navigation handled by UI
+    }
+    
+    fun onTakeBreak() {
+        scrollVM.onTakeBreak()
+    }
+    
+    fun onContinueReading() {
+        scrollVM.onContinueReading()
+    }
+    
+    fun onSnoozeReadingBreak(minutes: Int) {
+        scrollVM.onSnoozeReadingBreak(minutes)
+    }
+    
+    fun dismissReadingBreakDialog() {
+        scrollVM.dismissReadingBreakDialog()
+    }
+    
+    fun showParagraphTranslation(paragraph: String) {
+        updateSuccessState { 
+            it.copy(
+                showParagraphTranslationDialog = true,
+                paragraphToTranslate = paragraph
+            )
+        }
+    }
+    
+    fun updateReadingTimeEstimation(scrollProgress: Float) {
+        scrollVM.updateReadingTimeEstimation(scrollProgress)
+    }
+
+    // Paged mode page indicator
+    private val _pagedCurrentPage = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val pagedCurrentPage: kotlinx.coroutines.flow.StateFlow<Int> = _pagedCurrentPage
+    private val _pagedTotalPages = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val pagedTotalPages: kotlinx.coroutines.flow.StateFlow<Int> = _pagedTotalPages
+
+    fun updatePagedPageInfo(current: Int, total: Int) {
+        _pagedCurrentPage.value = current
+        _pagedTotalPages.value = total
+    }
+    
+    fun getCurrentContent(): List<Page> {
+        val successState = _state.value as? ReaderState.Success ?: return emptyList()
+        // Content is already filtered when loaded into state
+        return successState.currentContent
+    }
+    
+    fun getTranslationForParagraph(index: Int): String? {
+        // Get translated content from state if available
+        val successState = _state.value as? ReaderState.Success ?: return null
+        val translatedContent = successState.translatedContent
+        if (index < 0 || index >= translatedContent.size) return null
+        val page = translatedContent.getOrNull(index)
+        return (page as? ireader.core.source.model.Text)?.text
+    }
+    
+    // Font management
+    fun selectFont(fontId: String) {
+        selectedFontId.value = fontId
         scope.launch {
-            try {
-                // Test with a simple phrase
-                translationEnginesManager.translateWithContext(
-                    texts = listOf("Hello"),
-                    source = "en",
-                    target = translatorTargetLanguage.value,
-                    onProgress = { },
-                    onSuccess = { translatedTexts ->
-                        if (translatedTexts.isNotEmpty()) {
-                            onSuccess("Connection successful! Translation engine is working correctly.")
-                        } else {
-                            onError("Connection test failed: Empty response")
-                        }
-                    },
-                    onError = { error ->
-                        onError("Connection test failed: ${error.toString()}")
-                    }
+            // Get the font and apply it
+            val font = fontManagementUseCase.getFontById(fontId)
+            if (font != null) {
+                platformUiPreferences.font().set(
+                    ireader.domain.preferences.models.FontType(
+                        name = font.name,
+                        fontFamily = ireader.domain.models.common.FontFamilyModel.Custom(font.name)
+                    )
                 )
-            } catch (e: Exception) {
-                onError("Connection test failed: ${e.message ?: "Unknown error"}")
             }
         }
     }
     
-    /**
-     * Translate the current chapter with API key validation
-     */
-    fun translateCurrentChapter(forceRetranslate: Boolean = false) {
-        val chapter = stateChapter ?: return
-        
-        // Check if API key is required and set
-        if (isApiKeyRequired() && !isApiKeySet()) {
-            showSnackBar(UiText.DynamicString("Please configure your ${getCurrentEngineName()} API key in settings"))
-            return
-        }
-        
-        translationState.isTranslating = true
-        translationState.translationError = null
-        
-        try {
-            translateChapterWithStorageUseCase.execute(
-                chapter = chapter,
-                sourceLanguage = translatorOriginLanguage.value,
-                targetLanguage = translatorTargetLanguage.value,
-                contentType = ireader.domain.data.engines.ContentType.values()[translatorContentType.value],
-                toneType = ireader.domain.data.engines.ToneType.values()[translatorToneType.value],
-                preserveStyle = translatorPreserveStyle.value,
-                applyGlossary = applyGlossaryToTranslations.value,
-                forceRetranslate = forceRetranslate,
-                scope = scope,
-                onProgress = { progress ->
-                    translationState.translationProgress = progress / 100f
-                },
-                onSuccess = { translatedChapter ->
-                    translationState.translatedChapter = translatedChapter
-                    translationState.hasTranslation = true
-                    translationState.isTranslating = false
-                    translationState.isShowingTranslation = true
-                    
-                    showSnackBar(UiText.MStringResource(Res.string.success))
-                },
-                onError = { error ->
-                    translationState.translationError = error.toString()
-                    translationState.isTranslating = false
-                    
-                    // Check if it's a database error
-                    if (error.toString().contains("no such table")) {
-                        showSnackBar(UiText.DynamicString("Database migration needed. Please restart the app."))
-                    } else {
-                        showSnackBar(error)
-                    }
-                }
-            )
-        } catch (e: Exception) {
-            translationState.isTranslating = false
-            translationState.translationError = e.message
-            showSnackBar(UiText.ExceptionString(e))
+    fun selectGoogleFont(fontName: String) {
+        scope.launch {
+            try {
+                // Set the font preference directly - Google Fonts are loaded dynamically
+                platformUiPreferences.font().set(
+                    ireader.domain.preferences.models.FontType(
+                        name = fontName,
+                        fontFamily = ireader.domain.models.common.FontFamilyModel.Custom(fontName)
+                    )
+                )
+
+            } catch (e: Exception) {
+                showSnackBar(ireader.i18n.UiText.DynamicString("Failed to load font: ${e.message}"))
+            }
         }
     }
     
-    /**
-     * Load glossary for the current book
-     */
+    fun deleteFont(fontId: String) {
+        scope.launch {
+            fontManagementUseCase.deleteFont(fontId)
+        }
+    }
+    
     fun loadGlossary() {
         val bookId = book?.id ?: return
-        
-        scope.launch {
-            val entries = getGlossaryByBookIdUseCase.execute(bookId)
-            translationState.glossaryEntries = entries
+        scope.launch(ioDispatcher) {
+            try {
+                getGlossaryByBookIdUseCase.subscribe(bookId).collect { _: List<ireader.domain.models.entities.Glossary> ->
+                }
+            } catch (e: Exception) {
+                Log.error("Failed to load glossary", e)
+            }
         }
     }
     
-    /**
-     * Add a new glossary entry
-     */
-    fun addGlossaryEntry(
-        sourceTerm: String,
-        targetTerm: String,
-        termType: ireader.domain.models.entities.GlossaryTermType,
-        notes: String?
-    ) {
+    fun addGlossaryEntry(source: String, target: String, type: ireader.domain.models.entities.GlossaryTermType, notes: String?) {
         val bookId = book?.id ?: return
-        
         scope.launch {
             saveGlossaryEntryUseCase.execute(
                 bookId = bookId,
-                sourceTerm = sourceTerm,
-                targetTerm = targetTerm,
-                termType = termType,
+                sourceTerm = source,
+                targetTerm = target,
+                termType = type,
                 notes = notes
             )
-            loadGlossary()
-            showSnackBar(UiText.MStringResource(Res.string.success))
         }
     }
     
-    /**
-     * Update an existing glossary entry
-     */
     fun updateGlossaryEntry(entry: ireader.domain.models.entities.Glossary) {
         scope.launch {
             saveGlossaryEntryUseCase.execute(
@@ -1021,740 +1423,37 @@ class ReaderScreenViewModel(
                 notes = entry.notes,
                 entryId = entry.id
             )
-            loadGlossary()
-            showSnackBar(UiText.MStringResource(Res.string.success))
         }
     }
     
-    /**
-     * Delete a glossary entry
-     */
     fun deleteGlossaryEntry(id: Long) {
         scope.launch {
             deleteGlossaryEntryUseCase.execute(id)
-            loadGlossary()
-            showSnackBar(UiText.MStringResource(Res.string.success))
         }
     }
-
     
-    /**
-     * Export glossary as JSON
-     */
     fun exportGlossary(onSuccess: (String) -> Unit) {
-        val book = book ?: return
-        
+        val currentBook = book ?: return
         scope.launch {
-            try {
-                val json = exportGlossaryUseCase.execute(
-                    bookId = book.id,
-                    bookTitle = book.title
-                )
-                onSuccess(json)
-            } catch (e: Exception) {
-                showSnackBar(UiText.ExceptionString(e))
-            }
+            val json = exportGlossaryUseCase.execute(currentBook.id, currentBook.title)
+            onSuccess(json)
         }
     }
     
-    /**
-     * Import glossary from JSON
-     */
-    fun importGlossary(jsonString: String) {
+    fun importGlossary(json: String) {
         val bookId = book?.id ?: return
-        
         scope.launch {
-            try {
-                val count = importGlossaryUseCase.execute(
-                    jsonString = jsonString,
-                    targetBookId = bookId
-                )
-                loadGlossary()
-                showSnackBar(UiText.MStringResource(Res.string.success))
-            } catch (e: Exception) {
-                showSnackBar(UiText.ExceptionString(e))
-            }
+            importGlossaryUseCase.execute(json, bookId)
         }
     }
 
-    // ==================== Font Management Methods ====================
-    
-    /**
-     * Load system and custom fonts
-     */
-    fun loadFonts() {
-        scope.launch {
-            try {
-                systemFonts = fontManagementUseCase.getSystemFonts()
-                customFonts = fontManagementUseCase.getCustomFonts()
-            } catch (e: Exception) {
-                ireader.core.log.Log.error("Failed to load fonts", e)
-            }
-        }
-    }
-    
-    /**
-     * Select a font by ID
-     */
-    fun selectFont(fontId: String) {
-        readerPreferences.selectedFontId().set(fontId)
-        scope.launch {
-            try {
-                customFont = fontManagementUseCase.getFontById(fontId)
-            } catch (e: Exception) {
-                ireader.core.log.Log.error("Failed to load font", e)
-            }
-        }
-    }
-    
-    /**
-     * Select a Google Font (downloads if needed, then applies)
-     */
-    fun selectGoogleFont(fontName: String) {
-        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            try {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    fontsLoading = true
-                }
+    // ==================== Cleanup ====================
 
-                
-                // Download font if not cached (calls platform-specific implementation)
-                this@ReaderScreenViewModel.downloadGoogleFontIfNeeded(fontName)
-                
-                // Apply font on main thread
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    // Clear custom font selection
-                    readerPreferences.selectedFontId().set("")
-                    
-                    // Set the Google Font directly
-                    platformUiPreferences.font().set(
-                        ireader.domain.preferences.models.FontType(
-                            name = fontName,
-                            fontFamily = ireader.domain.models.common.FontFamilyModel.Custom(fontName)
-                        )
-                    )
-                    
-                    // Increment font version to force recomposition
-                    fontVersion++
-                    
-                    fontsLoading = false
-                }
-            } catch (e: Exception) {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    fontsLoading = false
-                }
-                ireader.core.log.Log.error("Failed to select Google Font: $fontName", e)
-                showSnackBar(UiText.DynamicString("Failed to load font: ${e.message}"))
-            }
-        }
-    }
-    
-    /**
-     * Import a custom font
-     */
-    fun importFont(filePath: String, fontName: String) {
-        scope.launch {
-            try {
-                val result = fontManagementUseCase.importFont(filePath, fontName)
-                result.onSuccess { font ->
-                    loadFonts()
-                    showSnackBar(UiText.DynamicString("Font imported successfully"))
-                }.onFailure { error ->
-                    showSnackBar(UiText.ExceptionString(error as Exception))
-                }
-            } catch (e: Exception) {
-                showSnackBar(UiText.ExceptionString(e))
-            }
-        }
-    }
-    
-    /**
-     * Delete a custom font
-     */
-    fun deleteFont(fontId: String) {
-        scope.launch {
-            try {
-                val result = fontManagementUseCase.deleteFont(fontId)
-                result.onSuccess {
-                    loadFonts()
-                    // If deleted font was selected, reset to default
-                    if (selectedFontId.value == fontId) {
-                        readerPreferences.selectedFontId().set("")
-                        customFont = null
-                    }
-                    showSnackBar(UiText.DynamicString("Font deleted successfully"))
-                }.onFailure { error ->
-                    showSnackBar(UiText.ExceptionString(error as Exception))
-                }
-            } catch (e: Exception) {
-                showSnackBar(UiText.ExceptionString(e))
-            }
-        }
-    }
-    
-    // ==================== Find in Chapter Methods ====================
-    
-    /**
-     * Toggle find in chapter bar visibility
-     */
-    fun toggleFindInChapter() {
-        showFindInChapter = !showFindInChapter
-        if (!showFindInChapter) {
-            // Clear search when closing
-            findQuery = ""
-            findMatches = emptyList()
-            currentFindMatchIndex = 0
-        }
-    }
-    
-    /**
-     * Update find query and search for matches
-     */
-    fun updateFindQuery(query: String) {
-        findQuery = query
-        if (query.isEmpty()) {
-            findMatches = emptyList()
-            currentFindMatchIndex = 0
-            return
-        }
-        
-        // Get current chapter content as text
-        val content = getCurrentChapterContent()
-        val fullText = content.joinToString("\n") { page ->
-            when (page) {
-                is ireader.core.source.model.Text -> page.text
-                else -> ""
-            }
-        }
-        
-        // Find all matches using case-insensitive regex
-        val matches = mutableListOf<IntRange>()
-        val regex = Regex(Regex.escape(query), RegexOption.IGNORE_CASE)
-        var matchResult = regex.find(fullText)
-        
-        while (matchResult != null) {
-            matches.add(matchResult.range)
-            matchResult = matchResult.next()
-        }
-        
-        findMatches = matches
-        currentFindMatchIndex = if (matches.isNotEmpty()) 0 else 0
-    }
-    
-    /**
-     * Navigate to next match (with wrap-around)
-     */
-    fun findNext() {
-        if (findMatches.isEmpty()) return
-        currentFindMatchIndex = (currentFindMatchIndex + 1) % findMatches.size
-        scrollToCurrentMatch()
-    }
-    
-    /**
-     * Navigate to previous match (with wrap-around)
-     */
-    fun findPrevious() {
-        if (findMatches.isEmpty()) return
-        currentFindMatchIndex = if (currentFindMatchIndex == 0) {
-            findMatches.size - 1
-        } else {
-            currentFindMatchIndex - 1
-        }
-        scrollToCurrentMatch()
-    }
-    
-    /**
-     * Scroll to the current match position
-     */
-    private fun scrollToCurrentMatch() {
-        // This will be handled by the UI layer
-        // The UI will observe currentFindMatchIndex and scroll accordingly
-    }
-    
-    // ==================== Report Broken Chapter Methods ====================
-    
-    /**
-     * Toggle report dialog visibility
-     */
-    fun toggleReportDialog() {
-        showReportDialog = !showReportDialog
-    }
-    
-    /**
-     * Report a broken chapter
-     * Note: This is a placeholder implementation. In a real app, you would:
-     * 1. Add ReportBrokenChapterUseCase to the ViewModel constructor
-     * 2. Call the use case to save the report to the database
-     * 3. Optionally send the report to a remote server
-     */
-    /**
-     * Report a broken chapter with reason as String
-     * @param reason The reason for the report (e.g., "Missing Content", "Incorrect Order")
-     * @param description Additional details about the issue
-     */
-    fun reportBrokenChapter(
-        reason: String,
-        description: String
-    ) {
-        val chapter = stateChapter ?: return
-        val bookId = book?.id ?: return
-        val sourceId = book?.sourceId ?: 0L
-        
-        scope.launch {
-            try {
-                val result = reportBrokenChapterUseCase.invoke(
-                    chapterId = chapter.id,
-                    bookId = bookId,
-                    sourceId = sourceId,
-                    reason = reason,
-                    description = description
-                )
-                if (result.isSuccess) {
-                    showSnackBar(UiText.DynamicString("Chapter reported successfully. Thank you for your feedback!"))
-                } else {
-                    showSnackBar(UiText.DynamicString("Failed to report chapter: ${result.exceptionOrNull()?.message}"))
-                }
-            } catch (e: Exception) {
-                showSnackBar(UiText.ExceptionString(e))
-            }
-        }
-    }
-    
-    // ==================== Bilingual Mode Methods (Duplicates Removed) ====================
-    
-    /**
-     * Get translation for a specific paragraph index
-     * Returns null if no translation is available for that paragraph
-     */
-    fun getTranslationForParagraph(index: Int): String? {
-        if (!translationState.hasTranslation || translationState.translatedChapter == null) {
-            return null
-        }
-        
-        val translatedContent = translationState.translatedChapter?.translatedContent ?: return null
-        
-        // Make sure the index is within bounds
-        if (index < 0 || index >= translatedContent.size) {
-            return null
-        }
-        
-        // Get the translated page at this index
-        val translatedPage = translatedContent.getOrNull(index)
-        return when (translatedPage) {
-            is ireader.core.source.model.Text -> translatedPage.text
-            else -> null
-        }
-    }
-    
-    /**
-     * Report a broken chapter with IssueCategory enum
-     * @param issueCategory The category of the issue
-     * @param description Additional details about the issue
-     */
-    fun reportBrokenChapter(
-        issueCategory: ireader.domain.models.entities.IssueCategory,
-        description: String
-    ) {
-        val chapter = stateChapter ?: return
-        val bookId = book?.id ?: return
-        
-        scope.launch {
-            try {
-                val result = reportBrokenChapterUseCase.execute(
-                    chapterId = chapter.id,
-                    bookId = bookId,
-                    issueCategory = issueCategory,
-                    description = description
-                )
-                if (result.isSuccess) {
-                    showSnackBar(UiText.DynamicString("Chapter reported successfully. Thank you for your feedback!"))
-                } else {
-                    showSnackBar(UiText.DynamicString("Failed to report chapter: ${result.exceptionOrNull()?.message}"))
-                }
-            } catch (e: Exception) {
-                showSnackBar(UiText.ExceptionString(e))
-            }
-        }
-    }
-    
-    // ==================== Reading Time Estimation Methods ====================
-    
-    /**
-     * Calculate and update reading time estimation for current chapter
-     * @param scrollProgress Progress through the chapter (0.0 to 1.0)
-     */
-    fun updateReadingTimeEstimation(scrollProgress: Float = 0f) {
-        val content = getCurrentChapterContent()
-        
-        // Extract text from content
-        val fullText = content.joinToString("\n") { page ->
-            when (page) {
-                is ireader.core.source.model.Text -> page.text
-                else -> ""
-            }
-        }
-        
-        // Count total words
-        totalWords = countWords(fullText)
-        
-        // Calculate words remaining based on scroll progress
-        val progressClamped = scrollProgress.coerceIn(0f, 1f)
-        wordsRemaining = (totalWords * (1f - progressClamped)).toInt().coerceAtLeast(0)
-        
-        // Get user's reading speed from preferences (default: 225 WPM for average readers)
-        val wordsPerMinute = readerPreferences.readingSpeedWPM().get()
-        
-        // Calculate estimated time
-        estimatedReadingMinutes = calculateReadingTime(wordsRemaining, wordsPerMinute)
-    }
-    
-    /**
-     * Toggle reading time display
-     */
-    fun toggleReadingTimeDisplay() {
-        showReadingTime = !showReadingTime
-    }
-    
-    /**
-     * Count words in text
-     */
-    private fun countWords(text: String): Int {
-        if (text.isBlank()) return 0
-        return text.trim().split(Regex("\\s+")).size
-    }
-    
-    /**
-     * Calculate reading time based on word count and reading speed
-     */
-    private fun calculateReadingTime(wordCount: Int, wordsPerMinute: Int): Int {
-        if (wordCount <= 0) return 0
-        return (wordCount.toFloat() / wordsPerMinute).toInt().coerceAtLeast(1)
-    }
-
-    // ==================== Paragraph Translation Methods ====================
-    
-    /**
-     * Show paragraph translation dialog with the selected text
-     */
-    fun showParagraphTranslation(text: String) {
-        paragraphToTranslate = text
-        translatedParagraph = null
-        isParagraphTranslating = false
-        paragraphTranslationError = null
-        showParagraphTranslationDialog = true
-        
-        // Automatically start translation
-        translateParagraphInternal()
-    }
-    
-    /**
-     * Hide paragraph translation dialog
-     */
-    fun hideParagraphTranslation() {
-        showParagraphTranslationDialog = false
-        paragraphToTranslate = ""
-        translatedParagraph = null
-        isParagraphTranslating = false
-        paragraphTranslationError = null
-    }
-    
-    /**
-     * Retry paragraph translation
-     */
-    fun retryParagraphTranslation() {
-        translateParagraphInternal()
-    }
-    
-    /**
-     * Internal method to translate a paragraph
-     */
-    private fun translateParagraphInternal() {
-        if (paragraphToTranslate.isBlank()) return
-        
-        // Check if API key is required and set
-        if (isApiKeyRequired() && !isApiKeySet()) {
-            showTranslationApiKeyPrompt = true
-            isParagraphTranslating = false
-            return
-        }
-        
-        isParagraphTranslating = true
-        paragraphTranslationError = null
-        translatedParagraph = null
-        
-        scope.launch {
-            try {
-                translateParagraphUseCase.execute(
-                    text = paragraphToTranslate,
-                    sourceLanguage = translatorOriginLanguage.value,
-                    targetLanguage = translatorTargetLanguage.value,
-                    onSuccess = { translatedText ->
-                        translatedParagraph = translatedText
-                        isParagraphTranslating = false
-                    },
-                    onError = { error ->
-                        paragraphTranslationError = error.toString()
-                        isParagraphTranslating = false
-                    }
-                )
-            } catch (e: Exception) {
-                paragraphTranslationError = e.message ?: "Unknown error occurred"
-                isParagraphTranslating = false
-            }
-        }
-    }
-    
-    /**
-     * Dismiss the translation API key prompt
-     */
-    fun dismissTranslationApiKeyPrompt() {
-        showTranslationApiKeyPrompt = false
-    }
-    
-    /**
-     * Navigate to settings from the API key prompt
-     * This will be called when user taps "Go to Settings" button
-     */
-    fun navigateToTranslationSettings() {
-        showTranslationApiKeyPrompt = false
-        // The navigation will be handled by the UI layer
-    }
-
-    // ==================== Reading Statistics Tracking Methods ====================
-    
-    /**
-     * Track when a chapter is opened
-     */
-    private fun onChapterOpened() {
-        chapterOpenTimestamp = System.currentTimeMillis()
-        
-        // Update reading streak when opening a chapter
-        scope.launch {
-            try {
-                trackReadingProgressUseCase.updateReadingStreak(System.currentTimeMillis())
-            } catch (e: Exception) {
-                ireader.core.log.Log.error("Failed to update reading streak", e)
-            }
-        }
-        
-        // Start reading break timer if enabled
-        startReadingBreakTimer()
-    }
-    
-    /**
-     * Track when a chapter is closed
-     * Calculates reading duration and updates statistics if duration exceeds threshold
-     */
-    private fun onChapterClosed() {
-        val openTimestamp = chapterOpenTimestamp ?: return
-        val closeTimestamp = System.currentTimeMillis()
-        val durationMillis = closeTimestamp - openTimestamp
-        val currentChapter = stateChapter
-        
-        // Only track if reading duration exceeds 10 seconds
-        if (durationMillis > 10_000) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    // Track reading time
-                    trackReadingProgressUseCase.trackReadingTime(durationMillis)
-                    trackReadingProgressUseCase.updateReadingStreak(closeTimestamp)
-                    
-                    // Track chapter progress if we have chapter content
-                    currentChapter?.let { chapter ->
-                        val content = getCurrentChapterContent()
-                        val fullText = content.joinToString("\n") { page ->
-                            when (page) {
-                                is ireader.core.source.model.Text -> page.text
-                                else -> ""
-                            }
-                        }
-                        val wordCount = trackReadingProgressUseCase.estimateWordCount(fullText)
-                        
-                        // Track progress (assuming 80% read if chapter was open for significant time)
-                        trackReadingProgressUseCase.onChapterProgressUpdate(0.8f, wordCount)
-                        
-                        // Mark chapter as read if not already marked
-                        if (!chapter.read) {
-                            val updatedChapter = chapter.copy(read = true)
-                            insertUseCases.insertChapter(updatedChapter)
-                            ireader.core.log.Log.debug("Chapter marked as read: ${chapter.name}")
-                        }
-                        
-                        // Check if all chapters in the book are now read
-                        checkAndTrackBookCompletion(chapter.bookId)
-                    }
-                } catch (e: Exception) {
-                    ireader.core.log.Log.error("Failed to track reading progress", e)
-                }
-            }
-        }
-        
-        // Reset timestamp
-        chapterOpenTimestamp = null
-        
-        // Pause reading break timer
-        pauseReadingBreakTimer()
-    }
-    
-    /**
-     * Check if all chapters of a book are read and track book completion
-     */
-    private suspend fun checkAndTrackBookCompletion(bookId: Long) {
-        try {
-            val chapters = getChapterUseCase.findChaptersByBookId(bookId)
-            if (chapters.isNotEmpty()) {
-                val allChaptersRead = chapters.all { it.read }
-                if (allChaptersRead) {
-                    trackReadingProgressUseCase.trackBookCompletion()
-                    ireader.core.log.Log.debug("Book completed! Total books completed counter incremented.")
-                }
-            }
-        } catch (e: Exception) {
-            ireader.core.log.Log.error("Failed to check book completion", e)
-        }
-    }
-
-    // ==================== Reading Break Reminder Methods ====================
-    
-    /**
-     * Start the reading break timer if enabled
-     */
-    private fun startReadingBreakTimer() {
-        if (!readingBreakReminderEnabled.value) {
-            return
-        }
-        
-        val intervalMinutes = readingBreakInterval.value
-        if (intervalMinutes > 0) {
-            readingTimerManager.startTimer(intervalMinutes)
-            ireader.core.log.Log.debug("Reading break timer started: $intervalMinutes minutes")
-        }
-    }
-    
-    /**
-     * Pause the reading break timer
-     */
-    private fun pauseReadingBreakTimer() {
-        readingTimerManager.pauseTimer()
-        ireader.core.log.Log.debug("Reading break timer paused")
-    }
-    
-    /**
-     * Resume the reading break timer
-     */
-    fun resumeReadingBreakTimer() {
-        if (readingBreakReminderEnabled.value) {
-            readingTimerManager.resumeTimer()
-            ireader.core.log.Log.debug("Reading break timer resumed")
-        }
-    }
-    
-    /**
-     * Reset the reading break timer
-     */
-    fun resetReadingBreakTimer() {
-        readingTimerManager.resetTimer()
-        ireader.core.log.Log.debug("Reading break timer reset")
-    }
-    
-    /**
-     * Called when the reading break interval is reached
-     * Shows the reminder dialog if appropriate
-     */
-    private fun onReadingBreakIntervalReached() {
-        // Check if we should show the reminder based on sentence boundaries
-        val content = getCurrentChapterContent()
-        val lastText = content.lastOrNull()
-        
-        // Simple sentence boundary detection - check if last character is a sentence ending
-        val shouldShowNow = when (lastText) {
-            is ireader.core.source.model.Text -> {
-                val text = lastText.text.trim()
-                text.isEmpty() || text.lastOrNull() in listOf('.', '!', '?', '。', '！', '？')
-            }
-            else -> true
-        }
-        
-        if (shouldShowNow) {
-            showReadingBreakDialog = true
-            ireader.core.log.Log.debug("Reading break reminder shown")
-        } else {
-            // Wait a bit and try again (will check on next timer tick)
-            scope.launch {
-                delay(5000) // Wait 5 seconds
-                if (!showReadingBreakDialog) {
-                    showReadingBreakDialog = true
-                    ireader.core.log.Log.debug("Reading break reminder shown (delayed)")
-                }
-            }
-        }
-    }
-    
-    /**
-     * Handle "Take a Break" action from the reminder dialog
-     */
-    fun onTakeBreak() {
-        showReadingBreakDialog = false
-        pauseReadingBreakTimer()
-
-        
-        ireader.core.log.Log.debug("User chose to take a break")
-    }
-    
-    /**
-     * Handle "Continue Reading" action from the reminder dialog
-     */
-    fun onContinueReading() {
-        showReadingBreakDialog = false
-        resetReadingBreakTimer()
-        startReadingBreakTimer()
-        ireader.core.log.Log.debug("User chose to continue reading")
-    }
-    
-    /**
-     * Handle "Snooze" action from the reminder dialog
-     * Requirements: 17.4, 17.5
-     */
-    fun onSnoozeReadingBreak(minutes: Int) {
-        showReadingBreakDialog = false
-        readingTimerManager.snoozeTimer(minutes)
-        ireader.core.log.Log.debug("User snoozed reading break for $minutes minutes")
-    }
-    
-    /**
-     * Dismiss the reading break dialog
-     */
-    fun dismissReadingBreakDialog() {
-        showReadingBreakDialog = false
-        onContinueReading()
-    }
-    
-    /**
-     * Get the remaining time until next break (for UI display)
-     */
-    fun getRemainingTimeUntilBreak(): Long {
-        return readingTimerManager.getRemainingTime()
-    }
-    
-    /**
-     * Check if the reading timer is currently running
-     */
-    fun isReadingTimerRunning(): Boolean {
-        return readingTimerManager.isTimerRunning()
-    }
-
-    override fun onDestroy() {
-        // Track chapter close on destroy
-        onChapterClosed()
-        
-        // Stop reading break timer
-        readingTimerManager.stopTimer()
-        
-        getChapterJob?.cancel()
-        getContentJob?.cancel()
-        preloadJob?.cancel()
-        clearPreloadCache()
-        webViewManger.destroy()
-        super.onDestroy()
+    override fun onCleared() {
+        super.onCleared()
+        // Cleanup content VM (cancels preload/navigation jobs, clears cache, cleans up ChapterController)
+        contentVM.cleanup()
+        preferencesControllerEventJob?.cancel()
+        statisticsViewModel.onChapterClosed()
     }
 }

@@ -6,6 +6,7 @@ import ireader.domain.plugins.ThemePlugin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import ireader.domain.utils.extensions.currentTimeToLong
 
 /**
  * Error handler for theme plugin errors with fallback support
@@ -25,25 +26,22 @@ class ThemeErrorHandler(
         themeOption: ThemeOption,
         onError: ((ThemeError) -> Unit)? = null
     ): Theme {
-        return when (val result = pluginThemeManager.applyTheme(themeOption)) {
-            is Result.Success<*> -> result.value as Theme
-            is Result.Failure -> {
-                val error = ThemeError.ApplicationFailed(
-                    themeId = themeOption.id,
-                    themeName = themeOption.name,
-                    exception = result.exception
-                )
-                
-                // Record the error
-                recordError(error)
-                
-                // Notify callback
-                onError?.invoke(error)
-                
-                // Return fallback theme
-                pluginThemeManager.getDefaultTheme()
-            }
-            else -> pluginThemeManager.getDefaultTheme()
+        val result = pluginThemeManager.applyTheme(themeOption)
+        return result.getOrElse { exception ->
+            val error = ThemeError.ApplicationFailed(
+                themeId = themeOption.id,
+                themeName = themeOption.name,
+                exception = exception
+            )
+            
+            // Record the error
+            recordError(error)
+            
+            // Notify callback
+            onError?.invoke(error)
+            
+            // Return fallback theme
+            pluginThemeManager.getDefaultTheme()
         }
     }
     
@@ -57,19 +55,16 @@ class ThemeErrorHandler(
     ): Theme? {
         return try {
             val themeOption = ThemeOption.Plugin(plugin, isDark)
-            when (val result = pluginThemeManager.applyTheme(themeOption)) {
-                is Result.Success<*> -> result.value as? Theme
-                is Result.Failure -> {
-                    val error = ThemeError.PluginLoadFailed(
-                        pluginId = plugin.manifest.id,
-                        pluginName = plugin.manifest.name,
-                        exception = result.exception
-                    )
-                    recordError(error)
-                    onError?.invoke(error)
-                    null
-                }
-                else -> null
+            val result = pluginThemeManager.applyTheme(themeOption)
+            result.getOrElse { exception ->
+                val error = ThemeError.PluginLoadFailed(
+                    pluginId = plugin.manifest.id,
+                    pluginName = plugin.manifest.name,
+                    exception = exception
+                )
+                recordError(error)
+                onError?.invoke(error)
+                null
             }
         } catch (e: Exception) {
             val error = ThemeError.PluginLoadFailed(
@@ -138,7 +133,7 @@ sealed class ThemeError {
         val themeId: String,
         val themeName: String,
         val exception: Throwable,
-        override val timestamp: Long = System.currentTimeMillis()
+        override val timestamp: Long = currentTimeToLong()
     ) : ThemeError() {
         override fun toUserMessage(): String {
             return "Failed to apply theme '$themeName': ${exception.message ?: "Unknown error"}"
@@ -149,7 +144,7 @@ sealed class ThemeError {
         val pluginId: String,
         val pluginName: String,
         val exception: Throwable,
-        override val timestamp: Long = System.currentTimeMillis()
+        override val timestamp: Long = currentTimeToLong()
     ) : ThemeError() {
         override fun toUserMessage(): String {
             return "Failed to load theme plugin '$pluginName': ${exception.message ?: "Unknown error"}"
@@ -160,7 +155,7 @@ sealed class ThemeError {
         val pluginId: String,
         val assetPath: String,
         val exception: Throwable,
-        override val timestamp: Long = System.currentTimeMillis()
+        override val timestamp: Long = currentTimeToLong()
     ) : ThemeError() {
         override fun toUserMessage(): String {
             return "Failed to load theme asset '$assetPath': ${exception.message ?: "Unknown error"}"
@@ -170,7 +165,7 @@ sealed class ThemeError {
     data class InvalidConfiguration(
         val pluginId: String,
         val reason: String,
-        override val timestamp: Long = System.currentTimeMillis()
+        override val timestamp: Long = currentTimeToLong()
     ) : ThemeError() {
         override fun toUserMessage(): String {
             return "Invalid theme configuration: $reason"

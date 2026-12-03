@@ -7,7 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ireader.domain.plugins.PluginInfo
-import ireader.domain.plugins.PluginMonetization
+import ireader.plugin.api.PluginMonetization
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Purchase dialog for premium plugins
@@ -20,6 +23,7 @@ fun PurchaseDialog(
     onStartTrial: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val monetization = plugin.manifest.monetization as? PluginMonetization.Premium ?: return
     
     AlertDialog(
@@ -45,12 +49,12 @@ fun PurchaseDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Price:",
+                        text = localizeHelper.localize(Res.string.price_1),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = "${monetization.currency} ${String.format("%.2f", monetization.price)}",
+                        text = "${monetization.currency} ${ireader.domain.utils.toDecimalString(monetization.price, 2)}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -67,7 +71,7 @@ fun PurchaseDialog(
                 }
                 
                 Text(
-                    text = "This purchase will be synced across all your devices.",
+                    text = localizeHelper.localize(Res.string.this_purchase_will_be_synced),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -75,18 +79,18 @@ fun PurchaseDialog(
         },
         confirmButton = {
             Button(onClick = onPurchase) {
-                Text("Purchase")
+                Text(localizeHelper.localize(Res.string.purchase))
             }
         },
         dismissButton = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 monetization.trialDays?.let {
                     TextButton(onClick = onStartTrial) {
-                        Text("Start Trial")
+                        Text(localizeHelper.localize(Res.string.start_trial))
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         }

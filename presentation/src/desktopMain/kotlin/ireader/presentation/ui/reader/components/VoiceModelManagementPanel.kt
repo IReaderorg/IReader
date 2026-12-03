@@ -18,6 +18,9 @@ import ireader.domain.services.tts_service.piper.VoiceModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Voice model management panel for selecting and managing Piper TTS voice models
@@ -37,6 +40,7 @@ fun VoiceModelManagementPanel(
     synthesizer: PiperSpeechSynthesizer = koinInject(),
     appPrefs: AppPreferences = koinInject()
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var availableModels by remember { mutableStateOf<List<VoiceModel>>(emptyList()) }
     var filteredModels by remember { mutableStateOf<List<VoiceModel>>(emptyList()) }
     var selectedModelId by remember { mutableStateOf("") }
@@ -74,26 +78,35 @@ fun VoiceModelManagementPanel(
             
             matchesSearch && matchesLanguage && matchesQuality && matchesGender && matchesDownloaded
         }
+        Log.info { "Filter result: ${filteredModels.size} filtered models" }
     }
     
     // Load available models and selected model on mount
     LaunchedEffect(Unit) {
         try {
+            Log.info { "VoiceModelManagementPanel: Loading voice models..." }
+            
             // Load selected model from preferences
             selectedModelId = appPrefs.selectedPiperModel().get()
+            Log.info { "VoiceModelManagementPanel: Selected model ID: $selectedModelId" }
             
             // Load available models
             val models = modelManager.getAvailableModels()
+            Log.info { "VoiceModelManagementPanel: Loaded ${models.size} available models" }
+            
             val downloadedModels = modelManager.getDownloadedModels()
+            Log.info { "VoiceModelManagementPanel: Found ${downloadedModels.size} downloaded models" }
             
             // Mark downloaded models
             availableModels = models.map { model ->
                 model.copy(isDownloaded = downloadedModels.any { it.id == model.id })
             }
             
+            Log.info { "VoiceModelManagementPanel: Final availableModels count: ${availableModels.size}" }
             isLoading = false
         } catch (e: Exception) {
             Log.error { "Failed to load voice models: ${e.message}" }
+            e.printStackTrace()
             isLoading = false
         }
     }
@@ -218,12 +231,12 @@ fun VoiceModelManagementPanel(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Settings,
-                        contentDescription = "Voice Settings",
+                        contentDescription = localizeHelper.localize(Res.string.voice_settings),
                         tint = MaterialTheme.colorScheme.primary
                     )
                     
                     Text(
-                        text = "Voice Model Settings",
+                        text = localizeHelper.localize(Res.string.voice_model_settings),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -231,9 +244,10 @@ fun VoiceModelManagementPanel(
                 }
             }
             
-            Divider()
+            HorizontalDivider()
             
             // Loading state
+
             if (isLoading) {
                 Box(
                     modifier = Modifier
@@ -254,14 +268,14 @@ fun VoiceModelManagementPanel(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search voices...") },
+                    placeholder = { Text(localizeHelper.localize(Res.string.search_voices)) },
                     leadingIcon = {
-                        Icon(Icons.Default.Search, contentDescription = "Search")
+                        Icon(Icons.Default.Search, contentDescription = localizeHelper.localize(Res.string.search))
                     },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear")
+                                Icon(Icons.Default.Clear, contentDescription = localizeHelper.localize(Res.string.clear_1))
                             }
                         }
                     },
@@ -274,9 +288,11 @@ fun VoiceModelManagementPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Language filter
-                    val languages = availableModels.map { it.language.substringBefore("-") }.distinct().sorted()
+                    val languages = remember(availableModels) { 
+                        availableModels.map { it.language.substringBefore("-") }.distinct().sorted() 
+                    }
                     FilterChipDropdown(
-                        label = "Language",
+                        label = localizeHelper.localize(Res.string.lang),
                         options = languages,
                         selectedOption = selectedLanguageFilter,
                         onOptionSelected = { selectedLanguageFilter = it }
@@ -284,7 +300,7 @@ fun VoiceModelManagementPanel(
                     
                     // Quality filter
                     FilterChipDropdown(
-                        label = "Quality",
+                        label = localizeHelper.localize(Res.string.quality),
                         options = VoiceModel.Quality.values().map { it.name },
                         selectedOption = selectedQualityFilter?.name,
                         onOptionSelected = { 
@@ -294,7 +310,7 @@ fun VoiceModelManagementPanel(
                     
                     // Gender filter
                     FilterChipDropdown(
-                        label = "Gender",
+                        label = localizeHelper.localize(Res.string.gender),
                         options = VoiceModel.Gender.values().map { it.name },
                         selectedOption = selectedGenderFilter?.name,
                         onOptionSelected = { 
@@ -309,7 +325,7 @@ fun VoiceModelManagementPanel(
                         label = { 
                             Icon(
                                 imageVector = Icons.Default.CloudDownload,
-                                contentDescription = "Show Downloaded Only",
+                                contentDescription = localizeHelper.localize(Res.string.show_downloaded_only),
                                 modifier = Modifier.size(18.dp)
                             )
                         },
@@ -338,12 +354,14 @@ fun VoiceModelManagementPanel(
                 // Info text
                 if (selectedModelId.isEmpty()) {
                     Text(
-                        text = "Please download and select a voice model to enable TTS",
+                        text = localizeHelper.localize(Res.string.please_download_and_select_a),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    val selectedModel = availableModels.find { it.id == selectedModelId }
+                    val selectedModel = remember(availableModels, selectedModelId) { 
+                        availableModels.find { it.id == selectedModelId } 
+                    }
                     if (selectedModel != null) {
                         Text(
                             text = "Active voice: ${selectedModel.name}",
@@ -384,7 +402,7 @@ fun VoiceModelManagementPanel(
                 modelToDelete = null
             },
             title = {
-                Text("Delete Voice Model")
+                Text(localizeHelper.localize(Res.string.delete_voice_model))
             },
             text = {
                 Text("Are you sure you want to delete ${modelToDelete!!.name}? This will free up ${formatFileSize(modelToDelete!!.sizeBytes)} of storage.")
@@ -396,7 +414,7 @@ fun VoiceModelManagementPanel(
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Delete")
+                    Text(localizeHelper.localize(Res.string.delete))
                 }
             },
             dismissButton = {
@@ -406,7 +424,7 @@ fun VoiceModelManagementPanel(
                         modelToDelete = null
                     }
                 ) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         )
@@ -439,6 +457,7 @@ private fun FilterChipDropdown(
     onOptionSelected: (String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var expanded by remember { mutableStateOf(false) }
     
     Box(modifier = modifier) {
@@ -467,7 +486,7 @@ private fun FilterChipDropdown(
             // Clear option
             if (selectedOption != null) {
                 DropdownMenuItem(
-                    text = { Text("All") },
+                    text = { Text(localizeHelper.localize(Res.string.all)) },
                     onClick = {
                         onOptionSelected(null)
                         expanded = false
@@ -476,8 +495,9 @@ private fun FilterChipDropdown(
                         Icon(Icons.Default.Clear, contentDescription = null)
                     }
                 )
-                Divider()
+                HorizontalDivider()
             }
+
             
             // Options
             options.forEach { option ->

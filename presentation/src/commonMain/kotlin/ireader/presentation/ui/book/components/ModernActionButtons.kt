@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -21,6 +20,7 @@ import ireader.core.source.Source
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @Composable
 fun ModernActionButtons(
@@ -31,6 +31,7 @@ fun ModernActionButtons(
     onMigrate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -59,7 +60,7 @@ fun ModernActionButtons(
         SecondaryActionButton(
             icon = Icons.Default.SwapHoriz,
             onClick = onMigrate,
-            contentDescription = "Migrate"
+            contentDescription = localizeHelper.localize(Res.string.migrate)
         )
     }
 }

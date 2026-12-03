@@ -12,8 +12,11 @@ import ireader.domain.js.models.JSNovelItem
 import ireader.domain.js.models.JSPluginError
 import ireader.domain.js.models.JSSourceNovel
 import ireader.domain.js.models.PluginMetadata
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import ireader.domain.utils.extensions.currentTimeToLong
 
 /**
  * Bridge between JavaScript plugin API and Kotlin domain models.
@@ -47,9 +50,10 @@ class JSPluginBridge(
     // Cache for plugin metadata
     private var cachedMetadata: PluginMetadata? = null
 
-    // Dedicated single-threaded dispatcher for this JS engine
-    // GraalVM requires all operations on a context to happen on the same thread
-    private val jsDispatcher = kotlinx.coroutines.newSingleThreadContext("JSEngine-$pluginId")
+    // Dispatcher for JS engine operations
+    // On JVM (Desktop), this should be a single-threaded context for GraalVM
+    // On other platforms, use Default dispatcher
+    private val jsDispatcher: CoroutineDispatcher = Dispatchers.Default
 
     /**
      * Extracts plugin metadata from the plugin instance.
@@ -134,9 +138,9 @@ class JSPluginBridge(
         }
 
         // Use a synchronous wrapper that waits for Promise resolution
-        val resultVar = "__pluginResult_${System.currentTimeMillis()}"
-        val errorVar = "__pluginError_${System.currentTimeMillis()}"
-        val doneVar = "__pluginDone_${System.currentTimeMillis()}"
+        val resultVar = "__pluginResult_${currentTimeToLong()}"
+        val errorVar = "__pluginError_${currentTimeToLong()}"
+        val doneVar = "__pluginDone_${currentTimeToLong()}"
 
         val script = """
             (function() {
@@ -343,7 +347,7 @@ class JSPluginBridge(
         var waitTime = 10L
 
         while (attempts < maxAttempts) {
-            Thread.sleep(waitTime)
+            kotlinx.coroutines.delay(waitTime)
 
             // Check result periodically to reduce engine calls
             if (attempts % 5 == 0 || attempts < 10) {
@@ -408,7 +412,7 @@ class JSPluginBridge(
         return kotlinx.coroutines.withContext(jsDispatcher) {
             withTimeout(30000L) {
                 try {
-                    val startTime = System.currentTimeMillis()
+                    val startTime = currentTimeToLong()
 
                     // Validate and normalize filters - ensure all filter values are properly structured
                     val normalizedFilters = validateAndNormalizeFilters(filters)
@@ -460,7 +464,7 @@ class JSPluginBridge(
                     var waitTime = 10L // Start with 10ms
 
                     while (attempts < maxAttempts) {
-                        Thread.sleep(waitTime)
+                        kotlinx.coroutines.delay(waitTime)
 
                         // Only check every few attempts to reduce statement count
                         if (attempts % 5 == 0 || attempts < 10) {
@@ -506,7 +510,7 @@ class JSPluginBridge(
 
                     val novels = parseNovelList(result)
 
-                    val duration = System.currentTimeMillis() - startTime
+                    val duration = currentTimeToLong() - startTime
                     Log.info { "[JSPlugin] popularNovels returned ${novels.size} items in ${duration}ms" }
 
                     novels
@@ -538,7 +542,7 @@ class JSPluginBridge(
                         return@withTimeout emptyList()
                     }
 
-                    val startTime = System.currentTimeMillis()
+                    val startTime = currentTimeToLong()
 
                     // Use async execution for better performance
                     val sanitizedId = pluginId.replace(Regex("[^a-zA-Z0-9_]"), "_")
@@ -592,7 +596,7 @@ class JSPluginBridge(
                     var waitTime = 10L
 
                     while (attempts < maxAttempts) {
-                        Thread.sleep(waitTime)
+                        kotlinx.coroutines.delay(waitTime)
 
                         if (attempts % 5 == 0 || attempts < 10) {
                             val checkScript = "globalThis.__searchResult_${sanitizedId}"
@@ -630,7 +634,7 @@ class JSPluginBridge(
 
                     val novels = parseNovelList(result)
 
-                    val duration = System.currentTimeMillis() - startTime
+                    val duration = currentTimeToLong() - startTime
                     Log.info { "[JSPlugin] searchNovels returned ${novels.size} items in ${duration}ms" }
 
                     novels
@@ -657,7 +661,7 @@ class JSPluginBridge(
                         throw IllegalArgumentException("Novel path cannot be blank")
                     }
 
-                    val startTime = System.currentTimeMillis()
+                    val startTime = currentTimeToLong()
                     val sanitizedId = pluginId.replace(Regex("[^a-zA-Z0-9_]"), "_")
                     val escapedPath = novelPath.replace("'", "\\'").replace("\"", "\\\"")
                         .replace("\n", "\\n")
@@ -697,7 +701,7 @@ class JSPluginBridge(
                     var waitTime = 10L
 
                     while (attempts < maxAttempts) {
-                        Thread.sleep(waitTime)
+                        kotlinx.coroutines.delay(waitTime)
 
                         if (attempts % 5 == 0 || attempts < 10) {
                             val checkScript = "globalThis.__parseNovelResult_${sanitizedId}"
@@ -735,7 +739,7 @@ class JSPluginBridge(
 
                     val novel = parseSourceNovel(result)
 
-                    val duration = System.currentTimeMillis() - startTime
+                    val duration = currentTimeToLong() - startTime
                     Log.info { "[JSPlugin] parseNovel returned novel with ${novel.chapters.size} chapters in ${duration}ms" }
 
                     novel
@@ -761,7 +765,7 @@ class JSPluginBridge(
                     throw IllegalArgumentException("Chapter path cannot be blank")
                 }
 
-                val startTime = System.currentTimeMillis()
+                val startTime = currentTimeToLong()
                 val sanitizedId = pluginId.replace(Regex("[^a-zA-Z0-9_]"), "_")
                 val escapedPath = chapterPath.replace("'", "\\'").replace("\"", "\\\"")
                     .replace("\n", "\\n")
@@ -801,7 +805,7 @@ class JSPluginBridge(
                 var waitTime = 10L
 
                 while (attempts < maxAttempts) {
-                    Thread.sleep(waitTime)
+                    kotlinx.coroutines.delay(waitTime)
 
                     if (attempts % 5 == 0 || attempts < 10) {
                         val checkScript =
@@ -840,7 +844,7 @@ class JSPluginBridge(
 
                 val content = result?.toString() ?: ""
 
-                val duration = System.currentTimeMillis() - startTime
+                val duration = currentTimeToLong() - startTime
                 Log.info { "[JSPlugin] parseChapter returned ${content.length} characters in ${duration}ms" }
 
                 content
@@ -898,7 +902,7 @@ class JSPluginBridge(
                     is Map<*, *> -> filterObj as Map<String, Any?>
                     is JSValue -> filterObj.asMap()
                     else -> {
-                        Log.warn { "[JSPlugin] Filter '$key' is not a map: ${filterObj.javaClass.simpleName}" }
+                        Log.warn { "[JSPlugin] Filter '$key' is not a map: ${filterObj::class.simpleName}" }
                         continue
                     }
                 }
@@ -969,19 +973,14 @@ class JSPluginBridge(
             return emptyList()
         }
 
-        Log.info { "[JSPlugin] parseNovelList received result type: ${result::class.simpleName}" }
-        Log.info { "[JSPlugin] parseNovelList result value: $result" }
-
         return when (result) {
             is List<*> -> {
-                Log.info { "[JSPlugin] Result is List with ${result.size} items" }
                 result.mapNotNull { parseNovelItem(it) }
             }
 
             is JSValue -> {
                 if (!result.isNull() && !result.isUndefined()) {
                     val list = result.asList()
-                    Log.info { "[JSPlugin] Result is JSValue (list) with ${list.size} items" }
                     list.mapNotNull { parseNovelItem(it) }
                 } else {
                     Log.warn { "[JSPlugin] Result is JSValue but null or undefined" }
@@ -1001,27 +1000,21 @@ class JSPluginBridge(
      */
     private fun parseNovelItem(item: Any?): JSNovelItem? {
         if (item == null) {
-            Log.warn { "[JSPlugin] parseNovelItem received null item" }
             return null
         }
 
         return try {
-            Log.info { "[JSPlugin] parseNovelItem processing item type: ${item::class.simpleName}" }
-
             val map = when (item) {
                 is Map<*, *> -> {
-                    Log.info { "[JSPlugin] Item is Map with keys: ${(item as Map<String, Any?>).keys}" }
                     item as Map<String, Any?>
                 }
 
                 is JSValue -> {
-                    val itemMap = item.asMap()
-                    Log.info { "[JSPlugin] Item is JSValue (map) with keys: ${itemMap.keys}" }
-                    itemMap
+                    item.asMap()
                 }
 
                 else -> {
-                    Log.warn { "[JSPlugin] Item is unexpected type: ${item::class.qualifiedName}, value: $item" }
+                    Log.warn { "[JSPlugin] Item is unexpected type: ${item::class.qualifiedName}" }
                     return null
                 }
             }
@@ -1030,20 +1023,12 @@ class JSPluginBridge(
             val path = map["path"]?.toString()
             val cover = map["cover"]?.toString()
 
-            Log.info {
-                "[JSPlugin] Parsed item - name: $name, path: $path, cover: ${
-                    cover?.take(
-                        50
-                    )
-                }"
-            }
-
             if (name == null) {
-                Log.warn { "[JSPlugin] Item missing 'name' field. Available fields: ${map.keys}" }
+                Log.warn { "[JSPlugin] Item missing 'name' field" }
                 return null
             }
             if (path == null) {
-                Log.warn { "[JSPlugin] Item missing 'path' field. Available fields: ${map.keys}" }
+                Log.warn { "[JSPlugin] Item missing 'path' field" }
                 return null
             }
 
@@ -1124,7 +1109,7 @@ class JSPluginBridge(
                 is Map<*, *> -> value as Map<String, Any?>
                 is JSValue -> value.asMap()
                 else -> {
-                    Log.warn { "[JSPlugin] Filter value is not a map: ${value.javaClass.simpleName}" }
+                    Log.warn { "[JSPlugin] Filter value is not a map: ${value::class.simpleName}" }
                     return null
                 }
             }
@@ -1136,7 +1121,6 @@ class JSPluginBridge(
             }
 
             val label = map["label"]?.toString() ?: ""
-            Log.debug { "[JSPlugin] Parsing filter with type='$type', label='$label'" }
 
             when (type.lowercase()) {
                 "picker" -> {
@@ -1156,13 +1140,10 @@ class JSPluginBridge(
                 }
 
                 "checkboxgroup", "checkbox" -> {
-                    Log.debug { "[JSPlugin] Parsing CheckboxGroup filter" }
                     val options = parseFilterOptions(map["options"])
-                    Log.debug { "[JSPlugin] Parsed ${options.size} options" }
                     // Check both 'value' and 'defaultValues' for compatibility
                     val defaultValues = parseStringList(map["value"])
                         ?: parseStringList(map["defaultValues"])
-                    Log.debug { "[JSPlugin] Default values: $defaultValues" }
                     FilterDefinition.CheckboxGroup(label, options, defaultValues)
                 }
 

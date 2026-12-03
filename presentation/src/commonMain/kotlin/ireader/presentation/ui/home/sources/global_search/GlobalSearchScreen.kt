@@ -35,6 +35,7 @@ import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposab
 import ireader.presentation.ui.component.reusable_composable.SmallTextComposable
 import ireader.presentation.ui.home.sources.global_search.viewmodel.GlobalSearchViewModel
 import ireader.presentation.ui.home.sources.global_search.viewmodel.SearchItem
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +79,7 @@ fun ModernGlobalSearchCard(
         goToExplore: () -> Unit,
         loading: Boolean
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -163,7 +165,7 @@ fun ModernGlobalSearchCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No results found",
+                            text = localizeHelper.localize(Res.string.no_results_found_1),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -174,7 +176,7 @@ fun ModernGlobalSearchCard(
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(book.items.size) { index ->
+                        items(book.items.size, key = { book.items[it].key }) { index ->
                             BookImage(
                                 modifier = Modifier
                                     .height(200.dp)
@@ -221,7 +223,7 @@ fun SkeletonLoadingRow() {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(3) {
+        items(3, key = { "shimmer-$it" }) {
             Box(
                 modifier = Modifier
                     .height(200.dp)
@@ -275,7 +277,7 @@ fun GlobalSearchBookInfo(
         }
         Spacer(modifier = Modifier.height(20.dp))
         LazyRow(modifier = Modifier) {
-            items(book.items.size) { index ->
+            items(book.items.size, key = { book.items[it].key }) { index ->
                 BookImage(
                     modifier = Modifier
                         .height(250.dp)

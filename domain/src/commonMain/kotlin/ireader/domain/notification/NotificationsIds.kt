@@ -21,6 +21,8 @@ object NotificationsIds {
     const val ID_TTS = -601
     const val CHANNEL_TTS_ERROR = "library_text_reader_error_channel"
     const val ID_TTS_ERROR = -602
+    const val CHANNEL_TTS_DOWNLOAD = "tts_download_channel"
+    const val ID_TTS_DOWNLOAD = -603
 
     /**
      * Notification channel and ids used by the installer.
@@ -101,6 +103,14 @@ object NotificationsIds {
     const val ID_DOWNLOAD_BATCH_PROGRESS = -204
     const val ID_DOWNLOAD_BATCH_COMPLETE = -205
     const val ID_DOWNLOAD_QUEUE_SUMMARY = -206
+    
+    /**
+     * Download warning notification ids (Mihon-style enhancements)
+     */
+    const val ID_DOWNLOAD_WIFI_WARNING = -207
+    const val ID_DOWNLOAD_DISK_SPACE_WARNING = -208
+    const val ID_DOWNLOAD_RETRY = -209
+    const val ID_DOWNLOAD_PARALLEL_PROGRESS = -210
 
     /**
      * Library update enhancement ids
@@ -113,4 +123,15 @@ object NotificationsIds {
      */
     const val ID_MIGRATION_BATCH_PROGRESS = -904
     const val ID_MIGRATION_BATCH_COMPLETE = -905
+
+    /**
+     * Notification channel and ids used by the translation service.
+     */
+    const val GROUP_TRANSLATION = "group_translation"
+    const val CHANNEL_TRANSLATION_PROGRESS = "translation_progress_channel"
+    const val ID_TRANSLATION_PROGRESS = -1001
+    const val CHANNEL_TRANSLATION_COMPLETE = "translation_complete_channel"
+    const val ID_TRANSLATION_COMPLETE = -1002
+    const val CHANNEL_TRANSLATION_ERROR = "translation_error_channel"
+    const val ID_TRANSLATION_ERROR = -1003
 }

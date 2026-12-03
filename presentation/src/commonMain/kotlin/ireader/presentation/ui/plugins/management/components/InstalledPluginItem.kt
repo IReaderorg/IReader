@@ -17,6 +17,9 @@ import coil3.compose.AsyncImage
 import ireader.domain.plugins.PluginInfo
 import ireader.domain.plugins.PluginResourceUsage
 import ireader.domain.plugins.PluginStatus
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Item displaying an installed plugin with controls
@@ -35,6 +38,7 @@ fun InstalledPluginItem(
     onUpdate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -84,6 +88,7 @@ fun InstalledPluginItem(
                     // Status with color coding
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val (statusText, statusColor) = when (plugin.status) {
+                            PluginStatus.NOT_INSTALLED -> "Not Installed" to Color.Gray
                             PluginStatus.ENABLED -> "Enabled" to Color(0xFF4CAF50) // Green
                             PluginStatus.DISABLED -> "Disabled" to Color.Gray
                             PluginStatus.ERROR -> "Error" to Color(0xFFF44336) // Red
@@ -111,7 +116,7 @@ fun InstalledPluginItem(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Error,
-                                    contentDescription = "Show error details",
+                                    contentDescription = localizeHelper.localize(Res.string.show_error_details),
                                     tint = statusColor,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -165,7 +170,7 @@ fun InstalledPluginItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Settings,
-                        contentDescription = "Configure"
+                        contentDescription = localizeHelper.localize(Res.string.configure)
                     )
                 }
                 
@@ -176,7 +181,7 @@ fun InstalledPluginItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Uninstall",
+                        contentDescription = localizeHelper.localize(Res.string.uninstall),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -193,6 +198,7 @@ private fun ResourceUsageIndicator(
     usage: PluginResourceUsage,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -200,13 +206,14 @@ private fun ResourceUsageIndicator(
         // Memory usage
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Memory",
+                text = localizeHelper.localize(Res.string.memory),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             LinearProgressIndicator(
-                progress = { (usage.memoryUsageMB.toDouble() / usage.memoryLimitMB.toDouble()).toFloat().coerceIn(0f, 1f) },
+                progress = { (usage.memoryUsageMB / usage.memoryLimitMB).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth(),
+
                 color = if (usage.memoryUsageMB > usage.memoryLimitMB * 0.8f) {
                     MaterialTheme.colorScheme.error
                 } else {
@@ -223,13 +230,14 @@ private fun ResourceUsageIndicator(
         // CPU usage
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "CPU",
+                text = localizeHelper.localize(Res.string.cpu),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             LinearProgressIndicator(
-                progress = { (usage.cpuUsagePercent.toDouble() / 100.0).toFloat().coerceIn(0f, 1f) },
+                progress = { (usage.cpuUsagePercent / 100.0).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth(),
+
                 color = if (usage.cpuUsagePercent > 80f) {
                     MaterialTheme.colorScheme.error
                 } else {

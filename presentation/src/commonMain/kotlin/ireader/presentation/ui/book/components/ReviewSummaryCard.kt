@@ -24,14 +24,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Compact review summary card for BookDetailScreen
  * Shows review count, average rating, and action buttons
  * Redesigned to match modern book info style
+ * 
+ * Always renders with same layout - starts with 0 reviews, updates when data loads
  */
 @Composable
 fun ReviewSummaryCard(
@@ -41,6 +47,8 @@ fun ReviewSummaryCard(
     onWriteReview: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -48,7 +56,7 @@ fun ReviewSummaryCard(
     ) {
         // Section header
         Text(
-            text = "Reviews",
+            text = localizeHelper.localize(Res.string.reviews),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
@@ -83,7 +91,7 @@ fun ReviewSummaryCard(
                         )
                         Column {
                             Text(
-                                text = String.format("%.1f", averageRating),
+                                text = ireader.domain.utils.toDecimalString(averageRating.toDouble(), 1),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -109,7 +117,7 @@ fun ReviewSummaryCard(
                             modifier = Modifier.size(24.dp)
                         )
                         Text(
-                            text = "No reviews yet",
+                            text = localizeHelper.localize(Res.string.no_reviews_yet),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             fontSize = 14.sp
@@ -128,7 +136,7 @@ fun ReviewSummaryCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.RateReview,
-                        contentDescription = "Write Review",
+                        contentDescription = localizeHelper.localize(Res.string.write_review),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -143,7 +151,7 @@ fun ReviewSummaryCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "View All Reviews",
+                    text = localizeHelper.localize(Res.string.view_all_reviews),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium,
                     fontSize = 14.sp

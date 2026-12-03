@@ -11,6 +11,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * TTS control panel with playback controls and speed adjustment
@@ -26,8 +29,11 @@ fun TTSControlPanel(
     onSkipBackward: () -> Unit,
     onSkipForward: () -> Unit,
     onSpeechRateChanged: (Float) -> Unit,
+    isLoading: Boolean = false,
+    loadingMessage: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
@@ -37,16 +43,38 @@ fun TTSControlPanel(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
+            if (isLoading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = loadingMessage ?: "Loading voice...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            
             // Progress bar
             LinearProgressIndicator(
-                progress = if (duration.inWholeMilliseconds > 0) {
-                    (currentPosition.inWholeMilliseconds.toFloat() / duration.inWholeMilliseconds.toFloat())
-                        .coerceIn(0f, 1f)
-                } else {
-                    0f
+                progress = {
+                    if (duration.inWholeMilliseconds > 0) {
+                        (currentPosition.inWholeMilliseconds.toFloat() / duration.inWholeMilliseconds.toFloat())
+                            .coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
                 },
                 modifier = Modifier.fillMaxWidth()
             )
+
             
             Spacer(modifier = Modifier.height(8.dp))
             
@@ -82,7 +110,7 @@ fun TTSControlPanel(
                 ) {
                     Icon(
                         Icons.Default.SkipPrevious,
-                        contentDescription = "Skip backward 10 seconds",
+                        contentDescription = localizeHelper.localize(Res.string.skip_backward_10_seconds),
                         modifier = Modifier.size(32.dp)
                     )
                 }
@@ -110,7 +138,7 @@ fun TTSControlPanel(
                 ) {
                     Icon(
                         Icons.Default.SkipNext,
-                        contentDescription = "Skip forward 10 seconds",
+                        contentDescription = localizeHelper.localize(Res.string.skip_forward_10_seconds),
                         modifier = Modifier.size(32.dp)
                     )
                 }
@@ -118,9 +146,10 @@ fun TTSControlPanel(
             
             Spacer(modifier = Modifier.height(16.dp))
             
-            Divider()
+            HorizontalDivider()
             
             Spacer(modifier = Modifier.height(16.dp))
+
             
             // Speed control
             Row(
@@ -129,7 +158,7 @@ fun TTSControlPanel(
             ) {
                 Icon(
                     Icons.Default.Speed,
-                    contentDescription = "Speed",
+                    contentDescription = localizeHelper.localize(Res.string.speed),
                     modifier = Modifier.size(24.dp)
                 )
                 
@@ -163,5 +192,5 @@ fun formatDuration(duration: Duration): String {
     val totalSeconds = duration.inWholeSeconds
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
-    return String.format("%02d:%02d", minutes, seconds)
+    return "${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
 }

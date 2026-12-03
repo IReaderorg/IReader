@@ -1,11 +1,14 @@
 package ireader.presentation.ui.book.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,7 +22,9 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChapterBar(
         vm: BookDetailViewModel,
@@ -27,7 +32,14 @@ fun ChapterBar(
         onMap: () -> Unit,
         onSortClick: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var showDownloadMenu by remember { mutableStateOf(false) }
+    
+    // Memoize pagination callbacks
+    val onPageSelected = remember(vm) { { page: Int -> vm.loadChapterPage(page) } }
+    val onPreviousPage = remember(vm) { { vm.previousChapterPage() } }
+    val onNextPage = remember(vm) { { vm.nextChapterPage() } }
+    val onLoadAll = remember(vm) { { vm.loadAllChapters() } }
     
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -48,14 +60,18 @@ fun ChapterBar(
             // Chapter count
             Column {
                 Text(
-                    text = "Chapters",
+                    text = localizeHelper.localize(Res.string.chapters),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 16.sp
                 )
                 Text(
-                    text = "${chapters.size} ${if (chapters.size == 1) "chapter" else "chapters"}",
+                    text = if (vm.isPaginated) {
+                        "${chapters.size} chapters • Page ${vm.chapterCurrentPage}/${vm.chapterTotalPages}"
+                    } else {
+                        "${chapters.size} ${if (chapters.size == 1) "chapter" else "chapters"}"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                     fontSize = 12.sp
@@ -68,44 +84,87 @@ fun ChapterBar(
             ) {
                 // Bulk download menu
                 Box {
-                    FilledTonalIconButton(
-                        onClick = { showDownloadMenu = true },
-                        modifier = Modifier.size(36.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
+                    Surface(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .combinedClickable(
+                                onClick = { showDownloadMenu = true },
+                                onLongClick = { 
+                                    vm.showChapterRangeDownloadDialog()
+                                }
+                            ),
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Download,
-                            contentDescription = "Download chapters",
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = localizeHelper.localize(Res.string.download_chapters),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                     
                     DropdownMenu(
                         expanded = showDownloadMenu,
                         onDismissRequest = { showDownloadMenu = false }
                     ) {
+                        // Load all chapters option (only for paginated sources)
+                        if (vm.isPaginated) {
+                            DropdownMenuItem(
+                                text = { Text("Load All Chapters") },
+                                onClick = {
+                                    showDownloadMenu = false
+                                    onLoadAll()
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.SelectAll,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            )
+                            HorizontalDivider()
+                        }
+                        
                         DropdownMenuItem(
-                            text = { Text("Download all unread") },
+                            text = { Text(localizeHelper.localize(Res.string.download_all_unread)) },
                             onClick = {
                                 showDownloadMenu = false
                                 vm.downloadUnreadChapters()
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Download all un-downloaded") },
+                            text = { Text(localizeHelper.localize(Res.string.download_all_un_downloaded)) },
                             onClick = {
                                 showDownloadMenu = false
                                 vm.downloadUndownloadedChapters()
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Download all") },
+                            text = { Text("Download Chapter Range") },
                             onClick = {
                                 showDownloadMenu = false
-                                vm.booksState.book?.let { book ->
+                                vm.showChapterRangeDownloadDialog()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Download Next Chapters") },
+                            onClick = {
+                                showDownloadMenu = false
+                                vm.showDownloadNextChaptersDialog()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(localizeHelper.localize(Res.string.download_all)) },
+                            onClick = {
+                                showDownloadMenu = false
+                                vm.book?.let { book ->
                                     vm.startDownloadService(book)
                                 }
                             }
@@ -153,12 +212,24 @@ fun ChapterBar(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Sort,
-                        contentDescription = "Sort",
+                        contentDescription = localizeHelper.localize(Res.string.sort),
                         modifier = Modifier.size(18.dp)
                     )
                 }
             }
         }
+        
+            // Pagination bar (only shown when source supports pagination)
+            AnimatedChapterPaginationBar(
+                visible = vm.isPaginated,
+                currentPage = vm.chapterCurrentPage,
+                totalPages = vm.chapterTotalPages,
+                isLoading = vm.isLoadingChapterPage,
+                onPageSelected = onPageSelected,
+                onPreviousPage = onPreviousPage,
+                onNextPage = onNextPage,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         
             // Divider
             Spacer(modifier = Modifier.height(12.dp))

@@ -1,10 +1,12 @@
 package ireader.domain.models.entities
 
-
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import ireader.core.source.model.MangaInfo
 import kotlinx.serialization.Serializable
 import kotlin.time.ExperimentalTime
 
+@Immutable
 @Serializable
 data class Book(
     override val id: Long = 0,
@@ -26,6 +28,7 @@ data class Book(
     val isPinned: Boolean = false,
     val pinnedOrder: Int = 0,
     val isArchived: Boolean = false,
+    val chapterPage: Int = 1,
 ) : BaseBook {
 
     companion object {
@@ -173,14 +176,19 @@ data class LibraryBook(
     override val title: String,
     val status: Long,
     val cover: String,
+    val customCover: String = "",
     val lastUpdate: Long = 0,
 ) : BookBase {
     var dateFetched: Long = 0
     var dateUpload: Long = 0
     var unreadCount: Int = 0
     var readCount: Int = 0
-    val totalChapters
-        get() = readCount + unreadCount
+    // Cached total chapters from database (maintained by triggers)
+    // Falls back to computed value if not set
+    private var _totalChapters: Int = -1
+    var totalChapters: Int
+        get() = if (_totalChapters >= 0) _totalChapters else readCount + unreadCount
+        set(value) { _totalChapters = value }
 
     val hasStarted
         get() = readCount > 0
@@ -189,6 +197,10 @@ data class LibraryBook(
     var isPinned: Boolean = false
     var pinnedOrder: Int = 0
     var isArchived: Boolean = false
+    
+    /** Returns the effective cover URL, prioritizing customCover if set */
+    val effectiveCover: String
+        get() = if (customCover.isNotBlank() && customCover != cover) customCover else cover
 
     fun toBookItem(): BookItem {
         return BookItem(
@@ -199,7 +211,7 @@ data class LibraryBook(
             unread = unreadCount,
             downloaded = readCount,
             key = key,
-            customCover = cover,
+            customCover = customCover,
             lastRead = lastRead,
             totalChapters = totalChapters,
             favorite = hasStarted,
@@ -215,10 +227,12 @@ data class LibraryBook(
             sourceId = sourceId,
             title = title,
             key = key,
+            customCover = customCover,
         )
     }
 }
 
+@Stable
 interface BaseBook {
     val id: Long
     val sourceId: Long
@@ -228,6 +242,7 @@ interface BaseBook {
     val customCover: String
 }
 
+@Immutable
 data class BookItem(
     val column: Long = 0,
     override val id: Long = 0,

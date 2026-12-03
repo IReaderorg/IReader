@@ -4,20 +4,25 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.Slider
-import androidx.compose.material.SliderDefaults
-import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.IconButton
+
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import ireader.domain.models.entities.Chapter
+import ireader.i18n.resources.*
+import ireader.i18n.resources.next_chapter_1
+import ireader.i18n.resources.previous_chapter_1
 import ireader.presentation.ui.component.reusable_composable.AppIcon
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @Composable
 fun ChaptersSliderComposable(
@@ -30,6 +35,7 @@ fun ChaptersSliderComposable(
         onSliderChange: (index: Float) -> Unit,
         onSliderDragFinished: () -> Unit,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = if (chapters.isNotEmpty() && currentChapterIndex != -1) chapters[currentChapterIndex].name else currentChapter?.name ?: "",
@@ -46,7 +52,7 @@ fun ChaptersSliderComposable(
                     onPrev()
                 },
             ) {
-                AppIcon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Chapter")
+                AppIcon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizeHelper.localize(Res.string.previous_chapter_1))
             }
             Slider(
                 modifier = Modifier
@@ -71,7 +77,8 @@ fun ChaptersSliderComposable(
             IconButton(modifier = modifier.weight(1f), onClick = {
                 onNext()
             }) {
-                AppIcon(imageVector = Icons.Default.ArrowForward, contentDescription = "Next Chapter")
+                AppIcon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = localizeHelper.localize(Res.string.next_chapter_1))
+
             }
         }
     }

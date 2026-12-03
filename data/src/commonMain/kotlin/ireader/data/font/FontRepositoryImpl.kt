@@ -5,11 +5,13 @@ import ireader.core.db.Transactions
 import ireader.domain.data.repository.FontRepository
 import ireader.domain.models.common.Uri
 import ireader.domain.models.fonts.CustomFont
-import kotlinx.coroutines.Dispatchers
+import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.coroutines.withContext
 import okio.FileSystem
+import okio.SYSTEM
 import okio.Path.Companion.toPath
-import java.util.UUID
+import ireader.core.util.randomUUID
+import ireader.domain.utils.extensions.currentTimeToLong
 
 val customFontMapper: (
     id: String,
@@ -35,7 +37,7 @@ class FontRepositoryImpl(
     private val fontsDirectory: String = "fonts" // Will be platform-specific
 
     override suspend fun importFont(filePath: String, fontName: String): Result<CustomFont> {
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             try {
                 // Handle system fonts (empty filePath) - just insert into database
                 if (filePath.isEmpty()) {
@@ -45,7 +47,7 @@ class FontRepositoryImpl(
                         name = fontName,
                         filePath = "",
                         isSystemFont = true,
-                        dateAdded = System.currentTimeMillis()
+                        dateAdded = currentTimeToLong()
                     )
                     
                     // Save to database
@@ -81,7 +83,7 @@ class FontRepositoryImpl(
                 }
                 
                 // Generate unique ID and destination path
-                val fontId = UUID.randomUUID().toString()
+                val fontId = randomUUID()
                 val fileName = "${fontId}.${extension}"
                 val destPath = fontsDir.resolve(fileName)
                 
@@ -94,7 +96,7 @@ class FontRepositoryImpl(
                     name = fontName,
                     filePath = destPath.toString(),
                     isSystemFont = false,
-                    dateAdded = System.currentTimeMillis()
+                    dateAdded = currentTimeToLong()
                 )
                 
                 // Save to database
@@ -134,7 +136,7 @@ class FontRepositoryImpl(
     }
 
     override suspend fun deleteFont(fontId: String): Result<Unit> {
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             try {
                 // Get font to delete file
                 val font = getFontById(fontId)
@@ -172,7 +174,7 @@ class FontRepositoryImpl(
     }
     
     override suspend fun importFontFromUri(uri: Uri, fontName: String): Result<CustomFont> {
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             try {
                 // Determine file extension from URI or default to ttf
                 val uriString = uri.toString()
@@ -189,7 +191,7 @@ class FontRepositoryImpl(
                 }
                 
                 // Generate unique ID and destination path
-                val fontId = UUID.randomUUID().toString()
+                val fontId = randomUUID()
                 val fileName = "${fontId}.${extension}"
                 val destPath = fontsDir.resolve(fileName)
                 
@@ -202,7 +204,7 @@ class FontRepositoryImpl(
                     name = fontName,
                     filePath = destPath.toString(),
                     isSystemFont = false,
-                    dateAdded = System.currentTimeMillis()
+                    dateAdded = currentTimeToLong()
                 )
                 
                 // Save to database

@@ -10,6 +10,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Dialog shown when user tries to access an 18+ source with adult source lock enabled
@@ -20,6 +23,7 @@ fun AdultSourceLockDialog(
     onAuthenticate: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -30,7 +34,7 @@ fun AdultSourceLockDialog(
             )
         },
         title = {
-            Text("Adult Content Warning")
+            Text(localizeHelper.localize(Res.string.adult_content_warning))
         },
         text = {
             Column(
@@ -43,7 +47,7 @@ fun AdultSourceLockDialog(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Authentication is required to access this source.",
+                    text = localizeHelper.localize(Res.string.authentication_is_required_to_access_this_source),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -63,12 +67,12 @@ fun AdultSourceLockDialog(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Authenticate")
+                Text(localizeHelper.localize(Res.string.authenticate))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localizeHelper.localize(Res.string.cancel))
             }
         }
     )
@@ -81,6 +85,7 @@ fun AdultSourceLockDialog(
 fun AdultSourceIndicator(
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
@@ -98,7 +103,7 @@ fun AdultSourceIndicator(
                 tint = MaterialTheme.colorScheme.onErrorContainer
             )
             Text(
-                text = "18+",
+                text = localizeHelper.localize(Res.string.eighteen),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onErrorContainer
             )

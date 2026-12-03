@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -48,11 +47,15 @@ actual fun ColumnScrollbar(
     indicatorContent: (@Composable (normalizedOffset: Float, isThumbSelected: Boolean) -> Unit)?,
     content: @Composable () -> Unit
 ) {
-    if (!enabled) content()
+    // Use movableContentOf to preserve content slot state across branches
+    val movableContent = remember(content) { movableContentOf { content() } }
+    
+    if (!enabled) movableContent()
     else BoxWithConstraints {
-        content()
+        movableContent()
         ColumnScrollbar(
             state = state,
+            visibleHeightDp = with(LocalDensity.current) { constraints.maxHeight.toDp() },
             rightSide = rightSide,
             thickness = thickness,
             padding = padding,
@@ -60,9 +63,8 @@ actual fun ColumnScrollbar(
             thumbColor = thumbColor,
             thumbSelectedColor = thumbSelectedColor,
             thumbShape = thumbShape,
-            visibleHeightDp = with(LocalDensity.current) { constraints.maxHeight.toDp() },
-            indicatorContent = indicatorContent,
             selectionMode = selectionMode,
+            indicatorContent = indicatorContent,
         )
     }
 }
@@ -76,9 +78,11 @@ actual fun ColumnScrollbar(
  * @param thumbMinHeight Thumb minimum height proportional to total scrollbar's height (eg: 0.1 -> 10% of total)
  * @param visibleHeightDp Visible height of column view
  */
+@Suppress("CyclomaticComplexMethod", "LongMethod")
 @Composable
 private fun ColumnScrollbar(
     state: ScrollState,
+    visibleHeightDp: Dp,
     rightSide: Boolean = true,
     thickness: Dp = 6.dp,
     padding: Dp = 8.dp,
@@ -88,13 +92,12 @@ private fun ColumnScrollbar(
     thumbShape: Shape = CircleShape,
     selectionMode: PreferenceValues.ScrollbarSelectionMode = PreferenceValues.ScrollbarSelectionMode.Thumb,
     indicatorContent: (@Composable (normalizedOffset: Float, isThumbSelected: Boolean) -> Unit)? = null,
-    visibleHeightDp: Dp,
 ) {
     val coroutineScope = rememberCoroutineScope()
 
     var isSelected by remember { mutableStateOf(false) }
 
-    var dragOffset by remember { mutableStateOf(0f) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
 
     val fullHeightDp = with(LocalDensity.current) { state.maxValue.toDp() + visibleHeightDp }
 
@@ -165,7 +168,7 @@ private fun ColumnScrollbar(
 
     BoxWithConstraints(
         Modifier
-            .alpha(alpha)
+            .graphicsLayer { this.alpha = alpha }
             .fillMaxWidth()
     ) {
         if (indicatorContent != null) BoxWithConstraints(

@@ -3,15 +3,17 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 buildscript {
     dependencies {
         classpath(libs.gradle.tools)
-        // Firebase Crashlytics and Google Services - excluded for F-Droid builds
-        // F-Droid policy prohibits proprietary crash reporting services
-        classpath(libs.gradle.google)
-        classpath(libs.gradle.firebaseCrashlytic)
+        val taskRequests = gradle.startParameter.taskRequests.toString()
+        if (!taskRequests.contains("Fdroid", ignoreCase = true)) {
+            classpath(libs.gradle.google)
+            classpath(libs.gradle.firebaseCrashlytic)
+        }
     }
 }
+
 @Suppress("DSL_SCOPE_VIOLATION")
 plugins {
-    alias(kotlinx.plugins.kotlinAndroid) apply false
+    alias(kotlinx.plugins.kotlin.multiplatform) apply false
     alias(kotlinx.plugins.kotlinSerilization) apply false
     alias(libs.plugins.jetbrainCompose) apply false
     alias(kotlinx.plugins.compose.compiler) apply false
@@ -19,14 +21,33 @@ plugins {
     alias(kotlinx.plugins.ksp) apply false
     alias(libs.plugins.sqldelight) apply false
     alias(libs.plugins.buildkonfig) apply false
-    // Maven Central Portal Publisher
-    id("com.gradleup.nmcp") version "0.0.8" apply false
-   // id("nl.littlerobots.version-catalog-update") version "0.6.1"
+    alias(libs.plugins.detekt)
+    alias(libs.plugins.composeHotReload) apply false
+    id("com.gradleup.nmcp") version "1.6.2" apply false
+}
+
+// Skip detekt tasks when SKIP_DETEKT=true (for faster dev builds)
+val skipDetekt = System.getenv("SKIP_DETEKT")?.toBoolean() == true
+if (skipDetekt) {
+    allprojects {
+        tasks.matching { it.name.contains("detekt", ignoreCase = true) }.configureEach {
+            enabled = false
+        }
+    }
+}
+
+// Skip tests when SKIP_TESTS=true (for faster dev builds)
+val skipTests = System.getenv("SKIP_TESTS")?.toBoolean() == true
+if (skipTests) {
+    allprojects {
+        tasks.matching { it.name.startsWith("test") && !it.name.contains("compile", ignoreCase = true) }.configureEach {
+            enabled = false
+        }
+    }
 }
 
 subprojects {
     afterEvaluate {
-        // Remove log pollution until Android support in KMP improves.
         project.extensions.findByType<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension>()
             ?.let { kmpExt ->
                 kmpExt.sourceSets.removeAll {
@@ -49,18 +70,45 @@ subprojects {
             )
         }
     }
-    
-    // Optimize Kotlin compilation tasks
+
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile>().configureEach {
+        compilerOptions {
+            freeCompilerArgs.addAll(
+                "-Xexpect-actual-classes"
+            )
+        }
+    }
+
     tasks.withType<KotlinCompilationTask<*>>().configureEach {
         compilerOptions {
-            // Enable progressive mode for better compilation performance
             progressiveMode.set(false)
-            // Suppress version compatibility warnings
             allWarningsAsErrors.set(false)
         }
     }
 }
 
+// Detekt configuration (always configured, but tasks disabled via SKIP_DETEKT env var)
+detekt {
+    buildUponDefaultConfig = true
+    allRules = false
+    config.setFrom(files("$rootDir/config/detekt.yml"))
+    baseline = file("$rootDir/config/detekt-baseline.xml")
+    parallel = true
+    autoCorrect = false
+}
+
+dependencies {
+    detektPlugins(libs.detekt.compose.rules)
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+        txt.required.set(false)
+        sarif.required.set(false)
+    }
+}
 
 tasks.register("delete", Delete::class) {
     delete(rootProject.layout.buildDirectory)

@@ -1,19 +1,51 @@
 package ireader.presentation.ui.plugins.marketplace
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ireader.i18n.resources.*
+import ireader.i18n.resources.all_plugins
+import ireader.i18n.resources.back
+import ireader.i18n.resources.close_search
+import ireader.i18n.resources.download_notifier_title_error
+import ireader.i18n.resources.filter
+import ireader.i18n.resources.loading_plugins
+import ireader.i18n.resources.plugin_marketplace
+import ireader.i18n.resources.retry
+import ireader.i18n.resources.search
+import ireader.i18n.resources.search_plugins
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.plugins.marketplace.components.FeaturedPluginsSection
 import ireader.presentation.ui.plugins.marketplace.components.FilterBottomSheet
 import ireader.presentation.ui.plugins.marketplace.components.PluginCard
@@ -31,6 +63,7 @@ fun PluginMarketplaceScreen(
     onPluginClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val state by viewModel.state
     var showSearch by remember { mutableStateOf(false) }
     var showFilters by remember { mutableStateOf(false) }
@@ -48,12 +81,12 @@ fun PluginMarketplaceScreen(
                 )
             } else {
                 TopAppBar(
-                    title = { Text("Plugin Marketplace") },
+                    title = { Text(localizeHelper.localize(Res.string.plugin_marketplace)) },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack) {
                             Icon(
-                                imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Back"
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = localizeHelper.localize(Res.string.back)
                             )
                         }
                     },
@@ -61,13 +94,13 @@ fun PluginMarketplaceScreen(
                         IconButton(onClick = { showSearch = true }) {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = "Search"
+                                contentDescription = localizeHelper.localize(Res.string.search)
                             )
                         }
                         IconButton(onClick = { showFilters = true }) {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
-                                contentDescription = "Filter"
+                                contentDescription = localizeHelper.localize(Res.string.filter)
                             )
                         }
                     }
@@ -92,6 +125,7 @@ fun PluginMarketplaceScreen(
                         state = state,
                         onCategorySelected = viewModel::selectCategory,
                         onPluginClick = onPluginClick,
+                        onInstall = viewModel::installPlugin,
                         onRefresh = viewModel::refreshPlugins
                     )
                 }
@@ -121,9 +155,11 @@ private fun PluginMarketplaceContent(
     state: PluginMarketplaceState,
     onCategorySelected: (ireader.domain.plugins.PluginType?) -> Unit,
     onPluginClick: (String) -> Unit,
+    onInstall: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize()
@@ -159,6 +195,7 @@ private fun PluginMarketplaceContent(
                     FeaturedPluginsSection(
                         plugins = state.featuredPlugins,
                         onPluginClick = onPluginClick,
+                        onInstall = onInstall,
                         modifier = Modifier.padding(vertical = 16.dp)
                     )
                 }
@@ -166,7 +203,7 @@ private fun PluginMarketplaceContent(
                 // Section header for all plugins
                 item {
                     Text(
-                        text = "All Plugins",
+                        text = localizeHelper.localize(Res.string.all_plugins),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -186,10 +223,11 @@ private fun PluginMarketplaceContent(
                     )
                 }
             } else {
-                items(state.filteredPlugins) { plugin ->
+                items(state.filteredPlugins, key = { it.id }) { plugin ->
                     PluginCard(
                         plugin = plugin,
-                        onClick = { onPluginClick(plugin.id) }
+                        onClick = { onPluginClick(plugin.id) },
+                        onInstall = onInstall
                     )
                 }
             }
@@ -213,12 +251,13 @@ private fun SearchTopBar(
     onCloseSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     TopAppBar(
         title = {
             TextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                placeholder = { Text("Search plugins...") },
+                placeholder = { Text(localizeHelper.localize(Res.string.search_plugins)) },
                 singleLine = true,
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
@@ -232,8 +271,8 @@ private fun SearchTopBar(
         navigationIcon = {
             IconButton(onClick = onCloseSearch) {
                 Icon(
-                    imageVector = Icons.Default.ArrowBack,
-                    contentDescription = "Close search"
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = localizeHelper.localize(Res.string.close_search)
                 )
             }
         },
@@ -246,6 +285,7 @@ private fun SearchTopBar(
  */
 @Composable
 private fun LoadingState(modifier: Modifier = Modifier) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -257,7 +297,7 @@ private fun LoadingState(modifier: Modifier = Modifier) {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Loading plugins...",
+                text = localizeHelper.localize(Res.string.loading_plugins),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -274,6 +314,7 @@ private fun ErrorState(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -284,7 +325,7 @@ private fun ErrorState(
             modifier = Modifier.padding(32.dp)
         ) {
             Text(
-                text = "Error",
+                text = localizeHelper.localize(Res.string.download_notifier_title_error),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.error
@@ -297,7 +338,7 @@ private fun ErrorState(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Button(onClick = onRetry) {
-                Text("Retry")
+                Text(localizeHelper.localize(Res.string.retry))
             }
         }
     }

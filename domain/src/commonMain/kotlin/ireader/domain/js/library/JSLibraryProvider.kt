@@ -2,6 +2,7 @@ package ireader.domain.js.library
 
 import io.ktor.client.HttpClient
 import ireader.core.prefs.PreferenceStore
+import ireader.core.util.synchronized
 import ireader.domain.js.engine.JSEngine
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonObject
@@ -14,7 +15,8 @@ class JSLibraryProvider(
     private val engine: JSEngine,
     private val pluginId: String,
     private val httpClient: HttpClient,
-    private val preferenceStore: PreferenceStore
+    private val preferenceStore: PreferenceStore,
+    private val pluginManager: ireader.core.http.cloudflare.CloudflareBypassPluginManager? = null
 ) {
     
     // Create FlareSolverr client for Cloudflare bypass with extended timeout
@@ -23,7 +25,7 @@ class JSLibraryProvider(
         maxTimeout = 120000 // 2 minutes for complex challenges like wuxiaworld.site
     )
     
-    private val fetchApi = JSFetchApi(httpClient, pluginId, flareSolverrClient = flareSolverrClient)
+    private val fetchApi = JSFetchApi(httpClient, pluginId, flareSolverrClient = flareSolverrClient, pluginManager = pluginManager)
     private val storage = JSStorage(preferenceStore, pluginId)
     private val localStorage = JSLocalStorage()
     private val sessionStorage = JSSessionStorage()
@@ -40,7 +42,7 @@ class JSLibraryProvider(
         if (fetchProcessorRunning) return
         fetchProcessorRunning = true
         
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
             while (fetchProcessorRunning) {
                 try {
                     processFetchQueue()
@@ -89,7 +91,9 @@ class JSLibraryProvider(
                                 val doc = cheerioApi.load(html)
                                 
                                 // Store document in a map for later queries
-                                parsedDocuments[requestId] = doc
+                                synchronized(docLock) {
+                                    parsedDocuments[requestId] = doc
+                                }
                             } catch (e: Exception) {
                                 println("[JSLibraryProvider] [$pluginId] Cheerio parse error: ${e.message}")
                             }
@@ -99,7 +103,7 @@ class JSLibraryProvider(
                             val docId = request["docId"]?.toString()?.trim('"')?.toIntOrNull() ?: return@forEach
                             val selector = request["selector"]?.toString()?.trim('"') ?: ""
                             
-                            val doc = parsedDocuments[docId] ?: return@forEach
+                            val doc = synchronized(docLock) { parsedDocuments[docId] } ?: return@forEach
                             
                             try {
                                 // Query the document
@@ -164,6 +168,7 @@ class JSLibraryProvider(
     }
     
     // Store parsed documents for querying
+    private val docLock = Any()
     private val parsedDocuments = mutableMapOf<Int, JSCheerioApi.CheerioObject>()
     
     /**
@@ -1016,15 +1021,12 @@ class JSLibraryProvider(
     
     /**
      * Loads a JavaScript library from resources.
+     * Note: Resource loading is not available in commonMain - libraries should be bundled inline.
      */
     private fun loadLibraryFromResources(path: String): String? {
-        return try {
-            // Try to load from resources
-            val resourceStream = javaClass.getResourceAsStream(path)
-            resourceStream?.bufferedReader()?.use { it.readText() }
-        } catch (e: Exception) {
-            null
-        }
+        // Resource loading via javaClass.getResourceAsStream is JVM-only
+        // For cross-platform support, libraries should be bundled inline or loaded via expect/actual
+        return null
     }
     
     /**

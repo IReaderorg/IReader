@@ -39,7 +39,7 @@ class PluginRepositoryImpl(
                 description = plugin.manifest.description,
                 icon_url = plugin.manifest.iconUrl,
                 status = plugin.status.name,
-                install_date = plugin.installDate,
+                install_date = plugin.installDate ?: 0L,
                 last_update = plugin.lastUpdate,
                 manifest_json = json.encodeToString(plugin.manifest)
             )
@@ -234,25 +234,20 @@ class PluginRepositoryImpl(
         val result = handler.awaitOneOrNull {
             pluginReviewQueries.getAverageRating(pluginId)
         }
-        return when (result) {
-            is Double -> result.toFloat()
-            is Float -> result
-            is Number -> result.toFloat()
-            else -> null
-        }
+        return result?.AVG?.toFloat()
     }
+
+
+
+
 
     override suspend fun getReviewCount(pluginId: String): Int {
         val result = handler.awaitOne {
             pluginReviewQueries.getReviewCount(pluginId)
         }
-        return when (result) {
-            is Long -> result.toInt()
-            is Int -> result
-            is Number -> result.toInt()
-            else -> 0
-        }
+        return result.toInt()
     }
+
 
     // Helper methods
     

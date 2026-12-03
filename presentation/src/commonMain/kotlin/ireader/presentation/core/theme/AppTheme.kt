@@ -4,10 +4,18 @@ import androidx.compose.material.ripple.LocalRippleTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.unit.LayoutDirection
 import ireader.i18n.LocalizeHelper
+import ireader.presentation.ui.component.LocalPerformanceConfig
+import ireader.presentation.ui.component.PerformanceConfig
+import ireader.presentation.ui.component.rememberPlatformPerformanceConfig
 import ireader.presentation.ui.core.theme.*
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.core.utils.LocalIsRtl
+import ireader.presentation.ui.core.utils.getLayoutDirectionForLanguage
+import ireader.presentation.core.toComposeColor
 import kotlinx.coroutines.CoroutineScope
 import org.koin.compose.koinInject
 
@@ -27,6 +35,7 @@ fun AppTheme(
     val customStatusColor = LocalCustomSystemColor.current
     val isCustomColorEnable = customStatusColor?.enabled ?: false
     val mainLocalizeHelper = koinInject<LocalizeHelper>()
+    val localeHelper = koinInject<LocaleHelper>()
     
     val isLight = materialColors.isLight()
     
@@ -57,7 +66,7 @@ fun AppTheme(
             }
             // Priority 3: Default bars color
             else -> {
-                currentBarsColor to currentIsBarLight
+                currentBarsColor.toComposeColor() to currentIsBarLight
             }
         }
         
@@ -69,7 +78,7 @@ fun AppTheme(
             }
             // Priority 2: Default bars color (even with transparent status bar)
             else -> {
-                currentBarsColor to currentIsBarLight
+                currentBarsColor.toComposeColor() to currentIsBarLight
             }
         }
         
@@ -89,23 +98,40 @@ fun AppTheme(
         onDispose {
             // Reset to default on dispose
             systemUiController?.setSystemBarsColor(
-                color = currentBarsColor,
+                color = currentBarsColor.toComposeColor(),
                 darkIcons = currentIsBarLight,
                 isNavigationBarContrastEnforced = false
             )
         }
     }
 
-    AppColors(
-        materialColors = materialColors,
-        extraColors = customColors,
-        typography = typography,
-        shape = Shapes
-    ) {
-        CompositionLocalProvider(
-            LocalLocalizeHelper provides mainLocalizeHelper,
-            LocalGlobalCoroutineScope provides scope,
-            content = content
-        )
+    // Get performance config - uses platform-specific detection when available
+    val performanceConfig = rememberPlatformPerformanceConfig()
+    
+    // Determine layout direction based on current language
+    // This enables RTL support for Arabic, Hebrew, Persian, etc.
+    val currentLanguage = mainLocalizeHelper.getCurrentLanguageCode()
+    val layoutDirection = remember(currentLanguage) {
+        getLayoutDirectionForLanguage(currentLanguage)
+    }
+    val isRtl = layoutDirection == LayoutDirection.Rtl
+    
+    // Wrap with AppLocaleProvider to enable runtime language switching
+    AppLocaleProvider(localeHelper = localeHelper) {
+        AppColors(
+            materialColors = materialColors,
+            extraColors = customColors,
+            typography = typography,
+            shape = Shapes
+        ) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides layoutDirection,
+                LocalIsRtl provides isRtl,
+                LocalLocalizeHelper provides mainLocalizeHelper,
+                LocalGlobalCoroutineScope provides scope,
+                LocalPerformanceConfig provides performanceConfig,
+                content = content
+            )
+        }
     }
 }

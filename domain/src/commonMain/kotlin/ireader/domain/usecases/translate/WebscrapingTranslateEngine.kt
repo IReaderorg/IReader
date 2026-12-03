@@ -1,4 +1,5 @@
 package ireader.domain.usecases.translate
+import ireader.domain.utils.extensions.ioDispatcher
 
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
@@ -33,7 +34,7 @@ import kotlinx.serialization.json.Json
  * without API keys
  */
 open class WebscrapingTranslateEngine(
-    private val client: HttpClients,
+    protected val client: HttpClients,
     val readerPreferences: ReaderPreferences
 ) : TranslateEngine() {
 
@@ -48,6 +49,10 @@ open class WebscrapingTranslateEngine(
     override val supportsContextAwareTranslation: Boolean = true
     override val supportsStylePreservation: Boolean = true
     override val requiresApiKey: Boolean = false
+
+    override val defaultMaxCharsPerRequest: Int = 6000
+    override val maxCharsPerRequest: Int
+        get() = readerPreferences.getEffectiveContextSize(id, defaultMaxCharsPerRequest)
 
     // Various states for webview login
     private val _loginState = MutableStateFlow(LoginState.UNKNOWN)
@@ -254,7 +259,7 @@ open class WebscrapingTranslateEngine(
         onError: (UiText) -> Unit
     ) {
         if (texts.isEmpty()) {
-            onError(UiText.MStringResource(Res.string.no_text_to_translate))
+            onError(TranslationError.NoTextToTranslate.toUiText())
             return
         }
         
@@ -262,9 +267,14 @@ open class WebscrapingTranslateEngine(
             _translationInProgress.value = true
             onProgress(10)
             
-            // Check login state
+            // Check login state - provide specific error based on service
             if (!isLoggedIn()) {
-                onError(UiText.MStringResource(Res.string.sign_in_to_chatgpt))
+                val authError = when (currentService) {
+                    AI_SERVICE.CHATGPT -> TranslationError.AuthenticationRequired("ChatGPT WebView")
+                    AI_SERVICE.DEEPSEEK -> TranslationError.AuthenticationRequired("DeepSeek WebView")
+                    AI_SERVICE.GEMINI -> TranslationError.ApiKeyNotSet("Google Gemini")
+                }
+                onError(authError.toUiText())
                 _loginState.value = LoginState.LOGGED_OUT
                 return
             }
@@ -283,8 +293,7 @@ open class WebscrapingTranslateEngine(
             
             // For Gemini API, chunk texts to avoid token limits
             if (currentService == AI_SERVICE.GEMINI) {
-                val maxChunkSize = 20 // Process max 20 paragraphs at a time
-                val chunks = texts.chunked(maxChunkSize)
+                val chunks = chunkTextsByMaxChars(texts, maxCharsPerRequest)
                 val allResults = mutableListOf<String>()
                 
                 chunks.forEachIndexed { chunkIndex, chunk ->
@@ -327,7 +336,7 @@ open class WebscrapingTranslateEngine(
             val batchSize = 5 // Process 5 paragraphs at a time
             val batches = texts.chunked(batchSize)
             
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 for ((batchIndex, batch) in batches.withIndex()) {
                     val combinedText = batch.joinToString("\n---PARAGRAPH_BREAK---\n")
                     
@@ -368,7 +377,14 @@ open class WebscrapingTranslateEngine(
             
         } catch (e: Exception) {
             _translationInProgress.value = false
-            onError(UiText.ExceptionString(e))
+            // Use TranslationError for user-friendly error messages
+            val translationError = TranslationError.fromException(
+                exception = e,
+                engineName = engineName,
+                sourceLanguage = source,
+                targetLanguage = target
+            )
+            onError(translationError.toUiText())
         }
     }
     
@@ -409,23 +425,6 @@ open class WebscrapingTranslateEngine(
         return response ?: throw Exception("No response from service after $attempts seconds")
     }
     
-    // Helper function to adjust paragraph count
-    private fun adjustParagraphCount(translatedParagraphs: List<String>, originalParagraphs: List<String>): List<String> {
-        val result = translatedParagraphs.toMutableList()
-        
-        // If we have too few paragraphs, add original ones
-        while (result.size < originalParagraphs.size) {
-            result.add(originalParagraphs[result.size])
-        }
-        
-        // If we have too many paragraphs, remove extras
-        if (result.size > originalParagraphs.size) {
-            result.subList(originalParagraphs.size, result.size).clear()
-        }
-        
-        return result
-    }
-    
     /**
      * Builds a prompt for the AI model based on the translation context
      */
@@ -461,19 +460,25 @@ open class WebscrapingTranslateEngine(
         else 
             ""
         
-        // Simplified prompt for Gemini to reduce token usage
+        // Get custom prompt from preferences
+        val customPrompt = readerPreferences.translationCustomPrompt().get()
+        val customInstruction = if (customPrompt.isNotBlank()) {
+            "\n$customPrompt"
+        } else {
+            ""
+        }
+        
+        // OPTIMIZED: Ultra-minimal prompt for Gemini to reduce token usage
+        // System instruction handles the translation context, so we only send the text
         return if (currentService == AI_SERVICE.GEMINI) {
-            """
-            Translate from $sourceLang to $targetLang. Return only the translation, no explanations.
-            Preserve ---PARAGRAPH_BREAK--- markers.
-            
-            $text
-            """.trimIndent()
+            // Format: "SRC→TGT:\n<text>" - minimal tokens, system instruction does the rest
+            val customSuffix = if (customPrompt.isNotBlank()) "\n$customPrompt" else ""
+            "$sourceLang→$targetLang:$customSuffix\n$text"
         } else {
             """
             Translate the following $contentTypeStr from $sourceLang to $targetLang.
             Use a $toneStr tone.
-            $stylePreservation
+            $stylePreservation$customInstruction
             
             IMPORTANT: Return ONLY the translated text. 
             Do not include any explanations, notes, or additional text.
@@ -531,6 +536,7 @@ open class WebscrapingTranslateEngine(
     @Serializable
     private data class GeminiRequest(
         val contents: List<GeminiContent>,
+        val systemInstruction: GeminiContent? = null, // System instruction for token optimization
         val generationConfig: GeminiGenerationConfig = GeminiGenerationConfig()
     )
     
@@ -547,10 +553,10 @@ open class WebscrapingTranslateEngine(
     
     @Serializable
     private data class GeminiGenerationConfig(
-        val temperature: Float = 0.3f,
+        val temperature: Float = 0.1f, // Lower = more deterministic, fewer retries
         val topK: Int = 40,
         val topP: Float = 0.95f,
-        val maxOutputTokens: Int = 16384 // Increased to handle longer translations
+        val maxOutputTokens: Int = 8192 // Reduced from 16384 to save tokens
     )
     
     // Data class for Gemini API response
@@ -596,6 +602,27 @@ open class WebscrapingTranslateEngine(
         // Update the available models list
         fun updateAvailableModels(models: List<Pair<String, String>>) {
             _availableGeminiModels.value = models
+        }
+        
+        // CJK language codes for token estimation
+        private val CJK_LANGUAGES = setOf("zh", "ja", "ko", "th", "vi")
+        
+        /**
+         * Estimate token count for text.
+         * Uses character-based approximation since tiktoken isn't available in KMP.
+         * ~4 chars per token for Latin scripts, ~2-3 for CJK languages.
+         */
+        fun estimateTokens(text: String, targetLang: String = "en"): Int {
+            val charsPerToken = if (targetLang in CJK_LANGUAGES) 2.5 else 4.0
+            return (text.length / charsPerToken).toInt()
+        }
+        
+        /**
+         * Check if text is within safe token limits for Gemini.
+         * Gemini has ~30k token limit, we use 8k as safe input limit.
+         */
+        fun isWithinTokenLimit(text: String, targetLang: String = "en", maxTokens: Int = 8000): Boolean {
+            return estimateTokens(text, targetLang) <= maxTokens
         }
     }
     
@@ -730,8 +757,14 @@ open class WebscrapingTranslateEngine(
         // Construct API endpoint in the exact format used in Google's examples
         val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey"
         
-        // Ensure request matches the curl example format
+        // OPTIMIZED: Use systemInstruction for reusable context (reduces per-request tokens)
+        // The system instruction is cached by Gemini, so it's more efficient than repeating in each prompt
         val requestBody = GeminiRequest(
+            systemInstruction = GeminiContent(
+                parts = listOf(
+                    GeminiPart(text = "Translator. Output only translation. Keep ---PARAGRAPH_BREAK--- markers intact.")
+                )
+            ),
             contents = listOf(
                 GeminiContent(
                     parts = listOf(
@@ -873,6 +906,16 @@ class DeepSeekWebViewTranslateEngine(httpClients: HttpClients, readerPreferences
     }
     override val id: Long = 7L
     override val engineName: String = "DeepSeek WebView (No API Key)"
+    
+    // WebView engines have similar limits
+    override val defaultMaxCharsPerRequest: Int = 6000
+    override val maxCharsPerRequest: Int
+        get() = readerPreferences.getEffectiveContextSize(id, defaultMaxCharsPerRequest)
+    
+    // WebView needs longer delays to avoid detection
+    override val rateLimitDelayMs: Long = 5000L
+    
+    override val isOffline: Boolean = false
 }
 class GeminiTranslateEngine(httpClients: HttpClients, readerPreferences: ReaderPreferences) :
     WebscrapingTranslateEngine(httpClients, readerPreferences) {
@@ -882,4 +925,119 @@ class GeminiTranslateEngine(httpClients: HttpClients, readerPreferences: ReaderP
 
     override val id: Long = 8L
     override val engineName: String = "Google Gemini API"
+    override val requiresApiKey: Boolean = true
+    
+    // Gemini has a 30k token limit, but we use characters as approximation
+    // ~4 chars per token, so ~8000 chars is safe for input + output
+    override val defaultMaxCharsPerRequest: Int = 6000
+    override val maxCharsPerRequest: Int
+        get() = readerPreferences.getEffectiveContextSize(id, defaultMaxCharsPerRequest)
+    
+    // Gemini free tier: 15 RPM (requests per minute) = 4 seconds between requests
+    // We use 5 seconds to be safe
+    override val rateLimitDelayMs: Long = 5000L
+    
+    override val isOffline: Boolean = false
+    
+    /**
+     * Generate content using Gemini API
+     */
+    override suspend fun generateContent(
+        systemPrompt: String,
+        userPrompt: String,
+        temperature: Float,
+        maxTokens: Int
+    ): Result<String> {
+        val apiKey = readerPreferences.geminiApiKey().get()
+        if (apiKey.isBlank()) {
+            return Result.failure(Exception("Gemini API key not configured"))
+        }
+        
+        val model = readerPreferences.geminiModel().get().ifBlank { "gemini-2.0-flash" }
+        val apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
+        
+        return try {
+            val json = Json { ignoreUnknownKeys = true }
+            
+            val requestBody = json.encodeToString(
+                GeminiGenerateRequest.serializer(),
+                GeminiGenerateRequest(
+                    contents = listOf(
+                        GeminiContent(
+                            parts = listOf(
+                                GeminiPart(text = systemPrompt),
+                                GeminiPart(text = userPrompt)
+                            )
+                        )
+                    ),
+                    generationConfig = GeminiGenerationConfig(
+                        temperature = temperature,
+                        maxOutputTokens = maxTokens
+                    )
+                )
+            )
+            
+            val response = client.default.post(apiUrl) {
+                contentType(io.ktor.http.ContentType.Application.Json)
+                setBody(requestBody)
+            }
+            
+            val responseBody = response.bodyAsText()
+            val geminiResponse = json.decodeFromString<GeminiGenerateResponse>(responseBody)
+            
+            val generatedText = geminiResponse.candidates
+                ?.firstOrNull()
+                ?.content
+                ?.parts
+                ?.firstOrNull()
+                ?.text
+            
+            if (generatedText.isNullOrBlank()) {
+                Result.failure(Exception("Empty response from Gemini API"))
+            } else {
+                Result.success(generatedText.trim())
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Gemini API error: ${e.message}"))
+        }
+    }
 }
+
+// Gemini API DTOs for content generation
+@Serializable
+private data class GeminiGenerateRequest(
+    val contents: List<GeminiContent>,
+    val generationConfig: GeminiGenerationConfig? = null
+)
+
+@Serializable
+private data class GeminiContent(
+    val parts: List<GeminiPart>,
+    val role: String = "user"
+)
+
+@Serializable
+private data class GeminiPart(
+    val text: String
+)
+
+@Serializable
+private data class GeminiGenerationConfig(
+    val temperature: Float = 0.7f,
+    val maxOutputTokens: Int = 500
+)
+
+@Serializable
+private data class GeminiGenerateResponse(
+    val candidates: List<GeminiCandidate>? = null
+)
+
+@Serializable
+private data class GeminiCandidate(
+    val content: GeminiResponseContent? = null
+)
+
+@Serializable
+private data class GeminiResponseContent(
+    val parts: List<GeminiPart>? = null
+)

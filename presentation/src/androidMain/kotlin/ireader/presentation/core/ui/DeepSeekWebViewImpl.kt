@@ -30,6 +30,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,16 +39,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import ireader.presentation.ui.core.theme.currentOrThrow
 import ireader.domain.usecases.translate.WebscrapingTranslateEngine
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import kotlinx.coroutines.delay
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 private const val TAG = "DeepSeekWebViewImpl"
 private const val DEEPSEEK_URL = "https://chat.deepseek.com"
 
 @SuppressLint("SetJavaScriptEnabled")
+@Suppress("CyclomaticComplexMethod", "LongMethod")
 @Composable
 actual fun DeepSeekWebViewImpl(
     engine: WebscrapingTranslateEngine,
@@ -55,14 +59,14 @@ actual fun DeepSeekWebViewImpl(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    
-    // State
+    val localizeHelper = LocalLocalizeHelper.currentOrThrow
+    // State - using primitive state variants for better performance
     var isLoading by remember { mutableStateOf(true) }
     var isLoggedIn by remember { mutableStateOf(false) }
-    var isCaptchaRequired = remember { mutableStateOf(false) }
+    val isCaptchaRequired = remember { mutableStateOf(false) }
     var currentUrl by remember { mutableStateOf(DEEPSEEK_URL) }
     var messageToSend by remember { mutableStateOf<String?>(null) }
-    var progress by remember { mutableStateOf(0f) }
+    var progress by remember { mutableFloatStateOf(0f) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -150,7 +154,7 @@ actual fun DeepSeekWebViewImpl(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "Reload"
+                        contentDescription = localizeHelper.localize(Res.string.reload)
                     )
                 }
             }
@@ -264,7 +268,7 @@ actual fun DeepSeekWebViewImpl(
                                     (function() {
                                         console.log('Forcing content display...');
                                         // Hide any skip-to-content buttons
-                                        var skipLinks = document.querySelectorAll('a[href="#content"], .skip-to-content, [aria-label="Skip to content"]');
+                                        var skipLinks = document.querySelectorAll('a[href="#content"], .skip-to-content, [aria-label=localizeHelper.localize(Res.string.skip_to_content)]');
                                         skipLinks.forEach(function(link) {
                                             link.style.display = 'none';
                                         });
@@ -446,6 +450,7 @@ private fun createJavaScriptInterface(
 }
 
 // Inject JavaScript to listen for DeepSeek responses
+@Suppress("UNUSED_PARAMETER")
 private fun injectResponseListener(
     webView: WebView, 
     engine: WebscrapingTranslateEngine,
@@ -591,6 +596,7 @@ private fun checkForCloudflare(url: String, view: WebView, isCaptchaRequired: Mu
 }
 
 // Function to handle "Skip to content" button
+@Suppress("LongMethod")
 private fun handleSkipToContentButton(webView: WebView) {
     val js = """
         (function() {
@@ -660,6 +666,7 @@ private fun handleSkipToContentButton(webView: WebView) {
 }
 
 // Helper function to assist with Cloudflare challenges
+@Suppress("UNUSED_PARAMETER")
 private fun injectCloudflareHelper(webView: WebView) {
     // Do nothing - let the user complete the verification manually
     android.util.Log.d(TAG, "Letting user complete Cloudflare verification manually")
@@ -717,6 +724,7 @@ private fun setDesktopMode(webView: WebView) {
 }
 
 // Save cookies from the WebView
+@Suppress("UNUSED_PARAMETER")
 private fun saveCookies(webView: WebView, engine: WebscrapingTranslateEngine) {
     val cookieManager = android.webkit.CookieManager.getInstance()
     val cookies = cookieManager.getCookie(DEEPSEEK_URL)
@@ -729,6 +737,7 @@ private fun saveCookies(webView: WebView, engine: WebscrapingTranslateEngine) {
 }
 
 // Save cookies from context
+@Suppress("UNUSED_PARAMETER")
 private fun saveCookies(context: android.content.Context, engine: WebscrapingTranslateEngine) {
     val cookieManager = android.webkit.CookieManager.getInstance()
     val cookies = cookieManager.getCookie(DEEPSEEK_URL)
@@ -741,6 +750,7 @@ private fun saveCookies(context: android.content.Context, engine: WebscrapingTra
 }
 
 // Load cookies into WebView
+@Suppress("UNUSED_PARAMETER")
 private fun loadCookies(webView: WebView, engine: WebscrapingTranslateEngine) {
     val cookieManager = android.webkit.CookieManager.getInstance()
     cookieManager.removeAllCookies(null)
@@ -754,4 +764,4 @@ private fun loadCookies(webView: WebView, engine: WebscrapingTranslateEngine) {
         }
     }
     cookieManager.flush()
-} 
+}

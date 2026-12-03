@@ -1,13 +1,16 @@
 package ireader.domain.plugins
 
+import ireader.core.io.VirtualFile
 import ireader.core.util.createICoroutineScope
+import okio.FileSystem
+import okio.SYSTEM
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.File
+import ireader.domain.utils.extensions.currentTimeToLong
 
 /**
  * Service for checking and managing plugin updates
@@ -115,7 +118,7 @@ class PluginUpdateChecker(
      * Download an update for a specific plugin
      * Requirements: 12.2
      */
-    suspend fun downloadUpdate(pluginId: String): Result<File> {
+    suspend fun downloadUpdate(pluginId: String): Result<ireader.core.io.VirtualFile> {
         return try {
             // Update status to downloading
             updateStatusForPlugin(pluginId, UpdateStatus.Downloading(0))
@@ -145,7 +148,7 @@ class PluginUpdateChecker(
      * Replaces the old plugin with the new version
      * Requirements: 12.2, 12.3
      */
-    suspend fun installUpdate(pluginId: String, packageFile: File): Result<Unit> {
+    suspend fun installUpdate(pluginId: String, packageFile: ireader.core.io.VirtualFile): Result<Unit> {
         return try {
             // Update status to installing
             updateStatusForPlugin(pluginId, UpdateStatus.Installing)
@@ -162,7 +165,7 @@ class PluginUpdateChecker(
                     fromVersionCode = currentPlugin.manifest.versionCode,
                     toVersion = "", // Will be filled after loading new manifest
                     toVersionCode = 0,
-                    updateDate = System.currentTimeMillis(),
+                    updateDate = currentTimeToLong(),
                     success = false // Will be updated after successful install
                 )
             )
@@ -173,6 +176,22 @@ class PluginUpdateChecker(
             // Disable the plugin before updating
             if (wasEnabled) {
                 pluginManager.disablePlugin(pluginId)
+            }
+            
+            // Delete old .iplugin files for this plugin to prevent version conflicts
+            try {
+                val pluginsDir = pluginManager.getPluginsDirectory()
+                val fs = FileSystem.SYSTEM
+                if (fs.exists(pluginsDir)) {
+                    fs.list(pluginsDir)
+                        .filter { it.name.startsWith(pluginId) && it.name.endsWith(".iplugin") }
+                        .forEach { oldFile ->
+                            println("[PluginUpdateChecker] Removing old version: ${oldFile.name}")
+                            fs.delete(oldFile)
+                        }
+                }
+            } catch (e: Exception) {
+                println("[PluginUpdateChecker] Warning: Could not clean old versions: ${e.message}")
             }
             
             // Load the new plugin to validate it

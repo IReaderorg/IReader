@@ -4,17 +4,23 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.readBytes
 import ireader.domain.js.models.JSPluginError
+import ireader.domain.storage.CacheManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
+import okio.FileSystem
+import okio.Path
+import okio.buffer
+import okio.use
 
 /**
  * Loader for JavaScript plugin icons.
  * Handles downloading, caching, and validation of plugin icons.
+ * Uses Okio for KMP-compatible file operations.
  */
 class JSPluginIconLoader(
     private val httpClient: HttpClient,
-    private val cacheDir: File
+    private val cacheManager: CacheManager,
+    private val fileSystem: FileSystem
 ) {
     
     companion object {
@@ -31,13 +37,8 @@ class JSPluginIconLoader(
         private const val EXPECTED_ICON_SIZE = 96
     }
     
-    init {
-        // Ensure cache directory exists
-        val iconCacheDir = File(cacheDir, "js-plugin-icons")
-        if (!iconCacheDir.exists()) {
-            iconCacheDir.mkdirs()
-        }
-    }
+    private val iconCacheDir: Path
+        get() = cacheManager.getCacheSubDirectory("js-plugin-icons")
     
     /**
      * Loads an icon for a plugin.
@@ -83,7 +84,13 @@ class JSPluginIconLoader(
     fun cacheIcon(pluginId: String, bitmap: ByteArray) {
         try {
             val iconFile = getIconCacheFile(pluginId)
-            iconFile.writeBytes(bitmap)
+            // Ensure parent directory exists
+            iconFile.parent?.let { parent ->
+                if (!fileSystem.exists(parent)) {
+                    fileSystem.createDirectories(parent)
+                }
+            }
+            fileSystem.sink(iconFile).buffer().use { it.write(bitmap) }
         } catch (e: Exception) {
             JSPluginLogger.logError(
                 pluginId,
@@ -100,8 +107,8 @@ class JSPluginIconLoader(
     private fun loadFromCache(pluginId: String): ByteArray? {
         return try {
             val iconFile = getIconCacheFile(pluginId)
-            if (iconFile.exists()) {
-                iconFile.readBytes()
+            if (fileSystem.exists(iconFile)) {
+                fileSystem.source(iconFile).buffer().use { it.readByteArray() }
             } else {
                 null
             }
@@ -116,7 +123,7 @@ class JSPluginIconLoader(
      * @return ByteArray of downloaded icon, or null if download fails
      */
     private suspend fun downloadIcon(url: String): ByteArray? {
-        return withContext(Dispatchers.IO) {
+        return withContext(Dispatchers.Default) {
             try {
                 val response = httpClient.get(url)
                 response.readBytes()
@@ -160,11 +167,10 @@ class JSPluginIconLoader(
     /**
      * Gets the cache file for a plugin icon.
      * @param pluginId The plugin ID
-     * @return File object for the cached icon
+     * @return Path for the cached icon
      */
-    private fun getIconCacheFile(pluginId: String): File {
-        val iconCacheDir = File(cacheDir, "js-plugin-icons")
-        return File(iconCacheDir, "$pluginId.png")
+    private fun getIconCacheFile(pluginId: String): Path {
+        return iconCacheDir / "$pluginId.png"
     }
     
     /**
@@ -174,8 +180,8 @@ class JSPluginIconLoader(
     fun clearCache(pluginId: String) {
         try {
             val iconFile = getIconCacheFile(pluginId)
-            if (iconFile.exists()) {
-                iconFile.delete()
+            if (fileSystem.exists(iconFile)) {
+                fileSystem.delete(iconFile)
             }
         } catch (e: Exception) {
             JSPluginLogger.logError(
@@ -190,10 +196,7 @@ class JSPluginIconLoader(
      */
     fun clearAllCache() {
         try {
-            val iconCacheDir = File(cacheDir, "js-plugin-icons")
-            if (iconCacheDir.exists()) {
-                iconCacheDir.listFiles()?.forEach { it.delete() }
-            }
+            cacheManager.clearCacheDirectory(iconCacheDir)
         } catch (e: Exception) {
             JSPluginLogger.logError(
                 "icon-loader",

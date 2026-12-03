@@ -28,9 +28,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.LocalMinimumInteractiveComponentEnforcement
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
@@ -42,8 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import ireader.i18n.resources.description_placeholder
 import ireader.presentation.ui.core.modifier.clickableNoIndication
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
@@ -89,7 +88,10 @@ fun BookSummary(
                     onClick = { onExpanded(!expanded) },
                 ),
         )
-        if (genres.isNotEmpty()) {
+        // Cache filtered genres to avoid filtering on every recomposition
+        val filteredGenres = remember(genres) { genres.filter { it.isNotBlank() } }
+        
+        if (filteredGenres.isNotEmpty()) {
             if (expanded) {
                 androidx.compose.foundation.layout.FlowRow(
                     modifier = Modifier
@@ -98,7 +100,7 @@ fun BookSummary(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    genres.filter { it.isNotBlank() }.forEach { genre ->
+                    filteredGenres.forEach { genre ->
                         TagsChip(genre) {}
                     }
                 }
@@ -107,7 +109,7 @@ fun BookSummary(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(genres.filter { it.isNotBlank() }) { genre ->
+                    items(filteredGenres, key = { it }) { genre ->
                         TagsChip(genre) {}
                     }
                 }
@@ -116,13 +118,13 @@ fun BookSummary(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TagsChip(
     text: String,
     onClick: () -> Unit,
 ) {
-    CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides androidx.compose.ui.unit.Dp.Unspecified) {
         SuggestionChip(
             onClick = onClick,
             label = { 

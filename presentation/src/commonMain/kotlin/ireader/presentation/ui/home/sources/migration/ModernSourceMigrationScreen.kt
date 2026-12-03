@@ -1,31 +1,90 @@
 package ireader.presentation.ui.home.sources.migration
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.Book
-import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.CatalogLocal
 import ireader.domain.models.migration.MigrationMatch
 import ireader.i18n.localize
-import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
-import ireader.presentation.ui.migration.MigrationResult
+import ireader.i18n.resources.back
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.choose_where_to_migrate_your_books
+import ireader.i18n.resources.done
+import ireader.i18n.resources.loading_novels
+import ireader.i18n.resources.looking_in_target_source
+import ireader.i18n.resources.migrate
+import ireader.i18n.resources.migrating_book
+import ireader.i18n.resources.migration_complete
+import ireader.i18n.resources.no_matches_found
+import ireader.i18n.resources.no_novels_found
+import ireader.i18n.resources.searching_for_matches
+import ireader.i18n.resources.select_books_to_migrate
+import ireader.i18n.resources.select_target_source
+import ireader.i18n.resources.selected
+import ireader.i18n.resources.skip
+import ireader.i18n.resources.the_book_could_not_be_found_in_the_target_source
+import ireader.i18n.resources.there_are_no_novels_in_this_source_to_migrate
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Modern redesigned Source Migration Screen
@@ -161,7 +220,8 @@ private fun MigrationCompletionDialog(
     results: List<ireader.domain.models.migration.MigrationResult>,
     onDismiss: () -> Unit
 ) {
-    val successCount = results.count { it.success }
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val successCount = remember(results) { results.count { it.success } }
     val failedCount = results.size - successCount
     
     AlertDialog(
@@ -176,7 +236,7 @@ private fun MigrationCompletionDialog(
         },
         title = {
             Text(
-                text = "Migration Complete!",
+                text = localizeHelper.localize(Res.string.migration_complete),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -244,7 +304,7 @@ private fun MigrationCompletionDialog(
         },
         confirmButton = {
             Button(onClick = onDismiss) {
-                Text("Done")
+                Text(localizeHelper.localize(Res.string.done))
             }
         },
         shape = RoundedCornerShape(20.dp)
@@ -263,6 +323,7 @@ private fun ModernMigrationTopBar(
     onSelectAll: () -> Unit,
     onDeselectAll: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     TopAppBar(
         title = {
             Column {
@@ -283,8 +344,8 @@ private fun ModernMigrationTopBar(
         navigationIcon = {
             IconButton(onClick = onBackPressed) {
                 Icon(
-                    imageVector = Icons.Default.ArrowBack,
-                    contentDescription = "Back"
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = localizeHelper.localize(Res.string.back)
                 )
             }
         },
@@ -314,6 +375,7 @@ private fun MigrationSetupView(
     onSetTargetSource: (Long) -> Unit,
     onStartMigration: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -333,13 +395,13 @@ private fun MigrationSetupView(
         // Novel selection header
         item {
             ModernSectionHeader(
-                title = "Select Books to Migrate",
+                title = localizeHelper.localize(Res.string.select_books_to_migrate),
                 subtitle = "${selectedNovels.size} / ${novels.size} selected"
             )
         }
         
         // Novel list
-        items(novels) { novel ->
+        items(novels, key = { it.id }) { novel ->
             ModernNovelCard(
                 novel = novel,
                 isSelected = selectedNovels.contains(novel.id),
@@ -364,6 +426,7 @@ private fun ModernTargetSourceSelector(
     selectedSourceId: Long?,
     onSelectSource: (Long) -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -388,13 +451,13 @@ private fun ModernTargetSourceSelector(
                 )
                 Column {
                     Text(
-                        text = "Select Target Source",
+                        text = localizeHelper.localize(Res.string.select_target_source),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
-                        text = "Choose where to migrate your books",
+                        text = localizeHelper.localize(Res.string.choose_where_to_migrate_your_books),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                     )
@@ -420,6 +483,7 @@ private fun ModernSourceOption(
     isSelected: Boolean,
     onSelect: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -474,7 +538,7 @@ private fun ModernSourceOption(
             if (isSelected) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Selected",
+                    contentDescription = localizeHelper.localize(Res.string.selected),
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(24.dp)
                 )
@@ -529,6 +593,7 @@ private fun ModernNovelCard(
     isSelected: Boolean,
     onToggle: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -584,7 +649,7 @@ private fun ModernNovelCard(
             if (isSelected) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Selected",
+                    contentDescription = localizeHelper.localize(Res.string.selected),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp)
                 )
@@ -638,6 +703,7 @@ private fun ModernMigrationProgressView(
     onSkip: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -668,7 +734,7 @@ private fun ModernMigrationProgressView(
                                 modifier = Modifier.size(28.dp)
                             )
                             Text(
-                                text = "Migrating Book",
+                                text = localizeHelper.localize(Res.string.migrating_book),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -714,7 +780,7 @@ private fun ModernMigrationProgressView(
                     )
                 }
                 
-                items(matches) { match ->
+                items(matches, key = { it.novel.id }) { match ->
                     ModernMatchCard(
                         match = match,
                         onSelect = { onMatchSelected(match) }
@@ -744,6 +810,7 @@ private fun ModernMigrationProgressView(
 
 @Composable
 private fun ModernSearchingCard() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -764,12 +831,12 @@ private fun ModernSearchingCard() {
             )
             Column {
                 Text(
-                    text = "Searching for matches...",
+                    text = localizeHelper.localize(Res.string.searching_for_matches),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Looking in target source",
+                    text = localizeHelper.localize(Res.string.looking_in_target_source),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -862,6 +929,7 @@ private fun ModernMatchCard(
 
 @Composable
 private fun ModernNoMatchCard() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -884,13 +952,13 @@ private fun ModernNoMatchCard() {
             )
             Column {
                 Text(
-                    text = "No matches found",
+                    text = localizeHelper.localize(Res.string.no_matches_found),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
                 Text(
-                    text = "The book could not be found in the target source",
+                    text = localizeHelper.localize(Res.string.the_book_could_not_be_found_in_the_target_source),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f)
                 )
@@ -904,6 +972,7 @@ private fun ModernMigrationActions(
     onSkip: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -921,7 +990,7 @@ private fun ModernMigrationActions(
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Skip")
+            Text(localizeHelper.localize(Res.string.skip))
         }
         Button(
             onClick = onCancel,
@@ -939,13 +1008,14 @@ private fun ModernMigrationActions(
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Cancel")
+            Text(localizeHelper.localize(Res.string.cancel))
         }
     }
 }
 
 @Composable
 private fun LoadingState() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -959,7 +1029,7 @@ private fun LoadingState() {
                 strokeWidth = 4.dp
             )
             Text(
-                text = "Loading novels...",
+                text = localizeHelper.localize(Res.string.loading_novels),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -969,6 +1039,7 @@ private fun LoadingState() {
 
 @Composable
 private fun EmptyState() {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -985,13 +1056,13 @@ private fun EmptyState() {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
             )
             Text(
-                text = "No novels found",
+                text = localizeHelper.localize(Res.string.no_novels_found),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "There are no novels in this source to migrate",
+                text = localizeHelper.localize(Res.string.there_are_no_novels_in_this_source_to_migrate),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -20,6 +20,7 @@ import androidx.compose.ui.window.Dialog
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @Composable
 fun ParagraphTranslationMenu(
@@ -29,6 +30,7 @@ fun ParagraphTranslationMenu(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     DropdownMenu(
         expanded = true,
         onDismissRequest = onDismiss,
@@ -45,7 +47,7 @@ fun ParagraphTranslationMenu(
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
-                    Text("Translate")
+                    Text(localizeHelper.localize(Res.string.translate_action))
                 }
             },
             onClick = {
@@ -65,7 +67,7 @@ fun ParagraphTranslationMenu(
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
-                    Text("Copy")
+                    Text(localizeHelper.localize(Res.string.copy))
                 }
             },
             onClick = {
@@ -86,6 +88,7 @@ fun TranslationResultDialog(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = modifier
@@ -116,7 +119,7 @@ fun TranslationResultDialog(
                             modifier = Modifier.size(24.dp)
                         )
                         Text(
-                            text = "Translation",
+                            text = localizeHelper.localize(Res.string.translation),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -134,7 +137,7 @@ fun TranslationResultDialog(
                 
                 // Original text
                 Text(
-                    text = "Original",
+                    text = localizeHelper.localize(Res.string.original),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

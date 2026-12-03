@@ -13,6 +13,10 @@ priority INTEGER AS Int NOT NULL,
 FOREIGN KEY(chapter_id)
 REFERENCES chapter(_id) ON UPDATE NO ACTION ON DELETE CASCADE );
 
+-- Performance optimization indexes
+CREATE INDEX IF NOT EXISTS idx_download_book_id ON download(book_id);
+CREATE INDEX IF NOT EXISTS idx_download_priority ON download(priority);
+
 
 findAll:
 SELECT download.*, book._id, book.title, chapter.url, chapter.name, chapter.scanlator,book.source, download.priority = 1 AS is_downloaded
@@ -27,13 +31,10 @@ FROM download
 JOIN book ON download.book_id = book._id
 JOIN chapter ON download.chapter_id = chapter._id;
 
+-- Legacy upsert replaced for SQLite 3.22 compatibility (Android 9)
 upsert:
-INSERT INTO download(chapter_id,book_id,priority) VALUES (:chapterId,:bookId,:priority)
-ON CONFLICT(chapter_id)
-DO UPDATE
-SET
-    priority = :priority
-WHERE chapter_id = :chapterId OR book_id = :bookId;
+INSERT OR REPLACE INTO download(chapter_id, book_id, priority) 
+VALUES (:chapterId, :bookId, :priority);
 
 deleteByChapterId:
 DELETE FROM download WHERE chapter_id = :chapter_id;

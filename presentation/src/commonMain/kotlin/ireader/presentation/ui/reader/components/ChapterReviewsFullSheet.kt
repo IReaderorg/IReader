@@ -18,9 +18,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,10 @@ import ireader.presentation.ui.component.WriteReviewDialog
 import ireader.presentation.ui.component.getDisplayName
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.domain.utils.formatRatingWithReviews
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Full sheet for chapter reviews - combines viewing and writing in one place
@@ -62,6 +67,7 @@ fun ChapterReviewsFullSheet(
     submitChapterReviewUseCase: SubmitChapterReviewUseCase = koinInject(),
     getUserBadgesUseCase: GetUserBadgesUseCase = koinInject()
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var reviews by remember { mutableStateOf<List<ChapterReview>>(emptyList()) }
     var averageRating by remember { mutableStateOf(0f) }
     var isLoading by remember { mutableStateOf(true) }
@@ -137,7 +143,7 @@ fun ChapterReviewsFullSheet(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Chapter Reviews",
+                    text = localizeHelper.localize(Res.string.chapter_reviews),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -156,7 +162,7 @@ fun ChapterReviewsFullSheet(
                     ) {
                         RatingStars(rating = averageRating.toInt(), size = 18.dp)
                         Text(
-                            text = String.format("%.1f (%d reviews)", averageRating, reviews.size),
+                            text = formatRatingWithReviews(averageRating, reviews.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -177,13 +183,14 @@ fun ChapterReviewsFullSheet(
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close",tint = MaterialTheme.colorScheme.onPrimary
+                        contentDescription = localizeHelper.localize(Res.string.close),tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
             }
         }
         
-        Divider()
+        HorizontalDivider()
+
         
         // Content
         if (isLoading) {
@@ -204,7 +211,7 @@ fun ChapterReviewsFullSheet(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Error loading reviews",
+                        text = localizeHelper.localize(Res.string.error_loading_reviews),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -224,13 +231,13 @@ fun ChapterReviewsFullSheet(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "No reviews for this chapter yet.",
+                        text = localizeHelper.localize(Res.string.no_reviews_for_this_chapter_yet),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Be the first to review!",
+                        text = localizeHelper.localize(Res.string.be_the_first_to_review),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -242,7 +249,10 @@ fun ChapterReviewsFullSheet(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(reviews) { review ->
+                items(
+                    items = reviews,
+                    key = { review -> review.id ?: "${review.userId}_${review.createdAt}" }
+                ) { review ->
                     val userBadges = userBadgesMap[review.userId] ?: emptyList()
                     val primaryBadge = userBadges.find { it.isPrimary }?.let { userBadge ->
                         ireader.domain.models.remote.Badge(
@@ -282,7 +292,7 @@ fun ChapterReviewsFullSheet(
                     }
                 }
             },
-            title = "Review Chapter"
+            title = localizeHelper.localize(Res.string.review_chapter)
         )
     }
 }

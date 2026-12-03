@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -66,7 +67,12 @@ import ireader.presentation.ui.core.theme.AppColors
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.theme.isLight
 import ireader.presentation.ui.settings.components.ThemePreviewCard
+import ireader.presentation.core.toComposeColor
+import ireader.presentation.ui.core.modifier.supportDesktopHorizontalLazyListScroll
+import ireader.presentation.core.toDomainColor
+import ireader.presentation.ui.core.ui.PreferenceMutableState
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.collectAsState
 
 @Composable
 fun AppearanceSettingScreen(
@@ -80,6 +86,9 @@ fun AppearanceSettingScreen(
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val customizedColors = vm.getCustomizedColors()
+    // Get both light and dark color states so we can set colors on the correct one
+    val lightCustomColors = vm.lightColors
+    val darkCustomColors = vm.darkColors
     val systemTheme = isSystemInDarkTheme()
     val isLight = remember(vm.themeMode.value) {
         if (vm.themeMode.value == PreferenceValues.ThemeMode.System) {
@@ -127,21 +136,41 @@ fun AppearanceSettingScreen(
     val darkThemes = remember(vm.vmThemes.size) {
         vm.vmThemes.filter { it.isDark }
     }
+    
+    // Plugin themes integration
+    val pluginExtension = rememberPluginThemeIntegration(vm.pluginManager, vm)
+    val pluginThemeOptions by pluginExtension.getAllThemesFlow().collectAsState(initial = pluginExtension.getAllThemes())
+    val lightPluginThemes = remember(pluginThemeOptions) {
+        pluginThemeOptions.filterIsInstance<ireader.presentation.ui.core.theme.ThemeOption.Plugin>().filter { !it.isDark }
+    }
+    val darkPluginThemes = remember(pluginThemeOptions) {
+        pluginThemeOptions.filterIsInstance<ireader.presentation.ui.core.theme.ThemeOption.Plugin>().filter { it.isDark }
+    }
+    
+    // Track selected plugin theme
+    var selectedPluginThemeId by remember { mutableStateOf(vm.uiPreferences.selectedPluginTheme().get()) }
 
     LazyColumnWithInsets(scaffoldPaddingValues) {
         // Dynamic Colors Section
         item {
             Components.Switch(
                 preference = vm.dynamicColorMode,
-                title = "Material You (Dynamic Colors)",
-                subtitle = "Adapt colors from your wallpaper (Android 12+)",
+                title = localizeHelper.localize(Res.string.material_you_dynamic_colors),
+                subtitle = localizeHelper.localize(Res.string.adapt_colors_from_your_wallpaper_android_12),
             ).Build()
         }
         item {
             Components.Switch(
                 preference = vm.useTrueBlack,
-                title = "Use True Black (AMOLED)",
-                subtitle = "Pure black backgrounds for power saving on AMOLED screens",
+                title = localizeHelper.localize(Res.string.use_true_black_amoled),
+                subtitle = localizeHelper.localize(Res.string.pure_black_backgrounds_for_power),
+            ).Build()
+        }
+        item {
+            Components.Switch(
+                preference = vm.coverBasedThemeEnabled,
+                title = localizeHelper.localize(Res.string.cover_based_dynamic_color),
+                subtitle = localizeHelper.localize(Res.string.cover_based_dynamic_color_subtitle),
             ).Build()
         }
         
@@ -153,7 +182,7 @@ fun AppearanceSettingScreen(
         // Font Customization Section
         item {
             Components.Header(
-                    text = "Font Customization",
+                    text = localizeHelper.localize(Res.string.font_customization),
             ).Build()
         }
         item {
@@ -161,8 +190,8 @@ fun AppearanceSettingScreen(
                 ChoicePreference<String>(
                         preference = vm.appUiFont,
                         choices = vm.availableFonts,
-                        title = "App UI Font",
-                        subtitle = "Font used for all app interface elements (not reader)",
+                        title = localizeHelper.localize(Res.string.app_ui_font),
+                        subtitle = localizeHelper.localize(Res.string.font_used_for_all_app),
                 )
             }.Build()
         }
@@ -177,13 +206,13 @@ fun AppearanceSettingScreen(
             Components.Dynamic {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
                     Text(
-                        text = "Light Themes",
+                        text = localizeHelper.localize(Res.string.light_themes),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                     Text(
-                        text = "${lightThemes.size} themes available",
+                        text = "${lightThemes.size + lightPluginThemes.size} themes available",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -193,23 +222,53 @@ fun AppearanceSettingScreen(
         }
         item {
             Components.Dynamic {
+                val lightThemesScrollState = rememberLazyListState()
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 8.dp)
+                        .supportDesktopHorizontalLazyListScroll(lightThemesScrollState, scope),
+                    state = lightThemesScrollState,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp)
                 ) {
+                    // Built-in light themes
                     items(items = lightThemes, key = { it.id }) { theme ->
                         ThemePreviewCard(
                             theme = theme,
                             themeName = getThemeName(theme.id),
-                            isSelected = vm.colorTheme.value == theme.id,
+                            isSelected = vm.colorTheme.value == theme.id && selectedPluginThemeId.isEmpty(),
                             onClick = {
                                 vm.colorTheme.value = theme.id
-                                customizedColors.primaryState.value = theme.materialColors.primary
-                                customizedColors.secondaryState.value = theme.materialColors.secondary
-                                customizedColors.barsState.value = theme.extraColors.bars
+                                selectedPluginThemeId = ""
+                                vm.uiPreferences.selectedPluginTheme().set("")
+                                // Set colors on the LIGHT color state since this is a light theme
+                                lightCustomColors.primaryState.value = theme.materialColors.primary
+                                lightCustomColors.secondaryState.value = theme.materialColors.secondary
+                                lightCustomColors.barsState.value = theme.extraColors.bars
+                                vm.isSavable = false
+                                // Auto-switch to light mode
+                                vm.saveNightModePreferences(PreferenceValues.ThemeMode.Light)
+                            }
+                        )
+                    }
+                    // Plugin light themes
+                    items(items = lightPluginThemes, key = { "plugin_${it.id}" }) { pluginTheme ->
+                        val appliedTheme = remember(pluginTheme) {
+                            pluginExtension.applyTheme(pluginTheme)
+                        }
+                        ThemePreviewCard(
+                            theme = appliedTheme,
+                            themeName = pluginTheme.name,
+                            isSelected = selectedPluginThemeId == pluginTheme.id,
+                            onClick = {
+                                vm.colorTheme.value = appliedTheme.id
+                                selectedPluginThemeId = pluginTheme.id
+                                vm.uiPreferences.selectedPluginTheme().set(pluginTheme.id)
+                                // Set colors
+                                lightCustomColors.primaryState.value = appliedTheme.materialColors.primary
+                                lightCustomColors.secondaryState.value = appliedTheme.materialColors.secondary
+                                lightCustomColors.barsState.value = appliedTheme.extraColors.bars
                                 vm.isSavable = false
                                 // Auto-switch to light mode
                                 vm.saveNightModePreferences(PreferenceValues.ThemeMode.Light)
@@ -230,13 +289,13 @@ fun AppearanceSettingScreen(
             Components.Dynamic {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
                     Text(
-                        text = "Dark Themes",
+                        text = localizeHelper.localize(Res.string.dark_themes),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                     Text(
-                        text = "${darkThemes.size} themes available",
+                        text = "${darkThemes.size + darkPluginThemes.size} themes available",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -246,23 +305,53 @@ fun AppearanceSettingScreen(
         }
         item {
             Components.Dynamic {
+                val darkThemesScrollState = rememberLazyListState()
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 8.dp)
+                        .supportDesktopHorizontalLazyListScroll(darkThemesScrollState, scope),
+                    state = darkThemesScrollState,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp)
                 ) {
+                    // Built-in dark themes
                     items(items = darkThemes, key = { it.id }) { theme ->
                         ThemePreviewCard(
                             theme = theme,
                             themeName = getThemeName(theme.id),
-                            isSelected = vm.colorTheme.value == theme.id,
+                            isSelected = vm.colorTheme.value == theme.id && selectedPluginThemeId.isEmpty(),
                             onClick = {
                                 vm.colorTheme.value = theme.id
-                                customizedColors.primaryState.value = theme.materialColors.primary
-                                customizedColors.secondaryState.value = theme.materialColors.secondary
-                                customizedColors.barsState.value = theme.extraColors.bars
+                                selectedPluginThemeId = ""
+                                vm.uiPreferences.selectedPluginTheme().set("")
+                                // Set colors on the DARK color state since this is a dark theme
+                                darkCustomColors.primaryState.value = theme.materialColors.primary
+                                darkCustomColors.secondaryState.value = theme.materialColors.secondary
+                                darkCustomColors.barsState.value = theme.extraColors.bars
+                                vm.isSavable = false
+                                // Auto-switch to dark mode
+                                vm.saveNightModePreferences(PreferenceValues.ThemeMode.Dark)
+                            }
+                        )
+                    }
+                    // Plugin dark themes
+                    items(items = darkPluginThemes, key = { "plugin_${it.id}" }) { pluginTheme ->
+                        val appliedTheme = remember(pluginTheme) {
+                            pluginExtension.applyTheme(pluginTheme)
+                        }
+                        ThemePreviewCard(
+                            theme = appliedTheme,
+                            themeName = pluginTheme.name,
+                            isSelected = selectedPluginThemeId == pluginTheme.id,
+                            onClick = {
+                                vm.colorTheme.value = appliedTheme.id
+                                selectedPluginThemeId = pluginTheme.id
+                                vm.uiPreferences.selectedPluginTheme().set(pluginTheme.id)
+                                // Set colors
+                                darkCustomColors.primaryState.value = appliedTheme.materialColors.primary
+                                darkCustomColors.secondaryState.value = appliedTheme.materialColors.secondary
+                                darkCustomColors.barsState.value = appliedTheme.extraColors.bars
                                 vm.isSavable = false
                                 // Auto-switch to dark mode
                                 vm.saveNightModePreferences(PreferenceValues.ThemeMode.Dark)
@@ -281,14 +370,14 @@ fun AppearanceSettingScreen(
         // Color Customization Section
         item {
             Components.Header(
-                    text = "Color Customization",
+                    text = localizeHelper.localize(Res.string.color_customization),
             ).Build()
         }
         item {
             Components.Dynamic {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Text(
-                        text = "Customize individual colors to create your own theme",
+                        text = localizeHelper.localize(Res.string.customize_individual_colors_to_create),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -315,11 +404,11 @@ fun AppearanceSettingScreen(
                                 Surface(
                                     modifier = Modifier.size(48.dp),
                                     shape = MaterialTheme.shapes.small,
-                                    color = customizedColors.primaryState.value,
+                                    color = customizedColors.primaryState.value.toComposeColor(),
                                     tonalElevation = 2.dp
                                 ) {}
                                 Text(
-                                    text = "Primary",
+                                    text = localizeHelper.localize(Res.string.primary),
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(top = 4.dp)
                                 )
@@ -333,11 +422,11 @@ fun AppearanceSettingScreen(
                                 Surface(
                                     modifier = Modifier.size(48.dp),
                                     shape = MaterialTheme.shapes.small,
-                                    color = customizedColors.secondaryState.value,
+                                    color = customizedColors.secondaryState.value.toComposeColor(),
                                     tonalElevation = 2.dp
                                 ) {}
                                 Text(
-                                    text = "Secondary",
+                                    text = localizeHelper.localize(Res.string.secondary),
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(top = 4.dp)
                                 )
@@ -351,11 +440,11 @@ fun AppearanceSettingScreen(
                                 Surface(
                                     modifier = Modifier.size(48.dp),
                                     shape = MaterialTheme.shapes.small,
-                                    color = customizedColors.barsState.value,
+                                    color = customizedColors.barsState.value.toComposeColor(),
                                     tonalElevation = 2.dp
                                 ) {}
                                 Text(
-                                    text = "Toolbar",
+                                    text = localizeHelper.localize(Res.string.toolbar),
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(top = 4.dp)
                                 )
@@ -367,11 +456,28 @@ fun AppearanceSettingScreen(
         }
         item {
             Components.Dynamic {
+                val scope = rememberCoroutineScope()
+                val defaultPrimaryColor = MaterialTheme.colorScheme.primary
+                // Create wrapper PreferenceMutableState that converts DomainColor to Color
+                val primaryColorPref: PreferenceMutableState<Color> = remember(customizedColors.primaryState.value, scope, defaultPrimaryColor) {
+                    val pref = object : ireader.core.prefs.Preference<Color> {
+                        override fun key(): String = "primaryColor"
+                        override fun get(): Color = customizedColors.primaryState.value.toComposeColor()
+                        override fun set(value: Color) { customizedColors.primaryState.value = value.toDomainColor() }
+                        override fun isSet(): Boolean = true
+                        override fun delete() { }
+                        override fun defaultValue(): Color = defaultPrimaryColor
+                        override fun changes(): kotlinx.coroutines.flow.Flow<Color> = kotlinx.coroutines.flow.flowOf(get())
+                        override fun stateIn(scope: kotlinx.coroutines.CoroutineScope): kotlinx.coroutines.flow.StateFlow<Color> = 
+                            kotlinx.coroutines.flow.MutableStateFlow(get())
+                    }
+                    PreferenceMutableState(pref, scope)
+                }
                 ColorPreference(
-                        preference = customizedColors.primaryState,
-                        title = "Color primary",
-                        subtitle = "Displayed most frequently across your app",
-                        unsetColor = MaterialTheme.colorScheme.primary,
+                        preference = primaryColorPref,
+                        title = localizeHelper.localize(Res.string.color_primary),
+                        subtitle = localizeHelper.localize(Res.string.displayed_most_frequently_across_your_app),
+                        unsetColor = defaultPrimaryColor,
                         onChangeColor = onColorChange,
                         onRestToDefault = onColorReset,
                         showColorDialog = showColorDialog,
@@ -383,11 +489,28 @@ fun AppearanceSettingScreen(
         }
         item {
             Components.Dynamic {
+                val scope = rememberCoroutineScope()
+                val defaultSecondaryColor = MaterialTheme.colorScheme.secondary
+                // Create wrapper PreferenceMutableState that converts DomainColor to Color
+                val secondaryColorPref: PreferenceMutableState<Color> = remember(customizedColors.secondaryState.value, scope, defaultSecondaryColor) {
+                    val pref = object : ireader.core.prefs.Preference<Color> {
+                        override fun key(): String = "secondaryColor"
+                        override fun get(): Color = customizedColors.secondaryState.value.toComposeColor()
+                        override fun set(value: Color) { customizedColors.secondaryState.value = value.toDomainColor() }
+                        override fun isSet(): Boolean = true
+                        override fun delete() { }
+                        override fun defaultValue(): Color = defaultSecondaryColor
+                        override fun changes(): kotlinx.coroutines.flow.Flow<Color> = kotlinx.coroutines.flow.flowOf(get())
+                        override fun stateIn(scope: kotlinx.coroutines.CoroutineScope): kotlinx.coroutines.flow.StateFlow<Color> = 
+                            kotlinx.coroutines.flow.MutableStateFlow(get())
+                    }
+                    PreferenceMutableState(pref, scope)
+                }
                 ColorPreference(
-                        preference = customizedColors.secondaryState,
-                        title = "Color secondary",
-                        subtitle = "Accents select parts of the UI",
-                        unsetColor = MaterialTheme.colorScheme.secondary,
+                        preference = secondaryColorPref,
+                        title = localizeHelper.localize(Res.string.color_secondary),
+                        subtitle = localizeHelper.localize(Res.string.accents_select_parts_of_the_ui),
+                        unsetColor = defaultSecondaryColor,
                         onChangeColor = onColorChange,
                         onRestToDefault = onColorReset,
                         showColorDialog = showColorDialog,
@@ -399,10 +522,27 @@ fun AppearanceSettingScreen(
         }
         item {
             Components.Dynamic {
+                val scope = rememberCoroutineScope()
+                val defaultBarsColor = AppColors.current.bars.toComposeColor()
+                // Create wrapper PreferenceMutableState that converts DomainColor to Color
+                val barsColorPref: PreferenceMutableState<Color> = remember(customizedColors.barsState.value, scope, defaultBarsColor) {
+                    val pref = object : ireader.core.prefs.Preference<Color> {
+                        override fun key(): String = "barsColor"
+                        override fun get(): Color = customizedColors.barsState.value.toComposeColor()
+                        override fun set(value: Color) { customizedColors.barsState.value = value.toDomainColor() }
+                        override fun isSet(): Boolean = true
+                        override fun delete() { }
+                        override fun defaultValue(): Color = defaultBarsColor
+                        override fun changes(): kotlinx.coroutines.flow.Flow<Color> = kotlinx.coroutines.flow.flowOf(get())
+                        override fun stateIn(scope: kotlinx.coroutines.CoroutineScope): kotlinx.coroutines.flow.StateFlow<Color> = 
+                            kotlinx.coroutines.flow.MutableStateFlow(get())
+                    }
+                    PreferenceMutableState(pref, scope)
+                }
                 ColorPreference(
-                        preference = customizedColors.barsState,
-                        title = "Toolbar color",
-                        unsetColor = AppColors.current.bars,
+                        preference = barsColorPref,
+                        title = localizeHelper.localize(Res.string.toolbar_color),
+                        unsetColor = defaultBarsColor,
                         onChangeColor = onColorChange,
                         onRestToDefault = onColorReset,
                         showColorDialog = showColorDialog,
@@ -477,7 +617,7 @@ fun AppearanceSettingScreen(
         // Theme Management Section
         item {
             Components.Header(
-                    text = "Theme Management",
+                    text = localizeHelper.localize(Res.string.theme_management),
             ).Build()
         }
         item {
@@ -489,7 +629,7 @@ fun AppearanceSettingScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Backup and restore your custom themes",
+                        text = localizeHelper.localize(Res.string.backup_and_restore_your_custom_themes),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -512,7 +652,7 @@ fun AppearanceSettingScreen(
                             modifier = Modifier.weight(1f),
                             enabled = vm.colorTheme.value > 0
                         ) {
-                            Text("Export Theme")
+                            Text(localizeHelper.localize(Res.string.export_theme))
                         }
                         
                         // Export all themes button
@@ -523,7 +663,7 @@ fun AppearanceSettingScreen(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Backup All")
+                            Text(localizeHelper.localize(Res.string.backup_all))
                         }
                     }
                     
@@ -534,7 +674,7 @@ fun AppearanceSettingScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Import Theme")
+                        Text(localizeHelper.localize(Res.string.import_theme))
                     }
                 }
             }.Build()
@@ -548,21 +688,21 @@ fun AppearanceSettingScreen(
         // Novel Info Section
         item {
             Components.Header(
-                    text = "Novel Info",
+                    text = localizeHelper.localize(Res.string.novel_info),
             ).Build()
         }
         item {
             Components.Switch(
                 preference = vm.hideNovelBackdrop,
-                title = "Hide Backdrop",
-                subtitle = "Hide background images on novel detail screens for cleaner look and better performance",
+                title = localizeHelper.localize(Res.string.hide_backdrop),
+                subtitle = localizeHelper.localize(Res.string.hide_background_images_on_novel),
             ).Build()
         }
         item {
             Components.Switch(
                 preference = vm.useFabInNovelInfo,
-                title = "Use FAB Instead of Buttons",
-                subtitle = "Replace standard action buttons with floating action button",
+                title = localizeHelper.localize(Res.string.use_fab_instead_of_buttons),
+                subtitle = localizeHelper.localize(Res.string.replace_standard_action_buttons_with),
             ).Build()
         }
         
@@ -574,7 +714,7 @@ fun AppearanceSettingScreen(
         // Timestamp Section
         item {
             Components.Header(
-                    text = "Date & Time",
+                    text = localizeHelper.localize(Res.string.date_time),
             ).Build()
         }
         item {
@@ -617,10 +757,10 @@ fun AppearanceSettingScreen(
         var importText by remember { mutableStateOf("") }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { vm.showImportDialog = false },
-            title = { Text("Import Theme") },
+            title = { Text(localizeHelper.localize(Res.string.import_theme)) },
             text = {
                 Column {
-                    Text("Paste the theme JSON below:")
+                    Text(localizeHelper.localize(Res.string.paste_the_theme_json_below))
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.requiredHeight(8.dp))
                     androidx.compose.material3.OutlinedTextField(
                         value = importText,
@@ -631,7 +771,7 @@ fun AppearanceSettingScreen(
                         textStyle = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                         ),
-                        placeholder = { Text("Paste JSON here...") }
+                        placeholder = { Text(localizeHelper.localize(Res.string.paste_json_here)) }
                     )
                 }
             },
@@ -644,18 +784,18 @@ fun AppearanceSettingScreen(
                                 vm.showSnackBar(UiText.DynamicString("Theme imported successfully"))
                                 vm.showImportDialog = false
                             } else {
-                                vm.showSnackBar(UiText.DynamicString("Failed to import theme: ${result.exceptionOrNull()?.message}"))
+                                vm.showSnackBar(UiText.DynamicString("Failed to import theme: ${result.exceptionOrNull()?.message ?: "Unknown error"}"))
                             }
                         }
                     },
                     enabled = importText.isNotBlank()
                 ) {
-                    Text("Import")
+                    Text(localizeHelper.localize(Res.string.import_action))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { vm.showImportDialog = false }) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         )

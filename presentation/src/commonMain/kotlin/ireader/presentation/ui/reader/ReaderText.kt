@@ -1,31 +1,36 @@
 package ireader.presentation.ui.reader
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.ModalBottomSheetState
-import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,73 +39,231 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil3.compose.LocalPlatformContext
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
-import coil3.toUri
-import ireader.core.source.model.ImageUrl
-import ireader.presentation.core.toComposeColor
-import ireader.presentation.core.toComposeFontFamily
-import ireader.presentation.core.toComposeTextAlign
-import ireader.core.source.model.Page
-import ireader.core.source.model.Text
 import ireader.domain.models.entities.Chapter
-import ireader.domain.models.prefs.PreferenceValues
-import ireader.domain.models.prefs.mapTextAlign
 import ireader.domain.preferences.prefs.ReadingMode
-import ireader.presentation.imageloader.IImageLoader
-import ireader.presentation.ui.component.list.scrollbars.IColumnScrollbar
-import ireader.presentation.ui.component.list.scrollbars.ILazyColumnScrollbar
+import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.presentation.core.toComposeColor
 import ireader.presentation.ui.core.modifier.supportDesktopScroll
-import ireader.presentation.ui.reader.components.SelectableTranslatableText
 import ireader.presentation.ui.reader.reverse_swip_refresh.ISwipeRefreshIndicator
 import ireader.presentation.ui.reader.reverse_swip_refresh.MultiSwipeRefresh
 import ireader.presentation.ui.reader.reverse_swip_refresh.SwipeRefreshState
-import ireader.presentation.ui.reader.viewmodel.ReaderScreenState
+import ireader.presentation.ui.reader.viewmodel.ReaderPreloadPolicy
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterialApi::class)
+/**
+ * Enum representing tap zones for page mode navigation.
+ * LEFT: 30% of screen width - previous page
+ * CENTER: 40% of screen width - toggle reader mode
+ * RIGHT: 30% of screen width - next page
+ */
+private enum class TapZone {
+    LEFT, CENTER, RIGHT
+}
+
+/**
+ * Determine the tap zone based on x-coordinate and screen width.
+ * LEFT: 30% of screen width - previous page
+ * CENTER: 40% of screen width - toggle reader mode
+ * RIGHT: 30% of screen width - next page
+ */
+private fun getTapZone(x: Float, screenWidth: Float): TapZone {
+    return when {
+        x < screenWidth * 0.3f -> TapZone.LEFT
+        x > screenWidth * 0.7f -> TapZone.RIGHT
+        else -> TapZone.CENTER
+    }
+}
+
 @Composable
 fun ReaderText(
     modifier: Modifier = Modifier,
     vm: ReaderScreenViewModel,
-    uiState: ReaderScreenState,
+    uiState: ReaderScreenViewModel, // Using ViewModel directly for state access
     onNext: () -> Unit,
     onPrev: () -> Unit,
     swipeState: SwipeRefreshState,
     scrollState: ScrollState,
     lazyListState: LazyListState,
-    modalState: ModalBottomSheetState,
     toggleReaderMode: () -> Unit,
     onChapterShown: (chapter: Chapter) -> Unit,
+    onShowComments: (chapter: Chapter) -> Unit,
+    onOpenDrawer: () -> Unit = {},
+    onCopyModeDone: ((ireader.domain.models.quote.QuoteCreationParams) -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val scope = rememberCoroutineScope()
-    
+
+    // Transition loading state — shows loading during chapter navigation flicker
+    var isTransitioning by remember { mutableStateOf(false) }
+
+    // ==================== Scroll Position Restoration ====================
+    // This logic restores scroll position from lastPageRead when opening a chapter
+    // Works for both Page and Continues reading modes
+
+    // Track the last chapter ID to detect chapter changes
+    var lastScrolledChapterId by remember { mutableStateOf<Long?>(null) }
+
+    // Track if we've done initial scroll restoration for this screen instance  
+    var hasRestoredInitialPosition by remember { mutableStateOf(false) }
+
+    // Collect state from ViewModel's StateFlow for reliable observation
+    val readerState by vm.state.collectAsState()
+    val successState = readerState as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success
+    val currentChapterId = successState?.currentChapter?.id
+    val lastPageRead = successState?.currentChapter?.lastPageRead ?: 0L
+
+    // Refresh chapter from database when screen is entered
+    // This ensures we have the fresh lastPageRead even if ViewModel is cached
+    LaunchedEffect(Unit) {
+        // Wait a brief moment for state to stabilize
+        kotlinx.coroutines.delay(50)
+        vm.refreshCurrentChapterFromDatabase()
+    }
+
+    // Single LaunchedEffect to handle initial scroll position restoration
+    // Only active for Continuous mode — Page and InfiniteScroll handle their own scroll
+    LaunchedEffect(key1 = currentChapterId, key2 = vm.readingMode.value) {
+        val mode = vm.readingMode.value
+        val chapterId = currentChapterId ?: return@LaunchedEffect
+
+        // Check if this is the same chapter we already processed
+        if (chapterId == lastScrolledChapterId) {
+            return@LaunchedEffect
+        }
+
+        // Mark that we're processing this chapter
+        val isFirstChapterOfSession = lastScrolledChapterId == null
+        lastScrolledChapterId = chapterId
+
+        // Show loading only when the chapter is not already available locally.
+        // Infinite scroll has its own bottom loading indicator.
+        val instantTransition = successState?.isInstantTransition == true
+        if (ReaderPreloadPolicy.shouldShowTransitionSpinner(mode, instantTransition)) {
+            ReaderPreloadPolicy.awaitTransition { isTransitioning = it }
+        }
+
+        if (mode != ReadingMode.Continues) return@LaunchedEffect
+
+        // Rest of scroll restoration only for Continuous mode
+        // Wait for LazyColumn to have items
+        val freshState = vm.state.value as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success
+        val currentLastPageRead = freshState?.currentChapter?.lastPageRead ?: 0L
+        val shouldScrollToEnd = freshState?.scrollToEndOnChapterChange ?: false
+
+        // Wait for LazyColumn to have items
+        var totalItems = 0
+        repeat(50) {
+            kotlinx.coroutines.delay(16)
+            totalItems = lazyListState.layoutInfo.totalItemsCount
+            if (totalItems > 0) return@repeat
+        }
+
+        if (totalItems == 0) {
+            hasRestoredInitialPosition = true
+            return@LaunchedEffect
+        }
+
+        // Decide what scroll action to take
+        when {
+            shouldScrollToEnd -> {
+                val targetIndex = (totalItems - 1).coerceAtLeast(0)
+                lazyListState.scrollToItem(targetIndex)
+                vm.scrollToEndOnChapterChange = false
+            }
+            isFirstChapterOfSession && currentLastPageRead > 0 -> {
+                val targetIndex = currentLastPageRead.toInt().coerceIn(0, totalItems - 1)
+                lazyListState.scrollToItem(targetIndex)
+            }
+            !isFirstChapterOfSession -> {
+                lazyListState.scrollToItem(0)
+            }
+            else -> {
+                lazyListState.scrollToItem(0)
+            }
+        }
+
+        hasRestoredInitialPosition = true
+    }
+
+    // Separate LaunchedEffect for scrollToEnd changes (when navigating to previous chapter in Continuous mode)
+    LaunchedEffect(key1 = successState?.scrollToEndOnChapterChange, key2 = vm.readingMode.value) {
+        val mode = vm.readingMode.value
+        if (mode != ReadingMode.Continues) return@LaunchedEffect
+        val shouldScrollToEnd = successState?.scrollToEndOnChapterChange ?: false
+        if (!shouldScrollToEnd) return@LaunchedEffect
+
+        // Continuous mode: scroll LazyColumn to end
+        if (lastScrolledChapterId == currentChapterId && hasRestoredInitialPosition) {
+            repeat(20) {
+                kotlinx.coroutines.delay(16)
+                val totalItems = lazyListState.layoutInfo.totalItemsCount
+                if (totalItems > 0) {
+                    lazyListState.scrollToItem(totalItems - 1)
+                    vm.scrollToEndOnChapterChange = false
+                    return@LaunchedEffect
+                }
+            }
+        }
+    }
+
+    // ==================== Periodic Scroll Position Saving ====================
+    // Save scroll position periodically as user scrolls to prevent data loss
+    // This ensures progress is saved even if app crashes or screen is disposed abruptly
+
+    var lastSavedScrollPosition by remember { mutableStateOf(-1) }
+
+    // Immediately update ViewModel's tracked position on every scroll
+    // This ensures the position is available even if the debounced save hasn't completed
+    LaunchedEffect(key1 = lazyListState.firstVisibleItemIndex) {
+        val currentPosition = lazyListState.firstVisibleItemIndex
+        if (hasRestoredInitialPosition && currentPosition >= 0) {
+            // Update ViewModel's in-memory tracking immediately (no DB write yet)
+            vm.saveScrollPosition(currentPosition.toLong())
+        }
+    }
+
+    // Debounced save to database - saves after user stops scrolling
+    LaunchedEffect(key1 = lazyListState.firstVisibleItemIndex, key2 = successState?.currentChapter?.id) {
+        val chapter = successState?.currentChapter ?: return@LaunchedEffect
+        val currentPosition = lazyListState.firstVisibleItemIndex
+
+        // Only save if position has actually changed and we've finished initial restoration
+        if (hasRestoredInitialPosition && currentPosition != lastSavedScrollPosition) {
+            // Debounce: wait a bit before saving to database to avoid too many writes
+            kotlinx.coroutines.delay(500) // 500ms debounce (reduced from 1s for better reliability)
+
+            // Check again if position is still the same (user stopped scrolling)
+            if (lazyListState.firstVisibleItemIndex == currentPosition) {
+
+                lastSavedScrollPosition = currentPosition
+            }
+        }
+    }
+
+    // ==================== Toggle Mode Debounce ====================
+
     // Add debounce mechanism for toggleReaderMode
     var lastToggleTime by remember { mutableStateOf(0L) }
     val debounceInterval = 500L // 500ms debounce
-    
+
     val debouncedToggleReaderMode = remember {
         {
-            val currentTime = System.currentTimeMillis()
+            val currentTime = currentTimeToLong()
             if (currentTime - lastToggleTime > debounceInterval) {
                 lastToggleTime = currentTime
                 toggleReaderMode()
             }
         }
     }
-    
+
     BoxWithConstraints(
         modifier = Modifier
             .clickable(
@@ -112,7 +275,7 @@ fun ReaderText(
             .supportDesktopScroll(
                 scrollState,
                 scope,
-                enable = vm.readingMode.value == ReadingMode.Page
+                enable = false // Disabled — paged mode uses HorizontalPager only
             )
             .supportDesktopScroll(
                 lazyListState,
@@ -120,114 +283,316 @@ fun ReaderText(
                 enable = vm.readingMode.value == ReadingMode.Continues
             )
             .fillMaxSize()
-            .background(vm.backgroundColor.value),
+            .background(vm.backgroundColor.value.toComposeColor()),
     ) {
 
         val maxHeight = remember {
             constraints.maxHeight.toFloat()
         }
-        val firstVisibleValue =
-            remember { derivedStateOf { lazyListState.firstVisibleItemScrollOffset } }
+        // Check if at boundaries for swipe refresh
+        // Both Page and Continues modes now use LazyColumn
+        val isAtTop by remember { derivedStateOf {
+            val firstIndex = lazyListState.firstVisibleItemIndex
+            val firstOffset = lazyListState.firstVisibleItemScrollOffset
+            // At top if first item is visible and scroll offset is minimal
+            firstIndex == 0 && firstOffset <= 20
+        }}
 
+        val isAtBottom by remember { derivedStateOf {
+            val layoutInfo = lazyListState.layoutInfo
+            val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()
+            val totalItems = layoutInfo.totalItemsCount
+            if (totalItems == 0) {
+                // When there's no content, consider it at bottom to enable navigation
+                true
+            } else {
+                // At bottom if last item is fully visible
+                val isLastItemVisible = lastVisibleItem?.index == totalItems - 1
+                val viewportEnd = layoutInfo.viewportEndOffset
+                val isLastItemFullyVisible = if (lastVisibleItem != null) {
+                    lastVisibleItem.offset + lastVisibleItem.size <= viewportEnd + 20
+                } else false
+                val result = isLastItemVisible && isLastItemFullyVisible
+                // Debug logging
+                if (isLastItemVisible) {
+                    ireader.core.log.Log.debug { "isAtBottom check: lastIndex=${lastVisibleItem.index}, totalItems=$totalItems, viewportEnd=$viewportEnd, itemEnd=${lastVisibleItem.offset + lastVisibleItem.size}, result=$result" }
+                }
+
+
+
+
+                result
+            }
+        }}
+
+        // Check if content doesn't fill the screen (both at top and bottom)
+        // This means nested scroll won't work, so we need direct drag handling
+        val contentDoesNotFillScreen by remember { derivedStateOf {
+            val layoutInfo = lazyListState.layoutInfo
+            val totalItems = layoutInfo.totalItemsCount
+            if (totalItems == 0) {
+                true // No content at all
+            } else {
+                // Check if all items fit within viewport
+                val firstItem = layoutInfo.visibleItemsInfo.firstOrNull()
+                val lastItem = layoutInfo.visibleItemsInfo.lastOrNull()
+                val isFirstVisible = firstItem?.index == 0
+                val isLastVisible = lastItem?.index == totalItems - 1
+                val viewportHeight = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+                val contentHeight = layoutInfo.visibleItemsInfo.sumOf { it.size }
+                isFirstVisible && isLastVisible && contentHeight <= viewportHeight
+            }
+        }}
+
+        // Get chapter names for indicators
+        val currentIndex = vm.currentChapterIndex
+        val chapters = vm.stateChapters
+        val hasPrevChapter = currentIndex > 0
+        val hasNextChapter = currentIndex < chapters.lastIndex
+        val prevChapterName = if (hasPrevChapter) chapters.getOrNull(currentIndex - 1)?.name else null
+        val nextChapterName = if (hasNextChapter) chapters.getOrNull(currentIndex + 1)?.name else null
+
+        // Use lazyValue for immediate UI updates during slider drag
+        val refreshTriggerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
 
         Box(
-            modifier = Modifier.padding(
-                top = vm.topMargin.value.dp,
-                bottom = vm.bottomMargin.value.dp,
-                start = vm.leftMargin.value.dp,
-                end = vm.rightMargin.value.dp
-            )
+            modifier = Modifier
+                .padding(
+                    top = vm.topMargin.lazyValue.dp,
+                    bottom = vm.bottomMargin.lazyValue.dp,
+                    start = vm.leftMargin.lazyValue.dp,
+                    end = vm.rightMargin.lazyValue.dp
+                )
         ) {
             MultiSwipeRefresh(
                 modifier = Modifier.fillMaxSize(),
                 state = swipeState,
                 indicators = listOf(
                     ISwipeRefreshIndicator(
-                        (scrollState.value == 0 && vm.readingMode.value == ReadingMode.Page) || (vm.readingMode.value == ReadingMode.Continues && firstVisibleValue.value == 0),
+                        enable = vm.readingMode.value == ReadingMode.Continues && isAtTop && hasPrevChapter,
                         alignment = Alignment.TopCenter,
-                        indicator = { _, _ ->
-                            ArrowIndicator(
-                                icon = Icons.Default.KeyboardArrowUp,
-                                swipeRefreshState = swipeState,
-                                refreshTriggerDistance = 80.dp,
-                                color = vm.textColor.value
-                            )
-                        }, onRefresh = {
+                        indicator = { state, _ ->
+                            // Only render indicator when there's actual drag activity
+                            if (state.isSwipeInProgress || state.indicatorOffset > 0f) {
+                                ArrowIndicator(
+                                    icon = Icons.Default.KeyboardArrowUp,
+                                    swipeRefreshState = state,
+                                    refreshTriggerDistance = 80.dp,
+                                    color = vm.textColor.value.toComposeColor(),
+                                    chapterName = prevChapterName,
+                                    isTop = true
+                                )
+                            }
+                        },
+                        onRefresh = {
                             onPrev()
                         }
                     ),
                     ISwipeRefreshIndicator(
-                        (scrollState.value != 0 && vm.readingMode.value == ReadingMode.Page) || (vm.readingMode.value == ReadingMode.Continues && firstVisibleValue.value != 0),
+                        enable = vm.readingMode.value == ReadingMode.Continues && isAtBottom && hasNextChapter,
                         alignment = Alignment.BottomCenter,
                         onRefresh = {
                             onNext()
                         },
-                        indicator = { _, _ ->
-                            ArrowIndicator(
-                                icon = Icons.Default.KeyboardArrowDown,
-                                swipeRefreshState = swipeState,
-                                refreshTriggerDistance = 80.dp,
-                                color = vm.textColor.value
-                            )
+                        indicator = { state, _ ->
+                            // Only render indicator when there's actual drag activity
+                            if (state.isSwipeInProgress || state.indicatorOffset > 0f) {
+                                ArrowIndicator(
+                                    icon = Icons.Default.KeyboardArrowDown,
+                                    swipeRefreshState = state,
+                                    refreshTriggerDistance = 80.dp,
+                                    color = vm.textColor.value.toComposeColor(),
+                                    chapterName = nextChapterName,
+                                    isTop = false
+                                )
+                            }
                         }
                     ),
                 ),
             ) {
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(Unit) {
-                            detectTapGestures(
-                                onTap = {
-                                    debouncedToggleReaderMode()
-                                }
-                            )
+                        .graphicsLayer {
+                            // Translate content based on swipe state for drag effect
+                            if (vm.readingMode.value == ReadingMode.Continues) {
+                                translationY = swipeState.indicatorOffset * 0.3f
+                            }
                         }
                 ) {
-                    TextSelectionContainer(selectable = vm.selectableMode.value) {
+                    // Capture constraints for use in tap zone detection
+                    val screenWidth = constraints.maxWidth.toFloat()
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (vm.readingMode.value != ReadingMode.Page) {
+                                    Modifier.pointerInput(contentDoesNotFillScreen, hasPrevChapter, hasNextChapter) {
+                                        // Combined gesture handling
+                                        if (contentDoesNotFillScreen && (hasPrevChapter || hasNextChapter)) {
+                                            // When content doesn't fill screen, handle both tap and drag
+                                            // But allow horizontal gestures to pass through for drawer
+                                            awaitEachGesture {
+                                                val down = awaitFirstDown(requireUnconsumed = false)
+
+                                                var dragAmount = 0f
+                                                var isDragging = false
+                                                var isHorizontalGesture = false // Track if this is a horizontal gesture (drawer)
+                                                val touchSlop = viewConfiguration.touchSlop
+
+                                                // Track pointer movement
+                                                var currentPosition = down.position
+                                                var pointer = down
+
+                                                while (true) {
+                                                    val event = awaitPointerEvent()
+                                                    val change = event.changes.firstOrNull { it.id == pointer.id }
+
+                                                    if (change == null || !change.pressed) {
+                                                        // Pointer released
+                                                        if (isDragging && !isHorizontalGesture) {
+                                                            if (dragAmount > refreshTriggerPx && hasPrevChapter) {
+                                                                onPrev()
+                                                            } else if (dragAmount < -refreshTriggerPx && hasNextChapter) {
+                                                                onNext()
+                                                            }
+                                                            swipeState.isSwipeInProgress = false
+                                                            scope.launch {
+                                                                swipeState.animateOffsetTo(0f)
+                                                            }
+                                                        } else if (!isDragging && !isHorizontalGesture) {
+                                                            // It was a tap — just toggle reader mode
+                                                            debouncedToggleReaderMode()
+                                                        }
+                                                        break
+                                                    }
+
+                                                    // If already determined to be horizontal gesture, don't process further
+                                                    if (isHorizontalGesture) {
+                                                        continue
+                                                    }
+
+                                                    val deltaY = change.position.y - currentPosition.y
+                                                    val deltaX = change.position.x - currentPosition.x
+                                                    currentPosition = change.position
+
+                                                    val totalDeltaY = change.position.y - down.position.y
+                                                    val totalDeltaX = change.position.x - down.position.x
+
+                                                    if (!isDragging) {
+                                                        // Check if movement exceeds touch slop
+                                                        val absX = kotlin.math.abs(totalDeltaX)
+                                                        val absY = kotlin.math.abs(totalDeltaY)
+
+                                                        if (absX > touchSlop || absY > touchSlop) {
+                                                            // Determine gesture direction - if horizontal movement is dominant, let it pass through for drawer
+                                                            if (absX > absY * 1.5f) {
+                                                                // Horizontal gesture - likely drawer swipe, don't consume
+                                                                isHorizontalGesture = true
+                                                                continue
+                                                            } else if (absY > touchSlop) {
+                                                                // Vertical gesture - handle chapter navigation
+                                                                isDragging = true
+                                                                swipeState.isSwipeInProgress = true
+                                                            }
+                                                        }
+                                                    }
+
+                                                    if (isDragging) {
+                                                        dragAmount += deltaY
+                                                        val dragMultiplier = 0.5f
+                                                        scope.launch {
+                                                            swipeState.dispatchScrollDelta(deltaY * dragMultiplier)
+                                                        }
+                                                        change.consume()
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            // Normal case - tap detection
+                                            detectTapGestures(
+                                                onTap = {
+                                                    debouncedToggleReaderMode()
+                                                }
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    ) {
+                    // Use copy mode OR selectable mode for text selection
+                    TextSelectionContainer(selectable = vm.copyModeActive || vm.selectableMode.value) {
                         when (vm.readingMode.value) {
                             ReadingMode.Page -> {
-                                PagedReaderText(
-                                    interactionSource = interactionSource,
-                                    scrollState = scrollState,
+                                PagedReaderContent(
                                     vm = vm,
-                                    maxHeight = maxHeight,
-                                    onNext = onNext,
                                     onPrev = onPrev,
-                                    toggleReaderMode = debouncedToggleReaderMode
+                                    onNext = onNext,
+                                    onShowComments = onShowComments
                                 )
                             }
 
                             ReadingMode.Continues -> {
-                                ContinuesReaderPage(
-                                    interactionSource = interactionSource,
-                                    scrollState = lazyListState,
+                                ContinuousReaderContent(
                                     vm = vm,
-                                    maxHeight = maxHeight,
+                                    modifier = Modifier,
+                                    lazyListState = lazyListState,
                                     onNext = onNext,
-                                    onPrev = onPrev,
-                                    toggleReaderMode = debouncedToggleReaderMode,
-                                    onChapterShown = onChapterShown
+                                    onShowComments = onShowComments
+                                )
+                            }
+
+                            ReadingMode.InfiniteScroll -> {
+                                InfiniteScrollReaderContent(
+                                    vm = vm,
+                                    modifier = Modifier,
+                                    lazyListState = lazyListState,
+                                    onNext = onNext,
+                                    onShowComments = onShowComments
                                 )
                             }
                         }
                     }
                 }
-                ReaderHorizontalScreen(
-                    interactionSource = interactionSource,
-                    scrollState = scrollState,
-                    vm = vm,
-                    maxHeight = maxHeight,
-                    onNext = onNext,
-                    onPrev = onPrev,
-                    toggleReaderMode = debouncedToggleReaderMode
-                )
             }
 
         }
 
+        // Loading indicator during chapter transitions — shown at center
+        if (isTransitioning) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(vm.backgroundColor.value.toComposeColor()),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(40.dp),
+                    color = vm.textColorCompose.value,
+                    trackColor = vm.textColorCompose.value.copy(alpha = 0.15f),
+                    strokeWidth = 3.dp,
+                )
+            }
+        }
+
+        // Copy Mode Overlay
+        ireader.presentation.ui.reader.components.CopyModeOverlay(
+            isActive = vm.copyModeActive,
+            onDone = {
+                val params = vm.finishCopyMode()
+                if (params != null && onCopyModeDone != null) {
+                    onCopyModeDone(params)
+                }
+            },
+            onCancel = { vm.exitCopyMode() }
+        )
+
     }
 
+}
 }
 
 @Composable
@@ -247,364 +612,6 @@ private fun TextSelectionContainer(
     }
 }
 
-@Composable
-private fun PagedReaderText(
-    modifier: Modifier = Modifier,
-    interactionSource: MutableInteractionSource,
-    scrollState: ScrollState,
-    vm: ReaderScreenViewModel,
-    maxHeight: Float,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    toggleReaderMode: () -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    
-    // Track scroll progress for reading time estimation in Page mode
-    LaunchedEffect(key1 = scrollState.value, key2 = scrollState.maxValue, key3 = vm.stateChapter?.id) {
-        if (scrollState.maxValue > 0 && !vm.isLoading) {
-            val scrollProgress = scrollState.value.toFloat() / scrollState.maxValue.toFloat()
-            vm.updateReadingTimeEstimation(scrollProgress)
-        }
-    }
-    
-    // Auto-scroll logic for Page mode
-    LaunchedEffect(key1 = vm.autoScrollMode, key2 = vm.autoScrollOffset.value, key3 = vm.stateChapter?.id) {
-        if (vm.autoScrollMode) {
-            while (vm.autoScrollMode) {
-                val scrollAmount = vm.autoScrollOffset.value.toFloat()
-                
-                // Check if we've reached the end before scrolling
-                if (scrollState.value >= scrollState.maxValue) {
-                    // Stop auto-scroll before advancing to prevent double-advance
-                    vm.autoScrollMode = false
-                    // Auto-advance to next chapter
-                    onNext()
-                    break
-                }
-                
-                scrollState.scrollBy(scrollAmount)
-                
-                // Delay based on interval (smooth scrolling)
-                kotlinx.coroutines.delay(16L) // ~60fps
-            }
-        }
-    }
-    
-    Box(modifier = Modifier.fillMaxSize()) {
-
-        IColumnScrollbar(
-            state = scrollState,
-            padding = if (vm.scrollIndicatorPadding.value < 0) 0.dp else vm.scrollIndicatorPadding.value.dp,
-            thickness = if (vm.scrollIndicatorWith.value < 0) 0.dp else vm.scrollIndicatorWith.value.dp,
-            enabled = vm.showScrollIndicator.value,
-            thumbColor = vm.unselectedScrollBarColor.value,
-            thumbSelectedColor = vm.selectedScrollBarColor.value,
-            selectionMode = vm.isScrollIndicatorDraggable.value,
-            rightSide = vm.scrollIndicatorAlignment.value == PreferenceValues.PreferenceTextAlignment.Right
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(top = 32.dp)
-
-            ) {
-                vm.getCurrentContent().forEachIndexed { index, text ->
-                    MainText(
-                        modifier = modifier,
-                        index = index,
-                        page = text,
-                        vm = vm
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MainText(
-    modifier: Modifier,
-    index: Int,
-    page: Page,
-    vm: ReaderScreenViewModel
-) {
-
-    val context = LocalPlatformContext.current
-    when (page) {
-        is Text -> {
-            StyleText(modifier, vm, index, page, vm.bionicReadingMode.value)
-        }
-        is ImageUrl -> {
-            val isLoading = remember {
-                mutableStateOf(false)
-
-            }
-            Box(contentAlignment = Alignment.Center) {
-                IImageLoader(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .requiredHeight(500.dp),
-                    model = ImageRequest.Builder(context=context).data(page.url.toUri()).diskCachePolicy(CachePolicy.DISABLED).build(),
-                    contentDescription = "image",
-                    contentScale = ContentScale.FillWidth,
-                    onLoading = {
-                        isLoading.value = true
-                    },
-                    onError = {
-                        isLoading.value = false
-                    },
-                    onSuccess = {
-                        isLoading.value = false
-                    },
-                )
-                if (isLoading.value) {
-                    androidx.compose.material3.CircularProgressIndicator()
-                }
-            }
-        }
-
-        else -> {
-        }
-    }
-}
-
-@Composable
-private fun StyleText(
-    modifier: Modifier,
-    vm: ReaderScreenViewModel,
-    index: Int,
-    page: Text,
-    enableBioReading: Boolean
-) {
-    val originalText = setText(
-        text = page.text,
-        index = index,
-        isLast = index == vm.getCurrentContent().lastIndex,
-        topContentPadding = vm.topContentPadding.value,
-        contentPadding = vm.distanceBetweenParagraphs.value,
-        bottomContentPadding = vm.bottomContentPadding.value
-    )
-    
-    // Check if bilingual mode is enabled and we have a translation for this paragraph
-    val bilingualModeEnabled = vm.bilingualModeEnabled.value
-    val translatedText = vm.getTranslationForParagraph(index)
-    
-    if (bilingualModeEnabled && translatedText != null) {
-        // Display bilingual text
-        val bilingualMode = if (vm.bilingualModeLayout.value == 0) {
-            ireader.presentation.ui.reader.components.BilingualMode.SIDE_BY_SIDE
-        } else {
-            ireader.presentation.ui.reader.components.BilingualMode.PARAGRAPH_BY_PARAGRAPH
-        }
-        
-        ireader.presentation.ui.reader.components.BilingualText(
-            originalText = originalText,
-            translatedText = translatedText,
-            mode = bilingualMode,
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = vm.paragraphsIndent.value.dp),
-            fontSize = vm.fontSize.value.sp,
-            fontFamily = remember(vm.font?.value, vm.fontVersion) { 
-                vm.font?.value?.fontFamily?.toComposeFontFamily() 
-            },
-            textAlign = mapTextAlign(vm.textAlignment.value).toComposeTextAlign(),
-            originalColor = vm.textColor.value,
-            translatedColor = vm.textColor.value.copy(alpha = 0.9f),
-            lineHeight = vm.lineHeight.value.sp,
-            letterSpacing = vm.betweenLetterSpaces.value.sp,
-            fontWeight = FontWeight(vm.textWeight.value)
-        )
-    } else if (enableBioReading) {
-        Text(
-            text = buildAnnotatedString {
-                var currentCursorIndex = 0
-                originalText.split(" ")
-                    .forEach { s ->
-                        s.forEachIndexed { charIndex, c ->
-                            if (charIndex <= (s.length / 2)) {
-                                withStyle(
-                                    style = SpanStyle(
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                ) {
-
-                                    append(c)
-                                }
-                            } else {
-                                withStyle(
-                                    style = SpanStyle(
-                                        fontWeight = FontWeight.Light
-                                    )
-                                ) {
-
-                                    append(c)
-                                }
-                            }
-
-                        }
-                        append(" ")
-
-                    }
-
-            },
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = vm.paragraphsIndent.value.dp),
-            fontSize = vm.fontSize.value.sp,
-            fontFamily = remember(vm.font?.value, vm.fontVersion) { 
-                vm.font?.value?.fontFamily?.toComposeFontFamily() 
-            },
-            textAlign = mapTextAlign(vm.textAlignment.value).toComposeTextAlign(),
-            color = vm.textColor.value,
-            lineHeight = vm.lineHeight.value.sp,
-            letterSpacing = vm.betweenLetterSpaces.value.sp,
-            fontWeight = FontWeight(vm.textWeight.value),
-        )
-    } else {
-        // Normal text rendering
-        SelectableTranslatableText(
-            text = originalText,
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = vm.paragraphsIndent.value.dp),
-            fontSize = vm.fontSize.value.sp,
-            fontFamily = remember(vm.font?.value, vm.fontVersion) { 
-                vm.font?.value?.fontFamily?.toComposeFontFamily() 
-            },
-            textAlign = mapTextAlign(vm.textAlignment.value).toComposeTextAlign(),
-            color = vm.textColor.value,
-            lineHeight = vm.lineHeight.value.sp,
-            letterSpacing = vm.betweenLetterSpaces.value.sp,
-            fontWeight = FontWeight(vm.textWeight.value),
-            selectable = vm.selectableMode.value,
-            paragraphTranslationEnabled = vm.paragraphTranslationEnabled.value,
-            onTranslateRequest = { selectedText ->
-                vm.showParagraphTranslation(selectedText)
-            }
-        )
-    }
-
-}
-@Composable
-private fun ContinuesReaderPage(
-    modifier: Modifier = Modifier,
-    interactionSource: MutableInteractionSource,
-    scrollState: LazyListState,
-    vm: ReaderScreenViewModel,
-    maxHeight: Float,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    toggleReaderMode: () -> Unit,
-    onChapterShown: (chapter: Chapter) -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    
-    var lastChapterId: Chapter? by remember {
-        mutableStateOf(null)
-    }
-    LaunchedEffect(key1 = lastChapterId) {
-        lastChapterId?.let { onChapterShown(it) }
-    }
-    val visibleItemInfo = remember { derivedStateOf { scrollState.layoutInfo } }
-    LaunchedEffect(key1 = visibleItemInfo.value.visibleItemsInfo.firstOrNull()?.key) {
-        runCatching {
-            val visibleKey = scrollState.layoutInfo.visibleItemsInfo.firstOrNull()?.key?.toString()
-            if (visibleKey != null) {
-                val chapterId = visibleKey.substringAfter("-").toLongOrNull()
-                if (chapterId != null) {
-                    vm.chapterShell.firstOrNull { it.id == chapterId }?.let { chapter ->
-                        if (chapter.id != lastChapterId?.id) {
-                            lastChapterId = chapter
-                        }
-                    }
-                }
-            }
-        }.onFailure { e ->
-            ireader.core.log.Log.error("Error tracking visible chapter", e)
-        }
-    }
-    
-    // Track scroll progress for reading time estimation
-    LaunchedEffect(key1 = visibleItemInfo.value, key2 = vm.stateChapter?.id) {
-        val layoutInfo = scrollState.layoutInfo
-        val totalItems = layoutInfo.totalItemsCount
-        val firstVisibleItem = layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0
-        
-        if (totalItems > 0 && !vm.isLoading) {
-            val scrollProgress = firstVisibleItem.toFloat() / totalItems.toFloat()
-            vm.updateReadingTimeEstimation(scrollProgress)
-        }
-    }
-    
-    // Auto-scroll logic for Continues mode
-    LaunchedEffect(key1 = vm.autoScrollMode, key2 = vm.autoScrollOffset.value, key3 = vm.stateChapter?.id) {
-        if (vm.autoScrollMode) {
-            while (vm.autoScrollMode) {
-                val scrollAmount = vm.autoScrollOffset.value.toFloat()
-                
-                // Check if we've reached the end before scrolling
-                val layoutInfo = scrollState.layoutInfo
-                val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()
-                val isAtEnd = lastVisibleItem?.index == layoutInfo.totalItemsCount - 1
-                
-                if (isAtEnd) {
-                    // Stop auto-scroll before advancing to prevent double-advance
-                    vm.autoScrollMode = false
-                    // Auto-advance to next chapter
-                    onNext()
-                    break
-                }
-                
-                scrollState.scrollBy(scrollAmount)
-                
-                // Delay based on interval (smooth scrolling)
-                kotlinx.coroutines.delay(16L) // ~60fps
-            }
-        }
-    }
-    
-    val items by remember {
-        derivedStateOf {
-            vm.chapterShell.map { chapter ->
-                chapter.content.map { chapter.id to it }
-            }.flatten()
-        }
-    }
-
-    ILazyColumnScrollbar(
-        listState = scrollState,
-        padding = if (vm.scrollIndicatorPadding.value < 0) 0.dp else vm.scrollIndicatorPadding.value.dp,
-        thickness = if (vm.scrollIndicatorWith.value < 0) 0.dp else vm.scrollIndicatorWith.value.dp,
-        enable = vm.showScrollIndicator.value,
-        thumbColor = vm.unselectedScrollBarColor.value,
-        thumbSelectedColor = vm.selectedScrollBarColor.value,
-        selectionMode = vm.isScrollIndicatorDraggable.value,
-        rightSide = vm.scrollIndicatorAlignment.value == PreferenceValues.PreferenceTextAlignment.Right,
-    ) {
-
-        LazyColumn(
-            modifier = modifier.fillMaxSize(),
-            state = scrollState,
-        ) {
-            items(
-                count = items.size,
-                key = { index ->
-                    "$index-${items[index].first}"
-                }
-            ) { index ->
-                MainText(
-                    modifier = modifier,
-                    index = index,
-                    page = items[index].second,
-                    vm = vm
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun ReaderHorizontalScreen(
@@ -618,9 +625,13 @@ private fun ReaderHorizontalScreen(
     toggleReaderMode: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    // RTL support: In RTL layouts, swap left/right tap zones for natural reading direction
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val isRtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+
     if (!vm.verticalScrolling.value) {
         Row(modifier = Modifier.fillMaxSize()) {
-
+            // Left zone: Previous in LTR, Next in RTL
             Box(
                 Modifier
                     .fillMaxSize()
@@ -630,15 +641,26 @@ private fun ReaderHorizontalScreen(
                         indication = null
                     ) {
                         scope.launch {
-                            if (scrollState.value != 0) {
-                                scrollState.scrollBy(-maxHeight)
+                            if (isRtl) {
+                                // RTL: Left tap goes to next page/chapter
+                                if (scrollState.value != scrollState.maxValue) {
+                                    scrollState.scrollBy(maxHeight)
+                                } else {
+                                    onNext()
+                                }
                             } else {
-                                onPrev()
+                                // LTR: Left tap goes to previous page/chapter
+                                if (scrollState.value != 0) {
+                                    scrollState.scrollBy(-maxHeight)
+                                } else {
+                                    onPrev()
+                                }
                             }
                         }
                     }
             ) {
             }
+            // Center zone: Toggle reader mode (same for both directions)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -651,6 +673,7 @@ private fun ReaderHorizontalScreen(
                     }
             ) {
             }
+            // Right zone: Next in LTR, Previous in RTL
             Box(
                 Modifier
                     .fillMaxSize()
@@ -660,10 +683,20 @@ private fun ReaderHorizontalScreen(
                         indication = null
                     ) {
                         scope.launch {
-                            if (scrollState.value != scrollState.maxValue) {
-                                scrollState.scrollBy(maxHeight)
+                            if (isRtl) {
+                                // RTL: Right tap goes to previous page/chapter
+                                if (scrollState.value != 0) {
+                                    scrollState.scrollBy(-maxHeight)
+                                } else {
+                                    onPrev()
+                                }
                             } else {
-                                onNext()
+                                // LTR: Right tap goes to next page/chapter
+                                if (scrollState.value != scrollState.maxValue) {
+                                    scrollState.scrollBy(maxHeight)
+                                } else {
+                                    onNext()
+                                }
                             }
                         }
                     }
@@ -675,71 +708,4 @@ private fun ReaderHorizontalScreen(
 
 
 
-/**
- * Get highlight color based on background color
- * Returns a color that is visible in both light and dark themes
- * 
- * Requirements: 5.2 - Highlight must be visible in light and dark themes
- */
-private fun getHighlightColor(backgroundColor: Color): Color {
-    // Calculate relative luminance using the standard formula
-    // https://www.w3.org/TR/WCAG20/#relativeluminancedef
-    val luminance = (0.299 * backgroundColor.red + 
-                    0.587 * backgroundColor.green + 
-                    0.114 * backgroundColor.blue)
-    
-    // Return appropriate highlight color based on background luminance
-    return if (luminance > 0.5) {
-        // Light background (e.g., white, light gray, beige)
-        // Use a warm yellow/amber highlight with moderate transparency
-        Color(0xFFFFC107).copy(alpha = 0.45f) // Amber 500 with 45% opacity
-    } else {
-        // Dark background (e.g., black, dark gray, dark blue)
-        // Use a brighter yellow highlight with less transparency for better visibility
-        Color(0xFFFFEB3B).copy(alpha = 0.35f) // Yellow 500 with 35% opacity
-    }
-}
 
-private fun setText(
-    text: String,
-    index: Int,
-    isLast: Boolean,
-    topContentPadding: Int,
-    bottomContentPadding: Int,
-    contentPadding: Int,
-): String {
-    // Handle null or empty text safely
-    if (text.isEmpty()) {
-        return ""
-    }
-    
-    val stringBuilder = StringBuilder()
-    
-    // Add top padding only if this is the first chunk (index 0)
-    if (index == 0 && topContentPadding > 0) {
-        stringBuilder.append("\n".repeat(topContentPadding.coerceAtLeast(0)))
-    }
-    
-    // Add the text content without any leading newlines for the first paragraph
-    val cleanedText = if (index == 0) {
-        // For the first paragraph, remove any leading newlines
-        text.trimStart()
-    } else {
-        // For other paragraphs, keep as is
-        text
-    }
-    
-    stringBuilder.append(cleanedText)
-    
-    // Add bottom padding if this is the last chunk
-    if (isLast && bottomContentPadding > 0) {
-        stringBuilder.append("\n".repeat(bottomContentPadding.coerceAtLeast(0)))
-    }
-    
-    // Add spacing between paragraphs only for non-first paragraphs
-    if (index > 0 && contentPadding > 0) {
-        stringBuilder.append("\n".repeat(contentPadding.coerceAtLeast(0)))
-    }
-    
-    return stringBuilder.toString()
-}

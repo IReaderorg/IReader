@@ -2,6 +2,7 @@ package ireader.presentation.ui.settings.appearance
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,18 +13,20 @@ import ireader.domain.models.theme.Theme
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.presentation.ui.core.theme.*
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
+import ireader.presentation.core.toDomainColor
 
 
 
 class AppearanceViewModel(
     val uiPreferences: UiPreferences,
-    val themeRepository: ThemeRepository
+    val themeRepository: ThemeRepository,
+    val pluginManager: ireader.domain.plugins.PluginManager
 ) : BaseViewModel() {
 
     private val _state = mutableStateOf(MainScreenState())
     val state = _state
 
-    val vmThemes = themes
+    val vmThemes: List<Theme> get() = themes
     var themeEditMode by mutableStateOf(false)
     var isSavable by mutableStateOf(false)
     
@@ -35,6 +38,7 @@ class AppearanceViewModel(
     val themeMode = uiPreferences.themeMode().asState()
     val colorTheme = uiPreferences.colorTheme().asState()
     val dynamicColorMode = uiPreferences.dynamicColorMode().asState()
+    val coverBasedThemeEnabled = uiPreferences.coverBasedThemeEnabled().asState()
     val useTrueBlack = uiPreferences.useTrueBlack().asState()
     val appUiFont = uiPreferences.appUiFont().asState()
     val dateFormat = uiPreferences.dateFormat().asState()
@@ -170,6 +174,7 @@ class AppearanceViewModel(
     }
 }
 
+@Stable
 data class MainScreenState(
     val darkMode: Boolean = true,
 )

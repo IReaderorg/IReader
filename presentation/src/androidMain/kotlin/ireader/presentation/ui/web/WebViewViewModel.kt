@@ -15,12 +15,12 @@ import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.CatalogLocal
 import ireader.domain.models.entities.Chapter
 import ireader.domain.usecases.remote.RemoteUseCases
+import ireader.domain.utils.extensions.ioDispatcher
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.UiText
 import ireader.i18n.asString
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import java.net.URLDecoder
@@ -63,20 +63,34 @@ sealed class FetchButtonState {
 /**
  * Custom WebViewState class to replace the one from Accompanist
  */
-class WebViewState(url: String) {
-    var content by mutableStateOf<WebContent>(WebContent.Url(url))
+class WebViewState(webContent: WebContent) {
+    var content by mutableStateOf<WebContent>(webContent)
     var loadingState by mutableStateOf<LoadingState>(LoadingState.Initializing)
     var pageTitle by mutableStateOf<String>("")
     var lastLoadedUrl by mutableStateOf<String?>(null)
     var canGoBack by mutableStateOf(false)
     var canGoForward by mutableStateOf(false)
     
+    // Secondary constructor for URL string (backward compatibility)
+    constructor(url: String) : this(WebContent.Url(url))
+    
     /**
      * Content type for WebView
      */
     sealed class WebContent {
-        data class Url(val url: String) : WebContent()
-        data class Data(val data: String, val baseUrl: String, val mimeType: String = "text/html") : WebContent()
+        data class Url(
+            val url: String,
+            val additionalHttpHeaders: Map<String, String> = emptyMap()
+        ) : WebContent()
+        data class Data(
+            val data: String,
+            val baseUrl: String,
+            val mimeType: String = "text/html"
+        ) : WebContent()
+        /**
+         * Used for popup windows where content is loaded via WebViewTransport
+         */
+        object NavigatorOnly : WebContent()
     }
     
     /**
@@ -98,6 +112,76 @@ class WebViewState(url: String) {
     )
 }
 
+/**
+ * Navigator class to control WebView navigation
+ */
+class WebViewNavigator(private val scope: kotlinx.coroutines.CoroutineScope) {
+    var canGoBack by mutableStateOf(false)
+        internal set
+    var canGoForward by mutableStateOf(false)
+        internal set
+    
+    private var webView: WebView? = null
+    
+    fun setWebView(view: WebView?) {
+        webView = view
+        updateNavigationState()
+    }
+    
+    fun navigateBack() {
+        webView?.goBack()
+    }
+    
+    fun navigateForward() {
+        webView?.goForward()
+    }
+    
+    fun reload() {
+        webView?.reload()
+    }
+    
+    fun stopLoading() {
+        webView?.stopLoading()
+    }
+    
+    fun loadUrl(url: String, headers: Map<String, String> = emptyMap()) {
+        if (headers.isNotEmpty()) {
+            webView?.loadUrl(url, headers)
+        } else {
+            webView?.loadUrl(url)
+        }
+    }
+    
+    internal fun updateNavigationState() {
+        canGoBack = webView?.canGoBack() == true
+        canGoForward = webView?.canGoForward() == true
+    }
+}
+
+/**
+ * Represents a single WebView window in the window stack.
+ * Each window has its own state, navigator, and WebView instance.
+ */
+class WebViewWindow(
+    webContent: WebViewState.WebContent,
+    val navigator: WebViewNavigator
+) {
+    var state by mutableStateOf(WebViewState(webContent))
+    var popupMessage: android.os.Message? = null
+        private set
+    var webView: WebView? = null
+    
+    /**
+     * Secondary constructor for popup windows created via onCreateWindow
+     */
+    constructor(
+        popupMessage: android.os.Message,
+        navigator: WebViewNavigator
+    ) : this(WebViewState.WebContent.NavigatorOnly, navigator) {
+        this.popupMessage = popupMessage
+    }
+}
+
 class WebViewPageModel(
     private val insertUseCases: ireader.domain.usecases.local.LocalInsertUseCases,
     private val getBookUseCases: ireader.domain.usecases.local.LocalGetBookUseCases,
@@ -108,7 +192,7 @@ class WebViewPageModel(
     private val webpageImpl: WebViewPageStateImpl,
     val webViewManager : WebViewManger,
     val autoFetchDetector: AutoFetchDetector = DefaultAutoFetchDetector(),
-    private val localizeHelper: LocalizeHelper
+    @Suppress("UNUSED_PARAMETER") localizeHelper: LocalizeHelper
 ) : ireader.presentation.ui.core.viewmodel.BaseViewModel(), WebViewPageState by webpageImpl {
     data class Param(
         val url: String?,
@@ -168,7 +252,8 @@ class WebViewPageModel(
         
         // Try to get baseUrl from source
         sourceId?.let { id ->
-            val source = extensions.get(id)
+            val catalog = extensions.get(id)
+            val source = catalog?.source
             if (source is ireader.core.source.HttpSource) {
                 val baseUrl = source.baseUrl
                 if (baseUrl.isNotBlank() && (baseUrl.startsWith("http://") || baseUrl.startsWith("https://"))) {
@@ -205,13 +290,11 @@ class WebViewPageModel(
             webView: WebView,
     ) {
         val catalog = catalog
-        // Don't change state to Fetching - keep button always enabled
-        val previousState = fetchChapterState
         fetchChapterState = FetchButtonState.Fetching(FetchButtonState.FetchType.CHAPTER)
         scope.launch {
             try {
                 val pageSource = webView.getHtml()
-                val url = webView.url ?: ""
+                val url = webView.url.orEmpty()
                 remoteUseCases.getRemoteReadingContent(
                     chapter,
                     catalog,
@@ -237,17 +320,18 @@ class WebViewPageModel(
                 // Try smart extraction on error
                 try {
                     val pageSource = webView.getHtml()
-                    val url = webView.url ?: ""
+                    val url = webView.url.orEmpty()
                     trySmartExtraction(chapter, pageSource, url)
                 } catch (fallbackError: Exception) {
                     fetchChapterState = FetchButtonState.Enabled // Reset to enabled on error
-                    showSnackBar(UiText.DynamicString("Error: ${e.message ?: "Failed to fetch chapter"}"))
+                    showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.error_failed_to_fetch_chapter, arrayOf(e.message ?: "Failed to fetch chapter")))
                 }
             }
         }
     }
     
-    private suspend fun trySmartExtraction(chapter: Chapter, pageSource: String, url: String) {
+    @Suppress("UNUSED_PARAMETER")
+    private fun trySmartExtraction(chapter: Chapter, pageSource: String, url: String) {
         try {
             val extractor = SmartContentExtractor()
             val result = extractor.extractContent(pageSource)
@@ -259,14 +343,14 @@ class WebViewPageModel(
                 webChapter = extractedChapter
                 insertChapter(extractedChapter)
                 fetchChapterState = FetchButtonState.Enabled // Reset to enabled
-                showSnackBar(UiText.DynamicString("Chapter content extracted using ${result.method}"))
+                showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.chapter_content_extracted, arrayOf(result.method)))
             } else {
                 fetchChapterState = FetchButtonState.Enabled // Reset to enabled
-                showSnackBar(UiText.DynamicString("No reliable content found. Try a different page or source."))
+                showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.no_reliable_content_found))
             }
         } catch (e: Exception) {
             fetchChapterState = FetchButtonState.Enabled // Reset to enabled
-            showSnackBar(UiText.DynamicString("Failed to extract content: ${e.message}"))
+            showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.failed_to_extract_content, arrayOf(e.message ?: "Unknown error")))
         }
     }
 
@@ -279,7 +363,7 @@ class WebViewPageModel(
         scope.launch {
             try {
                 val pageSource = webView.getHtml()
-                val url = webView.url ?: ""
+                val url = webView.url.orEmpty()
                 val localChapters = getChapterUseCase.findChaptersByBookId(book.id)
                 remoteUseCases.getRemoteChapters(
                     book,
@@ -287,7 +371,7 @@ class WebViewPageModel(
                     onError = {
                         fetchChaptersState = FetchButtonState.Enabled // Reset to enabled on error
                         showSnackBar(it)
-                        showSnackBar(UiText.DynamicString("Failed to fetch chapters. Please ensure you're on the correct page and try again."))
+                        showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.failed_to_fetch_chapters))
                     },
                     onSuccess = { result ->
                         webChapters = result
@@ -301,7 +385,7 @@ class WebViewPageModel(
                             showSnackBar(message)
                         } else {
                             fetchChaptersState = FetchButtonState.Enabled // Reset to enabled
-                            showSnackBar(UiText.DynamicString("No chapters found. Make sure you're on the chapter list page."))
+                            showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.no_chapters_found))
                         }
                     },
                     commands = listOf(Command.Chapter.Fetch(url = url, pageSource)),
@@ -309,7 +393,7 @@ class WebViewPageModel(
                 )
             } catch (e: Exception) {
                 fetchChaptersState = FetchButtonState.Enabled // Reset to enabled on error
-                showSnackBar(UiText.DynamicString("Error: ${e.message ?: "Failed to fetch chapters"}"))
+                showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.error_failed_to_fetch_chapter, arrayOf(e.message ?: "Failed to fetch chapters")))
             }
         }
     }
@@ -323,55 +407,55 @@ class WebViewPageModel(
         scope.launch {
             try {
                 val pageSource = webView.getHtml()
-                val url = webView.originalUrl ?: webView.url ?: ""
+                val url = webView.originalUrl ?: webView.url.orEmpty()
                 remoteUseCases.getBookDetail(
                     book ?: Book(key = url, title = "", sourceId = source?.id ?: 0),
                     catalog,
                     onError = {
                         fetchBookState = FetchButtonState.Enabled // Reset to enabled on error
                         showSnackBar(it)
-                        showSnackBar(UiText.DynamicString("Failed to fetch book details. Please ensure you're on the book's detail page and try again."))
+                        showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.failed_to_fetch_book_details))
                     },
                     onSuccess = { result ->
                         if (result.title.isNotBlank()) {
                             webBook = result
                             insertBook(result.copy(favorite = true))
                             fetchBookState = FetchButtonState.Enabled // Reset to enabled after success
-                            showSnackBar(UiText.DynamicString("Book '${result.title}' added to library"))
+                            showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.book_added_to_library, arrayOf(result.title)))
                         } else {
                             fetchBookState = FetchButtonState.Enabled // Reset to enabled
-                            showSnackBar(UiText.DynamicString("Could not extract book information from this page."))
+                            showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.could_not_extract_book_info))
                         }
                     },
                     commands = listOf(Command.Detail.Fetch(url = url, pageSource))
                 )
             } catch (e: Exception) {
                 fetchBookState = FetchButtonState.Enabled // Reset to enabled on error
-                showSnackBar(UiText.DynamicString("Error: ${e.message ?: "Failed to fetch book details"}"))
+                showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.error_failed_to_fetch_chapter, arrayOf(e.message ?: "Failed to fetch book details")))
             }
         }
     }
 
     fun insertBookDetailToLocal(book: Book) {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             insertUseCases.insertBook(book)
         }
     }
 
     fun insertBook(book: Book) {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             insertUseCases.insertBook(book)
         }
     }
 
     fun insertChapter(chapter: Chapter) {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             insertUseCases.insertChapter(chapter)
         }
     }
 
     fun insertChapters(chapter: List<Chapter>) {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             insertUseCases.insertChapters(chapter)
         }
     }
@@ -383,7 +467,7 @@ class WebViewPageModel(
         scope.launch {
             try {
                 val result = autoFetchDetector.autoFetch(
-                    url = webView.url ?: "",
+                    url = webView.url.orEmpty(),
                     webView = webView,
                     source = source,
                     viewModel = this@WebViewPageModel
@@ -394,7 +478,7 @@ class WebViewPageModel(
                         // Success message is already shown by individual fetch methods
                     }
                     is FetchResult.Error -> {
-                        showSnackBar(UiText.DynamicString(result.message))
+                        showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.error_failed_to_fetch_chapter, arrayOf(result.message)))
                     }
                     FetchResult.Skipped -> {
                         // Do nothing, auto-fetch was skipped
@@ -411,12 +495,66 @@ class WebViewPageModel(
      */
     suspend fun detectNovelContent(webView: WebView): NovelDetectionResult {
         return autoFetchDetector.detectNovelContent(
-            url = webView.url ?: "",
+            url = webView.url.orEmpty(),
             webView = webView,
             source = source
         )
     }
+    
+    // ═══════════════════════════════════════════════════════════════
+    // Window Stack Management (for configuration change preservation)
+    // ═══════════════════════════════════════════════════════════════
+    
+    /**
+     * Add a window URL to the stack. Called when a new window is opened.
+     */
+    fun addWindowUrl(url: String, headers: Map<String, String> = emptyMap(), isPopup: Boolean = false) {
+        windowUrls.add(WindowUrlInfo(url, headers, isPopup))
+    }
+    
+    /**
+     * Remove the last window URL from the stack. Called when a window is closed.
+     */
+    fun removeLastWindowUrl() {
+        if (windowUrls.isNotEmpty()) {
+            windowUrls.removeAt(windowUrls.lastIndex)
+        }
+    }
+    
+    /**
+     * Update the URL of a window at a specific index. Called when navigation occurs.
+     */
+    fun updateWindowUrl(index: Int, url: String) {
+        if (index in windowUrls.indices) {
+            val current = windowUrls[index]
+            windowUrls[index] = current.copy(url = url)
+        }
+    }
+    
+    /**
+     * Initialize the window URLs list with the initial URL if empty.
+     */
+    fun initializeWindowUrls(initialUrl: String, headers: Map<String, String> = emptyMap()) {
+        if (windowUrls.isEmpty()) {
+            windowUrls.add(WindowUrlInfo(initialUrl, headers, isPopup = false))
+        }
+    }
+    
+    /**
+     * Get the current window count.
+     */
+    fun getWindowCount(): Int = windowUrls.size
 }
+
+/**
+ * Data class to hold window URL information for state preservation across configuration changes.
+ * This is stored in the ViewModel to survive config changes.
+ */
+data class WindowUrlInfo(
+    val url: String,
+    val headers: Map<String, String> = emptyMap(),
+    val isPopup: Boolean = false
+)
 
 interface WebViewPageState {
     var stateChapter: Chapter?
@@ -452,9 +590,15 @@ interface WebViewPageState {
     var fetchChaptersState: FetchButtonState
     
     var autoFetchEnabled: Boolean
+    
+    /**
+     * List of window URLs for preserving window stack across configuration changes.
+     * The first item is the main window, subsequent items are popup windows.
+     */
+    var windowUrls: SnapshotStateList<WindowUrlInfo>
 }
 
-open class WebViewPageStateImpl() : WebViewPageState {
+open class WebViewPageStateImpl : WebViewPageState {
     override var url: String by mutableStateOf("")
     override var webUrl: String by mutableStateOf("")
 
@@ -490,4 +634,6 @@ open class WebViewPageStateImpl() : WebViewPageState {
     override var fetchChaptersState: FetchButtonState by mutableStateOf(FetchButtonState.Enabled)
     
     override var autoFetchEnabled: Boolean by mutableStateOf(false)
+    
+    override var windowUrls: SnapshotStateList<WindowUrlInfo> = mutableStateListOf()
 }

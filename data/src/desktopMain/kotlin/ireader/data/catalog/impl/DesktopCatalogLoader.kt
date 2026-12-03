@@ -1,19 +1,19 @@
 package ireader.data.catalog.impl
 
 
-import com.googlecode.d2j.dex.Dex2jar
-import com.googlecode.d2j.reader.MultiDexFileReader
-import com.googlecode.dex2jar.tools.BaksmaliBaseDexExceptionHandler
+import com.fleeksoft.ksoup.Ksoup
+import com.fleeksoft.ksoup.parser.Parser
 import ireader.core.http.HttpClients
 import ireader.core.log.Log
 import ireader.core.prefs.PreferenceStoreFactory
 import ireader.core.prefs.PrefixedPreferenceStore
 import ireader.core.source.Source
 import ireader.core.storage.ExtensionDir
+import ireader.data.catalog.impl.tsundoku.DesktopTsundokuExtensionLoader
+import ireader.data.catalog.impl.tsundoku.TsundokuCatalogSource
+import ireader.data.catalog.impl.tsundoku.TsundokuValidatedData
 import ireader.domain.catalogs.service.CatalogLoader
-import ireader.domain.js.engine.JSEnginePool
 import ireader.domain.js.loader.JSPluginLoader
-import ireader.domain.js.util.JSPluginLogger
 import ireader.domain.models.entities.CatalogInstalled
 import ireader.domain.models.entities.CatalogLocal
 import ireader.domain.preferences.prefs.UiPreferences
@@ -23,22 +23,31 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import net.dongliu.apk.parser.ApkFile
 import net.dongliu.apk.parser.bean.ApkMeta
-import org.jsoup.Jsoup
-import org.jsoup.parser.Parser
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import java.io.File
 import java.net.URLClassLoader
+import javax.imageio.ImageIO
 
 class DesktopCatalogLoader(
     private val httpClients: HttpClients,
     val uiPreferences: UiPreferences,
-    preferences: PreferenceStoreFactory
+    preferences: PreferenceStoreFactory,
+    private val communitySource: ireader.domain.community.CommunitySource,
+    private val pluginManager: ireader.core.http.cloudflare.CloudflareBypassPluginManager? = null
 ) : CatalogLoader, ireader.domain.catalogs.service.AsyncPluginLoader {
     private val catalogPreferences = preferences.create("catalogs_data")
     
-    // JavaScript plugin loader
+    // JavaScript plugin loader - uses lambda to get directory dynamically
     private val jsPluginLoader: JSPluginLoader by lazy {
-        val jsPluginsDir = File(System.getProperty("user.home"), ".ireader/js-plugins").apply { mkdirs() }
-        JSPluginLoader(jsPluginsDir, httpClients.default, preferences)
+        JSPluginLoader(
+            pluginsDirectoryProvider = {
+                File(System.getProperty("user.home"), ".ireader/js-plugins").apply { mkdirs() }.absolutePath.toPath()
+            },
+            httpClient = httpClients.default,
+            preferenceStoreFactory = preferences,
+            fileSystem = FileSystem.SYSTEM
+        )
     }
     
     /**
@@ -49,10 +58,9 @@ class DesktopCatalogLoader(
         if (!uiPreferences.enableJSPlugins().get()) return
         
         try {
-            JSPluginLogger.logInfo("DesktopCatalogLoader", "Starting async JS plugin loading")
             jsPluginLoader.loadPluginsAsync(onPluginLoaded)
         } catch (e: Exception) {
-            Log.error { "Failed to load JS plugins asynchronously: ${e.message}" }
+            // Ignore errors
         }
     }
     
@@ -60,8 +68,32 @@ class DesktopCatalogLoader(
      * Get the JS plugin loader for advanced operations.
      */
     fun getJSPluginLoader(): JSPluginLoader = jsPluginLoader
+    
+    /**
+     * Check if JS engine is missing (plugins installed but can't be loaded).
+     */
+    override fun isJSEngineMissing(): Boolean = jsPluginLoader.jsEngineMissing
+    
+    /**
+     * Get the number of JS plugins pending due to missing engine.
+     */
+    override fun getPendingJSPluginsCount(): Int = jsPluginLoader.pendingPluginsCount
+
+    /**
+     * Last load error per plugin id.
+     */
+    override fun getJSPluginLoadErrors(): Map<String, String> = jsPluginLoader.getLoadErrors()
+    
+    /**
+     * Load engine plugins before JS plugins.
+     * On Desktop, GraalVM is used instead of J2V8, so this is a no-op.
+     */
+    override suspend fun loadEnginePlugins() {
+        // No-op on Desktop - GraalVM is bundled with the app
+    }
+    
     override suspend fun loadAll(): List<CatalogLocal> {
-        val bundled = mutableListOf<ireader.domain.models.entities.CatalogBundled>()
+        val bundled = mutableListOf<CatalogLocal>()
         
         // Add Local Source for reading local novels
         val localSourceCatalog = ireader.domain.models.entities.CatalogBundled(
@@ -71,7 +103,15 @@ class DesktopCatalogLoader(
         )
         bundled.add(localSourceCatalog)
         
+        // Add Community Source for community-translated content
+        val communityCatalog = ireader.domain.models.entities.CommunityCatalog(
+            source = communitySource,
+            description = "Browse and read community-translated novels"
+        )
+        bundled.add(communityCatalog)
+        
         val localPkgs = ExtensionDir.listFiles()
+
             .orEmpty()
             .filter { it.isDirectory }
             .map { File(it, it.name + ".apk") }
@@ -89,30 +129,29 @@ class DesktopCatalogLoader(
             deferred.awaitAll()
         }.filterNotNull()
 
+        // Load Tsundoku (Tachiyomi/Mihon) extensions natively
+        val tsundokuCatalogs = loadTsundokuExtensions()
+
         // Load JavaScript plugins if enabled
         val jsPlugins = if (uiPreferences.enableJSPlugins().get()) {
             try {
-                val startTime = System.currentTimeMillis()
                 // Load stub plugins instantly for fast startup
                 val stubs = jsPluginLoader.loadStubPlugins()
-                val duration = System.currentTimeMillis() - startTime
-                
-                JSPluginLogger.logInfo("DesktopCatalogLoader", 
-                    "Loaded ${stubs.size} JS plugin stubs in ${duration}ms")
                 
                 // Note: Actual plugins will be loaded in background by CatalogStore
                 // On first run (no stubs), background loading will load all plugins
                 // On subsequent runs, background loading will replace stubs with actual plugins
                 stubs
             } catch (e: Exception) {
-                Log.error { "Failed to load JS plugin stubs: ${e.message}" }
                 emptyList()
             }
         } else {
             emptyList()
         }
 
-        return (bundled + installedCatalogs + jsPlugins).distinctBy { it.sourceId }.toSet().toList()
+        return (bundled + installedCatalogs + tsundokuCatalogs + jsPlugins).distinctBy {
+            if (it.sourceId > 0) "id_${it.sourceId}" else "pkg_${(it as? CatalogInstalled)?.pkgName ?: it.name}"
+        }.toList()
     }
 
     override fun loadLocalCatalog(pkgName: String): CatalogInstalled.Locally? {
@@ -125,7 +164,6 @@ class DesktopCatalogLoader(
             val pkgInfo = ApkFile(file)
             return loadLocalCatalogs(pkgName, pkgInfo, file)
         } catch (e:Exception) {
-            Log.error { "Failed to load local catalog $pkgName" }
             return null
         }
     }
@@ -150,7 +188,7 @@ class DesktopCatalogLoader(
                 jarFile.delete()
             }
             
-            dex2jar(file,jarFile,file.name)
+            Dex2JarConverter.convert(file, jarFile)
             
             // Verify JAR was created successfully
             if (!jarFile.exists() || jarFile.length() == 0L) {
@@ -172,11 +210,88 @@ class DesktopCatalogLoader(
             versionName = data.versionName,
             versionCode = data.versionCode,
             nsfw = data.nsfw,
-            installDir = file.parentFile!!,
+            installDir = file.parentFile!!.absolutePath.toPath(),
             iconUrl = data.icon
         )
 
 
+    }
+
+    /**
+     * Load all Tsundoku (Tachiyomi/Mihon) extension APKs from the extensions directory.
+     */
+    private fun loadTsundokuExtensions(): List<CatalogLocal> {
+        val tsundokuPkgs = ExtensionDir.listFiles()
+            .orEmpty()
+            .filter { it.isDirectory }
+            .map { File(it, it.name + ".apk") }
+            .filter { it.exists() }
+            .filter { file ->
+                try {
+                    ApkFile(file).use { apkFile ->
+                        DesktopTsundokuExtensionLoader.isTsundokuExtension(apkFile.apkMeta)
+                    }
+                } catch (e: Exception) {
+                    false
+                }
+            }
+
+        if (tsundokuPkgs.isEmpty()) return emptyList()
+
+        Log.info("DesktopCatalogLoader: Found ${tsundokuPkgs.size} tsundoku extensions")
+
+        return tsundokuPkgs.flatMap { file ->
+            loadTsundokuCatalog(file)
+        }
+    }
+
+    /**
+     * Load a single Tsundoku extension APK as IReader catalogs.
+     * Returns a list because one extension APK can contain multiple sources.
+     */
+    private fun loadTsundokuCatalog(file: File): List<CatalogInstalled.Locally> {
+        val pkgName = file.nameWithoutExtension
+        return try {
+            val apkFile = ApkFile(file)
+            val data = DesktopTsundokuExtensionLoader.validateMetadata(pkgName, apkFile)
+            apkFile.close()
+
+            if (data == null) return emptyList()
+
+            // IReader is a novel app: skip Mihon/Tachiyomi manga-only extensions
+            if (!data.isNovel) {
+                Log.info { "DesktopCatalogLoader: Skipping manga tsundoku extension $pkgName" }
+                return emptyList()
+            }
+
+            val sources = DesktopTsundokuExtensionLoader.loadSources(pkgName, file, data)
+            if (sources.isEmpty()) {
+                Log.warn { "DesktopCatalogLoader: No sources from tsundoku APK $pkgName" }
+                return emptyList()
+            }
+
+            Log.info { "DesktopCatalogLoader: Loaded ${sources.size} source(s) from tsundoku APK $pkgName" }
+
+            // Extract and save the APK icon
+            val iconUrl = extractAndSaveIcon(file, pkgName)
+
+            sources.map { source ->
+                CatalogInstalled.Locally(
+                    name = source.name,
+                    description = if (data.isNovel) "Tsundoku novel extension" else "Tsundoku manga extension",
+                    source = source,
+                    pkgName = pkgName,
+                    versionName = data.versionName,
+                    versionCode = data.versionCode,
+                    nsfw = data.nsfw,
+                    installDir = file.parentFile!!.absolutePath.toPath(),
+                    iconUrl = iconUrl
+                )
+            }
+        } catch (e: Exception) {
+            Log.error("DesktopCatalogLoader: Failed to load tsundoku catalog $pkgName", e)
+            emptyList()
+        }
     }
 
     private fun isPackageAnExtension(pkgInfo: ApkMeta): Boolean {
@@ -186,7 +301,6 @@ class DesktopCatalogLoader(
     private fun validateMetadata(pkgName: String, apkFile: ApkFile): ValidatedData? {
         val pkgInfo = apkFile.apkMeta
         if (!isPackageAnExtension(pkgInfo)) {
-            Log.warn("Failed to load catalog, package {} isn't a catalog", pkgName)
             return null
         }
         @Suppress("DEPRECATION")
@@ -196,23 +310,18 @@ class DesktopCatalogLoader(
         // Validate lib version
         val majorLibVersion = versionName.substringBefore('.').toInt()
         if (majorLibVersion < LIB_VERSION_MIN || majorLibVersion > LIB_VERSION_MAX) {
-            val exception = "Failed to load catalog, the package {} lib version is {}," +
-                    "while only versions {} to {} are allowed"
-            Log.warn(exception, pkgName, majorLibVersion, LIB_VERSION_MIN, LIB_VERSION_MAX)
             return null
         }
 
-        val appInfo = Jsoup.parse(apkFile.manifestXml, Parser.xmlParser()).select("application").select("meta-data")
+        val appInfo = Ksoup.parse(apkFile.manifestXml, Parser.xmlParser()).select("application").select("meta-data")
 
-        val meta = appInfo.map {
-            val element = it.select("meta-data")
+        val meta = appInfo.map { element ->
             val name = element.attr("android:name")
             val value = element.attr("android:value")
             name to value
         }
         val sourceClassName = meta.find { it.first ==  METADATA_SOURCE_CLASS}?.second
         if (sourceClassName == null) {
-            Log.warn("Failed to load catalog, the package {} didn't define source class", pkgName)
             return null
         }
 
@@ -250,37 +359,12 @@ class DesktopCatalogLoader(
 
             obj as? Source ?: throw Exception("Unknown source class type! ${obj.javaClass}")
         } catch (e: Throwable) {
-            Log.warn(e, "Failed to load catalog {}", pkgName)
             return null
         }
     }
 
     override fun loadSystemCatalog(pkgName: String): CatalogInstalled.SystemWide? {
         return null
-    }
-    @Suppress("NewApi")
-    fun dex2jar(dexFile: File, jarFile: File, fileNameWithoutType: String) {
-        // adopted from com.googlecode.dex2jar.tools.Dex2jarCmd.doCommandLine
-        // source at: https://github.com/DexPatcher/dex2jar/tree/v2.1-20190905-lanchon/dex-tools/src/main/java/com/googlecode/dex2jar/tools/Dex2jarCmd.java
-        try {
-            val jarFilePath = jarFile.toPath()
-            val reader = MultiDexFileReader.open(dexFile.inputStream())
-            val handler = BaksmaliBaseDexExceptionHandler()
-            Dex2jar
-                    .from(reader)
-                    .withExceptionHandler(handler)
-                    .reUseReg(false)
-                    .topoLogicalSort()
-                    .skipDebug(true)
-                    .optimizeSynchronized(false)
-                    .printIR(false)
-                    .noCode(false)
-                    .skipExceptions(false)
-                    .to(jarFilePath)
-        } catch (e: Exception) {
-            Log.error(e)
-        }
-
     }
 
     private data class ValidatedData(
@@ -293,13 +377,45 @@ class DesktopCatalogLoader(
         val dependencies: ireader.core.source.Dependencies,
     )
 
+    /**
+     * Extract the largest icon from an APK and save it as a PNG file.
+     * Returns a file:// URI string or empty string on failure.
+     */
+    private fun extractAndSaveIcon(apkFile: File, pkgName: String): String {
+        try {
+            ApkFile(apkFile).use { apk ->
+                val icons = apk.allIcons
+                val largestIcon = icons
+                    .filter { it.isFile }
+                    .mapNotNull { entry ->
+                        try {
+                            val image = ImageIO.read(entry.data.inputStream())
+                            image to (image.width * image.height)
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                    .sortedByDescending { it.second }
+                    .firstOrNull()?.first ?: return ""
+
+                val iconFile = File(ExtensionDir, "${pkgName}/${pkgName}.png")
+                iconFile.parentFile?.mkdirs()
+                ImageIO.write(largestIcon, "png", iconFile)
+                return iconFile.toURI().toString()
+            }
+        } catch (e: Exception) {
+            Log.warn { "DesktopCatalogLoader: Failed to extract icon for $pkgName: ${e.message}" }
+            return ""
+        }
+    }
+
     private companion object {
         const val EXTENSION_FEATURE = "ireader"
         const val METADATA_SOURCE_CLASS = "source.class"
         const val METADATA_DESCRIPTION = "source.description"
         const val METADATA_NSFW = "source.nsfw"
         const val METADATA_ICON = "source.icon"
-        const val LIB_VERSION_MIN = 1
-        const val LIB_VERSION_MAX = 1
+        const val LIB_VERSION_MIN = 2
+        const val LIB_VERSION_MAX = 2
     }
 }

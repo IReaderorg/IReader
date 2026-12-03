@@ -3,148 +3,668 @@ package ireader.presentation.ui.settings.tracking
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import ireader.core.log.Log
 import ireader.core.prefs.PreferenceStore
+import ireader.domain.data.repository.TrackingRepository
+import ireader.domain.models.entities.TrackSearchResult
+import ireader.domain.models.entities.TrackStatus
+import ireader.domain.models.entities.TrackerCredentials
+import ireader.domain.models.entities.TrackerService
+import ireader.domain.usecases.tracking.OAuthCallbackHandler
+import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.domain.utils.formatDecimal
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * ViewModel for the enhanced tracking settings screen.
- * Manages external service integration following Mihon's TrackerManager system.
+ * Manages external service integration for AniList, MyAnimeList, Kitsu, and MangaUpdates.
  */
 class SettingsTrackingViewModel(
-    private val preferenceStore: PreferenceStore
+    private val preferenceStore: PreferenceStore,
+    private val trackingRepository: TrackingRepository,
+    private val oAuthCallbackHandler: OAuthCallbackHandler = OAuthCallbackHandler(),
+    private val syncScheduler: TrackingSyncScheduler? = null
 ) : BaseViewModel() {
     
-    // Tracking service preferences
-    val malEnabled: StateFlow<Boolean> = preferenceStore.getBoolean("mal_enabled", false).stateIn(scope)
-    val malLoggedIn: StateFlow<Boolean> = preferenceStore.getBoolean("mal_logged_in", false).stateIn(scope)
-    val aniListEnabled: StateFlow<Boolean> = preferenceStore.getBoolean("anilist_enabled", false).stateIn(scope)
-    val aniListLoggedIn: StateFlow<Boolean> = preferenceStore.getBoolean("anilist_logged_in", false).stateIn(scope)
-    val kitsuEnabled: StateFlow<Boolean> = preferenceStore.getBoolean("kitsu_enabled", false).stateIn(scope)
-    val kitsuLoggedIn: StateFlow<Boolean> = preferenceStore.getBoolean("kitsu_logged_in", false).stateIn(scope)
-    val mangaUpdatesEnabled: StateFlow<Boolean> = preferenceStore.getBoolean("mangaupdates_enabled", false).stateIn(scope)
-    val mangaUpdatesLoggedIn: StateFlow<Boolean> = preferenceStore.getBoolean("mangaupdates_logged_in", false).stateIn(scope)
+    // ==================== Service State ====================
     
-    // Auto-sync preferences
-    val autoSyncEnabled: StateFlow<Boolean> = preferenceStore.getBoolean("auto_sync_enabled", false).stateIn(scope)
-    val autoSyncInterval: StateFlow<Int> = preferenceStore.getInt("auto_sync_interval", 60).stateIn(scope)
-    val syncOnlyOverWifi: StateFlow<Boolean> = preferenceStore.getBoolean("sync_only_over_wifi", true).stateIn(scope)
+    // AniList state
+    private val _aniListEnabled = MutableStateFlow(preferenceStore.getBoolean("anilist_enabled", false).get())
+    val aniListEnabled: StateFlow<Boolean> = _aniListEnabled.asStateFlow()
     
-    // Auto-update preferences
-    val autoUpdateStatus: StateFlow<Boolean> = preferenceStore.getBoolean("auto_update_status", true).stateIn(scope)
-    val autoUpdateProgress: StateFlow<Boolean> = preferenceStore.getBoolean("auto_update_progress", true).stateIn(scope)
-    val autoUpdateScore: StateFlow<Boolean> = preferenceStore.getBoolean("auto_update_score", false).stateIn(scope)
+    private val _aniListLoggedIn = MutableStateFlow(false)
+    val aniListLoggedIn: StateFlow<Boolean> = _aniListLoggedIn.asStateFlow()
     
-    // Dialog states
+    // MAL state
+    private val _malEnabled = MutableStateFlow(preferenceStore.getBoolean("mal_enabled", false).get())
+    val malEnabled: StateFlow<Boolean> = _malEnabled.asStateFlow()
+    
+    private val _malLoggedIn = MutableStateFlow(false)
+    val malLoggedIn: StateFlow<Boolean> = _malLoggedIn.asStateFlow()
+    
+    // Kitsu state
+    private val _kitsuEnabled = MutableStateFlow(preferenceStore.getBoolean("kitsu_enabled", false).get())
+    val kitsuEnabled: StateFlow<Boolean> = _kitsuEnabled.asStateFlow()
+    
+    private val _kitsuLoggedIn = MutableStateFlow(false)
+    val kitsuLoggedIn: StateFlow<Boolean> = _kitsuLoggedIn.asStateFlow()
+    
+    // MangaUpdates state
+    private val _mangaUpdatesEnabled = MutableStateFlow(preferenceStore.getBoolean("mangaupdates_enabled", false).get())
+    val mangaUpdatesEnabled: StateFlow<Boolean> = _mangaUpdatesEnabled.asStateFlow()
+    
+    private val _mangaUpdatesLoggedIn = MutableStateFlow(false)
+    val mangaUpdatesLoggedIn: StateFlow<Boolean> = _mangaUpdatesLoggedIn.asStateFlow()
+    
+    // MyNovelList state
+    private val _myNovelListEnabled = MutableStateFlow(preferenceStore.getBoolean("mynovellist_enabled", false).get())
+    val myNovelListEnabled: StateFlow<Boolean> = _myNovelListEnabled.asStateFlow()
+    
+    private val _myNovelListLoggedIn = MutableStateFlow(false)
+    val myNovelListLoggedIn: StateFlow<Boolean> = _myNovelListLoggedIn.asStateFlow()
+    
+    // ==================== Auto-Sync Preferences ====================
+    
+    private val _autoSyncEnabled = MutableStateFlow(preferenceStore.getBoolean("auto_sync_enabled", false).get())
+    val autoSyncEnabled: StateFlow<Boolean> = _autoSyncEnabled.asStateFlow()
+    
+    private val _autoSyncInterval = MutableStateFlow(preferenceStore.getInt("auto_sync_interval", 60).get())
+    val autoSyncInterval: StateFlow<Int> = _autoSyncInterval.asStateFlow()
+    
+    private val _syncOnlyOverWifi = MutableStateFlow(preferenceStore.getBoolean("sync_only_over_wifi", true).get())
+    val syncOnlyOverWifi: StateFlow<Boolean> = _syncOnlyOverWifi.asStateFlow()
+    
+    // ==================== Auto-Update Preferences ====================
+    
+    private val _autoUpdateStatus = MutableStateFlow(preferenceStore.getBoolean("auto_update_status", true).get())
+    val autoUpdateStatus: StateFlow<Boolean> = _autoUpdateStatus.asStateFlow()
+    
+    private val _autoUpdateProgress = MutableStateFlow(preferenceStore.getBoolean("auto_update_progress", true).get())
+    val autoUpdateProgress: StateFlow<Boolean> = _autoUpdateProgress.asStateFlow()
+    
+    private val _autoUpdateScore = MutableStateFlow(preferenceStore.getBoolean("auto_update_score", false).get())
+    val autoUpdateScore: StateFlow<Boolean> = _autoUpdateScore.asStateFlow()
+    
+    // ==================== Sync State ====================
+    
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+    
+    private val _lastSyncTime = MutableStateFlow(preferenceStore.getLong("last_sync_time", 0L).get())
+    val lastSyncTime: StateFlow<Long> = _lastSyncTime.asStateFlow()
+    
+    private val _syncError = MutableStateFlow<String?>(null)
+    val syncError: StateFlow<String?> = _syncError.asStateFlow()
+    
+    // ==================== Statistics ====================
+    
+    private val _trackedBooksCount = MutableStateFlow(0)
+    val trackedBooksCount: StateFlow<Int> = _trackedBooksCount.asStateFlow()
+    
+    // ==================== Dialog States ====================
+    
     var showSyncIntervalDialog by mutableStateOf(false)
         private set
     var showClearSyncDataDialog by mutableStateOf(false)
         private set
+    var showSyncHistoryDialog by mutableStateOf(false)
+        private set
     
-    // MyAnimeList functions
-    fun setMalEnabled(enabled: Boolean) {
-        preferenceStore.getBoolean("mal_enabled", false).set(enabled)
-        if (!enabled) {
-            // Logout when disabled
-            logoutFromMal()
+    // AniList OAuth state
+    private val _aniListAuthUrl = MutableStateFlow<String?>(null)
+    val aniListAuthUrl: StateFlow<String?> = _aniListAuthUrl.asStateFlow()
+    var showAniListLoginDialog by mutableStateOf(false)
+        private set
+    var aniListLoginError by mutableStateOf<String?>(null)
+        private set
+    
+    // MAL OAuth state
+    private val _malAuthUrl = MutableStateFlow<String?>(null)
+    val malAuthUrl: StateFlow<String?> = _malAuthUrl.asStateFlow()
+    var showMalLoginDialog by mutableStateOf(false)
+        private set
+    var malLoginError by mutableStateOf<String?>(null)
+        private set
+    
+    // Kitsu login state (username/password)
+    var showKitsuLoginDialog by mutableStateOf(false)
+        private set
+    var kitsuLoginError by mutableStateOf<String?>(null)
+        private set
+    
+    // MangaUpdates login state (username/password)
+    var showMangaUpdatesLoginDialog by mutableStateOf(false)
+        private set
+    var mangaUpdatesLoginError by mutableStateOf<String?>(null)
+        private set
+    
+    // MyNovelList login state (API key)
+    var showMyNovelListLoginDialog by mutableStateOf(false)
+        private set
+    var myNovelListLoginError by mutableStateOf<String?>(null)
+        private set
+    var myNovelListBaseUrl by mutableStateOf("https://mynoveltracker.netlify.app")
+        private set
+    
+    // Snackbar message
+    private val _snackbarMessage = MutableStateFlow<String?>(null)
+    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+    
+    init {
+        loadInitialState()
+        checkPendingOAuthCallback()
+    }
+    
+    /**
+     * Check if there's a pending OAuth token from a deep link callback.
+     * This handles the case where the user authorized AniList and was redirected back to the app.
+     */
+    private fun checkPendingOAuthCallback() {
+        val pendingToken = oAuthCallbackHandler.consumeAniListToken()
+        if (pendingToken != null) {
+            Log.debug { "Found pending AniList OAuth token from deep link callback" }
+            // Auto-complete the login with the pending token
+            completeAniListLogin(pendingToken)
         }
     }
     
-    fun loginToMal() {
-        // TODO: Implement MAL OAuth login
-        // This should open a web view or external browser for OAuth
-        // On success, set mal_logged_in to true and store tokens
-        preferenceStore.getBoolean("mal_logged_in", false).set(true)
+    /**
+     * Called when the screen becomes visible to check for pending OAuth callbacks.
+     * This is useful when navigating back to the settings screen after OAuth redirect.
+     */
+    fun onScreenVisible() {
+        checkPendingOAuthCallback()
     }
     
-    fun logoutFromMal() {
-        preferenceStore.getBoolean("mal_logged_in", false).set(false)
-        // TODO: Clear stored MAL tokens and user data
+    private fun loadInitialState() {
+        scope.launch {
+            try {
+                // Check all service login statuses
+                _aniListLoggedIn.value = trackingRepository.isAuthenticated(TrackerService.ANILIST)
+                _malLoggedIn.value = trackingRepository.isAuthenticated(TrackerService.MYANIMELIST)
+                _kitsuLoggedIn.value = trackingRepository.isAuthenticated(TrackerService.KITSU)
+                _mangaUpdatesLoggedIn.value = trackingRepository.isAuthenticated(TrackerService.MANGAUPDATES)
+                _myNovelListLoggedIn.value = trackingRepository.isAuthenticated(TrackerService.MYNOVELLIST)
+                
+                // Load MyNovelList base URL
+                myNovelListBaseUrl = trackingRepository.getMyNovelListBaseUrl().ifBlank { 
+                    "https://mynoveltracker.netlify.app" 
+                }
+                
+                // Update enabled states based on login
+                if (_aniListLoggedIn.value) {
+                    _aniListEnabled.value = true
+                    preferenceStore.getBoolean("anilist_enabled", false).set(true)
+                }
+                if (_malLoggedIn.value) {
+                    _malEnabled.value = true
+                    preferenceStore.getBoolean("mal_enabled", false).set(true)
+                }
+                if (_kitsuLoggedIn.value) {
+                    _kitsuEnabled.value = true
+                    preferenceStore.getBoolean("kitsu_enabled", false).set(true)
+                }
+                if (_mangaUpdatesLoggedIn.value) {
+                    _mangaUpdatesEnabled.value = true
+                    preferenceStore.getBoolean("mangaupdates_enabled", false).set(true)
+                }
+                if (_myNovelListLoggedIn.value) {
+                    _myNovelListEnabled.value = true
+                    preferenceStore.getBoolean("mynovellist_enabled", false).set(true)
+                }
+                
+                // Load tracking statistics
+                loadTrackingStatistics()
+            } catch (e: Exception) {
+                Log.error(e, "Failed to load initial tracking state")
+            }
+        }
     }
     
-    fun configureMal() {
-        // TODO: Navigate to MAL configuration screen
-        // This should allow setting preferences like:
-        // - Default status for new books
-        // - Score format (1-10, 1-5, etc.)
-        // - Privacy settings
+    private suspend fun loadTrackingStatistics() {
+        try {
+            val stats = trackingRepository.getTrackingStatistics()
+            _trackedBooksCount.value = stats.totalTrackedBooks
+        } catch (e: Exception) {
+            Log.error(e, "Failed to load tracking statistics")
+        }
     }
     
-    // AniList functions
+    // ==================== AniList Functions ====================
+    
     fun setAniListEnabled(enabled: Boolean) {
         preferenceStore.getBoolean("anilist_enabled", false).set(enabled)
+        _aniListEnabled.value = enabled
         if (!enabled) {
             logoutFromAniList()
         }
     }
     
     fun loginToAniList() {
-        // TODO: Implement AniList OAuth login
-        preferenceStore.getBoolean("anilist_logged_in", false).set(true)
+        showAniListLoginDialog = true
+        aniListLoginError = null
+        _aniListAuthUrl.value = "https://anilist.co/api/v2/oauth/authorize?client_id=33567&response_type=token"
+    }
+    
+    fun dismissAniListLoginDialog() {
+        showAniListLoginDialog = false
+        _aniListAuthUrl.value = null
+        aniListLoginError = null
+    }
+    
+    fun completeAniListLogin(input: String) {
+        scope.launch {
+            try {
+                // Extract access token - handles both raw token and full callback URL
+                val accessToken = extractAniListToken(input)
+                
+                if (accessToken.isNullOrEmpty()) {
+                    aniListLoginError = "Could not extract access token. Please paste the full URL or just the token."
+                    return@launch
+                }
+                
+                val credentials = TrackerCredentials(
+                    serviceId = TrackerService.ANILIST,
+                    accessToken = accessToken
+                )
+                val success = trackingRepository.authenticate(TrackerService.ANILIST, credentials)
+                
+                if (success) {
+                    _aniListLoggedIn.value = true
+                    _aniListEnabled.value = true
+                    preferenceStore.getBoolean("anilist_enabled", false).set(true)
+                    showAniListLoginDialog = false
+                    aniListLoginError = null
+                    showSnackbar("Successfully logged in to AniList")
+                } else {
+                    aniListLoginError = "Login failed. Please check your token and try again."
+                }
+            } catch (e: Exception) {
+                Log.error(e, "AniList login error")
+                aniListLoginError = "Login error: ${e.message}"
+            }
+        }
+    }
+    
+    /**
+     * Extract access token from input - handles:
+     * 1. Raw access token (just the JWT)
+     * 2. Full callback URL with #access_token=xxx&token_type=Bearer&expires_in=xxx
+     */
+    private fun extractAniListToken(input: String): String? {
+        val trimmed = input.trim()
+        
+        // Check if it's a URL with fragment containing access_token
+        if (trimmed.contains("#access_token=") || trimmed.contains("?access_token=")) {
+            // Extract fragment or query part
+            val fragment = when {
+                trimmed.contains("#") -> trimmed.substringAfter("#", "")
+                trimmed.contains("?") -> trimmed.substringAfter("?", "")
+                else -> ""
+            }
+            
+            if (fragment.isNotEmpty()) {
+                // Parse parameters
+                val params = fragment.split("&").associate { param ->
+                    val parts = param.split("=", limit = 2)
+                    if (parts.size == 2) parts[0] to parts[1] else parts[0] to ""
+                }
+                
+                val token = params["access_token"]
+                if (!token.isNullOrEmpty()) {
+                    return token
+                }
+            }
+        }
+        
+        // If it looks like a JWT token (starts with eyJ), use it directly
+        if (trimmed.startsWith("eyJ")) {
+            return trimmed
+        }
+        
+        // Otherwise, assume it's a raw token
+        return trimmed.ifEmpty { null }
     }
     
     fun logoutFromAniList() {
-        preferenceStore.getBoolean("anilist_logged_in", false).set(false)
-        // TODO: Clear stored AniList tokens and user data
+        scope.launch {
+            try {
+                trackingRepository.logout(TrackerService.ANILIST)
+                _aniListLoggedIn.value = false
+                showSnackbar("Logged out from AniList")
+            } catch (e: Exception) {
+                Log.error(e, "AniList logout error")
+            }
+        }
     }
     
     fun configureAniList() {
-        // TODO: Navigate to AniList configuration screen
+        showSnackbar("AniList is configured through login")
     }
     
-    // Kitsu functions
+    // ==================== MAL Functions ====================
+    
+    fun setMalEnabled(enabled: Boolean) {
+        preferenceStore.getBoolean("mal_enabled", false).set(enabled)
+        _malEnabled.value = enabled
+        if (!enabled) {
+            logoutFromMal()
+        }
+    }
+    
+    fun loginToMal() {
+        showMalLoginDialog = true
+        malLoginError = null
+        // MAL uses OAuth2 with PKCE - generate auth URL with code challenge
+        scope.launch {
+            try {
+                val authUrl = trackingRepository.getMalAuthUrl()
+                _malAuthUrl.value = authUrl
+            } catch (e: Exception) {
+                Log.error(e, "Failed to generate MAL auth URL")
+                malLoginError = "Failed to generate login URL: ${e.message}"
+            }
+        }
+    }
+    
+    fun dismissMalLoginDialog() {
+        showMalLoginDialog = false
+        _malAuthUrl.value = null
+        malLoginError = null
+    }
+    
+    fun completeMalLogin(authCode: String) {
+        scope.launch {
+            try {
+                // Extract just the authorization code if user pasted full URL
+                val code = extractMalAuthCode(authCode)
+                
+                if (code.isNullOrEmpty()) {
+                    malLoginError = "Could not extract authorization code. Please paste the code from the URL."
+                    return@launch
+                }
+                
+                // Use repository's login method which handles PKCE code verifier
+                val success = trackingRepository.loginToMal(code)
+                
+                if (success) {
+                    _malLoggedIn.value = true
+                    _malEnabled.value = true
+                    preferenceStore.getBoolean("mal_enabled", false).set(true)
+                    showMalLoginDialog = false
+                    malLoginError = null
+                    showSnackbar("Successfully logged in to MyAnimeList")
+                } else {
+                    malLoginError = "Login failed. Please check your authorization code and try again."
+                }
+            } catch (e: Exception) {
+                Log.error(e, "MAL login error")
+                malLoginError = "Login error: ${e.message}"
+            }
+        }
+    }
+    
+    /**
+     * Extract authorization code from input - handles:
+     * 1. Raw authorization code
+     * 2. Full callback URL with ?code=xxx
+     */
+    private fun extractMalAuthCode(input: String): String? {
+        val trimmed = input.trim()
+        
+        // Check if it's a URL with code parameter
+        if (trimmed.contains("?code=") || trimmed.contains("&code=")) {
+            // Extract query parameters
+            val queryPart = when {
+                trimmed.contains("?") -> trimmed.substringAfter("?", "")
+                else -> trimmed
+            }
+            
+            if (queryPart.isNotEmpty()) {
+                // Parse parameters
+                val params = queryPart.split("&").associate { param ->
+                    val parts = param.split("=", limit = 2)
+                    if (parts.size == 2) parts[0] to parts[1] else parts[0] to ""
+                }
+                
+                val code = params["code"]
+                if (!code.isNullOrEmpty()) {
+                    return code
+                }
+            }
+        }
+        
+        // Otherwise, assume it's a raw authorization code
+        return trimmed.ifEmpty { null }
+    }
+    
+    fun logoutFromMal() {
+        scope.launch {
+            try {
+                trackingRepository.logout(TrackerService.MYANIMELIST)
+                _malLoggedIn.value = false
+                showSnackbar("Logged out from MyAnimeList")
+            } catch (e: Exception) {
+                Log.error(e, "MAL logout error")
+            }
+        }
+    }
+    
+    fun configureMal() {
+        showSnackbar("MyAnimeList is configured through login")
+    }
+    
+    // ==================== Kitsu Functions ====================
+    
     fun setKitsuEnabled(enabled: Boolean) {
         preferenceStore.getBoolean("kitsu_enabled", false).set(enabled)
+        _kitsuEnabled.value = enabled
         if (!enabled) {
             logoutFromKitsu()
         }
     }
     
     fun loginToKitsu() {
-        // TODO: Implement Kitsu login (username/password or OAuth)
-        preferenceStore.getBoolean("kitsu_logged_in", false).set(true)
+        showKitsuLoginDialog = true
+        kitsuLoginError = null
+    }
+    
+    fun dismissKitsuLoginDialog() {
+        showKitsuLoginDialog = false
+        kitsuLoginError = null
+    }
+    
+    fun completeKitsuLogin(username: String, password: String) {
+        scope.launch {
+            try {
+                // Kitsu uses username/password authentication
+                // We'll pass the credentials through the repository
+                val credentials = TrackerCredentials(
+                    serviceId = TrackerService.KITSU,
+                    accessToken = "$username:$password", // Temporary encoding
+                    username = username
+                )
+                val success = trackingRepository.authenticate(TrackerService.KITSU, credentials)
+                
+                if (success) {
+                    _kitsuLoggedIn.value = true
+                    _kitsuEnabled.value = true
+                    preferenceStore.getBoolean("kitsu_enabled", false).set(true)
+                    showKitsuLoginDialog = false
+                    kitsuLoginError = null
+                    showSnackbar("Successfully logged in to Kitsu")
+                } else {
+                    kitsuLoginError = "Login failed. Please check your credentials."
+                }
+            } catch (e: Exception) {
+                Log.error(e, "Kitsu login error")
+                kitsuLoginError = "Login error: ${e.message}"
+            }
+        }
     }
     
     fun logoutFromKitsu() {
-        preferenceStore.getBoolean("kitsu_logged_in", false).set(false)
-        // TODO: Clear stored Kitsu tokens and user data
+        scope.launch {
+            try {
+                trackingRepository.logout(TrackerService.KITSU)
+                _kitsuLoggedIn.value = false
+                showSnackbar("Logged out from Kitsu")
+            } catch (e: Exception) {
+                Log.error(e, "Kitsu logout error")
+            }
+        }
     }
     
     fun configureKitsu() {
-        // TODO: Navigate to Kitsu configuration screen
+        showSnackbar("Kitsu is configured through login")
     }
     
-    // MangaUpdates functions
+    // ==================== MangaUpdates Functions ====================
+    
     fun setMangaUpdatesEnabled(enabled: Boolean) {
         preferenceStore.getBoolean("mangaupdates_enabled", false).set(enabled)
+        _mangaUpdatesEnabled.value = enabled
         if (!enabled) {
             logoutFromMangaUpdates()
         }
     }
     
     fun loginToMangaUpdates() {
-        // TODO: Implement MangaUpdates login
-        preferenceStore.getBoolean("mangaupdates_logged_in", false).set(true)
+        showMangaUpdatesLoginDialog = true
+        mangaUpdatesLoginError = null
+    }
+    
+    fun dismissMangaUpdatesLoginDialog() {
+        showMangaUpdatesLoginDialog = false
+        mangaUpdatesLoginError = null
+    }
+    
+    fun completeMangaUpdatesLogin(username: String, password: String) {
+        scope.launch {
+            try {
+                val credentials = TrackerCredentials(
+                    serviceId = TrackerService.MANGAUPDATES,
+                    accessToken = "$username:$password",
+                    username = username
+                )
+                val success = trackingRepository.authenticate(TrackerService.MANGAUPDATES, credentials)
+                
+                if (success) {
+                    _mangaUpdatesLoggedIn.value = true
+                    _mangaUpdatesEnabled.value = true
+                    preferenceStore.getBoolean("mangaupdates_enabled", false).set(true)
+                    showMangaUpdatesLoginDialog = false
+                    mangaUpdatesLoginError = null
+                    showSnackbar("Successfully logged in to MangaUpdates")
+                } else {
+                    mangaUpdatesLoginError = "Login failed. Please check your credentials."
+                }
+            } catch (e: Exception) {
+                Log.error(e, "MangaUpdates login error")
+                mangaUpdatesLoginError = "Login error: ${e.message}"
+            }
+        }
     }
     
     fun logoutFromMangaUpdates() {
-        preferenceStore.getBoolean("mangaupdates_logged_in", false).set(false)
-        // TODO: Clear stored MangaUpdates tokens and user data
+        scope.launch {
+            try {
+                trackingRepository.logout(TrackerService.MANGAUPDATES)
+                _mangaUpdatesLoggedIn.value = false
+                showSnackbar("Logged out from MangaUpdates")
+            } catch (e: Exception) {
+                Log.error(e, "MangaUpdates logout error")
+            }
+        }
     }
     
     fun configureMangaUpdates() {
-        // TODO: Navigate to MangaUpdates configuration screen
+        showSnackbar("MangaUpdates is configured through login")
     }
     
-    // Auto-sync functions
+    // ==================== MyNovelList Functions ====================
+    
+    fun setMyNovelListEnabled(enabled: Boolean) {
+        preferenceStore.getBoolean("mynovellist_enabled", false).set(enabled)
+        _myNovelListEnabled.value = enabled
+        if (!enabled) {
+            logoutFromMyNovelList()
+        }
+    }
+    
+    fun loginToMyNovelList() {
+        showMyNovelListLoginDialog = true
+        myNovelListLoginError = null
+    }
+    
+    fun dismissMyNovelListLoginDialog() {
+        showMyNovelListLoginDialog = false
+        myNovelListLoginError = null
+    }
+    
+    fun completeMyNovelListLogin(apiKey: String, baseUrl: String) {
+        scope.launch {
+            try {
+                // Set the custom base URL before login
+                trackingRepository.setMyNovelListBaseUrl(baseUrl)
+                myNovelListBaseUrl = baseUrl
+                
+                val credentials = TrackerCredentials(
+                    serviceId = TrackerService.MYNOVELLIST,
+                    accessToken = apiKey
+                )
+                val success = trackingRepository.authenticate(TrackerService.MYNOVELLIST, credentials)
+                
+                if (success) {
+                    _myNovelListLoggedIn.value = true
+                    _myNovelListEnabled.value = true
+                    preferenceStore.getBoolean("mynovellist_enabled", false).set(true)
+                    showMyNovelListLoginDialog = false
+                    myNovelListLoginError = null
+                    showSnackbar("Successfully logged in to MyNovelList")
+                } else {
+                    myNovelListLoginError = "Login failed. Please check your API key and server URL."
+                }
+            } catch (e: Exception) {
+                Log.error(e, "MyNovelList login error")
+                myNovelListLoginError = "Login error: ${e.message}"
+            }
+        }
+    }
+    
+    fun logoutFromMyNovelList() {
+        scope.launch {
+            try {
+                trackingRepository.logout(TrackerService.MYNOVELLIST)
+                _myNovelListLoggedIn.value = false
+                showSnackbar("Logged out from MyNovelList")
+            } catch (e: Exception) {
+                Log.error(e, "MyNovelList logout error")
+            }
+        }
+    }
+    
+    fun configureMyNovelList() {
+        showSnackbar("MyNovelList is configured through login")
+    }
+
+    
+    // ==================== Auto-Sync Functions ====================
+    
     fun setAutoSyncEnabled(enabled: Boolean) {
         preferenceStore.getBoolean("auto_sync_enabled", false).set(enabled)
+        _autoSyncEnabled.value = enabled
+        
         if (enabled) {
-            // Schedule sync job
             scheduleAutoSync()
+            showSnackbar("Auto-sync enabled")
         } else {
-            // Cancel sync job
             cancelAutoSync()
+            showSnackbar("Auto-sync disabled")
         }
     }
     
@@ -158,34 +678,100 @@ class SettingsTrackingViewModel(
     
     fun setAutoSyncInterval(interval: Int) {
         preferenceStore.getInt("auto_sync_interval", 60).set(interval)
-        if (autoSyncEnabled.value) {
-            // Reschedule with new interval
+        _autoSyncInterval.value = interval
+        
+        if (_autoSyncEnabled.value) {
             scheduleAutoSync()
         }
     }
     
     fun setSyncOnlyOverWifi(enabled: Boolean) {
         preferenceStore.getBoolean("sync_only_over_wifi", true).set(enabled)
+        _syncOnlyOverWifi.value = enabled
     }
     
-    // Auto-update functions
+    // ==================== Auto-Update Functions ====================
+    
     fun setAutoUpdateStatus(enabled: Boolean) {
         preferenceStore.getBoolean("auto_update_status", true).set(enabled)
+        _autoUpdateStatus.value = enabled
     }
     
     fun setAutoUpdateProgress(enabled: Boolean) {
         preferenceStore.getBoolean("auto_update_progress", true).set(enabled)
+        _autoUpdateProgress.value = enabled
     }
     
     fun setAutoUpdateScore(enabled: Boolean) {
         preferenceStore.getBoolean("auto_update_score", false).set(enabled)
+        _autoUpdateScore.value = enabled
     }
     
-    // Advanced functions
+    // ==================== Manual Sync Functions ====================
+    
     fun performManualSync() {
-        // TODO: Implement manual sync for all enabled services
-        // This should sync all tracked books immediately
+        if (_isSyncing.value) {
+            showSnackbar("Sync already in progress")
+            return
+        }
+        
+        scope.launch {
+            _isSyncing.value = true
+            _syncError.value = null
+            
+            try {
+                val stats = trackingRepository.getTrackingStatistics()
+                
+                if (stats.totalTrackedBooks == 0) {
+                    showSnackbar("No tracked books to sync")
+                    _isSyncing.value = false
+                    return@launch
+                }
+                
+                val enabledServices = trackingRepository.getEnabledServices()
+                var syncedCount = 0
+                var failedCount = 0
+                
+                for (service in enabledServices) {
+                    try {
+                        val tracks = trackingRepository.getTracksByService(service.id)
+                        for (track in tracks) {
+                            try {
+                                val success = trackingRepository.syncTrack(track.mangaId, service.id)
+                                if (success) syncedCount++ else failedCount++
+                            } catch (e: Exception) {
+                                Log.error(e, "Failed to sync track ${track.id}")
+                                failedCount++
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.error(e, "Failed to get tracks for service ${service.name}")
+                    }
+                }
+                
+                val currentTime = currentTimeToLong()
+                preferenceStore.getLong("last_sync_time", 0L).set(currentTime)
+                _lastSyncTime.value = currentTime
+                
+                loadTrackingStatistics()
+                
+                if (failedCount == 0) {
+                    showSnackbar("Synced $syncedCount tracks successfully")
+                } else {
+                    showSnackbar("Synced $syncedCount tracks, $failedCount failed")
+                }
+                
+            } catch (e: Exception) {
+                Log.error(e, "Manual sync failed")
+                _syncError.value = e.message
+                showSnackbar("Sync failed: ${e.message}")
+            } finally {
+                _isSyncing.value = false
+            }
+        }
     }
+    
+    // ==================== Clear Data Functions ====================
     
     fun showClearSyncDataDialog() {
         showClearSyncDataDialog = true
@@ -196,93 +782,271 @@ class SettingsTrackingViewModel(
     }
     
     fun clearAllSyncData() {
-        // Logout from all services
-        logoutFromMal()
-        logoutFromAniList()
-        logoutFromKitsu()
-        logoutFromMangaUpdates()
-        
-        // Clear all tracking data
-        // TODO: Implement clearing of all tracking data from database
-        
-        // Cancel auto-sync
-        cancelAutoSync()
+        scope.launch {
+            try {
+                // Logout from all services
+                if (_aniListLoggedIn.value) {
+                    trackingRepository.logout(TrackerService.ANILIST)
+                    _aniListLoggedIn.value = false
+                    _aniListEnabled.value = false
+                    preferenceStore.getBoolean("anilist_enabled", false).set(false)
+                }
+                if (_malLoggedIn.value) {
+                    trackingRepository.logout(TrackerService.MYANIMELIST)
+                    _malLoggedIn.value = false
+                    _malEnabled.value = false
+                    preferenceStore.getBoolean("mal_enabled", false).set(false)
+                }
+                if (_kitsuLoggedIn.value) {
+                    trackingRepository.logout(TrackerService.KITSU)
+                    _kitsuLoggedIn.value = false
+                    _kitsuEnabled.value = false
+                    preferenceStore.getBoolean("kitsu_enabled", false).set(false)
+                }
+                if (_mangaUpdatesLoggedIn.value) {
+                    trackingRepository.logout(TrackerService.MANGAUPDATES)
+                    _mangaUpdatesLoggedIn.value = false
+                    _mangaUpdatesEnabled.value = false
+                    preferenceStore.getBoolean("mangaupdates_enabled", false).set(false)
+                }
+                if (_myNovelListLoggedIn.value) {
+                    trackingRepository.logout(TrackerService.MYNOVELLIST)
+                    _myNovelListLoggedIn.value = false
+                    _myNovelListEnabled.value = false
+                    preferenceStore.getBoolean("mynovellist_enabled", false).set(false)
+                }
+                
+                preferenceStore.getBoolean("auto_sync_enabled", false).set(false)
+                _autoSyncEnabled.value = false
+                
+                preferenceStore.getLong("last_sync_time", 0L).set(0L)
+                _lastSyncTime.value = 0L
+                
+                cancelAutoSync()
+                loadTrackingStatistics()
+                
+                showSnackbar("All sync data cleared")
+            } catch (e: Exception) {
+                Log.error(e, "Failed to clear sync data")
+                showSnackbar("Failed to clear data: ${e.message}")
+            }
+        }
     }
     
-    // Navigation functions
+    // ==================== Sync History Functions ====================
+    
     fun navigateToSyncHistory() {
-        // TODO: Navigate to sync history screen
+        showSyncHistoryDialog = true
     }
     
-    // Background sync functions
+    fun dismissSyncHistoryDialog() {
+        showSyncHistoryDialog = false
+    }
+    
+    // ==================== Background Sync Functions ====================
+    
     private fun scheduleAutoSync() {
-        // TODO: Implement platform-specific background sync scheduling
-        // This should use WorkManager on Android or similar on other platforms
+        if (syncScheduler != null) {
+            syncScheduler.schedule(_autoSyncInterval.value, _syncOnlyOverWifi.value)
+            Log.debug { "Auto-sync scheduled with interval: ${_autoSyncInterval.value} minutes" }
+        } else {
+            Log.debug { "Auto-sync scheduler not available on this platform" }
+        }
     }
     
     private fun cancelAutoSync() {
-        // TODO: Cancel scheduled background sync
+        if (syncScheduler != null) {
+            syncScheduler.cancel()
+            Log.debug { "Auto-sync cancelled" }
+        } else {
+            Log.debug { "Auto-sync scheduler not available on this platform" }
+        }
     }
     
-    // Sync status functions
+    // ==================== Sync Status Functions ====================
+    
     fun getSyncStatus(): Map<String, SyncStatus> {
         return mapOf(
-            "mal" to getSyncStatusForService("mal"),
-            "anilist" to getSyncStatusForService("anilist"),
-            "kitsu" to getSyncStatusForService("kitsu"),
-            "mangaupdates" to getSyncStatusForService("mangaupdates")
+            "anilist" to getSyncStatusForService(TrackerService.ANILIST),
+            "mal" to getSyncStatusForService(TrackerService.MYANIMELIST),
+            "kitsu" to getSyncStatusForService(TrackerService.KITSU),
+            "mangaupdates" to getSyncStatusForService(TrackerService.MANGAUPDATES),
+            "mynovellist" to getSyncStatusForService(TrackerService.MYNOVELLIST)
         )
     }
     
-    private fun getSyncStatusForService(service: String): SyncStatus {
-        val enabled = when (service) {
-            "mal" -> malEnabled.value
-            "anilist" -> aniListEnabled.value
-            "kitsu" -> kitsuEnabled.value
-            "mangaupdates" -> mangaUpdatesEnabled.value
+    private fun getSyncStatusForService(serviceId: Int): SyncStatus {
+        val enabled = when (serviceId) {
+            TrackerService.ANILIST -> _aniListEnabled.value
+            TrackerService.MYANIMELIST -> _malEnabled.value
+            TrackerService.KITSU -> _kitsuEnabled.value
+            TrackerService.MANGAUPDATES -> _mangaUpdatesEnabled.value
+            TrackerService.MYNOVELLIST -> _myNovelListEnabled.value
             else -> false
         }
         
-        val loggedIn = when (service) {
-            "mal" -> malLoggedIn.value
-            "anilist" -> aniListLoggedIn.value
-            "kitsu" -> kitsuLoggedIn.value
-            "mangaupdates" -> mangaUpdatesLoggedIn.value
+        val loggedIn = when (serviceId) {
+            TrackerService.ANILIST -> _aniListLoggedIn.value
+            TrackerService.MYANIMELIST -> _malLoggedIn.value
+            TrackerService.KITSU -> _kitsuLoggedIn.value
+            TrackerService.MANGAUPDATES -> _mangaUpdatesLoggedIn.value
+            TrackerService.MYNOVELLIST -> _myNovelListLoggedIn.value
             else -> false
         }
         
         return when {
             !enabled -> SyncStatus.DISABLED
             !loggedIn -> SyncStatus.NOT_LOGGED_IN
+            _isSyncing.value -> SyncStatus.SYNCING
+            _syncError.value != null -> SyncStatus.ERROR
             else -> SyncStatus.READY
         }
     }
     
-    // Tracking functions
-    fun trackBook(bookId: Long, service: String) {
-        // TODO: Implement book tracking for specific service
+    // ==================== Book Tracking Functions ====================
+    
+    fun trackBook(bookId: Long, serviceId: Int, searchResult: TrackSearchResult) {
+        scope.launch {
+            try {
+                val success = trackingRepository.linkBook(bookId, serviceId, searchResult)
+                if (success) {
+                    loadTrackingStatistics()
+                    showSnackbar("Added to tracking: ${searchResult.title}")
+                } else {
+                    showSnackbar("Failed to add tracking")
+                }
+            } catch (e: Exception) {
+                Log.error(e, "Failed to track book")
+                showSnackbar("Failed to track: ${e.message}")
+            }
+        }
     }
     
-    fun untrackBook(bookId: Long, service: String) {
-        // TODO: Implement book untracking for specific service
+    fun untrackBook(bookId: Long, serviceId: Int) {
+        scope.launch {
+            try {
+                val success = trackingRepository.removeTrack(bookId, serviceId)
+                if (success) {
+                    loadTrackingStatistics()
+                    showSnackbar("Removed from tracking")
+                } else {
+                    showSnackbar("Failed to remove tracking")
+                }
+            } catch (e: Exception) {
+                Log.error(e, "Failed to untrack book")
+                showSnackbar("Failed to untrack: ${e.message}")
+            }
+        }
     }
     
-    fun updateBookStatus(bookId: Long, service: String, status: String) {
-        // TODO: Update book status on tracking service
+    fun updateBookStatus(bookId: Long, status: TrackStatus) {
+        scope.launch {
+            try {
+                val success = trackingRepository.updateStatus(bookId, status)
+                if (success) {
+                    showSnackbar("Status updated to ${status.name}")
+                } else {
+                    showSnackbar("Failed to update status")
+                }
+            } catch (e: Exception) {
+                Log.error(e, "Failed to update book status")
+                showSnackbar("Failed to update status: ${e.message}")
+            }
+        }
     }
     
-    fun updateBookProgress(bookId: Long, service: String, progress: Int) {
-        // TODO: Update book progress on tracking service
+    fun updateBookProgress(bookId: Long, progress: Int) {
+        scope.launch {
+            try {
+                val success = trackingRepository.updateReadingProgress(bookId, progress)
+                if (success) {
+                    showSnackbar("Progress updated to $progress")
+                } else {
+                    showSnackbar("Failed to update progress")
+                }
+            } catch (e: Exception) {
+                Log.error(e, "Failed to update book progress")
+                showSnackbar("Failed to update progress: ${e.message}")
+            }
+        }
     }
     
-    fun updateBookScore(bookId: Long, service: String, score: Float) {
-        // TODO: Update book score on tracking service
+    fun updateBookScore(bookId: Long, score: Float) {
+        scope.launch {
+            try {
+                val success = trackingRepository.updateScore(bookId, score)
+                if (success) {
+                    showSnackbar("Score updated to ${score.formatDecimal(1)}")
+                } else {
+                    showSnackbar("Failed to update score")
+                }
+            } catch (e: Exception) {
+                Log.error(e, "Failed to update book score")
+                showSnackbar("Failed to update score: ${e.message}")
+            }
+        }
     }
     
-    // Search functions
-    fun searchBooks(query: String, service: String): List<TrackingSearchResult> {
-        // TODO: Implement book search on tracking service
-        return emptyList()
+    // ==================== Search Functions ====================
+    
+    private val _searchResults = MutableStateFlow<List<TrackSearchResult>>(emptyList())
+    val searchResults: StateFlow<List<TrackSearchResult>> = _searchResults.asStateFlow()
+    
+    private val _isSearching = MutableStateFlow(false)
+    val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
+    
+    fun searchBooks(query: String, serviceId: Int) {
+        if (query.isBlank()) {
+            _searchResults.value = emptyList()
+            return
+        }
+        
+        scope.launch {
+            _isSearching.value = true
+            try {
+                val results = trackingRepository.searchTracker(serviceId, query)
+                _searchResults.value = results
+                
+                if (results.isEmpty()) {
+                    showSnackbar("No results found for '$query'")
+                }
+            } catch (e: Exception) {
+                Log.error(e, "Search failed")
+                _searchResults.value = emptyList()
+                showSnackbar("Search failed: ${e.message}")
+            } finally {
+                _isSearching.value = false
+            }
+        }
+    }
+    
+    fun clearSearchResults() {
+        _searchResults.value = emptyList()
+    }
+    
+    // ==================== Utility Functions ====================
+    
+    private fun showSnackbar(message: String) {
+        _snackbarMessage.value = message
+    }
+    
+    fun clearSnackbar() {
+        _snackbarMessage.value = null
+    }
+    
+    fun getFormattedLastSyncTime(): String {
+        val time = _lastSyncTime.value
+        if (time == 0L) return "Never"
+        
+        val now = currentTimeToLong()
+        val diff = now - time
+        
+        return when {
+            diff < 60_000 -> "Just now"
+            diff < 3600_000 -> "${diff / 60_000} minutes ago"
+            diff < 86400_000 -> "${diff / 3600_000} hours ago"
+            else -> "${diff / 86400_000} days ago"
+        }
     }
 }
 
@@ -293,14 +1057,3 @@ enum class SyncStatus {
     SYNCING,
     ERROR
 }
-
-data class TrackingSearchResult(
-    val id: String,
-    val title: String,
-    val description: String?,
-    val coverUrl: String?,
-    val type: String,
-    val status: String,
-    val startDate: String?,
-    val endDate: String?
-)

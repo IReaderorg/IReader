@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Enum representing available batch operations
@@ -54,6 +57,7 @@ fun BatchOperationDialog(
     onOperationSelected: (BatchOperation) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     if (isVisible) {
         AlertDialog(
             onDismissRequest = onDismiss,
@@ -67,7 +71,7 @@ fun BatchOperationDialog(
                 ) {
                     BatchOperationItem(
                         icon = Icons.Outlined.Done,
-                        title = "Mark as Read",
+                        title = localizeHelper.localize(Res.string.mark_as_read_1),
                         onClick = {
                             onOperationSelected(BatchOperation.MARK_AS_READ)
                             onDismiss()
@@ -76,7 +80,7 @@ fun BatchOperationDialog(
                     
                     BatchOperationItem(
                         icon = Icons.Outlined.DoneOutline,
-                        title = "Mark as Unread",
+                        title = localizeHelper.localize(Res.string.mark_as_unread_1),
                         onClick = {
                             onOperationSelected(BatchOperation.MARK_AS_UNREAD)
                             onDismiss()
@@ -85,7 +89,7 @@ fun BatchOperationDialog(
                     
                     BatchOperationItem(
                         icon = Icons.Outlined.Download,
-                        title = "Download",
+                        title = localizeHelper.localize(Res.string.download),
                         onClick = {
                             onOperationSelected(BatchOperation.DOWNLOAD)
                             onDismiss()
@@ -94,7 +98,7 @@ fun BatchOperationDialog(
                     
                     BatchOperationItem(
                         icon = Icons.Outlined.DownloadForOffline,
-                        title = "Download Unread",
+                        title = localizeHelper.localize(Res.string.download_unread_1),
                         onClick = {
                             onOperationSelected(BatchOperation.DOWNLOAD_UNREAD)
                             onDismiss()
@@ -103,7 +107,7 @@ fun BatchOperationDialog(
                     
                     BatchOperationItem(
                         icon = Icons.Outlined.Delete,
-                        title = "Delete",
+                        title = localizeHelper.localize(Res.string.delete),
                         onClick = {
                             onOperationSelected(BatchOperation.DELETE)
                             onDismiss()
@@ -112,7 +116,7 @@ fun BatchOperationDialog(
                     
                     BatchOperationItem(
                         icon = Icons.Outlined.Label,
-                        title = "Change Category",
+                        title = localizeHelper.localize(Res.string.change_category_1),
                         onClick = {
                             onOperationSelected(BatchOperation.CHANGE_CATEGORY)
                             onDismiss()
@@ -121,7 +125,7 @@ fun BatchOperationDialog(
                     
                     BatchOperationItem(
                         icon = Icons.Outlined.Archive,
-                        title = "Archive",
+                        title = localizeHelper.localize(Res.string.archive_option_title),
                         onClick = {
                             onOperationSelected(BatchOperation.ARCHIVE)
                             onDismiss()
@@ -131,7 +135,7 @@ fun BatchOperationDialog(
             },
             confirmButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
             }
         )
@@ -226,6 +230,7 @@ fun BatchOperationResultDialog(
     onUndo: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     if (isVisible) {
         AlertDialog(
             onDismissRequest = onDismiss,
@@ -237,7 +242,7 @@ fun BatchOperationResultDialog(
             },
             confirmButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             },
             dismissButton = if (showUndo) {
@@ -246,7 +251,7 @@ fun BatchOperationResultDialog(
                         onUndo()
                         onDismiss()
                     }) {
-                        Text("UNDO")
+                        Text(localizeHelper.localize(Res.string.undo))
                     }
                 }
             } else null

@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -17,8 +15,11 @@ import androidx.compose.ui.Modifier
 import ireader.domain.models.entities.Chapter
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.*
+import ireader.i18n.resources.drawer
+import ireader.i18n.resources.play
+import ireader.i18n.resources.settings
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -40,7 +41,10 @@ fun MainBottomSettingComposable(
         onSliderChange: (index: Float) -> Unit,
         onAutoScrollToggle: (() -> Unit)? = null,
         onReviews: (() -> Unit)? = null,
+        currentPage: Int = 0,
+        totalPages: Int = 0,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     ChaptersSliderComposable(
         onNext = {
             onNext()
@@ -69,31 +73,11 @@ fun MainBottomSettingComposable(
             onClick = { scope.launch { drawerState.open() } }
         )
 
-        // TODO: implement  TTS functionality in desktop
-
         AppIconButton(
             imageVector = Icons.Default.Headphones,
             contentDescription = localize(Res.string.play),
             onClick = { onPlay() }
         )
-        
-        // Chapter Reviews button
-        if (onReviews != null) {
-            AppIconButton(
-                imageVector = androidx.compose.material.icons.Icons.Default.RateReview,
-                contentDescription = "Chapter Reviews",
-                onClick = { onReviews() }
-            )
-        }
-        
-        // Auto-scroll toggle button
-        if (onAutoScrollToggle != null) {
-            AppIconButton(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = "Auto Scroll",
-                onClick = { onAutoScrollToggle() }
-            )
-        }
 
         AppIconButton(
             imageVector = Icons.Default.Settings,

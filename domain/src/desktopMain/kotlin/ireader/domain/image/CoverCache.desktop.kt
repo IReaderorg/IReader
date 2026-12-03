@@ -1,30 +1,32 @@
 package ireader.domain.image
 
-import coil3.PlatformContext
+import ireader.core.io.DesktopVirtualFile
+import ireader.core.io.VirtualFile
+import ireader.core.io.VirtualInputStream
+import ireader.core.storage.AppDir
 import ireader.domain.image.cache.DiskUtil
 import ireader.domain.models.BookCover
-import ireader.domain.usecases.files.GetSimpleStorage
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 
 /**
  * Class used to create cover cache.
  * It is used to store the covers of the library.
- * Makes use of Glide (which can avoid repeating requests) to download covers.
+ * Makes use of Coil (which can avoid repeating requests) to download covers.
  * Names of files are created with the md5 of the thumbnail URL.
  *
  * @param context the application context.
  * @constructor creates an instance of the cover cache.
  */
 actual class CoverCache actual constructor(
-    private val context: Any,
-    private val getSimpleStorage: GetSimpleStorage
+    private val context: Any
 ) {
     companion object {
         private const val COVERS_DIR = "covers"
         private const val CUSTOM_COVERS_DIR = "covers/custom"
     }
+
+    private val cacheBaseDir: File = AppDir
 
     /**
      * Cache directory used for cache management.
@@ -36,51 +38,60 @@ actual class CoverCache actual constructor(
     /**
      * Returns the cover from cache.
      *
-     * @param manga the manga.
-     * @return cover image.
+     * @param cover the book cover.
+     * @return cover image file.
      */
-    actual fun getCoverFile(cover: BookCover): File? {
+    actual suspend fun getCoverFile(cover: BookCover): VirtualFile? {
         return cover.cover?.let { bookCover ->
-            return File(cacheDir, DiskUtil.hashKeyForDisk(bookCover))
+            val file = File(cacheDir, DiskUtil.hashKeyForDisk(bookCover))
+            DesktopVirtualFile(file)
         }
     }
 
     /**
      * Returns the custom cover from cache.
      *
-     * @param manga the manga.
-     * @return cover image.
+     * @param cover the book cover.
+     * @return cover image file.
      */
-    actual fun getCustomCoverFile(cover: BookCover): File {
-        return File(customCoverCacheDir, DiskUtil.hashKeyForDisk(cover.bookId.toString()))
+    actual suspend fun getCustomCoverFile(cover: BookCover): VirtualFile {
+        val file = File(customCoverCacheDir, DiskUtil.hashKeyForDisk(cover.bookId.toString()))
+        return DesktopVirtualFile(file)
     }
 
     /**
-     * Saves the given stream as the manga's custom cover to cache.
+     * Saves the given stream as the book's custom cover to cache.
      *
-     * @param manga the manga.
+     * @param cover the book cover.
      * @param inputStream the stream to copy.
      * @throws IOException if there's any error.
      */
     @Throws(IOException::class)
-    actual fun setCustomCoverToCache(cover: BookCover, inputStream: InputStream) {
-        getCustomCoverFile(cover).outputStream().use {
-            inputStream.copyTo(it)
+    actual suspend fun setCustomCoverToCache(cover: BookCover, inputStream: VirtualInputStream) {
+        val file = File(customCoverCacheDir, DiskUtil.hashKeyForDisk(cover.bookId.toString()))
+        file.outputStream().use { output ->
+            val buffer = ByteArray(8192)
+            var bytesRead: Int
+            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                output.write(buffer, 0, bytesRead)
+            }
         }
+        inputStream.close()
     }
 
     /**
-     * Delete the cover files of the manga from the cache.
+     * Delete the cover files of the book from the cache.
      *
-     * @param manga the manga.
+     * @param cover the book cover.
      * @param deleteCustomCover whether the custom cover should be deleted.
      * @return number of files that were deleted.
      */
-    actual fun deleteFromCache(cover: BookCover, deleteCustomCover: Boolean): Int {
+    actual suspend fun deleteFromCache(cover: BookCover, deleteCustomCover: Boolean): Int {
         var deleted = 0
 
-        getCoverFile(cover)?.let {
-            if (it.exists() && it.delete()) ++deleted
+        getCoverFile(cover)?.let { virtualFile ->
+            val file = File(virtualFile.path)
+            if (file.exists() && file.delete()) ++deleted
         }
 
         if (deleteCustomCover) {
@@ -91,15 +102,15 @@ actual class CoverCache actual constructor(
     }
 
     /**
-     * Delete custom cover of the manga from the cache
+     * Delete custom cover of the book from the cache
      *
-     * @param manga the manga.
+     * @param cover the book cover.
      * @return whether the cover was deleted.
      */
-    actual fun deleteCustomCover(cover: BookCover): Boolean {
-        return getCustomCoverFile(cover).let {
-            it.exists() && it.delete()
-        }
+    actual suspend fun deleteCustomCover(cover: BookCover): Boolean {
+        val virtualFile = getCustomCoverFile(cover)
+        val file = File(virtualFile.path)
+        return file.exists() && file.delete()
     }
 
     /**
@@ -110,7 +121,7 @@ actual class CoverCache actual constructor(
     }
 
     private fun getCacheDir(dir: String): File {
-        return File(getSimpleStorage.ireaderCacheDir(), dir).also { it.mkdirs() }
+        return File(cacheBaseDir, "cache/$dir").also { it.mkdirs() }
     }
 
 }

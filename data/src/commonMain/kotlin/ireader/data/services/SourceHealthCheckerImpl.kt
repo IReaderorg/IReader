@@ -11,6 +11,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
+import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.core.util.synchronized
 
 /**
  * Implementation of SourceHealthChecker that performs actual health checks on sources
@@ -20,6 +22,7 @@ class SourceHealthCheckerImpl(
 ) : SourceHealthChecker {
     
     // Cache for storing health check results
+    private val lock = Any()
     private val statusCache = mutableMapOf<Long, SourceHealth>()
     
     // Cache expiration time (5 minutes)
@@ -36,7 +39,9 @@ class SourceHealthCheckerImpl(
         val health = performHealthCheck(sourceId)
         
         // Cache the result
-        statusCache[sourceId] = health
+        synchronized(lock) {
+            statusCache[sourceId] = health
+        }
         
         return health
     }
@@ -50,7 +55,7 @@ class SourceHealthCheckerImpl(
     }
     
     override suspend fun getCachedStatus(sourceId: Long): SourceHealth? {
-        val cached = statusCache[sourceId]
+        val cached = synchronized(lock) { statusCache[sourceId] }
         return if (cached != null && !isCacheExpired(cached)) {
             cached
         } else {
@@ -59,18 +64,22 @@ class SourceHealthCheckerImpl(
     }
     
     override suspend fun clearCache(sourceId: Long) {
-        statusCache.remove(sourceId)
+        synchronized(lock) {
+            statusCache.remove(sourceId)
+        }
     }
     
     override suspend fun clearAllCache() {
-        statusCache.clear()
+        synchronized(lock) {
+            statusCache.clear()
+        }
     }
     
     /**
      * Perform the actual health check on a source
      */
     private suspend fun performHealthCheck(sourceId: Long): SourceHealth {
-        val startTime = System.currentTimeMillis()
+        val startTime = currentTimeToLong()
         
         return try {
             val catalog = catalogStore.get(sourceId)
@@ -79,7 +88,7 @@ class SourceHealthCheckerImpl(
                 return SourceHealth(
                     sourceId = sourceId,
                     status = SourceStatus.Error("Source not found"),
-                    lastChecked = System.currentTimeMillis(),
+                    lastChecked = currentTimeToLong(),
                     responseTime = null
                 )
             }
@@ -91,21 +100,21 @@ class SourceHealthCheckerImpl(
                 checkSourceHealth(source)
             }
             
-            val responseTime = System.currentTimeMillis() - startTime
+            val responseTime = currentTimeToLong() - startTime
             
             if (result == null) {
                 // Timeout occurred
                 SourceHealth(
                     sourceId = sourceId,
                     status = SourceStatus.Offline,
-                    lastChecked = System.currentTimeMillis(),
+                    lastChecked = currentTimeToLong(),
                     responseTime = null
                 )
             } else {
                 SourceHealth(
                     sourceId = sourceId,
                     status = result,
-                    lastChecked = System.currentTimeMillis(),
+                    lastChecked = currentTimeToLong(),
                     responseTime = responseTime
                 )
             }
@@ -113,7 +122,7 @@ class SourceHealthCheckerImpl(
             SourceHealth(
                 sourceId = sourceId,
                 status = SourceStatus.Error(e.message ?: "Unknown error"),
-                lastChecked = System.currentTimeMillis(),
+                lastChecked = currentTimeToLong(),
                 responseTime = null
             )
         }
@@ -159,7 +168,7 @@ class SourceHealthCheckerImpl(
      * Check if a cached health result has expired
      */
     private fun isCacheExpired(health: SourceHealth): Boolean {
-        val currentTime = System.currentTimeMillis()
+        val currentTime = currentTimeToLong()
         return (currentTime - health.lastChecked) > cacheExpirationMs
     }
 }

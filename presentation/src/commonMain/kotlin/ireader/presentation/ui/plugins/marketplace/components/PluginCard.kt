@@ -4,6 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
@@ -16,7 +19,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import ireader.domain.plugins.PluginInfo
-import ireader.domain.plugins.PluginMonetization
+import ireader.domain.plugins.PluginStatus
+import ireader.plugin.api.PluginMonetization
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.featurestore.DownloadProgress
+import ireader.presentation.ui.featurestore.DownloadStatus
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Card displaying plugin information in the marketplace
@@ -26,7 +35,11 @@ import ireader.domain.plugins.PluginMonetization
 fun PluginCard(
     plugin: PluginInfo,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onInstall: ((String) -> Unit)? = null,
+    onUninstall: ((String) -> Unit)? = null,
+    onCancelDownload: ((String) -> Unit)? = null,
+    downloadProgress: DownloadProgress? = null
 ) {
     Card(
         modifier = modifier
@@ -100,7 +113,7 @@ fun PluginCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = String.format("%.1f", rating),
+                            text = ireader.domain.utils.toDecimalString(rating.toDouble(), 1),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium
                         )
@@ -124,8 +137,206 @@ fun PluginCard(
             
             Spacer(modifier = Modifier.width(8.dp))
             
-            // Price or Free badge
-            PriceBadge(monetization = plugin.manifest.monetization)
+            // Install button or status with download progress
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (downloadProgress != null && downloadProgress.status != DownloadStatus.COMPLETED) {
+                    DownloadProgressIndicator(
+                        progress = downloadProgress,
+                        onCancel = { onCancelDownload?.invoke(plugin.id) }
+                    )
+                } else {
+                    InstallStatusButton(
+                        plugin = plugin,
+                        onInstall = onInstall,
+                        onUninstall = onUninstall
+                    )
+                }
+                
+                // Price badge below button
+                PriceBadge(monetization = plugin.manifest.monetization)
+            }
+        }
+    }
+}
+
+/**
+ * Download progress indicator with cancel button
+ */
+@Composable
+private fun DownloadProgressIndicator(
+    progress: DownloadProgress,
+    onCancel: () -> Unit
+) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.widthIn(min = 80.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                progress = { if (progress.progress > 0f) progress.progress else 0f },
+                modifier = Modifier.size(40.dp),
+                strokeWidth = 3.dp,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+            
+            // Cancel button in center
+            IconButton(
+                onClick = onCancel,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Cancel,
+                    contentDescription = localizeHelper.localize(Res.string.cancel_download),
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(4.dp))
+        
+        // Status text
+        Text(
+            text = when (progress.status) {
+                DownloadStatus.PENDING -> "Queued"
+                DownloadStatus.DOWNLOADING -> "${(progress.progress * 100).toInt()}%"
+                DownloadStatus.INSTALLING -> "Installing..."
+                DownloadStatus.COMPLETED -> "Done"
+                DownloadStatus.FAILED -> "Failed"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = if (progress.status == DownloadStatus.FAILED) 
+                MaterialTheme.colorScheme.error 
+            else 
+                MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        
+        // Size info if available
+        if (progress.totalBytes > 0 && progress.status == DownloadStatus.DOWNLOADING) {
+            Text(
+                text = formatBytes(progress.bytesDownloaded, progress.totalBytes),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * Format bytes for display
+ */
+private fun formatBytes(downloaded: Long, total: Long): String {
+    val downloadedMB = downloaded / (1024.0 * 1024.0)
+    val totalMB = total / (1024.0 * 1024.0)
+    return "${ireader.domain.utils.toDecimalString(downloadedMB, 1)}/${ireader.domain.utils.toDecimalString(totalMB, 1)} MB"
+}
+
+/**
+ * Install button showing different states
+ */
+@Composable
+private fun InstallStatusButton(
+    plugin: PluginInfo,
+    onInstall: ((String) -> Unit)?,
+    onUninstall: ((String) -> Unit)? = null
+) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    
+    when (plugin.status) {
+        PluginStatus.NOT_INSTALLED -> {
+            if (onInstall != null) {
+                FilledTonalButton(
+                    onClick = { onInstall(plugin.id) },
+                    modifier = Modifier.widthIn(min = 80.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = localizeHelper.localize(Res.string.install),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+        }
+        PluginStatus.UPDATING -> {
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                strokeWidth = 2.dp
+            )
+        }
+        PluginStatus.ENABLED, PluginStatus.DISABLED -> {
+            if (onUninstall != null) {
+                // Show uninstall button for installed plugins
+                OutlinedButton(
+                    onClick = { onUninstall(plugin.id) },
+                    modifier = Modifier.widthIn(min = 80.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = localizeHelper.localize(Res.string.uninstall),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            } else {
+                // Fallback to showing "Installed" badge if no uninstall handler
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = localizeHelper.localize(Res.string.installed),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+        }
+        PluginStatus.ERROR -> {
+            if (onInstall != null) {
+                FilledTonalButton(
+                    onClick = { onInstall(plugin.id) },
+                    modifier = Modifier.widthIn(min = 80.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = localizeHelper.localize(Res.string.retry),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
         }
     }
 }
@@ -138,6 +349,7 @@ private fun PriceBadge(
     monetization: PluginMonetization?,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     when (monetization) {
         is PluginMonetization.Premium -> {
             Surface(
@@ -161,7 +373,7 @@ private fun PriceBadge(
                 color = MaterialTheme.colorScheme.secondaryContainer
             ) {
                 Text(
-                    text = "Freemium",
+                    text = localizeHelper.localize(Res.string.freemium),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -176,7 +388,7 @@ private fun PriceBadge(
                 color = MaterialTheme.colorScheme.tertiaryContainer
             ) {
                 Text(
-                    text = "Free",
+                    text = localizeHelper.localize(Res.string.free),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -192,8 +404,8 @@ private fun PriceBadge(
  */
 private fun formatDownloadCount(count: Int): String {
     return when {
-        count >= 1_000_000 -> String.format("%.1fM", count / 1_000_000.0)
-        count >= 1_000 -> String.format("%.1fK", count / 1_000.0)
+        count >= 1_000_000 -> "${ireader.domain.utils.toDecimalString(count / 1_000_000.0, 1)}M"
+        count >= 1_000 -> "${ireader.domain.utils.toDecimalString(count / 1_000.0, 1)}K"
         else -> count.toString()
     }
 }
@@ -209,5 +421,5 @@ private fun formatPrice(price: Double, currency: String): String {
         "JPY" -> "¥"
         else -> currency
     }
-    return "$symbol${String.format("%.2f", price)}"
+    return "$symbol${ireader.domain.utils.toDecimalString(price, 2)}"
 }

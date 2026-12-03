@@ -7,7 +7,12 @@ import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.data.repository.HistoryRepository
 import ireader.domain.data.repository.LibraryRepository
 import ireader.domain.models.common.Uri
-import ireader.domain.usecases.backup.backup.*
+import ireader.domain.usecases.backup.backup.Backup
+import ireader.domain.usecases.backup.backup.BookProto
+import ireader.domain.usecases.backup.backup.CategoryProto
+import ireader.domain.usecases.backup.backup.ChapterProto
+import ireader.domain.usecases.backup.backup.HistoryProto
+import ireader.domain.usecases.backup.backup.TrackProto
 import ireader.domain.usecases.file.FileSaver
 import ireader.domain.utils.fastMap
 import ireader.i18n.UiText
@@ -58,6 +63,7 @@ class CreateBackup  internal constructor(
         return kotlinx.serialization.protobuf.ProtoBuf.encodeToByteArray(backup)
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
     private suspend fun dumpLibrary(
         currentEvent: (String) -> Unit
     ): List<BookProto> {
@@ -73,9 +79,23 @@ class CreateBackup  internal constructor(
     }
 
     private suspend fun dumpChapters(bookId: Long, currentEvent: (String) -> Unit): List<ChapterProto> {
-        return chapterRepository.findChaptersByBookId(bookId).fastMap { chapter ->
+        val chapters = chapterRepository.findChaptersByBookId(bookId)
+        return chapters.fastMap { chapter ->
             currentEvent(chapter.name)
-            ChapterProto.fromDomain(chapter)
+            ChapterProto(
+                key = chapter.key,
+                name = chapter.name,
+                translator = chapter.translator,
+                read = chapter.read,
+                bookmark = chapter.bookmark,
+                dateFetch = chapter.dateFetch,
+                dateUpload = chapter.dateUpload,
+                number = chapter.number,
+                sourceOrder = chapter.sourceOrder,
+                content = "",
+                type = chapter.type,
+                lastPageRead = chapter.lastPageRead,
+            )
         }
     }
 
@@ -98,5 +118,30 @@ class CreateBackup  internal constructor(
         return categoryRepository.findAll()
             .filter { !it.category.isSystemCategory }
             .fastMap { cat -> CategoryProto.fromDomain(cat.category) }
+    }
+    
+    /**
+     * Create backup data from a list of books
+     * Returns compressed backup data as ByteArray
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    suspend fun createBackupData(books: List<ireader.domain.models.entities.Book>): ByteArray {
+        val backup = transactions.run {
+            val bookProtos = books.fastMap { book ->
+                val chapters = dumpChapters(book.id) { }
+                val mangaCategories = dumpMangaCategories(book.id)
+                val tracks = dumpTracks(book.id)
+                val histories = dumpHistories(book.id)
+
+                BookProto.fromDomain(book, chapters, mangaCategories, tracks, histories = histories)
+            }
+            
+            Backup(
+                library = bookProtos,
+                categories = dumpCategories()
+            )
+        }
+
+        return kotlinx.serialization.protobuf.ProtoBuf.encodeToByteArray(backup)
     }
 }

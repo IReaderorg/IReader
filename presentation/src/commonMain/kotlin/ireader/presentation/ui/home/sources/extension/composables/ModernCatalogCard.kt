@@ -27,7 +27,7 @@ import ireader.i18n.resources.*
 import ireader.presentation.imageloader.IImageLoader
 import ireader.presentation.ui.component.components.SourceStatusIndicator
 import ireader.presentation.ui.home.sources.extension.Language
-import java.util.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Modern card-based catalog item with enhanced visual design
@@ -57,8 +57,10 @@ fun ModernCatalogCard(
 ) {
     val lang = when (catalog) {
         is CatalogBundled -> null
+        is ireader.domain.models.entities.CommunityCatalog -> catalog.source.lang
         is CatalogInstalled -> catalog.source?.lang
         is CatalogRemote -> catalog.lang
+        is ireader.domain.models.entities.UserSourceCatalog -> catalog.source?.lang
     }?.let { Language(it) }
 
     Card(
@@ -129,19 +131,59 @@ fun ModernCatalogCard(
                     }
                 }
 
-                // Language badge
-                if (lang != null) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.wrapContentWidth()
-                    ) {
+                // Metadata row (Language, Version, Type, Source ID)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (lang != null) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.wrapContentWidth()
+                        ) {
+                            Text(
+                                text = lang.code.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
+                    val version = when (catalog) {
+                        is CatalogInstalled -> catalog.versionName
+                        is CatalogRemote -> catalog.versionName
+                        else -> null
+                    }
+                    if (!version.isNullOrBlank()) {
                         Text(
-                            text = lang.code.uppercase(),
+                            text = "v$version",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+
+                    val typeBadge = when {
+                        catalog.description.contains("Tsundoku", ignoreCase = true) || 
+                            (catalog as? CatalogRemote)?.repositoryType.equals("TSUNDOKU", ignoreCase = true) -> "Tsundoku"
+                        catalog is JSPluginCatalog -> "JS"
+                        catalog is UserSourceCatalog -> "Custom"
+                        catalog is CatalogInstalled -> "IReader"
+                        else -> null
+                    }
+                    if (typeBadge != null) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                        ) {
+                            Text(
+                                text = typeBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -192,6 +234,19 @@ private fun ModernCatalogIcon(
                     model = catalog,
                     contentDescription = catalog.name,
                     modifier = Modifier.fillMaxSize(),
+                    onError = {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Text(
+                                text = catalog.name.take(2).uppercase(),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 )
             }
         }
@@ -210,6 +265,7 @@ private fun ModernCatalogActions(
     onLogin: (() -> Unit)?,
     onMigrate: (() -> Unit)?,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -223,7 +279,7 @@ private fun ModernCatalogActions(
             ) {
                 Icon(
                     imageVector = Icons.Default.Login,
-                    contentDescription = "Login",
+                    contentDescription = localizeHelper.localize(Res.string.login),
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
@@ -244,7 +300,7 @@ private fun ModernCatalogActions(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Cancel",
+                        contentDescription = localizeHelper.localize(Res.string.cancel),
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -301,7 +357,7 @@ private fun ModernCatalogActions(
             ) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "Uninstall",
+                    contentDescription = localizeHelper.localize(Res.string.uninstall),
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
@@ -320,7 +376,7 @@ private fun ModernCatalogActions(
             ) {
                 Icon(
                     imageVector = Icons.Default.SwapHoriz,
-                    contentDescription = "Migrate",
+                    contentDescription = localizeHelper.localize(Res.string.migrate),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )

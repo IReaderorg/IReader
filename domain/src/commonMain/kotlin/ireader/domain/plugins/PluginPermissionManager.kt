@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import ireader.domain.utils.extensions.currentTimeToLong
 
 /**
  * Manages runtime permissions for plugins
@@ -16,7 +17,8 @@ class PluginPermissionManager(
     private val mutex = Mutex()
     
     // Cache of granted permissions per plugin
-    private val grantedPermissions = mutableMapOf<String, MutableSet<PluginPermission>>()
+    @kotlin.concurrent.Volatile
+    private var grantedPermissions = mapOf<String, Set<PluginPermission>>()
     
     // Pending permission requests
     private val _pendingRequests = MutableStateFlow<List<PermissionRequest>>(emptyList())
@@ -28,10 +30,7 @@ class PluginPermissionManager(
     suspend fun initialize() {
         mutex.withLock {
             val permissions = database.getAllGrantedPermissions()
-            grantedPermissions.clear()
-            permissions.forEach { (pluginId, permissionList) ->
-                grantedPermissions[pluginId] = permissionList.toMutableSet()
-            }
+            grantedPermissions = permissions.mapValues { it.value.toSet() }
         }
     }
     
@@ -71,7 +70,7 @@ class PluginPermissionManager(
                 pluginId = pluginId,
                 pluginName = manifest.name,
                 permission = permission,
-                timestamp = System.currentTimeMillis()
+                timestamp = currentTimeToLong()
             )
             
             mutex.withLock {
@@ -94,8 +93,8 @@ class PluginPermissionManager(
         permission: PluginPermission
     ): PermissionRequestResult {
         mutex.withLock {
-            val permissions = grantedPermissions.getOrPut(pluginId) { mutableSetOf() }
-            permissions.add(permission)
+            val current = grantedPermissions[pluginId] ?: emptySet()
+            grantedPermissions = grantedPermissions + (pluginId to (current + permission))
             
             // Save to database
             database.saveGrantedPermission(pluginId, permission)
@@ -134,7 +133,13 @@ class PluginPermissionManager(
      */
     suspend fun revokePermission(pluginId: String, permission: PluginPermission) {
         mutex.withLock {
-            grantedPermissions[pluginId]?.remove(permission)
+            val current = grantedPermissions[pluginId] ?: emptySet()
+            val newSet = current - permission
+            grantedPermissions = if (newSet.isEmpty()) {
+                grantedPermissions - pluginId
+            } else {
+                grantedPermissions + (pluginId to newSet)
+            }
             database.revokeGrantedPermission(pluginId, permission)
         }
     }
@@ -145,7 +150,7 @@ class PluginPermissionManager(
      */
     suspend fun revokeAllPermissions(pluginId: String) {
         mutex.withLock {
-            grantedPermissions.remove(pluginId)
+            grantedPermissions = grantedPermissions - pluginId
             database.revokeAllGrantedPermissions(pluginId)
         }
     }
@@ -155,7 +160,7 @@ class PluginPermissionManager(
      * Requirements: 10.1
      */
     fun getGrantedPermissions(pluginId: String): Set<PluginPermission> {
-        return grantedPermissions[pluginId]?.toSet() ?: emptySet()
+        return grantedPermissions[pluginId] ?: emptySet()
     }
     
     /**
@@ -180,6 +185,16 @@ class PluginPermissionManager(
             PluginPermission.PREFERENCES -> true
             PluginPermission.READER_CONTEXT -> false
             PluginPermission.NOTIFICATIONS -> false
+            PluginPermission.CATALOG_WRITE -> true
+            PluginPermission.SYNC_DATA -> true
+            PluginPermission.BACKGROUND_SERVICE -> true
+            PluginPermission.LOCAL_SERVER -> true
+            PluginPermission.IMAGE_PROCESSING -> false
+            PluginPermission.UI_INJECTION -> true
+            PluginPermission.GLOSSARY_ACCESS -> false
+            PluginPermission.CHARACTER_DATABASE -> false
+            PluginPermission.AUDIO_PLAYBACK -> false
+            PluginPermission.GRADIO_ACCESS -> true
         }
     }
     
@@ -200,6 +215,26 @@ class PluginPermissionManager(
                 "Access and modify app preferences"
             PluginPermission.NOTIFICATIONS -> 
                 "Show notifications"
+            PluginPermission.CATALOG_WRITE ->
+                "Add or modify content catalog sources"
+            PluginPermission.SYNC_DATA ->
+                "Synchronize your reading data across devices"
+            PluginPermission.BACKGROUND_SERVICE ->
+                "Run background services for sync or downloads"
+            PluginPermission.LOCAL_SERVER ->
+                "Connect to local servers on your network"
+            PluginPermission.IMAGE_PROCESSING ->
+                "Process and enhance images"
+            PluginPermission.UI_INJECTION ->
+                "Add custom screens and UI elements"
+            PluginPermission.GLOSSARY_ACCESS ->
+                "Access and modify glossaries and dictionaries"
+            PluginPermission.CHARACTER_DATABASE ->
+                "Access the character database"
+            PluginPermission.AUDIO_PLAYBACK ->
+                "Play audio for text-to-speech"
+            PluginPermission.GRADIO_ACCESS ->
+                "Connect to Gradio AI endpoints"
         }
     }
     
@@ -214,6 +249,16 @@ class PluginPermissionManager(
             PluginPermission.PREFERENCES -> PermissionRiskLevel.MEDIUM
             PluginPermission.READER_CONTEXT -> PermissionRiskLevel.LOW
             PluginPermission.NOTIFICATIONS -> PermissionRiskLevel.LOW
+            PluginPermission.CATALOG_WRITE -> PermissionRiskLevel.HIGH
+            PluginPermission.SYNC_DATA -> PermissionRiskLevel.HIGH
+            PluginPermission.BACKGROUND_SERVICE -> PermissionRiskLevel.MEDIUM
+            PluginPermission.LOCAL_SERVER -> PermissionRiskLevel.MEDIUM
+            PluginPermission.IMAGE_PROCESSING -> PermissionRiskLevel.LOW
+            PluginPermission.UI_INJECTION -> PermissionRiskLevel.HIGH
+            PluginPermission.GLOSSARY_ACCESS -> PermissionRiskLevel.LOW
+            PluginPermission.CHARACTER_DATABASE -> PermissionRiskLevel.LOW
+            PluginPermission.AUDIO_PLAYBACK -> PermissionRiskLevel.LOW
+            PluginPermission.GRADIO_ACCESS -> PermissionRiskLevel.MEDIUM
         }
     }
 }

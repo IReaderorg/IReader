@@ -5,24 +5,20 @@
     <!-- Notification permissions -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Storage permissions -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
+    <!-- Foreground service permissions -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <!-- Media permissions for Android 13+ -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     
     <!-- Internet permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+
+    <!-- Local network permission (Android 17+ / API 37+, NEARBY_DEVICES group).
+         Required for direct LAN connections, e.g. locally hosted OpenAI-compatible
+         translation endpoints at private IP addresses. Runtime permission; must be
+         requested from UI. See issue #295. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- For background jobs -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -46,9 +42,21 @@
     <uses-permission android:name="android.permission.READ_INSTALL_SESSIONS" />
     
     <queries>
+        <!-- Correct Android TTS service action (lowercase service) for third-party engines like VoxSherpa -->
+        <intent>
+            <action android:name="android.intent.action.TTS_service" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+
+        <!-- Explicit package queries for popular third-party & offline TTS engines -->
+        <package android:name="com.CodeBySonu.VoxSherpa" />
+        <package android:name="com.CodeBySona.VoxSherpa" />
+        <package android:name="com.google.android.tts" />
+        <package android:name="com.samsung.SMT" />
+        <package android:name="com.github.olga_yakovleva.rhvoice.android" />
+        <package android:name="com.reecedunn.espeak" />
 
         <!-- Add other extension package names as needed -->
         <!-- Also add a generic intent filter for package visibility -->
@@ -56,13 +64,13 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="ireader.*" />
         </intent>
-        
-
     </queries>
 
     <application
         android:name="org.ireader.app.MyApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:configChanges="orientation|screenSize|screenLayout"
         android:fullBackupOnly="true"
         android:hardwareAccelerated="true"
@@ -74,7 +82,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:screenOrientation="fullSensor"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Splash">
+        android:theme="@style/Theme.Splash"
+        tools:targetApi="33">
         <activity
             android:name="org.ireader.app.crash.CrashActivity"
             android:exported="false"
@@ -93,6 +102,12 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            
+            <!-- App Shortcuts Menu -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            
             <intent-filter>
                 <data
                     android:host="www.ireader.org"
@@ -106,6 +121,18 @@
                     android:host="deeplink"
                     android:scheme="ireader" />
             </intent-filter>
+            
+            <!-- AniList OAuth callback -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="anilist-auth"
+                    android:scheme="ireader" />
+            </intent-filter>
+            
+            <!-- Google Drive OAuth is handled via Google Sign-In SDK, no intent filter needed -->
 
 
         </activity>
@@ -126,21 +153,40 @@
             <meta-data
                 android:name="androidx.emoji2.text.EmojiCompatInitializer"
                 tools:node="remove" />
+            <!-- Ensure ProfileInstaller is initialized for baseline profiles -->
+            <meta-data
+                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+                android:value="androidx.startup"
+                tools:node="merge" />
         </provider>
 
+        <!-- TTS Service - Clean architecture background service -->
         <service
-            android:name="ireader.domain.services.tts_service.media_player.TTSService"
+            android:name="ireader.domain.services.tts_service.v2.TTSV2Service"
             android:enabled="true"
-            android:exported="true"
+            android:exported="false"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
-                <action android:name="android.media.browse.MediaBrowserService" />
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </service>
 
+        <!-- App Update Download Service -->
+        <service
+            android:name="ireader.domain.services.update_service.AppUpdateDownloadService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- WorkManager foreground service for long-running downloads -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
         <receiver
             android:name="androidx.media.session.MediaButtonReceiver"
-            android:exported="false">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
@@ -161,6 +207,66 @@
         <meta-data
             android:name="android.webkit.WebView.MetricsOptOut"
             android:value="true" />
+
+        <!-- ProfileInstaller receiver for baseline profiles and benchmark support -->
+        <!-- Explicitly declare to ensure it's not removed by manifest merger -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            android:directBootAware="false"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+            </intent-filter>
+        </receiver>
+        
+        <!-- Download action receiver for pause/resume/cancel and other actions -->
+        <receiver
+            android:name="ireader.domain.services.downloaderService.DownloadActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="ireader.action.DOWNLOAD_PAUSE" />
+                <action android:name="ireader.action.DOWNLOAD_RESUME" />
+                <action android:name="ireader.action.DOWNLOAD_CANCEL" />
+                <action android:name="ireader.action.DOWNLOAD_ALLOW_MOBILE" />
+                <action android:name="ireader.action.DOWNLOAD_RETRY_ALL" />
+                <action android:name="ireader.action.DOWNLOAD_CLEAR_FAILED" />
+            </intent-filter>
+        </receiver>
+        
+        <!-- TTS Download action receiver for pause/cancel -->
+        <receiver
+            android:name="ireader.domain.services.tts_service.TTSDownloadActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="ireader.tts.download.PAUSE" />
+                <action android:name="ireader.tts.download.RESUME" />
+                <action android:name="ireader.tts.download.TOGGLE_PAUSE" />
+                <action android:name="ireader.tts.download.CANCEL" />
+            </intent-filter>
+        </receiver>
+        
+        <receiver
+            android:name="ireader.data.catalog.impl.PackageInstallReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <action android:name="android.intent.action.PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.PACKAGE_REMOVED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+
+        <!-- TTS V2 actions are handled by TTSV2Service's internal receiver -->
     </application>
 
 </manifest>

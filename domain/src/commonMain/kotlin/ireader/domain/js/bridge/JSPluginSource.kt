@@ -4,9 +4,23 @@ import ireader.core.log.Log
 import ireader.core.source.Dependencies
 import ireader.core.source.HttpSource
 import ireader.core.source.SourceHelpers
-import ireader.core.source.model.*
+import ireader.core.source.model.ChapterInfo
+import ireader.core.source.model.ChaptersPageInfo
+import ireader.core.source.model.Command
+import ireader.core.source.model.Filter
+import ireader.core.source.model.FilterList
+import ireader.core.source.model.Listing
+import ireader.core.source.model.MangaInfo
+import ireader.core.source.model.MangasPageInfo
+import ireader.core.source.model.Page
+import ireader.core.source.model.Text
+import ireader.core.util.LNReaderHtmlParser
 import ireader.domain.js.models.PluginMetadata
 import ireader.domain.js.util.JSFilterConverter
+import ireader.domain.utils.extensions.currentTimeToLong
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Wrapper that adapts a Zipline LNReaderPlugin to IReader's HttpSource interface.
@@ -29,6 +43,9 @@ class JSPluginSource(
     override val baseUrl: String
         get() = _baseUrl
     
+    // Cache for total chapter pages per novel
+    private val chapterPageCountCache = mutableMapOf<String, Int>()
+    
     class LatestListing() : Listing(name = "Latest")
     class PopularListing() : Listing(name = "Popular")
     
@@ -50,7 +67,6 @@ class JSPluginSource(
         // Validate that the extracted baseUrl has a proper domain (contains a dot)
         // This prevents invalid URLs like "https://libraryofheader" from being used
         if (extracted != null && !extracted.contains(".") && !extracted.contains("localhost")) {
-            Log.warn("JSPluginSource: [$name] Rejected invalid baseUrl: $extracted (no TLD)")
             return null
         }
         
@@ -64,7 +80,6 @@ class JSPluginSource(
         if (_baseUrl.isBlank() && url.startsWith("http")) {
             extractBaseUrl(url)?.let { detected ->
                 _baseUrl = detected
-                Log.info("JSPluginSource: [$name] Auto-detected baseUrl: $_baseUrl")
             }
         }
     }
@@ -85,55 +100,45 @@ class JSPluginSource(
         
         // If we have a baseUrl and the URL starts with it, extract the path
         if (_baseUrl.isNotBlank() && url.startsWith(_baseUrl)) {
-            return url.substring(_baseUrl.length)
+            val path = url.substring(_baseUrl.length)
+            return if (_baseUrl.endsWith("/")) path.trimStart('/') else (if (path.startsWith("/")) path else "/$path")
         }
         
         // Otherwise, try to extract path from any absolute URL
         val regex = Regex("^https?://[^/]+(/.*)$")
-        return regex.find(url)?.groupValues?.get(1) ?: url
+        val path = regex.find(url)?.groupValues?.get(1) ?: url
+        return if (_baseUrl.endsWith("/")) path.trimStart('/') else path
     }
 
     override suspend fun getMangaList(sort: Listing?, page: Int): MangasPageInfo {
-        Log.info("JSPluginSource: [$name] getMangaList(sort) called - sort=$sort, page=$page")
-        
         return try {
-            // Map IReader's Listing to LNReader plugin methods
+            currentCoroutineContext().ensureActive()
+            
             val novels = when (sort) {
-                is PopularListing -> {
-                    Log.debug("JSPluginSource: Calling plugin.popularNovels($page)")
-                    plugin.popularNovels(page)
-                }
-                is LatestListing -> {
-                    Log.debug("JSPluginSource: Calling plugin.latestNovels($page)")
-                    plugin.latestNovels(page)
-                }
-                else -> {
-                    // Default to popular if no listing specified
-                    Log.debug("JSPluginSource: No listing specified, defaulting to popularNovels($page)")
-                    plugin.popularNovels(page)
-                }
+                is PopularListing -> plugin.popularNovels(page)
+                is LatestListing -> plugin.latestNovels(page)
+                else -> plugin.popularNovels(page)
             }
             
-            Log.info("JSPluginSource: Got ${novels.size} novels from plugin")
-            if (novels.isEmpty()) {
-                Log.warn("JSPluginSource: Plugin returned empty list!")
-            } else {
-                Log.debug("JSPluginSource: First novel: ${novels.first().name}")
-            }
+            currentCoroutineContext().ensureActive()
             
             MangasPageInfo(
                 mangas = novels.map { it.toMangaInfo() },
                 hasNextPage = novels.isNotEmpty()
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.error("JSPluginSource: Error in getMangaList(sort): ${e.message}", e)
-            e.printStackTrace()
+            Log.error("JSPluginSource: [$name] Error in getMangaList(sort): ${e.message}", e)
             MangasPageInfo(emptyList(), false)
         }
     }
     
     override suspend fun getMangaList(filters: FilterList, page: Int): MangasPageInfo {
         return try {
+            // Check for cancellation before starting
+            currentCoroutineContext().ensureActive()
+            
             // Check if there's a search query in filters
             val query = filters.filterIsInstance<Filter.Title>().firstOrNull()?.value ?: ""
             
@@ -148,17 +153,16 @@ class JSPluginSource(
                 plugin.popularNovels(page)
             }
             
-            Log.info("JSPluginSource: Got ${novels.size} novels from plugin")
-            if (novels.isEmpty()) {
-                Log.warn("JSPluginSource: Plugin returned empty list!")
-            } else {
-                Log.debug("JSPluginSource: First novel: ${novels.first().name}")
-            }
+            // Check for cancellation after fetch
+            currentCoroutineContext().ensureActive()
             
             MangasPageInfo(
                 mangas = novels.map { it.toMangaInfo() },
                 hasNextPage = novels.isNotEmpty()
             )
+        } catch (e: CancellationException) {
+            // Re-throw cancellation exceptions - don't treat them as errors
+            throw e
         } catch (e: Exception) {
             Log.error("JSPluginSource: Error in getMangaList(filters): ${e.message}", e)
             e.printStackTrace()
@@ -168,10 +172,10 @@ class JSPluginSource(
     
     override suspend fun getMangaDetails(manga: MangaInfo, commands: List<Command<*>>): MangaInfo {
         return try {
-            // Use URL exactly as stored (same format plugin returned)
-            Log.info("JSPluginSource: [$name] getMangaDetails called for ${manga.key}")
+            // Convert URL to plugin format (relative path if needed)
+            val pluginUrl = toPluginUrl(manga.key)
             
-            val details = plugin.getNovelDetails(manga.key)
+            val details = plugin.getNovelDetails(pluginUrl)
             
             // Only convert cover to absolute if we have a valid baseUrl
             val coverUrl = if (details.cover.isNotBlank()) {
@@ -195,104 +199,148 @@ class JSPluginSource(
                 status = parseStatus(details.status)
             )
         } catch (e: Exception) {
-            Log.error("JSPluginSource: Error in getMangaDetails", e)
+            Log.error("JSPluginSource: [$name] getMangaDetails error: ${e.message}", e)
             manga
         }
     }
     
     override suspend fun getChapterList(manga: MangaInfo, commands: List<Command<*>>): List<ChapterInfo> {
         return try {
-            // Use URL exactly as stored (same format plugin returned)
-            Log.info("JSPluginSource: [$name] getChapterList called for ${manga.key}")
+            // Convert URL to plugin format (relative path)
+            val pluginUrl = toPluginUrl(manga.key)
+            val chapters = plugin.getChapters(pluginUrl)
             
-            val chapters = plugin.getChapters(manga.key)
-            
-            Log.info("JSPluginSource: [$name] Got ${chapters.size} chapters from plugin")
-            
-            // Store chapter URLs exactly as plugin returns them
+            // Store chapter URLs as ABSOLUTE URLs
             chapters.mapIndexed { index, chapter ->
-                ChapterInfo(
-                    key = chapter.url,  // Store URL exactly as plugin returns it
-                    name = chapter.name,
-                    number = (index + 1).toFloat(),
-                    dateUpload = parseDate(chapter.releaseTime)
-                )
+                convertToChapterInfo(chapter, index)
             }
         } catch (e: Exception) {
-            Log.error("JSPluginSource: Error in getChapterList", e)
-            emptyList()
-        }
-    }
-    
-    override suspend fun getPageList(chapter: ChapterInfo, commands: List<Command<*>>): List<Page> {
-        return try {
-            // Use URL exactly as stored (same format plugin returned)
-            Log.info("JSPluginSource: [$name] getPageList called for ${chapter.key}")
-            
-            val content = plugin.getChapterContent(chapter.key)
-            
-            if (content.isBlank()) {
-                Log.warn("JSPluginSource: Empty content returned for ${chapter.key}")
-                return emptyList()
-            }
-            
-            Log.info("JSPluginSource: Got ${content.length} chars of content")
-            
-            // Parse HTML and extract text paragraphs
-            val pages = parseHtmlToPages(content)
-            
-            if (pages.isEmpty()) {
-                Log.warn("JSPluginSource: No paragraphs extracted from HTML")
-                // Fallback to single page with raw content
-                return listOf(Text(content))
-            }
-            
-            Log.info("JSPluginSource: Extracted ${pages.size} paragraphs")
-            pages
-        } catch (e: Exception) {
-            Log.error("JSPluginSource: Error in getPageList", e)
+            Log.error("JSPluginSource: [$name] getChapterList error", e)
             emptyList()
         }
     }
     
     /**
-     * Parse HTML content and extract readable text paragraphs.
+     * Get paginated chapter list from the plugin.
+     * This is the preferred method for sources that support pagination.
      */
-    private fun parseHtmlToPages(html: String): List<Page> {
+    override suspend fun getChapterListPaged(
+        manga: MangaInfo,
+        page: Int,
+        commands: List<Command<*>>
+    ): ChaptersPageInfo {
         return try {
-            val doc = org.jsoup.Jsoup.parse(html)
+            val pluginUrl = toPluginUrl(manga.key)
+            val chapterPage = plugin.getChaptersPage(pluginUrl, page)
             
-            // Remove script and style elements
-            doc.select("script, style").remove()
+            // Cache the total pages for this novel
+            chapterPageCountCache[pluginUrl] = chapterPage.totalPages
             
-            // Extract text from paragraph-like elements
-            val paragraphs = mutableListOf<String>()
+            // Calculate base index for chapter numbering based on page
+            // Assuming ~24 chapters per page (common for LNReader plugins)
+            val baseIndex = (page - 1) * 24
             
-            // Try common content selectors first
-            val contentElements = doc.select("p, div.chapter-content p, div.text p, div.content p")
-            
-            if (contentElements.isNotEmpty()) {
-                contentElements.forEach { element ->
-                    val text = element.text().trim()
-                    if (text.isNotEmpty() && text.length > 10) { // Filter out very short text
-                        paragraphs.add(text)
-                    }
-                }
-            } else {
-                // Fallback: split by line breaks
-                val text = doc.body().text()
-                text.split("\n").forEach { line ->
-                    val trimmed = line.trim()
-                    if (trimmed.isNotEmpty() && trimmed.length > 10) {
-                        paragraphs.add(trimmed)
-                    }
-                }
+            val chapters = chapterPage.chapters.mapIndexed { index, chapter ->
+                convertToChapterInfo(chapter, baseIndex + index)
             }
             
-            // Convert paragraphs to Page objects
-            paragraphs.map { Text(it) }
+            ChaptersPageInfo.forPage(
+                chapters = chapters,
+                page = chapterPage.currentPage,
+                totalPages = chapterPage.totalPages
+            )
         } catch (e: Exception) {
-            Log.error("JSPluginSource: Error parsing HTML: ${e.message}", e)
+            Log.error("JSPluginSource: [$name] getChapterListPaged error", e)
+            // Fallback to non-paginated method
+            val chapters = getChapterList(manga, commands)
+            ChaptersPageInfo.singlePage(chapters)
+        }
+    }
+    
+    /**
+     * Get the total number of chapter pages for a manga.
+     */
+    override suspend fun getChapterPageCount(manga: MangaInfo): Int {
+        return try {
+            val pluginUrl = toPluginUrl(manga.key)
+            
+            // Check cache first
+            chapterPageCountCache[pluginUrl]?.let { return it }
+            
+            // Fetch from plugin
+            val pageCount = plugin.getChapterPageCount(pluginUrl)
+            chapterPageCountCache[pluginUrl] = pageCount
+            pageCount
+        } catch (e: Exception) {
+            Log.error("JSPluginSource: [$name] getChapterPageCount error", e)
+            1
+        }
+    }
+    
+    /**
+     * Returns true if this source supports paginated chapter loading.
+     * Only returns true if the source has parsePage function AND totalPages > 1.
+     * This is determined by checking if getChapterPageCount returns > 1.
+     */
+    override fun supportsPaginatedChapters(): Boolean {
+        // We can't know for sure without checking a specific novel,
+        // so we return true here and let the actual page count determine if pagination is used.
+        // The JS wrapper will return totalPages=1 for non-paginated sources.
+        return true
+    }
+    
+    /**
+     * Convert a PluginChapter to ChapterInfo with absolute URL.
+     */
+    private fun convertToChapterInfo(chapter: PluginChapter, index: Int): ChapterInfo {
+        // Convert chapter URL to absolute for storage
+        val absoluteChapterUrl = if (chapter.url.startsWith("http://") || chapter.url.startsWith("https://")) {
+            chapter.url  // Already absolute
+        } else if (_baseUrl.isNotBlank()) {
+            // Append relative path to baseUrl, handling trailing/leading slashes
+            val base = _baseUrl.trimEnd('/')
+            val path = if (chapter.url.startsWith("/")) chapter.url else "/${chapter.url}"
+            base + path
+        } else {
+            chapter.url  // Keep as-is if no baseUrl available
+        }
+        
+        return ChapterInfo(
+            key = absoluteChapterUrl,  // Store ABSOLUTE URL
+            name = chapter.name,
+            number = (index + 1).toFloat(),
+            dateUpload = parseDate(chapter.releaseTime)
+        )
+    }
+    
+    override suspend fun getPageList(chapter: ChapterInfo, commands: List<Command<*>>): List<Page> {
+        return try {
+            // Convert URL to plugin format (relative path if needed)
+            val pluginUrl = toPluginUrl(chapter.key)
+            val content = plugin.getChapterContent(pluginUrl)
+            
+            if (content.isBlank()) {
+                return emptyList()
+            }
+            
+            // Parse HTML content using LNReaderHtmlParser
+            // This handles HTML stripping, \n \r removal, and paragraph splitting
+            val pages = LNReaderHtmlParser.parseToPages(content)
+            
+            if (pages.isEmpty()) {
+                // Fallback to single page with cleaned raw content
+                val cleanedContent = content
+                    .replace(Regex("<[^>]+>"), "") // Strip HTML tags
+                    .replace("\r", "")
+                    .replace("\n", " ")
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                return if (cleanedContent.isNotBlank()) listOf(Text(cleanedContent)) else emptyList()
+            }
+            
+            pages
+        } catch (e: Exception) {
+            Log.error("JSPluginSource: [$name] getPageList error", e)
             emptyList()
         }
     }
@@ -336,8 +384,8 @@ class JSPluginSource(
     
     /**
      * Convert plugin novel to MangaInfo
-     * Store URLs exactly as the plugin returns them - don't modify
-     * Auto-detects baseUrl from first absolute URL for cover images
+     * IMPORTANT: Store ABSOLUTE URLs in the app (for display, sharing, etc.)
+     * The toPluginUrl() function will convert back to relative when calling plugin methods
      */
     private fun PluginNovel.toMangaInfo(): MangaInfo {
         // Auto-detect baseUrl from the first URL we see (for cover images)
@@ -346,8 +394,20 @@ class JSPluginSource(
             autoDetectBaseUrl(this.cover)
         }
         
+        // Convert URL to absolute for storage
+        val absoluteUrl = if (this.url.startsWith("http://") || this.url.startsWith("https://")) {
+            this.url  // Already absolute
+        } else if (_baseUrl.isNotBlank()) {
+            // Append relative path to baseUrl, handling trailing/leading slashes
+            val base = _baseUrl.trimEnd('/')
+            val path = if (this.url.startsWith("/")) this.url else "/${this.url}"
+            base + path
+        } else {
+            this.url  // Keep as-is if no baseUrl available
+        }
+        
         return MangaInfo(
-            key = this.url,  // Store URL exactly as plugin returns it
+            key = absoluteUrl,  // Store ABSOLUTE URL
             title = this.name,
             cover = if (this.cover.isNotBlank()) {
                 // Only convert cover to absolute if we have a valid baseUrl
@@ -378,13 +438,128 @@ class JSPluginSource(
     }
     
     /**
-     * Parse date string to timestamp
+     * Parse date string to timestamp.
+     * Supports common date formats used by novel sources.
      */
     private fun parseDate(dateText: String?): Long {
-        if (dateText == null) return 0L
+        if (dateText.isNullOrBlank()) return 0L
         
-        // TODO: Implement proper date parsing
-        // For now, return current time
-        return System.currentTimeMillis()
+        val text = dateText.trim().lowercase()
+        
+        // Handle relative dates like "2 hours ago", "3 days ago"
+        val relativeMatch = """(\d+)\s*(second|minute|hour|day|week|month|year)s?\s*ago""".toRegex().find(text)
+        if (relativeMatch != null) {
+            val amount = relativeMatch.groupValues[1].toLongOrNull() ?: return 0L
+            val unit = relativeMatch.groupValues[2]
+            val now = currentTimeToLong()
+            val msPerUnit = when (unit) {
+                "second" -> 1000L
+                "minute" -> 60 * 1000L
+                "hour" -> 60 * 60 * 1000L
+                "day" -> 24 * 60 * 60 * 1000L
+                "week" -> 7 * 24 * 60 * 60 * 1000L
+                "month" -> 30 * 24 * 60 * 60 * 1000L
+                "year" -> 365 * 24 * 60 * 60 * 1000L
+                else -> return 0L
+            }
+            return now - (amount * msPerUnit)
+        }
+        
+        // Handle "just now", "today", "yesterday"
+        when {
+            text.contains("just now") || text.contains("now") -> return currentTimeToLong()
+            text.contains("today") -> return currentTimeToLong()
+            text.contains("yesterday") -> return currentTimeToLong() - (24 * 60 * 60 * 1000L)
+        }
+        
+        // Try parsing common date formats
+        // Format: YYYY-MM-DD or YYYY/MM/DD
+        val isoMatch = """(\d{4})[-/](\d{1,2})[-/](\d{1,2})""".toRegex().find(text)
+        if (isoMatch != null) {
+            return try {
+                val year = isoMatch.groupValues[1].toInt()
+                val month = isoMatch.groupValues[2].toInt()
+                val day = isoMatch.groupValues[3].toInt()
+                dateToTimestamp(year, month, day)
+            } catch (e: Exception) { 0L }
+        }
+        
+        // Format: DD-MM-YYYY or DD/MM/YYYY or DD.MM.YYYY
+        val dmyMatch = """(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})""".toRegex().find(text)
+        if (dmyMatch != null) {
+            return try {
+                val day = dmyMatch.groupValues[1].toInt()
+                val month = dmyMatch.groupValues[2].toInt()
+                val year = dmyMatch.groupValues[3].toInt()
+                dateToTimestamp(year, month, day)
+            } catch (e: Exception) { 0L }
+        }
+        
+        // Format: Month DD, YYYY (e.g., "January 15, 2024")
+        val monthNames = mapOf(
+            "jan" to 1, "feb" to 2, "mar" to 3, "apr" to 4, "may" to 5, "jun" to 6,
+            "jul" to 7, "aug" to 8, "sep" to 9, "oct" to 10, "nov" to 11, "dec" to 12
+        )
+        val monthMatch = """([a-z]+)\s+(\d{1,2}),?\s*(\d{4})""".toRegex().find(text)
+        if (monthMatch != null) {
+            val monthStr = monthMatch.groupValues[1].take(3)
+            val month = monthNames[monthStr]
+            if (month != null) {
+                return try {
+                    val day = monthMatch.groupValues[2].toInt()
+                    val year = monthMatch.groupValues[3].toInt()
+                    dateToTimestamp(year, month, day)
+                } catch (e: Exception) { 0L }
+            }
+        }
+        
+        // Format: DD Month YYYY (e.g., "15 January 2024")
+        val dayMonthMatch = """(\d{1,2})\s+([a-z]+)\s+(\d{4})""".toRegex().find(text)
+        if (dayMonthMatch != null) {
+            val monthStr = dayMonthMatch.groupValues[2].take(3)
+            val month = monthNames[monthStr]
+            if (month != null) {
+                return try {
+                    val day = dayMonthMatch.groupValues[1].toInt()
+                    val year = dayMonthMatch.groupValues[3].toInt()
+                    dateToTimestamp(year, month, day)
+                } catch (e: Exception) { 0L }
+            }
+        }
+        
+        return 0L
+    }
+    
+    /**
+     * Convert year, month, day to Unix timestamp (milliseconds).
+     * Uses a simple calculation without external date libraries.
+     */
+    private fun dateToTimestamp(year: Int, month: Int, day: Int): Long {
+        // Days in each month (non-leap year)
+        val daysInMonth = intArrayOf(0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+        
+        // Calculate days since Unix epoch (1970-01-01)
+        var days = 0L
+        
+        // Add days for complete years
+        for (y in 1970 until year) {
+            days += if (isLeapYear(y)) 366 else 365
+        }
+        
+        // Add days for complete months in current year
+        for (m in 1 until month) {
+            days += daysInMonth[m]
+            if (m == 2 && isLeapYear(year)) days += 1
+        }
+        
+        // Add remaining days
+        days += day - 1
+        
+        // Convert to milliseconds
+        return days * 24 * 60 * 60 * 1000L
+    }
+    
+    private fun isLeapYear(year: Int): Boolean {
+        return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
     }
 }

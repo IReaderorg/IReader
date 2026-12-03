@@ -11,16 +11,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Floating bottom navigation bar with pill-shaped design
@@ -84,13 +87,14 @@ fun RowScope.FloatingNavigationItem(
     enabled: Boolean = true,
     showLabel: Boolean = true
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val animatedScale by animateFloatAsState(
         targetValue = if (selected) 1.08f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
-        label = "scale"
+        label = localizeHelper.localize(Res.string.scale)
     )
 
     val animatedWidth by animateDpAsState(
@@ -99,7 +103,7 @@ fun RowScope.FloatingNavigationItem(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMedium
         ),
-        label = "width"
+        label = localizeHelper.localize(Res.string.width_1)
     )
 
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -111,7 +115,7 @@ fun RowScope.FloatingNavigationItem(
         modifier = modifier
             .height(52.dp)
             .width(animatedWidth)
-            .scale(animatedScale),
+            .graphicsLayer { scaleX = animatedScale; scaleY = animatedScale },
         enabled = enabled,
         shape = RoundedCornerShape(26.dp),
         color = if (selected) {
@@ -187,13 +191,14 @@ fun RowScope.CompactFloatingNavigationItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val animatedScale by animateFloatAsState(
         targetValue = if (selected) 1.1f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
-        label = "scale"
+        label = localizeHelper.localize(Res.string.scale)
     )
 
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -203,7 +208,7 @@ fun RowScope.CompactFloatingNavigationItem(
     Column(
         modifier = modifier
             .weight(1f)
-            .scale(animatedScale),
+            .graphicsLayer { scaleX = animatedScale; scaleY = animatedScale },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

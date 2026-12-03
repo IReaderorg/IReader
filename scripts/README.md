@@ -1,230 +1,188 @@
-# IReader Compilation Fix Scripts
+# I18n String Replacement Scripts
 
-This directory contains PowerShell scripts to automatically fix common compilation errors in the IReader project.
+This directory contains Python scripts to automate the process of replacing hardcoded strings with i18n localization calls in the IReader project.
 
-## Available Scripts
+## Scripts
 
-### 1. apply_all_fixes.ps1 (Master Script)
-**Purpose**: Runs all fixes in the correct order.
+### 1. `batch_i18n_replacer.py` (Recommended)
 
-**Usage**:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\apply_all_fixes.ps1
+The main script for batch processing multiple files. It provides comprehensive scanning, reporting, and replacement capabilities.
+
+#### Features
+- 🔍 Scans entire directories for hardcoded strings
+- 📊 Provides detailed summary reports
+- 🎯 Smart string detection (skips URLs, single characters, etc.)
+- 🔄 Reuses existing i18n keys when possible
+- ✅ Dry-run mode to preview changes
+- 📝 Automatically updates `strings.xml`
+
+#### Usage
+
+**Dry run (preview changes):**
+```bash
+python scripts/batch_i18n_replacer.py --dry-run
 ```
 
-**What it does**:
-- Fixes mutableState.value usage
-- Fixes StateFlow conversions
-- Fixes Settings screen parameters
-- Adds missing imports
-
----
-
-### 2. fix_mutablestate_usage.ps1
-**Purpose**: Converts Voyager-style state updates to IReaderStateScreenModel pattern.
-
-**Usage**:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\fix_mutablestate_usage.ps1
+**Apply changes to entire presentation directory:**
+```bash
+python scripts/batch_i18n_replacer.py --execute
 ```
 
-**Fixes**:
-- `mutableState.value = mutableState.value.copy(...)` → `updateState { it.copy(...) }`
-- `mutableState.value.property` → `state.value.property`
-
-**Target Files**:
-- DownloadScreenModel.kt
-- MigrationScreenModel.kt
-- StatsScreenModel.kt
-
----
-
-### 3. fix_stateflow_errors.ps1
-**Purpose**: Fixes `.asStateFlow()` calls without parameters.
-
-**Usage**:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\fix_stateflow_errors.ps1
+**Process specific directory (dry run):**
+```bash
+python scripts/batch_i18n_replacer.py --directory presentation/src/desktopMain --dry-run
 ```
 
-**Fixes**:
-- `.asStateFlow()` → `.stateIn(scope)`
-
-**Target**: All ViewModel files in presentation module
-
----
-
-### 4. fix_major_errors.ps1
-**Purpose**: Fixes the most critical compilation errors.
-
-**Usage**:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\fix_major_errors.ps1
+**Process specific directory (execute):**
+```bash
+python scripts/batch_i18n_replacer.py --directory presentation/src/commonMain --execute
 ```
 
-**Fixes**:
-- StateScreenModel imports
-- Settings screen parameters
-- Preference.map() calls
+#### What it detects
 
----
+The script finds and replaces these patterns:
+- `Text("hardcoded string")` → `Text(localizeHelper.localize(Res.string.key))`
+- `title = { Text("...") }` → `title = { Text(localizeHelper.localize(Res.string.key)) }`
+- `label = { Text("...") }` → `label = { Text(localizeHelper.localize(Res.string.key)) }`
+- `placeholder = { Text("...") }` → Similar replacement
+- `contentDescription = "..."` → `contentDescription = localizeHelper.localize(Res.string.key)`
+- `TitleText("...")` → `TitleText(localizeHelper.localize(Res.string.key))`
 
-### 5. batch_fix_errors.ps1
-**Purpose**: Batch processing for common error patterns.
+#### What it skips
 
-**Usage**:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\batch_fix_errors.ps1
+The script intelligently skips:
+- URLs (http://, https://)
+- Single characters (+, -, etc.)
+- Pure numbers
+- Strings with variable interpolation (${ })
+- Very short strings (< 2 characters)
+- Lines already using localization
+- Comments
+
+### 2. `i18n_replacer.py`
+
+A simpler version for processing individual files or directories.
+
+#### Usage
+
+**Process single file (dry run):**
+```bash
+python scripts/i18n_replacer.py --file path/to/file.kt --dry-run
 ```
 
-**Fixes**:
-- asStateFlow() calls
-- map() on Preference objects
-- onPopBackStack parameters
-
----
-
-### 6. fix_common_compilation_errors.ps1
-**Purpose**: Comprehensive fix for multiple error patterns.
-
-**Usage**:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\fix_common_compilation_errors.ps1
+**Process single file (execute):**
+```bash
+python scripts/i18n_replacer.py --file path/to/file.kt --execute
 ```
 
-**Fixes**:
-- StateScreenModel imports
-- asStateFlow() calls
-- onPopBackStack parameters
-- .map() on Preferences
-
----
-
-## Quick Start
-
-### Fix Everything
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\apply_all_fixes.ps1
+**Process directory:**
+```bash
+python scripts/i18n_replacer.py --directory presentation/src/commonMain --execute
 ```
 
-### Fix Specific Issues
+## Workflow
 
-**StateFlow errors only**:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\fix_stateflow_errors.ps1
+### Recommended Workflow
+
+1. **First, run a dry-run to see what will be changed:**
+   ```bash
+   python scripts/batch_i18n_replacer.py --dry-run
+   ```
+
+2. **Review the output carefully:**
+   - Check the summary statistics
+   - Review sample replacements
+   - Verify new string keys make sense
+
+3. **Process a small subset first (e.g., one directory):**
+   ```bash
+   python scripts/batch_i18n_replacer.py --directory presentation/src/desktopMain/kotlin/ireader/presentation/ui/settings --execute
+   ```
+
+4. **Build and test:**
+   ```bash
+   ./gradlew build
+   ```
+
+5. **If successful, process more directories:**
+   ```bash
+   python scripts/batch_i18n_replacer.py --directory presentation/src/commonMain --execute
+   ```
+
+6. **Finally, process everything:**
+   ```bash
+   python scripts/batch_i18n_replacer.py --execute
+   ```
+
+7. **Review and commit changes:**
+   ```bash
+   git diff
+   git add .
+   git commit -m "chore: replace hardcoded strings with i18n"
+   ```
+
+## Output Files
+
+The scripts will:
+1. Modify `.kt` files in place (only with `--execute`)
+2. Update `i18n/src/commonMain/resources/MR/en/strings.xml` with new strings
+
+## Key Generation
+
+String keys are generated automatically:
+- Converted to lowercase
+- Special characters removed
+- Spaces replaced with underscores
+- Limited to ~50 characters
+- Made unique with numeric suffixes if needed
+
+Examples:
+- `"TTS Performance Settings"` → `tts_performance_settings`
+- `"Sign in to ChatGPT"` → `sign_in_to_chatgpt`
+- `"Maximum Concurrent Processes"` → `maximum_concurrent_processes`
+
+## Requirements
+
+- Python 3.6+
+- No external dependencies (uses only standard library)
+
+## Troubleshooting
+
+### Script doesn't find strings.xml
+Make sure you're running from the project root:
+```bash
+cd /path/to/IReader
+python scripts/batch_i18n_replacer.py --dry-run
 ```
 
-**MutableState pattern only**:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\fix_mutablestate_usage.ps1
+Or specify the project root:
+```bash
+python scripts/batch_i18n_replacer.py --project-root /path/to/IReader --dry-run
 ```
 
-**Critical errors only**:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\fix_major_errors.ps1
-```
+### Build errors after replacement
+1. Check that `localizeHelper` is available in the file's scope
+2. Verify `Res.string.*` imports are correct
+3. Review the replacements - some complex patterns may need manual adjustment
 
-## Script Features
+### Strings not being detected
+The script is conservative to avoid false positives. You may need to:
+1. Manually handle complex string interpolations
+2. Review skipped patterns in the code
+3. Adjust the regex patterns if needed
 
-### Safety
-- ✅ All scripts are idempotent (safe to run multiple times)
-- ✅ No files are deleted
-- ✅ Only modifies files that need changes
-- ✅ Preserves file formatting
+## Manual Review Needed
 
-### Reporting
-- Shows which files were modified
-- Counts total fixes applied
-- Color-coded output for easy reading
-- Execution time tracking
-
-### Error Handling
-- Checks if files exist before modifying
-- Validates patterns before replacement
-- Reports errors clearly
-
-## Common Issues
-
-### Execution Policy Error
-**Error**: "running scripts is disabled on this system"
-
-**Solution**: Use `-ExecutionPolicy Bypass` flag:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\script_name.ps1
-```
-
-### No Changes Made
-**Possible Reasons**:
-1. Files already fixed
-2. Pattern doesn't match exactly
-3. Files in different location
-
-**Solution**: Check the script output for details
-
-### Permission Denied
-**Solution**: Run PowerShell as Administrator
-
-## Pattern Reference
-
-### StateFlow Conversion
-```kotlin
-// Before
-val pref: StateFlow<T> = preferenceStore.getType("key", default).asStateFlow()
-
-// After
-val pref: StateFlow<T> = preferenceStore.getType("key", default).stateIn(scope)
-```
-
-### MutableState Pattern
-```kotlin
-// Before
-mutableState.value = mutableState.value.copy(field = value)
-
-// After
-updateState { it.copy(field = value) }
-```
-
-### Settings Parameters
-```kotlin
-// Before
-onPopBackStack = { }
-
-// After
-popBackStack = { }
-```
-
-## Documentation
-
-For detailed information about the fixes, see:
-- `../COMPILATION_FIXES_SUMMARY.md` - Complete fix documentation
-- `../FIXES_COMPLETED.md` - Summary of completed fixes
-- `../STATEFLOW_FIX_SUMMARY.md` - StateFlow-specific documentation
-- `../TEST_MOCK_FIXES.md` - All fixes including test mocks
+After running the script, manually review:
+1. Strings with variable interpolation
+2. Multi-line strings
+3. Strings in annotations
+4. Format strings with placeholders
 
 ## Contributing
 
-When adding new scripts:
-1. Follow the naming convention: `fix_<category>_<issue>.ps1`
-2. Add color-coded output
-3. Make scripts idempotent
-4. Document in this README
-5. Test on sample files first
-
-## Support
-
-If scripts don't work as expected:
-1. Check the error message
-2. Verify file paths are correct
-3. Review the pattern being matched
-4. Check documentation for manual fix instructions
-5. Some errors require manual intervention
-
-## Version History
-
-- **v1.0** - Initial scripts for StateFlow and MutableState fixes
-- **v1.1** - Added master script and batch processing
-- **v1.2** - Enhanced error reporting and documentation
-
----
-
-**Note**: These scripts are designed for the IReader project structure. Modify paths if your project structure differs.
+To improve the scripts:
+1. Add new patterns to detect in `find_hardcoded_strings_in_file()`
+2. Improve key generation in `string_to_key()`
+3. Add more skip patterns in `should_skip_string()`
+4. Enhance replacement logic in `generate_replacement()`

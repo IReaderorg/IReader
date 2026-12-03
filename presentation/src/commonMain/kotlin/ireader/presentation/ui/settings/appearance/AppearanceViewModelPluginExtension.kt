@@ -41,8 +41,8 @@ class AppearanceViewModelPluginExtension(
      * Get available themes as a flow
      * Requirements: 3.1, 3.5
      */
-    fun getAllThemesFlow(): StateFlow<List<ThemeOption>> {
-        return pluginThemeManager.getAvailableThemesFlow() as StateFlow<List<ThemeOption>>
+    fun getAllThemesFlow(): kotlinx.coroutines.flow.Flow<List<ThemeOption>> {
+        return pluginThemeManager.getAvailableThemesFlow()
     }
     
     /**
@@ -131,7 +131,7 @@ class AppearanceViewModelPluginExtension(
      * Requirements: 3.5
      */
     suspend fun reloadPluginThemes() {
-        pluginManager.loadPlugins()
+        pluginManager.loadPlugins(forceReload = true)
         hotReloadManager.triggerReload()
     }
     

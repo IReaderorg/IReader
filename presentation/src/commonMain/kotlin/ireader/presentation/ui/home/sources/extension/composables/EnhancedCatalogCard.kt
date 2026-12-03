@@ -17,9 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +34,7 @@ import ireader.i18n.resources.*
 import ireader.presentation.imageloader.IImageLoader
 import ireader.presentation.ui.component.components.SourceStatusIndicator
 import ireader.presentation.ui.home.sources.extension.Language
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Enhanced catalog card with custom modern design
@@ -59,6 +60,7 @@ fun EnhancedCatalogCard(
     onMigrate: (() -> Unit)? = null,
     isLoading: Boolean = false,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var isPressed by remember { mutableStateOf(false) }
     
     val scale by animateFloatAsState(
@@ -67,25 +69,27 @@ fun EnhancedCatalogCard(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessHigh
         ),
-        label = "card_scale"
+        label = localizeHelper.localize(Res.string.card_scale)
     )
     
     val elevation by animateDpAsState(
         targetValue = if (isPressed) 1.dp else 3.dp,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "card_elevation"
+        label = localizeHelper.localize(Res.string.card_elevation)
     )
 
     val lang = when (catalog) {
         is CatalogBundled -> null
+        is ireader.domain.models.entities.CommunityCatalog -> catalog.source.lang
         is CatalogInstalled -> catalog.source?.lang
         is CatalogRemote -> catalog.lang
+        is ireader.domain.models.entities.UserSourceCatalog -> catalog.source?.lang
     }?.let { Language(it) }
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .scale(scale)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(
                 if (onClick != null || onShowDetails != null) {
                     Modifier.combinedClickable(
@@ -208,6 +212,7 @@ private fun EnhancedCatalogIcon(
     isPinned: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(modifier = modifier) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -254,6 +259,21 @@ private fun EnhancedCatalogIcon(
                             model = catalog,
                             contentDescription = catalog.name,
                             modifier = Modifier.fillMaxSize(),
+                            onError = {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    Text(
+                                        text = catalog.name.take(2).uppercase(),
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 22.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
                         )
                     }
                 }
@@ -273,7 +293,7 @@ private fun EnhancedCatalogIcon(
             ) {
                 Icon(
                     imageVector = Icons.Filled.PushPin,
-                    contentDescription = "Pinned",
+                    contentDescription = localizeHelper.localize(Res.string.pinned_sources),
                     tint = Color.White,
                     modifier = Modifier
                         .padding(4.dp)
@@ -319,10 +339,17 @@ private fun LanguageChip(language: Language) {
 @Composable
 private fun StatusDot(status: SourceStatus) {
     val color = when (status) {
+        is SourceStatus.Working -> Color(0xFF4CAF50)
         is SourceStatus.Online -> Color(0xFF4CAF50)
         is SourceStatus.Offline -> Color(0xFFF44336)
         is SourceStatus.LoginRequired -> Color(0xFFFF9800)
         is SourceStatus.Error -> Color(0xFFFF5722)
+        is SourceStatus.Outdated -> Color(0xFFFF9800)
+        is SourceStatus.LoadFailed -> Color(0xFFF44336)
+        is SourceStatus.RequiresPlugin -> Color(0xFF9C27B0)
+        is SourceStatus.Incompatible -> Color(0xFFF44336)
+        is SourceStatus.Deprecated -> Color(0xFF795548)
+        is SourceStatus.Unknown -> Color(0xFF9E9E9E)
     }
     
     Box(
@@ -352,6 +379,7 @@ private fun EnhancedCatalogActions(
     onLogin: (() -> Unit)?,
     onMigrate: (() -> Unit)?,
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.End
@@ -360,7 +388,7 @@ private fun EnhancedCatalogActions(
         if (sourceStatus is SourceStatus.LoginRequired && onLogin != null) {
             CompactActionButton(
                 icon = Icons.Default.Login,
-                text = "Login",
+                text = localizeHelper.localize(Res.string.login),
                 onClick = onLogin,
                 color = MaterialTheme.colorScheme.tertiary
             )
@@ -377,7 +405,7 @@ private fun EnhancedCatalogActions(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Cancel",
+                        contentDescription = localizeHelper.localize(Res.string.cancel),
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -392,7 +420,7 @@ private fun EnhancedCatalogActions(
         } else if (onUninstall != null && catalog is CatalogLocal) {
             CompactActionButton(
                 icon = Icons.Default.Delete,
-                text = "Remove",
+                text = localizeHelper.localize(Res.string.remove),
                 onClick = onUninstall,
                 color = MaterialTheme.colorScheme.error
             )

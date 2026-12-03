@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
@@ -37,11 +38,15 @@ class DesktopTTSService : KoinComponent {
     private val readerPreferences: ReaderPreferences by inject()
     val appPrefs: AppPreferences by inject()
     private val getTranslatedChapterUseCase: ireader.domain.usecases.translation.GetTranslatedChapterUseCase by inject()
+    private val gradioTTSManager: GradioTTSManager by inject()
     
     // Piper TTS components
     val synthesizer: ireader.domain.services.tts_service.piper.PiperSpeechSynthesizer by inject()
     private val audioEngine: ireader.domain.services.tts_service.piper.AudioPlaybackEngine by inject()
     private val modelManager: ireader.domain.services.tts_service.piper.PiperModelManager by inject()
+    
+    // Piper Voice Service for unified voice management
+    private val piperVoiceService: PiperVoiceService by inject()
     
     // Kokoro TTS components (optional)
     private val kokoroEngine: ireader.domain.services.tts_service.kokoro.KokoroTTSEngine by lazy {
@@ -51,21 +56,15 @@ class DesktopTTSService : KoinComponent {
         )
     }
     val kokoroAdapter: ireader.domain.services.tts_service.kokoro.KokoroTTSAdapter by lazy {
-        ireader.domain.services.tts_service.kokoro.KokoroTTSAdapter(kokoroEngine)
-    }
-    
-    // Maya TTS components (optional)
-    private val mayaEngine: ireader.domain.services.tts_service.maya.MayaTTSEngine by lazy {
-        ireader.domain.services.tts_service.maya.MayaTTSEngine()
-    }
-    val mayaAdapter: ireader.domain.services.tts_service.maya.MayaTTSAdapter by lazy {
-        ireader.domain.services.tts_service.maya.MayaTTSAdapter(mayaEngine)
+        ireader.domain.services.tts_service.kokoro.KokoroTTSAdapter(kokoroEngine, appPrefs).also {
+            // Load saved voice preference on initialization
+            it.loadVoiceFromPreferences()
+        }
     }
     
     // TTS Engine selection
     private var currentEngine: TTSEngine = TTSEngine.PIPER
     var kokoroAvailable = false
-    var mayaAvailable = false
 
     lateinit var state: DesktopTTSState
     private var serviceJob: Job? = null
@@ -94,6 +93,10 @@ class DesktopTTSService : KoinComponent {
     // Process tracker for managing child processes
     private val processTracker = ProcessTracker()
     private var cleanupJob: Job? = null
+    
+    // Track the paragraph index when speechJob started to detect manual navigation
+    @Volatile
+    private var speechJobStartParagraph: Int = -1
 
     companion object {
         const val TTS_SERVICE_NAME = "DESKTOP_TTS_SERVICE"
@@ -126,8 +129,15 @@ class DesktopTTSService : KoinComponent {
                 // Load available and downloaded models
                 loadAvailableModels()
                 loadSelectedVoiceModel()
+            } catch (e: UnsatisfiedLinkError) {
+                Log.error { "Piper JNI library failed to load: ${e.message}" }
+                enableSimulationMode(
+                    "Piper TTS library failed to load. " +
+                    "Please install Kokoro TTS from TTS Manager."
+                )
             } catch (e: Exception) {
                 Log.error { "Failed to load Piper: ${e.message}" }
+                enableSimulationMode("Piper TTS not available. Please download a voice model or install Kokoro from TTS Manager.")
             }
             
             // Check if Kokoro is already installed (don't auto-install)
@@ -162,38 +172,24 @@ class DesktopTTSService : KoinComponent {
                 Log.debug { "Kokoro check: ${e.message}" }
             }
             
-            // Check if Maya is already installed (don't auto-install)
-            try {
-                val mayaDir = java.io.File(ireader.core.storage.AppDir, "maya")
-                val mayaScript = java.io.File(mayaDir, "maya_tts.py")
-                
-                // Only initialize if the script already exists (meaning it was installed before)
-                if (mayaScript.exists()) {
-                    Log.info { "Found existing Maya installation, verifying..." }
-                    
-                    // Check if dependencies are installed without triggering installation
-                    val pythonCheck = ProcessBuilder(
-                        "python", "-c", 
-                        "import torch; import transformers; import scipy; print('OK')"
-                    ).redirectErrorStream(true).start()
-                    
-                    val checkCompleted = pythonCheck.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
-                    if (checkCompleted && pythonCheck.exitValue() == 0) {
-                        mayaAvailable = true
-                        Log.info { "Maya TTS available (dependencies verified)" }
-                    } else {
-                        Log.info { "Maya script found but dependencies missing (user can reinstall from TTS Manager)" }
-                    }
-                } else {
-                    Log.info { "Maya not installed (user must install from TTS Manager)" }
-                }
-            } catch (e: Exception) {
-                Log.debug { "Maya check: ${e.message}" }
-            }
-            
             // If Piper failed, enable simulation mode
             if (!synthesizer.isInitialized()) {
-                enableSimulationMode("Piper TTS not available. Please download a voice model or install Kokoro/Maya from TTS Manager.")
+                enableSimulationMode("Piper TTS not available. Please download a voice model or install Kokoro from TTS Manager.")
+            }
+            
+            // Load Gradio TTS configuration from preferences (unified online TTS)
+            try {
+                val useGradio = appPrefs.useGradioTTS().get()
+                val activeConfigId = appPrefs.activeGradioConfigId().get()
+                
+                Log.info { "Loading Gradio prefs: enabled=$useGradio, configId=$activeConfigId" }
+                
+                if (useGradio && activeConfigId.isNotEmpty()) {
+                    configureGradioFromPreferences()
+                    Log.info { "Gradio TTS configured from saved preferences: ${activeGradioConfig?.name}" }
+                }
+            } catch (e: Exception) {
+                Log.error { "Failed to load Gradio preferences: ${e.message}" }
             }
         }
     }
@@ -201,31 +197,55 @@ class DesktopTTSService : KoinComponent {
     enum class TTSEngine {
         PIPER,
         KOKORO,
-        MAYA,
+        GRADIO,
         SIMULATION
     }
     
+    // Gradio TTS components - using the new GradioTTSPlayer system
+    private var gradioPlayer: ireader.domain.services.tts_service.player.GradioTTSPlayer? = null
+    private var gradioHttpClient: io.ktor.client.HttpClient? = null
+    private var gradioAudioPlayer: DesktopGradioAudioPlayer? = null
+    private var gradioAdapter: GradioTTSEngineAdapter? = null  // Shared adapter for caching
+    var gradioAvailable = false
+    var activeGradioConfig: GradioTTSConfig? = null
+    
     private suspend fun loadAvailableModels() {
+        Log.info { "DesktopTTSService.loadAvailableModels() - START" }
         try {
             // Get all available models
+            Log.info { "Calling modelManager.getAvailableModels()..." }
             val allModels = modelManager.getAvailableModels()
+            Log.info { "modelManager returned ${allModels.size} models" }
+            
+            if (allModels.isEmpty()) {
+                Log.warn { "No models returned from modelManager! Voice selection will be empty." }
+            } else {
+                Log.info { "First 3 models: ${allModels.take(3).map { it.id }}" }
+            }
             
             // Get downloaded models from preferences (for quick lookup)
             val downloadedModelIds = appPrefs.downloadedModels().get()
+            Log.info { "Downloaded model IDs from prefs: $downloadedModelIds" }
             
             // Mark models as downloaded based on preferences
             state.availableVoiceModels = allModels.map { model ->
                 model.copy(isDownloaded = downloadedModelIds.contains(model.id))
             }
+            Log.info { "Set state.availableVoiceModels to ${state.availableVoiceModels.size} models" }
             
             // Update selected model in state
             val selectedModelId = appPrefs.selectedPiperModel().get()
             if (selectedModelId.isNotEmpty()) {
                 state.selectedVoiceModel = state.availableVoiceModels.find { it.id == selectedModelId }
+                Log.info { "Selected model: ${state.selectedVoiceModel?.name ?: "not found"}" }
             }
             
+            Log.info { "DesktopTTSService.loadAvailableModels() - END (success)" }
         } catch (e: Exception) {
             Log.error { "Failed to load available models: ${e.message}" }
+            Log.error { "Exception type: ${e::class.simpleName}" }
+            e.printStackTrace()
+            Log.info { "DesktopTTSService.loadAvailableModels() - END (error)" }
         }
     }
     
@@ -259,7 +279,7 @@ class DesktopTTSService : KoinComponent {
     private fun applySavedTTSSettings() {
         try {
             // Apply speech rate from preferences
-            val speechRate = state.speechSpeed
+            val speechRate = state.speechSpeed.value
             if (speechRate > 0 && speechRate in 0.5f..2.0f) {
                 try {
                     synthesizer.setSpeechRate(speechRate)
@@ -288,7 +308,7 @@ class DesktopTTSService : KoinComponent {
      * Start periodic cleanup task for zombie processes
      * 
      * This task runs every 5 minutes to detect and clean up zombie processes
-     * from Piper, Kokoro, and Maya TTS engines.
+     * from Piper and Kokoro TTS engines.
      */
     private fun startProcessCleanupTask() {
         cleanupJob = serviceScope.launch {
@@ -312,7 +332,7 @@ class DesktopTTSService : KoinComponent {
                         Log.warn { "Cleaned up $zombieCount zombie processes during periodic cleanup" }
                     }
                     
-                    // Enforce process limits for Maya
+                    // Enforce process limits for Kokoro
                     enforceProcessLimits()
                     
                 } catch (e: CancellationException) {
@@ -331,11 +351,9 @@ class DesktopTTSService : KoinComponent {
     private fun logEngineProcessStatus() {
         try {
             val kokoroCount = if (kokoroAvailable) kokoroAdapter.getActiveProcessCount() else 0
-            val mayaCount = if (mayaAvailable) mayaAdapter.getActiveProcessCount() else 0
-            val totalCount = kokoroCount + mayaCount
             
-            if (totalCount > 0) {
-                Log.info { "TTS Engine processes: Kokoro=$kokoroCount, Maya=$mayaCount (Total=$totalCount)" }
+            if (kokoroCount > 0) {
+                Log.info { "TTS Engine processes: Kokoro=$kokoroCount" }
             }
         } catch (e: Exception) {
             Log.error { "Error logging engine process status: ${e.message}" }
@@ -343,20 +361,20 @@ class DesktopTTSService : KoinComponent {
     }
     
     /**
-     * Enforce process limits for Maya engine
+     * Enforce process limits for Kokoro engine
      * 
-     * Maya has a configurable max concurrent process limit from preferences.
+     * Kokoro has a configurable max concurrent process limit from preferences.
      * This ensures the limit is respected.
      */
     private fun enforceProcessLimits() {
         try {
-            if (mayaAvailable) {
+            if (kokoroAvailable) {
                 val maxProcesses = appPrefs.maxConcurrentTTSProcesses().get()
-                val currentCount = mayaAdapter.getActiveProcessCount()
+                val currentCount = kokoroAdapter.getActiveProcessCount()
                 
                 if (currentCount > maxProcesses) {
-                    Log.warn { "Maya process count ($currentCount) exceeds limit ($maxProcesses)" }
-                    // The Maya engine itself handles queuing, so just log the warning
+                    Log.warn { "Kokoro process count ($currentCount) exceeds limit ($maxProcesses)" }
+                    // The Kokoro engine itself handles queuing, so just log the warning
                 }
             }
         } catch (e: Exception) {
@@ -375,9 +393,6 @@ class DesktopTTSService : KoinComponent {
         try {
             if (kokoroAvailable) {
                 total += kokoroAdapter.getActiveProcessCount()
-            }
-            if (mayaAvailable) {
-                total += mayaAdapter.getActiveProcessCount()
             }
             // Add ProcessTracker count for any directly tracked processes
             total += processTracker.getActiveProcessCount()
@@ -399,9 +414,6 @@ class DesktopTTSService : KoinComponent {
         try {
             if (kokoroAvailable) {
                 stats["Kokoro"] = kokoroAdapter.getActiveProcessCount()
-            }
-            if (mayaAvailable) {
-                stats["Maya"] = mayaAdapter.getActiveProcessCount()
             }
             
             // Add ProcessTracker statistics
@@ -443,7 +455,7 @@ class DesktopTTSService : KoinComponent {
                     }
                     
                     // Check if still playing
-                    if (!state.isPlaying) {
+                    if (!state.isPlaying.value) {
                         break
                     }
                     
@@ -465,40 +477,40 @@ class DesktopTTSService : KoinComponent {
 
     private fun readPrefs() {
         serviceScope.launch {
-            state.autoNextChapter = readerPreferences.readerAutoNext().get()
-            state.currentLanguage = readerPreferences.speechLanguage().get()
-            state.currentVoice = appPrefs.speechVoice().get()
-            state.speechSpeed = readerPreferences.speechRate().get()
-            state.pitch = readerPreferences.speechPitch().get()
-            state.sleepTime = readerPreferences.sleepTime().get()
-            state.sleepMode = readerPreferences.sleepMode().get()
+            state.setAutoNextChapter(readerPreferences.readerAutoNext().get())
+            state.setCurrentLanguage(readerPreferences.speechLanguage().get())
+            state.setCurrentVoice(appPrefs.speechVoice().get())
+            state.setSpeechSpeed(readerPreferences.speechRate().get())
+            state.setPitch(readerPreferences.speechPitch().get())
+            state.setSleepTime(readerPreferences.sleepTime().get())
+            state.setSleepMode(readerPreferences.sleepMode().get())
         }
         
         // Listen to preference changes
         serviceScope.launch {
             readerPreferences.readerAutoNext().changes().collect {
-                state.autoNextChapter = it
+                state.setAutoNextChapter(it)
             }
         }
         serviceScope.launch {
             readerPreferences.speechLanguage().changes().collect {
-                state.currentLanguage = it
+                state.setCurrentLanguage(it)
             }
         }
         serviceScope.launch {
             appPrefs.speechVoice().changes().collect {
-                state.currentVoice = it
+                state.setCurrentVoice(it)
             }
         }
         serviceScope.launch {
             readerPreferences.speechPitch().changes().collect {
-                state.pitch = it
+                state.setPitch(it)
                 // Apply pitch change if not in simulation mode
             }
         }
         serviceScope.launch {
             readerPreferences.speechRate().changes().collect {
-                state.speechSpeed = it
+                state.setSpeechSpeed(it)
                 // Apply speech rate change if not in simulation mode
                 if (!isSimulationMode) {
                     try {
@@ -511,12 +523,12 @@ class DesktopTTSService : KoinComponent {
         }
         serviceScope.launch {
             readerPreferences.sleepTime().changes().collect {
-                state.sleepTime = it
+                state.setSleepTime(it)
             }
         }
         serviceScope.launch {
             readerPreferences.sleepMode().changes().collect {
-                state.sleepMode = it
+                state.setSleepMode(it)
             }
         }
         
@@ -534,20 +546,45 @@ class DesktopTTSService : KoinComponent {
         val book = bookRepo.findBookById(bookId)
         val chapter = chapterRepo.findChapterById(chapterId)
         val chapters = chapterRepo.findChaptersByBookId(bookId)
-        val source = book?.sourceId?.let { extensions.get(it) }
+        
+        Log.info { "TTS startReading - book: ${book?.title}, chapter: ${chapter?.name}, content size: ${chapter?.content?.size}, sourceId: ${book?.sourceId}" }
 
-        if (chapter != null && source != null && book != null) {
-            state.ttsBook = book
-            state.ttsChapters = chapters
-            state.ttsCatalog = source
-            state.currentReadingParagraph = 0
+        if (chapter != null && book != null) {
+            // Try to get the source/catalog
+            val source = extensions.get(book.sourceId)
             
-            // Load chapter content if empty
+            if (source == null) {
+                Log.warn { "Source not installed for book: ${book.title}. TTS will work with cached content only." }
+            }
+            
+            state.setTtsBook(book)
+            state.setTtsChapters(chapters)
+            state.setTtsCatalog(source)
+            state.setCurrentReadingParagraph(0)
+            
+            // Always set the chapter content if available
             if (chapter.isEmpty()) {
-                Log.info { "Chapter is empty, loading content from source..." }
-                loadChapter(chapterId)
+                Log.info { "Chapter is empty" }
+                if (source != null) {
+                    Log.info { "Attempting to load chapter content from source..." }
+                    loadChapter(chapterId)
+                } else {
+                    Log.error { "Cannot load chapter content: source is not installed. Please install the source extension." }
+                    // Set error state to show snackbar in UI
+                    state.sourceNotInstalledError = true
+                }
             } else {
-                state.ttsChapter = chapter
+                Log.info { "Chapter has content, setting directly. Content items: ${chapter.content.size}" }
+                state.setTtsChapter(chapter)
+                
+                // Log the extracted content
+                val content = state.ttsContent.value
+                Log.info { "TTS content after setting chapter: ${content?.size} paragraphs" }
+                
+                // If source is not installed, set warning state
+                if (source == null) {
+                    state.sourceNotInstalledError = true
+                }
             }
             
             // Load translated content if TTS with translated text is enabled
@@ -557,6 +594,8 @@ class DesktopTTSService : KoinComponent {
             if (autoPlay) {
                 startService(ACTION_PLAY)
             }
+        } else {
+            Log.error { "TTS startReading failed - book: ${book?.title}, chapter: ${chapter?.name}" }
         }
     }
     
@@ -565,7 +604,7 @@ class DesktopTTSService : KoinComponent {
         val useTTSWithTranslatedText = readerPreferences.useTTSWithTranslatedText().get()
         
         if (!useTTSWithTranslatedText) {
-            state.translatedTTSContent = null
+            state.setTranslatedTTSContent(null)
             return
         }
         
@@ -589,15 +628,15 @@ class DesktopTTSService : KoinComponent {
                     .filter { it.isNotBlank() }
                     .map { it.trim() }
                 
-                state.translatedTTSContent = translatedText
+                state.setTranslatedTTSContent(translatedText)
                 Log.info { "Loaded translated content for TTS: ${translatedText.size} paragraphs" }
             } else {
-                state.translatedTTSContent = null
+                state.setTranslatedTTSContent(null)
                 Log.info { "No translated content available for TTS, will use original text" }
             }
         } catch (e: Exception) {
             Log.error{ "Error loading translated content for TTS" }
-            state.translatedTTSContent = null
+            state.setTranslatedTTSContent(null)
         }
     }
 
@@ -635,18 +674,22 @@ class DesktopTTSService : KoinComponent {
 
     @OptIn(ExperimentalTime::class)
     private suspend fun playReading() {
-        state.isPlaying = true
-        state.startTime = kotlin.time.Clock.System.now()
+        state.setPlaying(true)
+        state.setStartTime(kotlin.time.Clock.System.now())
         readText()
     }
 
     private fun pauseReading() {
-        state.isPlaying = false
+        state.setPlaying(false)
         
         // Pause audio playback (responds within 200ms as per requirements)
         if (!isSimulationMode) {
             audioEngine.pause()
         }
+        
+        // Pause Gradio audio if active - this will also complete the playAndWait coroutine
+        gradioAdapter?.pause()
+        gradioAudioPlayer?.pause()
         
         // Cancel speech and word boundary jobs
         speechJob?.cancel()
@@ -657,12 +700,19 @@ class DesktopTTSService : KoinComponent {
     }
 
     private fun stopReading() {
-        state.isPlaying = false
+        state.setPlaying(false)
         
         // Stop audio playback and clear buffers
         if (!isSimulationMode) {
             audioEngine.stop()
         }
+        
+        // Stop Gradio audio if active
+        gradioAdapter?.stop()
+        gradioAudioPlayer?.stop()
+        
+        // Clear Gradio audio cache
+        clearGradioAudioCache()
         
         // Cancel all jobs
         speechJob?.cancel()
@@ -675,13 +725,14 @@ class DesktopTTSService : KoinComponent {
         }
         
         // Reset state
-        state.currentReadingParagraph = 0
+        state.setCurrentReadingParagraph(0)
         state.currentWordBoundary = null
+        speechJobStartParagraph = -1
     }
 
     private suspend fun skipToNextChapter() {
-        val chapter = state.ttsChapter ?: return
-        val chapters = state.ttsChapters
+        val chapter = state.ttsChapter.value ?: return
+        val chapters = state.ttsChapters.value
         val index = getChapterIndex(chapter, chapters)
         
         // Stop audio playback before loading new chapter
@@ -689,23 +740,31 @@ class DesktopTTSService : KoinComponent {
             audioEngine.stop()
         }
         
+        // Stop Gradio audio if active
+        gradioAdapter?.stop()
+        gradioAudioPlayer?.stop()
+        
+        // Clear Gradio audio cache for new chapter
+        clearGradioAudioCache()
+        
         // Cancel ongoing jobs
         speechJob?.cancel()
         wordBoundaryJob?.cancel()
         
         // Clear word boundary state
         state.currentWordBoundary = null
+        speechJobStartParagraph = -1
         
         if (index < chapters.lastIndex) {
             val nextChapter = chapters[index + 1]
             loadChapter(nextChapter.id)
-            state.currentReadingParagraph = 0
+            state.setCurrentReadingParagraph(0)
             
             // Load translated content for the new chapter
             loadTranslatedContentForTTS(nextChapter.id)
             
             // Start reading if playing (responds within 500ms as per requirements)
-            if (state.isPlaying) {
+            if (state.isPlaying.value) {
                 readText()
             }
         }
@@ -715,8 +774,8 @@ class DesktopTTSService : KoinComponent {
     }
 
     private suspend fun skipToPreviousChapter() {
-        val chapter = state.ttsChapter ?: return
-        val chapters = state.ttsChapters
+        val chapter = state.ttsChapter.value ?: return
+        val chapters = state.ttsChapters.value
         val index = getChapterIndex(chapter, chapters)
         
         // Stop audio playback before loading new chapter
@@ -724,23 +783,31 @@ class DesktopTTSService : KoinComponent {
             audioEngine.stop()
         }
         
+        // Stop Gradio audio if active
+        gradioAdapter?.stop()
+        gradioAudioPlayer?.stop()
+        
+        // Clear Gradio audio cache for new chapter
+        clearGradioAudioCache()
+        
         // Cancel ongoing jobs
         speechJob?.cancel()
         wordBoundaryJob?.cancel()
         
         // Clear word boundary state
         state.currentWordBoundary = null
+        speechJobStartParagraph = -1
         
         if (index > 0) {
             val prevChapter = chapters[index - 1]
             loadChapter(prevChapter.id)
-            state.currentReadingParagraph = 0
+            state.setCurrentReadingParagraph(0)
             
             // Load translated content for the new chapter
             loadTranslatedContentForTTS(prevChapter.id)
             
             // Start reading if playing (responds within 500ms as per requirements)
-            if (state.isPlaying) {
+            if (state.isPlaying.value) {
                 readText()
             }
         }
@@ -751,32 +818,47 @@ class DesktopTTSService : KoinComponent {
 
     private fun nextParagraph() {
         // Use translated content if available, otherwise use original content
-        val content = if (state.translatedTTSContent != null && state.translatedTTSContent!!.isNotEmpty()) {
-            state.translatedTTSContent
+        val translatedContent = state.translatedTTSContent.value
+        val content = if (translatedContent != null && translatedContent.isNotEmpty()) {
+            translatedContent
         } else {
-            state.ttsContent?.value
+            state.ttsContent.value
         }
         
         content?.let { paragraphs ->
-            if (state.currentReadingParagraph < paragraphs.lastIndex) {
+            if (state.currentReadingParagraph.value < paragraphs.lastIndex) {
+                val wasPlaying = state.isPlaying.value
+                val oldParagraph = state.currentReadingParagraph.value
+                
+                // Cancel ongoing jobs FIRST to prevent race conditions
+                val oldSpeechJob = speechJob
+                speechJob = null
+                oldSpeechJob?.cancel()
+                wordBoundaryJob?.cancel()
+                
                 // Stop current audio playback
                 if (!isSimulationMode) {
                     audioEngine.stop()
                 }
                 
-                // Cancel ongoing jobs
-                speechJob?.cancel()
-                wordBoundaryJob?.cancel()
+                // Stop Gradio audio if active
+                gradioAdapter?.stop()
+                gradioAudioPlayer?.stop()
                 
                 // Clear word boundary state
                 state.currentWordBoundary = null
                 
                 // Move to next paragraph
-                state.currentReadingParagraph += 1
+                val newParagraph = oldParagraph + 1
+                state.setCurrentReadingParagraph(newParagraph)
                 
-                // Start reading if playing (responds within 500ms as per requirements)
-                if (state.isPlaying) {
-                    serviceScope.launch { readText() }
+                // Start reading if was playing (responds within 500ms as per requirements)
+                if (wasPlaying) {
+                    serviceScope.launch {
+                        // Wait a bit for the old job to fully cancel
+                        oldSpeechJob?.join()
+                        readText()
+                    }
                 }
             }
         }
@@ -784,32 +866,47 @@ class DesktopTTSService : KoinComponent {
 
     private fun previousParagraph() {
         // Use translated content if available, otherwise use original content
-        val content = if (state.translatedTTSContent != null && state.translatedTTSContent!!.isNotEmpty()) {
-            state.translatedTTSContent
+        val translatedContent = state.translatedTTSContent.value
+        val content = if (translatedContent != null && translatedContent.isNotEmpty()) {
+            translatedContent
         } else {
-            state.ttsContent?.value
+            state.ttsContent.value
         }
         
         content?.let { paragraphs ->
-            if (state.currentReadingParagraph > 0) {
+            if (state.currentReadingParagraph.value > 0) {
+                val wasPlaying = state.isPlaying.value
+                val oldParagraph = state.currentReadingParagraph.value
+                
+                // Cancel ongoing jobs FIRST to prevent race conditions
+                val oldSpeechJob = speechJob
+                speechJob = null
+                oldSpeechJob?.cancel()
+                wordBoundaryJob?.cancel()
+                
                 // Stop current audio playback
                 if (!isSimulationMode) {
                     audioEngine.stop()
                 }
                 
-                // Cancel ongoing jobs
-                speechJob?.cancel()
-                wordBoundaryJob?.cancel()
+                // Stop Gradio audio if active
+                gradioAdapter?.stop()
+                gradioAudioPlayer?.stop()
                 
                 // Clear word boundary state
                 state.currentWordBoundary = null
                 
                 // Move to previous paragraph
-                state.currentReadingParagraph -= 1
+                val newParagraph = oldParagraph - 1
+                state.setCurrentReadingParagraph(newParagraph)
                 
-                // Start reading if playing (responds within 500ms as per requirements)
-                if (state.isPlaying) {
-                    serviceScope.launch { readText() }
+                // Start reading if was playing (responds within 500ms as per requirements)
+                if (wasPlaying) {
+                    serviceScope.launch {
+                        // Wait a bit for the old job to fully cancel
+                        oldSpeechJob?.join()
+                        readText()
+                    }
                 }
             }
         }
@@ -817,32 +914,42 @@ class DesktopTTSService : KoinComponent {
 
     private suspend fun readText() {
         // Use translated content if available, otherwise use original content
-        val content = if (state.translatedTTSContent != null && state.translatedTTSContent!!.isNotEmpty()) {
-            state.translatedTTSContent
+        val translatedContent = state.translatedTTSContent.value
+        val content = if (translatedContent != null && translatedContent.isNotEmpty()) {
+            translatedContent
         } else {
-            state.ttsContent?.value
+            state.ttsContent.value
         }
         
         if (content == null || content.isEmpty()) {
             return
         }
         
-        if (state.currentReadingParagraph >= content.size) {
+        val currentParagraph = state.currentReadingParagraph.value
+        
+        if (currentParagraph >= content.size) {
             handleEndOfChapter()
             return
         }
 
-        val text = content[state.currentReadingParagraph]
+        val text = content[currentParagraph]
         
         if (text.isBlank()) {
             advanceToNextParagraph()
             return
         }
         
-        state.utteranceId = state.currentReadingParagraph.toString()
+        state.setUtteranceId(currentParagraph.toString())
+        
+        // Track the paragraph index when this speechJob starts
+        // This is used to detect manual navigation (user tapping next/prev)
+        speechJobStartParagraph = currentParagraph
+        
+        // Note: Gradio prefetching is now handled inside readTextWithGradio()
+        // to ensure it starts before audio generation
         
         // Pre-generate upcoming paragraphs for Kokoro (speeds up playback)
-        if (currentEngine == TTSEngine.KOKORO && state.currentReadingParagraph % 3 == 0) {
+        if (currentEngine == TTSEngine.KOKORO && currentParagraph % 3 == 0) {
             serviceScope.launch {
                 preGenerateParagraphs(5)
             }
@@ -853,7 +960,7 @@ class DesktopTTSService : KoinComponent {
                 when (currentEngine) {
                     TTSEngine.PIPER -> readTextWithPiper(text)
                     TTSEngine.KOKORO -> readTextWithKokoro(text)
-                    TTSEngine.MAYA -> readTextWithMaya(text)
+                    TTSEngine.GRADIO -> readTextWithGradio(text)
                     TTSEngine.SIMULATION -> readTextSimulation(text)
                 }
             } catch (e: CancellationException) {
@@ -922,7 +1029,7 @@ class DesktopTTSService : KoinComponent {
             checkSleepTime()
             
             // Move to next paragraph if still playing
-            if (state.isPlaying) {
+            if (state.isPlaying.value) {
                 advanceToNextParagraph()
             }
         }.onFailure { error ->
@@ -980,7 +1087,7 @@ class DesktopTTSService : KoinComponent {
     private suspend fun readTextSimulation(text: String) {
         // Calculate reading time based on word count and speech rate
         val words = text.split("\\s+".toRegex())
-        val wordsPerMinute = 150 * state.speechSpeed // Base reading speed
+        val wordsPerMinute = 150 * state.speechSpeed.value // Base reading speed
         val readingTimeMs = (words.size / wordsPerMinute * 60 * 1000).toLong()
         
         delay(readingTimeMs)
@@ -988,7 +1095,7 @@ class DesktopTTSService : KoinComponent {
         // Check sleep time
         checkSleepTime()
         
-        if (state.isPlaying) {
+        if (state.isPlaying.value) {
             advanceToNextParagraph()
         }
     }
@@ -997,22 +1104,22 @@ class DesktopTTSService : KoinComponent {
         try {
             Log.debug { "Synthesizing with Kokoro: text length=${text.length}" }
             
-            // Use default voice or get from preferences
-            val voice = "af_bella" // TODO: Add voice selection to preferences
+            // Get voice from preferences
+            val voice = appPrefs.selectedKokoroVoice().get()
             
             // Check cache first
-            val cachedAudio = audioCache.get(text, voice, state.speechSpeed)
+            val cachedAudio = audioCache.get(text, voice, state.speechSpeed.value)
             
             val audioData = if (cachedAudio != null) {
                 Log.debug { "Using cached audio for Kokoro" }
                 cachedAudio
             } else {
                 // Synthesize with Kokoro
-                val result = kokoroAdapter.synthesize(text, voice, state.speechSpeed)
+                val result = kokoroAdapter.synthesize(text, voice, state.speechSpeed.value)
                 
                 result.onSuccess { audio ->
                     // Cache the generated audio
-                    audioCache.put(text, voice, state.speechSpeed, audio)
+                    audioCache.put(text, voice, state.speechSpeed.value, audio)
                 }.getOrNull()
             }
             
@@ -1030,7 +1137,7 @@ class DesktopTTSService : KoinComponent {
                 checkSleepTime()
                 
                 // Move to next paragraph if still playing
-                if (state.isPlaying) {
+                if (state.isPlaying.value) {
                     advanceToNextParagraph()
                 }
             } else {
@@ -1043,54 +1150,203 @@ class DesktopTTSService : KoinComponent {
         }
     }
     
-    private suspend fun readTextWithMaya(text: String) {
+    /**
+     * Read text using Gradio TTS with simplified flow:
+     * 1. Start prefetching next paragraphs immediately
+     * 2. Get cached audio or generate new for current
+     * 3. Play and wait for ACTUAL completion (not pause)
+     * 4. Ensure next paragraph is cached before advancing
+     * 5. Advance to next paragraph
+     */
+    private suspend fun readTextWithGradio(text: String) {
+        val adapter = gradioAdapter
+        if (adapter == null) {
+            configureGradioFromPreferences()
+            if (gradioAdapter == null) {
+                readTextSimulation(text)
+                return
+            }
+        }
+        
+        val activeAdapter = gradioAdapter ?: return
+        val currentParagraph = state.currentReadingParagraph.value
+        
+        // Get content early for prefetching
+        val translatedContent = state.translatedTTSContent.value
+        val content = if (translatedContent != null && translatedContent.isNotEmpty()) {
+            translatedContent
+        } else {
+            state.ttsContent.value
+        } ?: return
+        
         try {
-            Log.debug { "Synthesizing with Maya: text length=${text.length}" }
+            // Check if cancelled or not playing before starting
+            if (!kotlinx.coroutines.currentCoroutineContext().isActive || !state.isPlaying.value) {
+                return
+            }
             
-            // Use default language or get from preferences
-            val language = "en" // TODO: Add language selection to preferences
+            // Apply speed from preferences
+            val speed = appPrefs.gradioTTSSpeed().get()
+            activeAdapter.setSpeed(speed)
             
-            // Synthesize with Maya
-            val result = mayaAdapter.synthesize(text, language, state.speechSpeed)
+            // IMPORTANT: Start prefetching BEFORE we do anything else
+            // This gives the prefetch jobs a head start
+            startPrefetchingNextParagraphs(currentParagraph, content)
             
-            result.onSuccess { audioData ->
-                Log.debug { "Maya synthesis successful: ${audioData.samples.size} bytes" }
-                
-                // Play generated audio
-                try {
-                    audioEngine.play(audioData)
-                } catch (e: Exception) {
-                    Log.error { "Audio playback error: ${e.message}" }
-                }
-                
-                // Check sleep time
-                checkSleepTime()
-                
-                // Move to next paragraph if still playing
-                if (state.isPlaying) {
+            // Try to get cached audio first
+            var audioData = getCachedGradioAudio(currentParagraph)
+            
+            if (audioData != null) {
+                Log.info { "CACHE HIT: Using cached audio for paragraph $currentParagraph" }
+                gradioAudioCache.remove(currentParagraph)
+            } else {
+                Log.info { "CACHE MISS: Generating audio for paragraph $currentParagraph" }
+                audioData = activeAdapter.generateAudio(text)
+            }
+            
+            // Check if cancelled after generation
+            if (!kotlinx.coroutines.currentCoroutineContext().isActive) return
+            
+            if (audioData == null) {
+                Log.error { "Failed to generate audio for paragraph $currentParagraph" }
+                if (state.isPlaying.value && kotlinx.coroutines.currentCoroutineContext().isActive) {
                     advanceToNextParagraph()
                 }
-            }.onFailure { error ->
-                Log.error { "Maya synthesis failed: ${error.message}" }
-                // Fall back to next paragraph
+                return
+            }
+            
+            // Play and wait for ACTUAL completion
+            Log.info { "Playing paragraph $currentParagraph (${audioData.size} bytes)" }
+            val success = activeAdapter.playAndWait(audioData)
+            
+            // If playback was stopped (not paused), don't advance
+            if (!success) {
+                Log.debug { "Playback stopped for paragraph $currentParagraph" }
+                return
+            }
+            
+            // Check if we should continue (not cancelled, still playing)
+            if (!kotlinx.coroutines.currentCoroutineContext().isActive || !state.isPlaying.value) return
+            
+            // Check sleep time
+            checkSleepTime()
+            
+            // Ensure next paragraph is cached before advancing
+            val nextParagraph = currentParagraph + 1
+            if (nextParagraph < content.size) {
+                val cached = ensureNextParagraphCached(nextParagraph, content)
+                Log.info { "Next paragraph $nextParagraph cached: $cached" }
+            }
+            
+            // Move to next paragraph
+            if (state.isPlaying.value && kotlinx.coroutines.currentCoroutineContext().isActive) {
                 advanceToNextParagraph()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.error { "Maya error: ${e.message}" }
-            advanceToNextParagraph()
+            Log.error { "Gradio TTS error: ${e.message}" }
+            if (state.isPlaying.value && kotlinx.coroutines.currentCoroutineContext().isActive) {
+                advanceToNextParagraph()
+            }
         }
     }
     
+    /**
+     * Start prefetching next paragraphs in background
+     * This is called at the START of readTextWithGradio to give prefetch a head start
+     */
+    private fun startPrefetchingNextParagraphs(currentParagraph: Int, content: List<String>) {
+        val adapter = gradioAdapter ?: return
+        val prefetchCount = 3
+        
+        Log.info { "Starting prefetch from paragraph ${currentParagraph + 1}, cache size: ${gradioAudioCache.size}, cache bytes: ${getGradioCacheSizeBytes() / 1024}KB" }
+        
+        // Update state with current cache info
+        updateCacheState()
+        
+        for (i in 1..prefetchCount) {
+            val nextParagraph = currentParagraph + i
+            if (nextParagraph >= content.size) continue
+            
+            // Skip if already cached
+            if (gradioAudioCache.containsKey(nextParagraph)) {
+                Log.debug { "Paragraph $nextParagraph already cached, skipping" }
+                continue
+            }
+            
+            // Skip if already being prefetched
+            if (!prefetchingParagraphs.add(nextParagraph)) {
+                Log.debug { "Paragraph $nextParagraph already being prefetched, skipping" }
+                continue
+            }
+            
+            // Update loading state
+            updateCacheState()
+            
+            val text = content.getOrNull(nextParagraph)
+            if (text.isNullOrBlank()) {
+                prefetchingParagraphs.remove(nextParagraph)
+                updateCacheState()
+                continue
+            }
+            
+            // Launch prefetch in background
+            serviceScope.launch {
+                try {
+                    if (!state.isPlaying.value) {
+                        prefetchingParagraphs.remove(nextParagraph)
+                        updateCacheState()
+                        return@launch
+                    }
+                    
+                    Log.info { "PREFETCH START: paragraph $nextParagraph" }
+                    val audioData = adapter.generateAudio(text)
+                    
+                    if (audioData != null) {
+                        addToGradioCache(nextParagraph, audioData)
+                        Log.info { "PREFETCH DONE: paragraph $nextParagraph (${audioData.size} bytes)" }
+                    } else {
+                        Log.warn { "PREFETCH FAILED: paragraph $nextParagraph returned null" }
+                    }
+                } catch (e: Exception) {
+                    Log.warn { "PREFETCH ERROR: paragraph $nextParagraph - ${e.message}" }
+                } finally {
+                    prefetchingParagraphs.remove(nextParagraph)
+                    updateCacheState()
+                }
+            }
+        }
+    }
+    
+    /**
+     * Update the cache state in the TTS state for UI observation
+     */
+    private fun updateCacheState() {
+        state.setCachedParagraphs(gradioAudioCache.keys().toList().toSet())
+        state.setLoadingParagraphs(prefetchingParagraphs.toSet())
+        state.setCacheSizeBytes(getGradioCacheSizeBytes())
+    }
+    
     private suspend fun advanceToNextParagraph() {
+        // Check if the paragraph was manually changed by user (next/prev button)
+        // If so, don't auto-advance because the user already navigated
+        val currentParagraph = state.currentReadingParagraph.value
+        if (speechJobStartParagraph != -1 && currentParagraph != speechJobStartParagraph) {
+            // Paragraph was changed externally (manual navigation), don't advance
+            return
+        }
+        
         // Use translated content if available, otherwise use original content
-        val content = if (state.translatedTTSContent != null && state.translatedTTSContent!!.isNotEmpty()) {
-            state.translatedTTSContent
+        val translatedContent = state.translatedTTSContent.value
+        val content = if (translatedContent != null && translatedContent.isNotEmpty()) {
+            translatedContent
         } else {
-            state.ttsContent?.value
+            state.ttsContent.value
         } ?: return
         
-        if (state.currentReadingParagraph < content.lastIndex) {
-            state.currentReadingParagraph += 1
+        if (currentParagraph < content.lastIndex) {
+            state.setCurrentReadingParagraph(currentParagraph + 1)
             readText()
         } else {
             handleEndOfChapter()
@@ -1098,7 +1354,7 @@ class DesktopTTSService : KoinComponent {
     }
     
     private suspend fun handleEndOfChapter() {
-        if (state.autoNextChapter) {
+        if (state.autoNextChapter.value) {
             skipToNextChapter()
         } else {
             stopReading()
@@ -1107,20 +1363,159 @@ class DesktopTTSService : KoinComponent {
 
     @OptIn(ExperimentalTime::class)
     private fun checkSleepTime() {
-        val lastCheckPref = state.startTime
-        val currentSleepTime = state.sleepTime.minutes
+        val lastCheckPref = state.startTime.value
+        val currentSleepTime = state.sleepTime.value.minutes
         val now = kotlin.time.Clock.System.now()
-        if (lastCheckPref != null && now - lastCheckPref > currentSleepTime && state.sleepMode) {
+        if (lastCheckPref != null && now - lastCheckPref > currentSleepTime && state.sleepMode.value) {
             stopReading()
         }
+    }
+    
+    // Cache for pre-generated Gradio audio (thread-safe)
+    // Key: paragraph index, Value: audio data
+    private val gradioAudioCache = java.util.concurrent.ConcurrentHashMap<Int, ByteArray>()
+    // Track paragraphs currently being prefetched to avoid duplicate requests
+    private val prefetchingParagraphs = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    // Max cache size in bytes (50MB default)
+    private val maxGradioCacheSizeBytes = 50 * 1024 * 1024L
+    
+    /**
+     * Get current cache size in bytes
+     */
+    private fun getGradioCacheSizeBytes(): Long {
+        return gradioAudioCache.values.sumOf { it.size.toLong() }
+    }
+    
+    /**
+     * Add audio to cache, evicting newest entries (highest paragraph numbers) if max size exceeded
+     * This keeps older paragraphs cached so user can go back without re-generating
+     */
+    private fun addToGradioCache(paragraph: Int, audioData: ByteArray) {
+        gradioAudioCache[paragraph] = audioData
+        
+        // Check if we need to evict entries
+        var currentSize = getGradioCacheSizeBytes()
+        if (currentSize > maxGradioCacheSizeBytes) {
+            // Evict newest entries first (highest paragraph numbers) - keep old ones for going back
+            val sortedKeys = gradioAudioCache.keys().toList().sortedDescending()
+            for (key in sortedKeys) {
+                if (key == paragraph) continue // Don't evict the one we just added
+                if (currentSize <= maxGradioCacheSizeBytes * 0.8) break // Keep 80% of max
+                val removed = gradioAudioCache.remove(key)
+                if (removed != null) {
+                    currentSize -= removed.size
+                    Log.debug { "Evicted paragraph $key from cache (${removed.size} bytes)" }
+                }
+            }
+        }
+        
+        // Update state for UI
+        updateCacheState()
+    }
+    
+    /**
+     * Ensure the next paragraph is cached before advancing
+     * Waits for prefetch to complete if necessary
+     */
+    private suspend fun ensureNextParagraphCached(nextParagraph: Int, content: List<String>): Boolean {
+        if (nextParagraph >= content.size) return true
+        
+        val text = content.getOrNull(nextParagraph) ?: return true
+        if (text.isBlank()) return true
+        
+        // Already cached
+        if (gradioAudioCache.containsKey(nextParagraph)) return true
+        
+        // Wait for prefetch to complete (with timeout)
+        var attempts = 0
+        while (attempts < 50) { // 5 seconds max
+            if (gradioAudioCache.containsKey(nextParagraph)) return true
+            if (!prefetchingParagraphs.contains(nextParagraph)) break
+            delay(100)
+            attempts++
+        }
+        
+        // Still not cached - fetch it now
+        if (!gradioAudioCache.containsKey(nextParagraph)) {
+            val adapter = gradioAdapter ?: return false
+            try {
+                Log.info { "Urgently fetching paragraph $nextParagraph" }
+                val audioData = adapter.generateAudio(text)
+                if (audioData != null) {
+                    gradioAudioCache[nextParagraph] = audioData
+                    return true
+                }
+            } catch (e: Exception) {
+                Log.error { "Failed to fetch paragraph $nextParagraph: ${e.message}" }
+            }
+        }
+        
+        return gradioAudioCache.containsKey(nextParagraph)
+    }
+    
+    /**
+     * Get cached audio for a paragraph, or null if not cached
+     */
+    fun getCachedGradioAudio(paragraph: Int): ByteArray? {
+        return gradioAudioCache[paragraph]
+    }
+    
+    /**
+     * Clear the Gradio audio cache
+     */
+    fun clearGradioAudioCache() {
+        gradioAudioCache.clear()
+        prefetchingParagraphs.clear()
+    }
+    
+    /**
+     * Get the number of cached paragraphs
+     */
+    fun getCachedParagraphCount(): Int {
+        return gradioAudioCache.size
+    }
+    
+    /**
+     * Get the set of cached paragraph indices
+     */
+    fun getCachedParagraphIndices(): Set<Int> {
+        return gradioAudioCache.keys().toList().toSet()
+    }
+    
+    /**
+     * Get the set of paragraphs currently being prefetched
+     */
+    fun getPrefetchingParagraphIndices(): Set<Int> {
+        return prefetchingParagraphs.toSet()
+    }
+    
+    /**
+     * Get cache size in bytes
+     */
+    fun getGradioCacheSize(): Long {
+        return getGradioCacheSizeBytes()
+    }
+    
+    /**
+     * Check if a paragraph is cached
+     */
+    fun isParagraphCached(paragraph: Int): Boolean {
+        return gradioAudioCache.containsKey(paragraph)
+    }
+    
+    /**
+     * Check if a paragraph is currently being prefetched
+     */
+    fun isParagraphPrefetching(paragraph: Int): Boolean {
+        return prefetchingParagraphs.contains(paragraph)
     }
 
     private suspend fun loadChapter(chapterId: Long) {
         val localChapter = chapterRepo.findChapterById(chapterId)
-        val source = state.ttsCatalog ?: return
+        val source = state.ttsCatalog.value ?: return
 
         if (localChapter != null && !localChapter.isEmpty()) {
-            state.ttsChapter = localChapter
+            state.setTtsChapter(localChapter)
             chapterUseCase.updateLastReadTime(localChapter, updateDateFetched = false)
         } else if (localChapter != null) {
             remoteUseCases.getRemoteReadingContent(
@@ -1128,10 +1523,10 @@ class DesktopTTSService : KoinComponent {
                 source,
                 onSuccess = { result ->
                     if (result.content.joinToString().length > 1) {
-                        state.ttsChapter = result
+                        state.setTtsChapter(result)
                         chapterUseCase.updateLastReadTime(result, updateDateFetched = true)
                         chapterRepo.findChaptersByBookId(result.bookId).let { res ->
-                            state.ttsChapters = res
+                            state.setTtsChapters(res)
                         }
                     }
                 },
@@ -1156,13 +1551,68 @@ class DesktopTTSService : KoinComponent {
         try {
             Log.info { "Selecting voice model: $modelId" }
             
-            // Check if model is downloaded
-            val model = state.availableVoiceModels.find { it.id == modelId }
+            // Check if model is downloaded - first try state, then model manager
+            var model = state.availableVoiceModels.find { it.id == modelId }
+            
             if (model == null) {
+                // State might be empty, try loading from model manager
+                Log.info { "Model not found in state, checking model manager..." }
+                val allModels = modelManager.getAvailableModels()
+                model = allModels.find { it.id == modelId }
+                
+                if (model != null) {
+                    // Update state with all models
+                    val downloadedIds = appPrefs.downloadedModels().get()
+                    state.availableVoiceModels = allModels.map { m ->
+                        m.copy(isDownloaded = downloadedIds.contains(m.id) || modelManager.getModelPaths(m.id) != null)
+                    }
+                    // Re-find the model with updated download status
+                    model = state.availableVoiceModels.find { it.id == modelId }
+                }
+            }
+            
+            // If still not found, try PiperVoiceService (unified voice database)
+            if (model == null) {
+                Log.info { "Model not found in catalog, checking PiperVoiceService..." }
+                val piperVoice = piperVoiceService.getById(modelId)
+                if (piperVoice != null) {
+                    // Convert PiperVoice to VoiceModel
+                    model = ireader.domain.services.tts_service.piper.VoiceModel(
+                        id = piperVoice.id,
+                        name = piperVoice.name,
+                        language = piperVoice.locale,
+                        quality = when (piperVoice.quality) {
+                            ireader.domain.models.tts.VoiceQuality.LOW -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.LOW
+                            ireader.domain.models.tts.VoiceQuality.MEDIUM -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.MEDIUM
+                            ireader.domain.models.tts.VoiceQuality.HIGH -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.HIGH
+                            ireader.domain.models.tts.VoiceQuality.PREMIUM -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.HIGH
+                        },
+                        gender = when (piperVoice.gender) {
+                            ireader.domain.models.tts.VoiceGender.MALE -> ireader.domain.services.tts_service.piper.VoiceModel.Gender.MALE
+                            ireader.domain.models.tts.VoiceGender.FEMALE -> ireader.domain.services.tts_service.piper.VoiceModel.Gender.FEMALE
+                            ireader.domain.models.tts.VoiceGender.NEUTRAL -> ireader.domain.services.tts_service.piper.VoiceModel.Gender.NEUTRAL
+                        },
+                        sizeBytes = piperVoice.modelSize,
+                        modelUrl = piperVoice.downloadUrl,
+                        configUrl = piperVoice.configUrl,
+                        modelChecksum = piperVoice.checksum.takeIf { it.isNotEmpty() },
+                        configChecksum = null,
+                        isDownloaded = piperVoice.isDownloaded || modelManager.getModelPaths(modelId) != null
+                    )
+                    Log.info { "Found voice in PiperVoiceService: ${model.name}, downloaded: ${model.isDownloaded}" }
+                }
+            }
+            
+            if (model == null) {
+                Log.error { "Voice model not found in catalog: $modelId" }
                 throw IllegalArgumentException("Voice model not found: $modelId")
             }
             
-            if (!model.isDownloaded) {
+            // Check if model files exist (might be downloaded but not in prefs)
+            val modelPaths = modelManager.getModelPaths(modelId)
+            val isActuallyDownloaded = model.isDownloaded || modelPaths != null
+            
+            if (!isActuallyDownloaded) {
                 throw IllegalStateException("Voice model not downloaded: $modelId. Please download it first.")
             }
             
@@ -1170,10 +1620,10 @@ class DesktopTTSService : KoinComponent {
             appPrefs.selectedPiperModel().set(modelId)
             
             // Update state
-            state.selectedVoiceModel = model
+            state.selectedVoiceModel = model.copy(isDownloaded = true)
             
-            // Reload the voice model (this will be triggered by the preference change listener)
-            // No need to call loadSelectedVoiceModel() here as the listener will handle it
+            // Load the voice model
+            loadSelectedVoiceModel()
             
             Log.info { "Voice model selection saved: $modelId" }
         } catch (e: Exception) {
@@ -1191,8 +1641,8 @@ class DesktopTTSService : KoinComponent {
             Log.info { "Switching voice model to: $modelId" }
             
             // Save current playback state
-            val wasPlaying = state.isPlaying
-            val currentParagraph = state.currentReadingParagraph
+            val wasPlaying = state.isPlaying.value
+            val currentParagraph = state.currentReadingParagraph.value
             
             // Pause playback if active
             if (wasPlaying) {
@@ -1211,7 +1661,7 @@ class DesktopTTSService : KoinComponent {
             
             // Resume playback if requested and was playing
             if (resumePlayback && wasPlaying) {
-                state.currentReadingParagraph = currentParagraph
+                state.setCurrentReadingParagraph(currentParagraph)
                 playReading()
             }
             
@@ -1229,7 +1679,24 @@ class DesktopTTSService : KoinComponent {
         try {
             Log.info { "Downloading voice model: $modelId" }
             
-            val model = state.availableVoiceModels.find { it.id == modelId }
+            // Check state first, then model manager
+            var model = state.availableVoiceModels.find { it.id == modelId }
+            
+            if (model == null) {
+                // State might be empty, try loading from model manager
+                Log.info { "Model not found in state for download, checking model manager..." }
+                val allModels = modelManager.getAvailableModels()
+                model = allModels.find { it.id == modelId }
+                
+                if (model != null) {
+                    // Update state with all models
+                    val downloadedIds = appPrefs.downloadedModels().get()
+                    state.availableVoiceModels = allModels.map { m ->
+                        m.copy(isDownloaded = downloadedIds.contains(m.id) || modelManager.getModelPaths(m.id) != null)
+                    }
+                }
+            }
+            
             if (model == null) {
                 throw IllegalArgumentException("Voice model not found: $modelId")
             }
@@ -1276,7 +1743,7 @@ class DesktopTTSService : KoinComponent {
             val currentModelId = appPrefs.selectedPiperModel().get()
             if (currentModelId == modelId) {
                 // Stop playback if active
-                if (state.isPlaying) {
+                if (state.isPlaying.value) {
                     stopReading()
                 }
                 
@@ -1338,8 +1805,8 @@ class DesktopTTSService : KoinComponent {
      */
     fun saveTTSSettings() {
         try {
-            readerPreferences.speechRate().set(state.speechSpeed)
-            readerPreferences.speechPitch().set(state.pitch)
+            readerPreferences.speechRate().set(state.speechSpeed.value)
+            readerPreferences.speechPitch().set(state.pitch.value)
         } catch (e: Exception) {
             Log.error { "Failed to save TTS settings: ${e.message}" }
         }
@@ -1349,7 +1816,7 @@ class DesktopTTSService : KoinComponent {
      * Update speech rate and save to preferences
      */
     fun setSpeechRate(rate: Float) {
-        state.speechSpeed = rate
+        state.setSpeechSpeed(rate)
         saveTTSSettings()
         
         // Apply to synthesizer if not in simulation mode
@@ -1369,7 +1836,7 @@ class DesktopTTSService : KoinComponent {
      * Update pitch and save to preferences
      */
     fun setPitch(pitch: Float) {
-        state.pitch = pitch
+        state.setPitch(pitch)
         saveTTSSettings()
         
         // Note: Piper may not support runtime pitch changes
@@ -1459,7 +1926,7 @@ class DesktopTTSService : KoinComponent {
     fun getServiceStatus(): ServiceStatus {
         return ServiceStatus(
             isInitialized = !isSimulationMode,
-            isPlaying = state.isPlaying,
+            isPlaying = state.isPlaying.value,
             currentVoice = getCurrentVoiceInfo(),
             performanceMetrics = getPerformanceMetrics(),
             simulationMode = isSimulationMode
@@ -1496,13 +1963,19 @@ class DesktopTTSService : KoinComponent {
                     Log.warn { "Kokoro not available. Please install from TTS Manager." }
                 }
             }
-            TTSEngine.MAYA -> {
-                if (mayaAvailable) {
-                    currentEngine = TTSEngine.MAYA
+            TTSEngine.GRADIO -> {
+                // Try to configure from preferences if not already available
+                if (!gradioAvailable || gradioPlayer == null) {
+                    Log.info { "Gradio not available, trying to configure from preferences..." }
+                    configureGradioFromPreferences()
+                }
+                
+                if (gradioAvailable && gradioPlayer != null) {
+                    currentEngine = TTSEngine.GRADIO
                     isSimulationMode = false
-                    Log.info { "Switched to Maya TTS" }
+                    Log.info { "Switched to Gradio TTS: ${activeGradioConfig?.name}" }
                 } else {
-                    Log.warn { "Maya not available. Please install from TTS Manager." }
+                    Log.warn { "Gradio TTS not available. Please configure in TTS Settings." }
                 }
             }
             TTSEngine.SIMULATION -> {
@@ -1514,13 +1987,92 @@ class DesktopTTSService : KoinComponent {
     }
     
     /**
+     * Configure Generic Gradio TTS with a configuration using the new GradioTTSPlayer
+     */
+    fun configureGradio(config: GradioTTSConfig?) {
+        if (config != null && config.spaceUrl.isNotEmpty() && config.enabled) {
+            // Cleanup old player
+            gradioPlayer?.release()
+            gradioHttpClient?.close()
+            gradioAudioPlayer?.release()
+            
+            // Create new components
+            gradioHttpClient = io.ktor.client.HttpClient()
+            gradioAudioPlayer = DesktopGradioAudioPlayer()
+            
+            // Create the adapter that implements both GradioAudioGenerator and GradioAudioPlayback
+            // Store it so we can reuse it for caching
+            gradioAdapter = GradioTTSEngineAdapter(
+                config = config,
+                httpClient = gradioHttpClient!!,
+                audioPlayer = gradioAudioPlayer!!
+            )
+            
+            // Create the player
+            gradioPlayer = ireader.domain.services.tts_service.player.GradioTTSPlayer(
+                audioGenerator = gradioAdapter!!,
+                audioPlayer = gradioAdapter!!,
+                config = config,
+                prefetchCount = 3
+            )
+            
+            activeGradioConfig = config
+            gradioAvailable = true
+            Log.info { "Gradio TTS configured with new player: ${config.name} (${config.spaceUrl})" }
+        } else {
+            // Cleanup all Gradio components
+            gradioPlayer?.release()
+            gradioAdapter?.release()
+            gradioHttpClient?.close()
+            gradioAudioPlayer?.release()
+            gradioPlayer = null
+            gradioAdapter = null
+            gradioHttpClient = null
+            gradioAudioPlayer = null
+            activeGradioConfig = null
+            gradioAvailable = false
+            Log.info { "Gradio TTS disabled" }
+        }
+    }
+    
+    /**
+     * Configure Gradio TTS from preferences
+     */
+    fun configureGradioFromPreferences() {
+        val useGradioTTS = appPrefs.useGradioTTS().get()
+        val activeConfigId = appPrefs.activeGradioConfigId().get()
+        
+        if (useGradioTTS && activeConfigId.isNotEmpty()) {
+            val config = loadGradioConfig(activeConfigId)
+            configureGradio(config)
+        } else {
+            configureGradio(null)
+        }
+    }
+    
+    /**
+     * Load Gradio TTS configuration from preferences.
+     * Uses GradioTTSManager as the single source of truth for all configs
+     * (presets, plugins, and custom configs).
+     */
+    private fun loadGradioConfig(configId: String): GradioTTSConfig? {
+        return try {
+            // Use GradioTTSManager as single source of truth
+            gradioTTSManager.getConfigByIdOrPreset(configId)
+        } catch (e: Exception) {
+            Log.error { "Failed to load Gradio config: ${e.message}" }
+            GradioTTSPresets.getPresetById(configId)
+        }
+    }
+    
+    /**
      * Get list of available engines
      */
     fun getAvailableEngines(): List<TTSEngine> {
         return buildList {
             if (synthesizer.isInitialized()) add(TTSEngine.PIPER)
             if (kokoroAvailable) add(TTSEngine.KOKORO)
-            if (mayaAvailable) add(TTSEngine.MAYA)
+            if (gradioAvailable) add(TTSEngine.GRADIO)
             add(TTSEngine.SIMULATION)
         }
     }
@@ -1567,55 +2119,19 @@ class DesktopTTSService : KoinComponent {
 
     
     /**
-     * Check Maya availability on-demand (only when needed)
-     * This is called when opening TTS settings screen
-     */
-    suspend fun checkMayaAvailability(): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val mayaDir = java.io.File(ireader.core.storage.AppDir, "maya")
-            val mayaScript = java.io.File(mayaDir, "maya_tts.py")
-            
-            if (mayaScript.exists()) {
-                Log.info { "Found existing Maya installation, verifying..." }
-                
-                // Check if dependencies are installed
-                val pythonCheck = ProcessBuilder(
-                    "python", "-c", 
-                    "import torch; import transformers; import scipy; print('OK')"
-                ).redirectErrorStream(true).start()
-                
-                val checkCompleted = pythonCheck.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
-                if (checkCompleted && pythonCheck.exitValue() == 0) {
-                    mayaAvailable = true
-                    Log.info { "Maya TTS available (dependencies verified)" }
-                    return@withContext true
-                } else {
-                    Log.info { "Maya script found but dependencies missing" }
-                    return@withContext false
-                }
-            } else {
-                Log.info { "Maya not installed" }
-                return@withContext false
-            }
-        } catch (e: Exception) {
-            Log.debug { "Maya check: ${e.message}" }
-            return@withContext false
-        }
-    }
-    
-    /**
      * Pre-generate audio for upcoming paragraphs
      * This speeds up playback by generating audio in advance
      */
     suspend fun preGenerateParagraphs(count: Int = 5) {
         // Use translated content if available, otherwise use original content
-        val content = if (state.translatedTTSContent != null && state.translatedTTSContent!!.isNotEmpty()) {
-            state.translatedTTSContent
+        val translatedContent = state.translatedTTSContent.value
+        val content = if (translatedContent != null && translatedContent.isNotEmpty()) {
+            translatedContent
         } else {
-            state.ttsContent?.value
+            state.ttsContent.value
         } ?: return
         
-        val currentIndex = state.currentReadingParagraph
+        val currentIndex = state.currentReadingParagraph.value
         
         // Get next N paragraphs
         val upcomingParagraphs = content
@@ -1628,17 +2144,17 @@ class DesktopTTSService : KoinComponent {
         Log.info { "Pre-generating ${upcomingParagraphs.size} paragraphs..." }
         
         val voice = when (currentEngine) {
-            TTSEngine.KOKORO -> "af_bella"
+            TTSEngine.KOKORO -> appPrefs.selectedKokoroVoice().get()
             else -> return // Only Kokoro benefits from pre-generation currently
         }
         
         audioCache.preGenerate(
             paragraphs = upcomingParagraphs,
             voice = voice,
-            speed = state.speechSpeed,
+            speed = state.speechSpeed.value,
             synthesizer = { text ->
                 when (currentEngine) {
-                    TTSEngine.KOKORO -> kokoroAdapter.synthesize(text, voice, state.speechSpeed)
+                    TTSEngine.KOKORO -> kokoroAdapter.synthesize(text, voice, state.speechSpeed.value)
                     else -> Result.failure(Exception("Engine not supported"))
                 }
             }
@@ -1665,7 +2181,7 @@ class DesktopTTSService : KoinComponent {
             delay(1000) // Wait for content to load
         }
         
-        val updatedChapter = state.ttsChapter
+        val updatedChapter = state.ttsChapter.value
             ?: return Result.failure(Exception("Failed to load chapter content"))
         
         Log.info { "Downloading chapter audio: ${updatedChapter.name}" }
@@ -1682,9 +2198,9 @@ class DesktopTTSService : KoinComponent {
                     return Result.failure(Exception("Kokoro TTS not available. Please initialize it first."))
                 }
             }
-            TTSEngine.MAYA -> {
-                if (!mayaAvailable) {
-                    return Result.failure(Exception("Maya TTS not available. Please initialize it first."))
+            TTSEngine.GRADIO -> {
+                if (!gradioAvailable || gradioPlayer == null) {
+                    return Result.failure(Exception("Gradio TTS not available. Please configure it first."))
                 }
             }
             TTSEngine.SIMULATION -> {
@@ -1698,18 +2214,18 @@ class DesktopTTSService : KoinComponent {
                 when (currentEngine) {
                     TTSEngine.PIPER -> this.synthesizer.synthesize(text)
                     TTSEngine.KOKORO -> {
-                        val voice = "af_bella"
-                        kokoroAdapter.synthesize(text, voice, state.speechSpeed)
+                        val voice = appPrefs.selectedKokoroVoice().get()
+                        kokoroAdapter.synthesize(text, voice, state.speechSpeed.value)
                     }
-                    TTSEngine.MAYA -> {
-                        val language = "en"
-                        mayaAdapter.synthesize(text, language, state.speechSpeed)
+                    TTSEngine.GRADIO -> {
+                        // Gradio TTS doesn't support direct synthesis to AudioData for chapter download
+                        Result.failure(Exception("Gradio TTS doesn't support chapter download"))
                     }
                     TTSEngine.SIMULATION -> Result.failure(Exception("Cannot download in simulation mode"))
                 }
             } catch (e: Exception) {
                 Log.error { "Synthesis error during chapter download: ${e.message}" }
-                Result.failure(e)
+                Result.failure<ireader.domain.services.tts_service.piper.AudioData>(e)
             }
         }
         
@@ -1817,14 +2333,22 @@ class DesktopTTSService : KoinComponent {
             }
         }
         
-        // Shutdown Maya
-        if (mayaAvailable) {
+        // Shutdown Gradio TTS components
+        if (gradioAvailable) {
             try {
-                Log.info { "Shutting down Maya TTS..." }
-                mayaAdapter.shutdown()
-                Log.info { "Maya TTS shutdown successfully" }
+                Log.info { "Shutting down Gradio TTS..." }
+                gradioPlayer?.release()
+                gradioAdapter?.release()
+                gradioHttpClient?.close()
+                gradioAudioPlayer?.release()
+                gradioPlayer = null
+                gradioAdapter = null
+                gradioHttpClient = null
+                gradioAudioPlayer = null
+                gradioAvailable = false
+                Log.info { "Gradio TTS shutdown successfully" }
             } catch (e: Exception) {
-                Log.error { "Error shutting down Maya: ${e.message}" }
+                Log.error { "Error shutting down Gradio: ${e.message}" }
             }
         }
         

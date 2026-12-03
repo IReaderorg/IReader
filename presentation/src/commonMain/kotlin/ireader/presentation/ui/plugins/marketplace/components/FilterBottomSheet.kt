@@ -14,6 +14,9 @@ import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.IBackHandler
 import ireader.presentation.ui.plugins.marketplace.PriceFilter
 import ireader.presentation.ui.plugins.marketplace.SortOrder
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Bottom sheet for filtering and sorting plugins
@@ -31,6 +34,7 @@ fun FilterBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     // Handle back button to dismiss the sheet
     IBackHandler(enabled = true, onBack = onDismiss)
     
@@ -48,7 +52,7 @@ fun FilterBottomSheet(
                 .padding(16.dp)
         ) {
             Text(
-                text = "Filter & Sort",
+                text = localizeHelper.localize(Res.string.filter_and_sort),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 16.dp)
@@ -56,7 +60,7 @@ fun FilterBottomSheet(
             
             // Sort section
             Text(
-                text = "Sort By",
+                text = localizeHelper.localize(Res.string.sort_by),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 8.dp)
@@ -73,11 +77,11 @@ fun FilterBottomSheet(
                 )
             }
             
-            Divider(modifier = Modifier.padding(vertical = 16.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             
             // Price filter section
             Text(
-                text = "Price",
+                text = localizeHelper.localize(Res.string.price),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 8.dp)
@@ -93,11 +97,12 @@ fun FilterBottomSheet(
                 )
             }
             
-            Divider(modifier = Modifier.padding(vertical = 16.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+
             
             // Rating filter section
             Text(
-                text = "Minimum Rating",
+                text = localizeHelper.localize(Res.string.minimum_rating),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 8.dp)
@@ -127,7 +132,7 @@ fun FilterBottomSheet(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Apply Filters")
+                Text(localizeHelper.localize(Res.string.apply_filters))
             }
             
             Spacer(modifier = Modifier.height(16.dp))

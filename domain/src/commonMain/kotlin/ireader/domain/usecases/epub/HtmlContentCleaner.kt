@@ -7,7 +7,9 @@ package ireader.domain.usecases.epub
  * Requirements: 15.2 - Implement HTML content cleaning to remove scripts, styles, ads, and watermarks
  */
 object HtmlContentCleaner {
-    
+
+    private const val AD_NAME = "(?<![A-Za-z0-9])ad(?:s|vert\\w*)?(?![A-Za-z0-9])"
+
     /**
      * Cleans HTML content by removing unwanted elements and attributes.
      * 
@@ -17,28 +19,29 @@ object HtmlContentCleaner {
     fun clean(html: String): String {
         var cleaned = html
         
-        // Remove script tags and their content
-        cleaned = cleaned.replace(Regex("<script[^>]*>.*?</script>", RegexOption.DOT_MATCHES_ALL), "")
+        // Remove script tags and their content (using (?s) inline flag for DOT_MATCHES_ALL)
+        cleaned = cleaned.replace(Regex("(?s)<script[^>]*>.*?</script>"), "")
         
         // Remove style tags and their content
-        cleaned = cleaned.replace(Regex("<style[^>]*>.*?</style>", RegexOption.DOT_MATCHES_ALL), "")
+        cleaned = cleaned.replace(Regex("(?s)<style[^>]*>.*?</style>"), "")
         
         // Remove HTML comments (often used for ads)
-        cleaned = cleaned.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+        cleaned = cleaned.replace(Regex("(?s)<!--.*?-->"), "")
         
         // Remove common ad containers
-        cleaned = cleaned.replace(Regex("<div[^>]*class=[\"'][^\"']*ad[^\"']*[\"'][^>]*>.*?</div>", RegexOption.DOT_MATCHES_ALL), "")
-        cleaned = cleaned.replace(Regex("<div[^>]*id=[\"'][^\"']*ad[^\"']*[\"'][^>]*>.*?</div>", RegexOption.DOT_MATCHES_ALL), "")
+        // "ad" must be a whole name part (ad, ads, ad-top, advert...), not inside "header", "reader", "loading"
+        cleaned = cleaned.replace(Regex("(?s)<div[^>]*class=[\"'][^\"']*$AD_NAME[^\"']*[\"'][^>]*>.*?</div>"), "")
+        cleaned = cleaned.replace(Regex("(?s)<div[^>]*id=[\"'][^\"']*$AD_NAME[^\"']*[\"'][^>]*>.*?</div>"), "")
         
         // Remove common watermark patterns
-        cleaned = cleaned.replace(Regex("<div[^>]*class=[\"'][^\"']*watermark[^\"']*[\"'][^>]*>.*?</div>", RegexOption.DOT_MATCHES_ALL), "")
-        cleaned = cleaned.replace(Regex("<span[^>]*class=[\"'][^\"']*watermark[^\"']*[\"'][^>]*>.*?</span>", RegexOption.DOT_MATCHES_ALL), "")
+        cleaned = cleaned.replace(Regex("(?s)<div[^>]*class=[\"'][^\"']*watermark[^\"']*[\"'][^>]*>.*?</div>"), "")
+        cleaned = cleaned.replace(Regex("(?s)<span[^>]*class=[\"'][^\"']*watermark[^\"']*[\"'][^>]*>.*?</span>"), "")
         
         // Remove iframe tags (often used for ads)
-        cleaned = cleaned.replace(Regex("<iframe[^>]*>.*?</iframe>", RegexOption.DOT_MATCHES_ALL), "")
+        cleaned = cleaned.replace(Regex("(?s)<iframe[^>]*>.*?</iframe>"), "")
         
         // Remove noscript tags
-        cleaned = cleaned.replace(Regex("<noscript[^>]*>.*?</noscript>", RegexOption.DOT_MATCHES_ALL), "")
+        cleaned = cleaned.replace(Regex("(?s)<noscript[^>]*>.*?</noscript>"), "")
         
         // Remove inline event handlers (onclick, onload, etc.)
         cleaned = cleaned.replace(Regex("\\s+on\\w+=[\"'][^\"']*[\"']", RegexOption.IGNORE_CASE), "")
@@ -57,8 +60,8 @@ object HtmlContentCleaner {
         cleaned = cleaned.replace(Regex("<p>\\s*</p>"), "")
         cleaned = cleaned.replace(Regex("<div>\\s*</div>"), "")
         
-        // Remove excessive whitespace
-        cleaned = cleaned.replace(Regex("\\s{2,}"), " ")
+        // Collapse runs of spaces/tabs only; newlines separate the paragraphs the EPUB exporter splits on
+        cleaned = cleaned.replace(Regex("[^\\S\\n]{2,}"), " ")
         
         // Trim the result
         cleaned = cleaned.trim()

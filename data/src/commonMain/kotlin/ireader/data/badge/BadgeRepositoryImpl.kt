@@ -16,12 +16,13 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 class BadgeRepositoryImpl(
     private val handler: DatabaseHandler,
@@ -126,7 +127,6 @@ class BadgeRepositoryImpl(
                         earnedAt = it.earnedAt,
                         metadata = it.metadata,
                         imageUrl = it.badgeImageUrl,
-                        badgeType = it.badgeType,
                         isPrimary = it.isPrimary ?: false,
                         isFeatured = it.isFeatured ?: false
                     )
@@ -173,7 +173,6 @@ class BadgeRepositoryImpl(
                         earnedAt = userBadge.earned_at ?: "",
                         metadata = null,
                         imageUrl = userBadge.badges.imageUrl,
-                        badgeType = userBadge.badges.type,
                         isPrimary = userBadge.is_primary ?: false,
                         isFeatured = userBadge.is_featured ?: false
                     )
@@ -207,7 +206,6 @@ class BadgeRepositoryImpl(
                     icon = dto.icon ?: dto.imageUrl ?: "",
                     category = dto.category ?: "general",
                     rarity = dto.rarity,
-                    price = dto.price,
                     type = parseBadgeType(dto.type),
                     badgeRarity = parseBadgeRarity(dto.rarity),
                     imageUrl = dto.imageUrl ?:"",
@@ -344,7 +342,6 @@ class BadgeRepositoryImpl(
                     icon = dto.badgeIcon,
                     category = "general",
                     rarity = dto.rarity ?: "COMMON",
-                    price = dto.price,
                     type = parseBadgeType(dto.type ?: "ACHIEVEMENT"),
                     badgeRarity = parseBadgeRarity(dto.rarity ?: "COMMON"),
                     imageUrl = dto.imageUrl ?: dto.badgeIcon,
@@ -352,7 +349,7 @@ class BadgeRepositoryImpl(
                 )
             }
         }
-    
+
     override suspend fun getFeaturedBadges(): Result<List<Badge>> = 
         RemoteErrorMapper.withErrorMapping {
             val userId = supabaseClient.auth.currentUserOrNull()?.id 
@@ -377,7 +374,6 @@ class BadgeRepositoryImpl(
                         icon = dto.badgeIcon,
                         category = "general",
                         rarity = dto.rarity ?: "COMMON",
-                        price = dto.price,
                         type = parseBadgeType(dto.type ?: "ACHIEVEMENT"),
                         badgeRarity = parseBadgeRarity(dto.rarity ?: "COMMON"),
                         imageUrl = dto.imageUrl ?: dto.badgeIcon,
@@ -389,7 +385,6 @@ class BadgeRepositoryImpl(
     private fun parseBadgeType(type: String): BadgeType {
         return when (type.uppercase()) {
             "PURCHASABLE" -> BadgeType.PURCHASABLE
-            "NFT_EXCLUSIVE" -> BadgeType.NFT_EXCLUSIVE
             "ACHIEVEMENT" -> BadgeType.ACHIEVEMENT
             else -> BadgeType.ACHIEVEMENT
         }
@@ -450,6 +445,7 @@ class BadgeRepositoryImpl(
         }
     }
     
+    @OptIn(ExperimentalTime::class)
     override suspend fun updatePaymentProofStatus(
         proofId: String,
         status: ireader.domain.models.remote.PaymentProofStatus,
@@ -463,7 +459,7 @@ class BadgeRepositoryImpl(
         val updateData = buildJsonObject {
             put("status", status.name)
             put("reviewed_by", adminUserId)
-            put("reviewed_at", java.time.Instant.now().toString())
+            put("reviewed_at", Clock.System.now().toString())
         }
         backendService.update(
             table = "payment_proofs",

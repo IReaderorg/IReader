@@ -9,24 +9,24 @@ import kotlinx.serialization.json.JsonElement
  * This service routes requests to the appropriate Supabase client based on the table name:
  * - users → authClient (Project 1)
  * - reading_progress → readingClient (Project 2)
- * - synced_books → libraryClient (Project 3)
+ * - synced_books, character_art, character_art_likes, character_art_reports → libraryClient (Project 3)
  * - book_reviews → bookReviewsClient (Project 4)
  * - chapter_reviews → chapterReviewsClient (Project 5)
- * - badges, user_badges, payment_proofs, nft_wallets → badgesClient (Project 6)
+ * - badges, user_badges, payment_proofs → badgesClient (Project 6)
  * - leaderboard → analyticsClient (Project 7)
  */
 class MultiProjectBackendService(
     private val multiProvider: MultiSupabaseClientProvider
 ) : BackendService {
     
-    // Delegate services for each project
-    private val authService by lazy { SupabaseBackendService(multiProvider.authClient) }
-    private val readingService by lazy { SupabaseBackendService(multiProvider.readingClient) }
-    private val libraryService by lazy { SupabaseBackendService(multiProvider.libraryClient) }
-    private val bookReviewsService by lazy { SupabaseBackendService(multiProvider.bookReviewsClient) }
-    private val chapterReviewsService by lazy { SupabaseBackendService(multiProvider.chapterReviewsClient) }
-    private val badgesService by lazy { SupabaseBackendService(multiProvider.badgesClient) }
-    private val analyticsService by lazy { SupabaseBackendService(multiProvider.analyticsClient) }
+    // Delegate services for each project (dynamically resolved to handle runtime config changes)
+    private val authService = SupabaseBackendService { multiProvider.authClient }
+    private val readingService = SupabaseBackendService { multiProvider.readingClient }
+    private val libraryService = SupabaseBackendService { multiProvider.libraryClient }
+    private val bookReviewsService = SupabaseBackendService { multiProvider.bookReviewsClient }
+    private val chapterReviewsService = SupabaseBackendService { multiProvider.chapterReviewsClient }
+    private val badgesService = SupabaseBackendService { multiProvider.badgesClient }
+    private val analyticsService = SupabaseBackendService { multiProvider.analyticsClient }
     
     /**
      * Route to the appropriate service based on table name
@@ -39,8 +39,10 @@ class MultiProjectBackendService(
             // Project 2 - Reading
             "reading_progress" -> readingService
             
-            // Project 3 - Library
-            "synced_books" -> libraryService
+            // Project 3 - Library (includes sync_manifest and character art gallery)
+            "sync_manifest",
+            "synced_books",
+            "character_art", "character_art_likes", "character_art_reports" -> libraryService
             
             // Project 4 - Book Reviews
             "book_reviews" -> bookReviewsService
@@ -49,7 +51,7 @@ class MultiProjectBackendService(
             "chapter_reviews" -> chapterReviewsService
             
             // Project 6 - Badges
-            "badges", "user_badges", "payment_proofs", "nft_wallets" -> badgesService
+            "badges", "user_badges", "payment_proofs" -> badgesService
             
             // Project 7 - Analytics
             "leaderboard" -> analyticsService
@@ -70,6 +72,9 @@ class MultiProjectBackendService(
             
             // Leaderboard functions → Project 7
             function.contains("leaderboard", ignoreCase = true) -> analyticsService
+            
+            // Character art functions → Project 3 (Library)
+            function.contains("art_likes", ignoreCase = true) -> libraryService
             
             // User functions → Project 1
             function.contains("user", ignoreCase = true) -> authService

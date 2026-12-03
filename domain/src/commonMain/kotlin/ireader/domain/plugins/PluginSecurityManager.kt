@@ -1,9 +1,11 @@
 package ireader.domain.plugins
 
+import ireader.core.io.FileSystem
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.File
+
+import io.ktor.client.HttpClient
 
 /**
  * Central security manager coordinating plugin sandboxing, permissions, and resource monitoring
@@ -11,11 +13,13 @@ import java.io.File
  */
 class PluginSecurityManager(
     private val permissionManager: PluginPermissionManager,
-    private val pluginsBaseDir: File
+    private val fileSystem: FileSystem,
+    private val httpClient: HttpClient? = null
 ) {
     private val mutex = Mutex()
-    private val sandboxes = mutableMapOf<String, PluginSandbox>()
-    private val contextFactory = PluginContextFactory(permissionManager, pluginsBaseDir)
+    @kotlin.concurrent.Volatile
+    private var sandboxes = mapOf<String, PluginSandbox>()
+    private val contextFactory = PluginContextFactory(permissionManager, fileSystem, httpClient)
     
     /**
      * Pending permission requests from plugins
@@ -47,9 +51,19 @@ class PluginSecurityManager(
                     pluginId = pluginId,
                     manifest = manifest,
                     permissionManager = permissionManager,
-                    pluginsBaseDir = pluginsBaseDir
+                    fileSystem = fileSystem
                 )
-                sandboxes[pluginId] = sandbox
+                sandboxes = sandboxes + (pluginId to sandbox)
+            }
+        }
+        
+        // Auto-grant permissions declared in the manifest
+        // This ensures plugins can use their declared permissions without requiring
+        // additional user approval (the user already approved by installing the plugin)
+        manifest.permissions.forEach { permission ->
+            if (!permissionManager.isPermissionGranted(pluginId, permission)) {
+                println("[PluginSecurityManager] Auto-granting permission $permission to plugin $pluginId")
+                permissionManager.grantPermission(pluginId, permission)
             }
         }
         
@@ -119,9 +133,9 @@ class PluginSecurityManager(
      * Validate file access for a plugin
      * Requirements: 10.3, 10.4
      */
-    fun validateFileAccess(pluginId: String, path: String): Result<Unit> {
+    suspend fun validateFileAccess(pluginId: String, path: String): Result<Unit> {
         val sandbox = sandboxes[pluginId]
-            ?: return Result.failure(SecurityException("Plugin sandbox not found"))
+            ?: return Result.failure(IllegalStateException("Plugin sandbox not found"))
         
         return sandbox.validateFileOperation(path, FileOperation.READ)
     }
@@ -132,7 +146,7 @@ class PluginSecurityManager(
      */
     fun validateNetworkAccess(pluginId: String, url: String): Result<Unit> {
         val sandbox = sandboxes[pluginId]
-            ?: return Result.failure(SecurityException("Plugin sandbox not found"))
+            ?: return Result.failure(IllegalStateException("Plugin sandbox not found"))
         
         return sandbox.validateNetworkOperation(url)
     }
@@ -191,7 +205,7 @@ class PluginSecurityManager(
             sandbox.resetResourceUsage()
             
             // Remove sandbox
-            sandboxes.remove(pluginId)
+            sandboxes = sandboxes - pluginId
             
             return Result.success(Unit)
         }
@@ -203,7 +217,7 @@ class PluginSecurityManager(
      */
     suspend fun cleanupPlugin(pluginId: String) {
         mutex.withLock {
-            sandboxes.remove(pluginId)
+            sandboxes = sandboxes - pluginId
         }
     }
     

@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
@@ -18,6 +19,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import ireader.domain.plugins.PluginInfo
+import ireader.domain.plugins.PluginStatus
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 
 /**
  * Horizontal scrolling section displaying featured/popular plugins
@@ -27,13 +32,15 @@ import ireader.domain.plugins.PluginInfo
 fun FeaturedPluginsSection(
     plugins: List<PluginInfo>,
     onPluginClick: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onInstall: ((String) -> Unit)? = null
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     if (plugins.isEmpty()) return
     
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
-            text = "Featured Plugins",
+            text = localizeHelper.localize(Res.string.featured_plugins),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -43,10 +50,11 @@ fun FeaturedPluginsSection(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(plugins) { plugin ->
+            items(plugins, key = { it.id }) { plugin ->
                 FeaturedPluginCard(
                     plugin = plugin,
-                    onClick = { onPluginClick(plugin.id) }
+                    onClick = { onPluginClick(plugin.id) },
+                    onInstall = onInstall
                 )
             }
         }
@@ -57,10 +65,11 @@ fun FeaturedPluginsSection(
  * Card for featured plugin in horizontal scroll
  */
 @Composable
-private fun FeaturedPluginCard(
+internal fun FeaturedPluginCard(
     plugin: PluginInfo,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onInstall: ((String) -> Unit)? = null
 ) {
     Card(
         modifier = modifier
@@ -131,7 +140,7 @@ private fun FeaturedPluginCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = String.format("%.1f", rating),
+                                text = ireader.domain.utils.toDecimalString(rating.toDouble(), 1),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -154,6 +163,86 @@ private fun FeaturedPluginCard(
                         )
                     }
                 }
+                
+                Spacer(modifier = Modifier.height(12.dp))
+                
+                // Install button
+                FeaturedInstallButton(
+                    plugin = plugin,
+                    onInstall = onInstall
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Install button for featured plugin card
+ */
+@Composable
+private fun FeaturedInstallButton(
+    plugin: PluginInfo,
+    onInstall: ((String) -> Unit)?
+) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    
+    when (plugin.status) {
+        PluginStatus.NOT_INSTALLED -> {
+            if (onInstall != null) {
+                Button(
+                    onClick = { onInstall(plugin.id) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(localizeHelper.localize(Res.string.install))
+                }
+            }
+        }
+        PluginStatus.UPDATING -> {
+            OutlinedButton(
+                onClick = {},
+                enabled = false,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(localizeHelper.localize(Res.string.installing_1))
+            }
+        }
+        PluginStatus.ENABLED, PluginStatus.DISABLED -> {
+            OutlinedButton(
+                onClick = {},
+                enabled = false,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(localizeHelper.localize(Res.string.installed))
+            }
+        }
+        PluginStatus.ERROR -> {
+            if (onInstall != null) {
+                Button(
+                    onClick = { onInstall(plugin.id) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text(localizeHelper.localize(Res.string.retry))
+                }
             }
         }
     }
@@ -164,8 +253,8 @@ private fun FeaturedPluginCard(
  */
 private fun formatDownloadCount(count: Int): String {
     return when {
-        count >= 1_000_000 -> String.format("%.1fM", count / 1_000_000.0)
-        count >= 1_000 -> String.format("%.1fK", count / 1_000.0)
+        count >= 1_000_000 -> "${ireader.domain.utils.toDecimalString(count / 1_000_000.0, 1)}M"
+        count >= 1_000 -> "${ireader.domain.utils.toDecimalString(count / 1_000.0, 1)}K"
         else -> count.toString()
     }
 }

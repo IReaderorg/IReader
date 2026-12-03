@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +20,7 @@ import ireader.domain.models.migration.MigrationFlags
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Enhanced migration dialog with source selection and migration options
@@ -28,8 +30,9 @@ import ireader.i18n.resources.*
 fun MigrationSourceDialog(
     sources: List<CatalogLocal>,
     onDismiss: () -> Unit,
-    onSourceSelected: (CatalogLocal) -> Unit
+    onSourceSelected: (CatalogLocal, MigrationFlags) -> Unit
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var selectedSource by remember { mutableStateOf<CatalogLocal?>(null) }
     var showOptions by remember { mutableStateOf(false) }
     var migrationFlags by remember { mutableStateOf(MigrationFlags()) }
@@ -88,7 +91,7 @@ fun MigrationSourceDialog(
                             .fillMaxWidth()
                     ) {
                         Text(
-                            text = "Select a source to migrate to:",
+                            text = localizeHelper.localize(Res.string.select_a_source_to_migrate_to),
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(16.dp)
                         )
@@ -111,7 +114,7 @@ fun MigrationSourceDialog(
                                         modifier = Modifier.size(48.dp)
                                     )
                                     Text(
-                                        text = "No alternative sources available",
+                                        text = localizeHelper.localize(Res.string.no_alternative_sources_available_1),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.error
                                     )
@@ -123,7 +126,7 @@ fun MigrationSourceDialog(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                items(sources) { source ->
+                                items(sources, key = { it.sourceId }) { source ->
                                     MigrationSourceCard(
                                         source = source,
                                         isSelected = selectedSource == source,
@@ -154,7 +157,7 @@ fun MigrationSourceDialog(
                             modifier = Modifier.weight(1f),
                             enabled = selectedSource != null
                         ) {
-                            Text("Next")
+                            Text(localizeHelper.localize(Res.string.next))
                         }
                     }
                 } else {
@@ -168,12 +171,12 @@ fun MigrationSourceDialog(
                     ) {
                         item {
                             Text(
-                                text = "Migration Options",
+                                text = localizeHelper.localize(Res.string.migration_options),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Select what data to transfer",
+                                text = localizeHelper.localize(Res.string.select_what_data_to_transfer),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -218,7 +221,7 @@ fun MigrationSourceDialog(
                         item {
                             MigrationOptionItem(
                                 icon = Icons.Default.List,
-                                title = "Chapters",
+                                title = localizeHelper.localize(Res.string.chapters),
                                 description = "Transfer chapter list and reading progress",
                                 checked = migrationFlags.chapters,
                                 onCheckedChange = { migrationFlags = migrationFlags.copy(chapters = it) }
@@ -228,7 +231,7 @@ fun MigrationSourceDialog(
                         item {
                             MigrationOptionItem(
                                 icon = Icons.Default.Bookmark,
-                                title = "Bookmarks",
+                                title = localizeHelper.localize(Res.string.bookmarks),
                                 description = "Transfer bookmarked chapters",
                                 checked = migrationFlags.bookmarks,
                                 onCheckedChange = { migrationFlags = migrationFlags.copy(bookmarks = it) }
@@ -238,7 +241,7 @@ fun MigrationSourceDialog(
                         item {
                             MigrationOptionItem(
                                 icon = Icons.Default.Category,
-                                title = "Categories",
+                                title = localizeHelper.localize(Res.string.category),
                                 description = "Transfer book categories",
                                 checked = migrationFlags.categories,
                                 onCheckedChange = { migrationFlags = migrationFlags.copy(categories = it) }
@@ -248,7 +251,7 @@ fun MigrationSourceDialog(
                         item {
                             MigrationOptionItem(
                                 icon = Icons.Default.Image,
-                                title = "Custom Cover",
+                                title = localizeHelper.localize(Res.string.custom_cover),
                                 description = "Transfer custom cover image",
                                 checked = migrationFlags.customCover,
                                 onCheckedChange = { migrationFlags = migrationFlags.copy(customCover = it) }
@@ -258,7 +261,7 @@ fun MigrationSourceDialog(
                         item {
                             MigrationOptionItem(
                                 icon = Icons.Default.MenuBook,
-                                title = "Reading Progress",
+                                title = localizeHelper.localize(Res.string.reading_progress),
                                 description = "Transfer current reading position",
                                 checked = migrationFlags.readingProgress,
                                 onCheckedChange = { migrationFlags = migrationFlags.copy(readingProgress = it) }
@@ -280,17 +283,16 @@ fun MigrationSourceDialog(
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.ArrowBack,
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Back")
+                            Text(localizeHelper.localize(Res.string.back))
                         }
                         Button(
                             onClick = {
-                                selectedSource?.let { onSourceSelected(it) }
-                                onDismiss()
+                                selectedSource?.let { onSourceSelected(it, migrationFlags) }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -300,7 +302,7 @@ fun MigrationSourceDialog(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Migrate")
+                            Text(localizeHelper.localize(Res.string.migrate))
                         }
                     }
                 }

@@ -5,10 +5,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
@@ -17,6 +18,7 @@ import ireader.i18n.resources.*
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.TitleToolbar
 import ireader.presentation.ui.settings.components.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Enhanced reader settings screen following Mihon's comprehensive reader customization.
@@ -30,18 +32,16 @@ fun SettingsReaderScreen(
     viewModel: SettingsReaderViewModel,
     scaffoldPaddingValues: PaddingValues = PaddingValues()
 ) {
-    val listState = rememberSaveable(
-        key = "settings_reader_scroll_state",
-        saver = LazyListState.Saver
-    ) {
-        LazyListState()
-    }
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val listState = rememberLazyListState()
+
 
     // Reader preferences state
     val readingMode by viewModel.readingMode.collectAsState()
     val pageTransitions by viewModel.pageTransitions.collectAsState()
     val doubleTapZoom by viewModel.doubleTapZoom.collectAsState()
     val showPageNumber by viewModel.showPageNumber.collectAsState()
+    val showCurrentTime by viewModel.showCurrentTime.collectAsState()
     val fullscreen by viewModel.fullscreen.collectAsState()
     val keepScreenOn by viewModel.keepScreenOn.collectAsState()
     val showStatusBar by viewModel.showStatusBar.collectAsState()
@@ -50,6 +50,7 @@ fun SettingsReaderScreen(
     val landscapeZoom by viewModel.landscapeZoom.collectAsState()
     val navigationMode by viewModel.navigationMode.collectAsState()
     val volumeKeysEnabled by viewModel.volumeKeysEnabled.collectAsState()
+    val volumeKeysInverted by viewModel.volumeKeysInverted.collectAsState()
     val invertTapping by viewModel.invertTapping.collectAsState()
     val flashOnPageChange by viewModel.flashOnPageChange.collectAsState()
 
@@ -57,7 +58,7 @@ fun SettingsReaderScreen(
         modifier = modifier,
         topBar = { scrollBehavior ->
             TitleToolbar(
-                title = "Reader",
+                title = localizeHelper.localize(Res.string.reader),
                 popBackStack = onNavigateUp,
                 scrollBehavior = scrollBehavior
             )
@@ -74,24 +75,24 @@ fun SettingsReaderScreen(
             // Reading Mode Section
             item {
                 SettingsSectionHeader(
-                    title = "Reading Mode",
-                    icon = Icons.Outlined.ChromeReaderMode
+                    title = localizeHelper.localize(Res.string.reading_mode),
+                    icon = Icons.AutoMirrored.Outlined.ChromeReaderMode
                 )
             }
+
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Default Reading Mode",
-                    description = "Choose between pager and webtoon modes",
+                    title = localizeHelper.localize(Res.string.default_reading_mode),
+                    description = "Choose between webtoon and continuous modes",
                     icon = Icons.Outlined.ViewColumn,
                     onClick = { viewModel.showReadingModeDialog() }
                 ) {
                     Text(
                         text = when (readingMode) {
-                            "pager" -> "Pager"
                             "webtoon" -> "Webtoon"
                             "continuous_vertical" -> "Continuous Vertical"
-                            else -> "Pager"
+                            else -> "Continuous Vertical"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
@@ -101,7 +102,7 @@ fun SettingsReaderScreen(
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Page Transitions",
+                    title = localizeHelper.localize(Res.string.page_transitions),
                     description = "Animation style for page changes",
                     icon = Icons.Outlined.Animation,
                     onClick = { viewModel.showPageTransitionsDialog() }
@@ -122,14 +123,14 @@ fun SettingsReaderScreen(
             // Display Settings Section
             item {
                 SettingsSectionHeader(
-                    title = "Display Settings",
+                    title = localizeHelper.localize(Res.string.display_settings),
                     icon = Icons.Outlined.DisplaySettings
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Double Tap to Zoom",
+                    title = localizeHelper.localize(Res.string.double_tap_to_zoom),
                     description = "Enable double tap gesture to zoom in/out",
                     icon = Icons.Outlined.ZoomIn,
                     checked = doubleTapZoom,
@@ -139,17 +140,27 @@ fun SettingsReaderScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Show Page Number",
+                    title = localizeHelper.localize(Res.string.show_page_number),
                     description = "Display current page number in reader",
                     icon = Icons.Outlined.Numbers,
                     checked = showPageNumber,
                     onCheckedChange = viewModel::setShowPageNumber
                 )
             }
+
+            item {
+                SettingsSwitchItem(
+                    title = localizeHelper.localize(Res.string.show_current_time),
+                    description = "Display the current time in the page mode footer",
+                    icon = Icons.Outlined.Schedule,
+                    checked = showCurrentTime,
+                    onCheckedChange = viewModel::setShowCurrentTime
+                )
+            }
             
             item {
                 SettingsSwitchItem(
-                    title = "Fullscreen",
+                    title = localizeHelper.localize(Res.string.fullscreen),
                     description = "Hide system UI for immersive reading",
                     icon = Icons.Outlined.Fullscreen,
                     checked = fullscreen,
@@ -159,7 +170,7 @@ fun SettingsReaderScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Keep Screen On",
+                    title = localizeHelper.localize(Res.string.keep_screen_on),
                     description = "Prevent screen from turning off while reading",
                     icon = Icons.Outlined.ScreenLockPortrait,
                     checked = keepScreenOn,
@@ -169,7 +180,7 @@ fun SettingsReaderScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Show Status Bar",
+                    title = localizeHelper.localize(Res.string.show_status_bar),
                     description = "Display status bar in reader",
                     icon = Icons.Outlined.ViewHeadline,
                     checked = showStatusBar,
@@ -180,7 +191,7 @@ fun SettingsReaderScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Show Navigation Bar",
+                    title = localizeHelper.localize(Res.string.show_navigation_bar),
                     description = "Display navigation bar in reader",
                     icon = Icons.Outlined.ViewCarousel,
                     checked = showNavigationBar,
@@ -192,14 +203,14 @@ fun SettingsReaderScreen(
             // Orientation & Layout Section
             item {
                 SettingsSectionHeader(
-                    title = "Orientation & Layout",
+                    title = localizeHelper.localize(Res.string.orientation_layout),
                     icon = Icons.Outlined.ScreenRotation
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Cutout Area Behavior",
+                    title = localizeHelper.localize(Res.string.cutout_area_behavior),
                     description = "Show content behind display cutout in landscape",
                     icon = Icons.Outlined.CropFree,
                     checked = cutoutShort,
@@ -209,7 +220,7 @@ fun SettingsReaderScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Landscape Zoom",
+                    title = localizeHelper.localize(Res.string.landscape_zoom),
                     description = "Enable zoom controls in landscape mode",
                     icon = Icons.Outlined.ZoomOutMap,
                     checked = landscapeZoom,
@@ -220,14 +231,14 @@ fun SettingsReaderScreen(
             // Navigation Controls Section
             item {
                 SettingsSectionHeader(
-                    title = "Navigation Controls",
+                    title = localizeHelper.localize(Res.string.navigation_controls),
                     icon = Icons.Outlined.TouchApp
                 )
             }
             
             item {
                 SettingsItemWithTrailing(
-                    title = "Navigation Mode",
+                    title = localizeHelper.localize(Res.string.navigation_mode),
                     description = "Choose how to navigate between pages",
                     icon = Icons.Outlined.TouchApp,
                     onClick = { viewModel.showNavigationModeDialog() }
@@ -247,17 +258,30 @@ fun SettingsReaderScreen(
             
             item {
                 SettingsSwitchItem(
-                    title = "Volume Key Navigation",
+                    title = localizeHelper.localize(Res.string.volume_key_navigation),
                     description = "Use volume keys to navigate pages",
-                    icon = Icons.Outlined.VolumeUp,
+                    icon = Icons.AutoMirrored.Outlined.VolumeUp,
                     checked = volumeKeysEnabled,
                     onCheckedChange = viewModel::setVolumeKeysEnabled
                 )
             }
+
+            if (volumeKeysEnabled) {
+                item {
+                    SettingsSwitchItem(
+                        title = localizeHelper.localize(Res.string.invert_volume_keys),
+                        description = "Reverse volume up/down actions",
+                        icon = Icons.Outlined.SwapVert,
+                        checked = volumeKeysInverted,
+                        onCheckedChange = viewModel::setVolumeKeysInverted
+                    )
+                }
+            }
+
             
             item {
                 SettingsSwitchItem(
-                    title = "Invert Tapping",
+                    title = localizeHelper.localize(Res.string.invert_tapping),
                     description = "Reverse left/right tap zones",
                     icon = Icons.Outlined.SwapHoriz,
                     checked = invertTapping,
@@ -268,14 +292,14 @@ fun SettingsReaderScreen(
             // Visual Effects Section
             item {
                 SettingsSectionHeader(
-                    title = "Visual Effects",
+                    title = localizeHelper.localize(Res.string.visual_effects),
                     icon = Icons.Outlined.AutoAwesome
                 )
             }
             
             item {
                 SettingsSwitchItem(
-                    title = "Flash on Page Change",
+                    title = localizeHelper.localize(Res.string.flash_on_page_change),
                     description = "Brief flash effect when changing pages",
                     icon = Icons.Outlined.FlashOn,
                     checked = flashOnPageChange,
@@ -286,14 +310,14 @@ fun SettingsReaderScreen(
             // Advanced Reader Settings Section
             item {
                 SettingsSectionHeader(
-                    title = "Advanced Settings",
+                    title = localizeHelper.localize(Res.string.advanced_settings),
                     icon = Icons.Outlined.Tune
                 )
             }
             
             item {
                 SettingsItem(
-                    title = "Color Filters",
+                    title = localizeHelper.localize(Res.string.color_filters),
                     description = "Brightness, contrast, and color adjustments",
                     icon = Icons.Outlined.FilterBAndW,
                     onClick = { viewModel.navigateToColorFilters() }
@@ -302,7 +326,7 @@ fun SettingsReaderScreen(
             
             item {
                 SettingsItem(
-                    title = "Image Scaling",
+                    title = localizeHelper.localize(Res.string.image_scaling),
                     description = "Fit modes, crop borders, and scaling options",
                     icon = Icons.Outlined.AspectRatio,
                     onClick = { viewModel.navigateToImageScaling() }
@@ -311,7 +335,7 @@ fun SettingsReaderScreen(
             
             item {
                 SettingsItem(
-                    title = "Tap Zones",
+                    title = localizeHelper.localize(Res.string.tap_zones),
                     description = "Customize tap zone layout and sensitivity",
                     icon = Icons.Outlined.GridOn,
                     onClick = { viewModel.navigateToTapZones() }
@@ -324,11 +348,10 @@ fun SettingsReaderScreen(
     if (viewModel.showReadingModeDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissReadingModeDialog() },
-            title = { Text("Reading Mode") },
+            title = { Text(localizeHelper.localize(Res.string.reading_mode)) },
             text = {
                 Column {
                     val modes = listOf(
-                        "pager" to "Pager",
                         "webtoon" to "Webtoon",
                         "continuous_vertical" to "Continuous Vertical"
                     )
@@ -356,7 +379,7 @@ fun SettingsReaderScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissReadingModeDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
@@ -366,7 +389,7 @@ fun SettingsReaderScreen(
     if (viewModel.showPageTransitionsDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissPageTransitionsDialog() },
-            title = { Text("Page Transitions") },
+            title = { Text(localizeHelper.localize(Res.string.page_transitions)) },
             text = {
                 Column {
                     val transitions = listOf(
@@ -398,7 +421,7 @@ fun SettingsReaderScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissPageTransitionsDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
@@ -408,7 +431,7 @@ fun SettingsReaderScreen(
     if (viewModel.showNavigationModeDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissNavigationModeDialog() },
-            title = { Text("Navigation Mode") },
+            title = { Text(localizeHelper.localize(Res.string.navigation_mode)) },
             text = {
                 Column {
                     val modes = listOf(
@@ -440,7 +463,7 @@ fun SettingsReaderScreen(
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissNavigationModeDialog() }) {
-                    Text("OK")
+                    Text(localizeHelper.localize(Res.string.ok))
                 }
             }
         )
