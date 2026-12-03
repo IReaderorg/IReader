@@ -105,6 +105,18 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun `round trips string sets without losing separators or empty values`() {
+        val source = InMemoryPreferenceStore()
+        val expected = setOf("", "catalog\u001Fname", "second")
+        source.getStringSet("pinned_catalogs", emptySet()).set(expected)
+        val snapshot = SettingsBackup(source).collect()
+
+        val destination = InMemoryPreferenceStore()
+        assertEquals(1, SettingsBackup(destination).restore(snapshot))
+        assertEquals(expected, destination.getStringSet("pinned_catalogs", emptySet()).get())
+    }
+
+    @Test
     fun `legacy backup keys map to current preference keys`() {
         val store = InMemoryPreferenceStore()
         val backup = SettingsBackup(store)

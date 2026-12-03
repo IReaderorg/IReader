@@ -9,6 +9,7 @@ import ireader.domain.usecases.backup.v2.SettingType.INT
 import ireader.domain.usecases.backup.v2.SettingType.LONG
 import ireader.domain.usecases.backup.v2.SettingType.STRING
 import ireader.domain.usecases.backup.v2.SettingType.STRING_SET
+import kotlinx.serialization.json.Json
 
 /**
  * Wire format type of a backed-up preference. Enum preferences are stored as their [name] by
@@ -73,13 +74,6 @@ object SettingsBackupRegistry {
     val byBackupKey: Map<String, SettingSpec> = entries.asReversed().associateBy { it.backupKey }
 }
 
-private const val SET_SEPARATOR = "\u001F"
-
-private fun encodeStringSet(values: Set<String>): String = values.joinToString(SET_SEPARATOR)
-
-private fun decodeStringSet(value: String): Set<String> =
-    value.split(SET_SEPARATOR).filter { it.isNotEmpty() }.toSet()
-
 /**
  * Exports and imports the preferences listed in [SettingsBackupRegistry].
  *
@@ -97,7 +91,7 @@ class SettingsBackup(private val store: PreferenceStore) {
                 SettingType.BOOLEAN -> store.getBoolean(spec.preferenceKey).takeIf { it.isSet() }?.get()?.toString()
                 SettingType.STRING -> store.getString(spec.preferenceKey).takeIf { it.isSet() }?.get()
                 SettingType.STRING_SET -> store.getStringSet(spec.preferenceKey).takeIf { it.isSet() }
-                    ?.get()?.let(::encodeStringSet)
+                    ?.get()?.let { Json.encodeToString(it) }
             }
             value?.let { SettingSnapshot(spec.backupKey, it) }
         } catch (e: Exception) {
@@ -150,7 +144,7 @@ class SettingsBackup(private val store: PreferenceStore) {
         }
 
         SettingType.STRING_SET -> {
-            store.getStringSet(spec.preferenceKey).set(decodeStringSet(value))
+            store.getStringSet(spec.preferenceKey).set(Json.decodeFromString<Set<String>>(value))
             true
         }
     }
