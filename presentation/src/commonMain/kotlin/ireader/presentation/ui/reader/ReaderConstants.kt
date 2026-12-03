@@ -13,10 +13,13 @@ object ReaderConstants {
      *  finds content and doesn't try to re-fetch from remote. */
     const val FETCH_TO_CONTROLLER_DELAY_MS = 300L
 
-    /** Delay (ms) before starting preload of the next chapter after the current
-     *  chapter's remote fetch completes. This prevents two remote fetches from
-     *  hitting the source server simultaneously. */
-    const val PRELOAD_AFTER_FETCH_DELAY_MS = 500L
+    /** Debounce (ms) before preloading an uncached chapter. Skipped when the
+     *  next chapter is already in memory or has saved DB content, so it only
+     *  prevents two remote fetches from hitting the source simultaneously. */
+    const val UNCACHED_PRELOAD_DELAY_MS = 500L
+
+    /** Delay (ms) used to mask a non-cached chapter transition with a spinner. */
+    const val TRANSITION_DELAY_MS = 500L
 
     /** Delay (ms) for initial chapter load to allow ChapterController to initialize. */
     const val CHAPTER_CONTROLLER_INIT_DELAY_MS = 100L

@@ -54,6 +54,7 @@ import ireader.presentation.ui.core.modifier.supportDesktopScroll
 import ireader.presentation.ui.reader.reverse_swip_refresh.ISwipeRefreshIndicator
 import ireader.presentation.ui.reader.reverse_swip_refresh.MultiSwipeRefresh
 import ireader.presentation.ui.reader.reverse_swip_refresh.SwipeRefreshState
+import ireader.presentation.ui.reader.viewmodel.ReaderPreloadPolicy
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
 import kotlinx.coroutines.launch
 
@@ -150,12 +151,11 @@ fun ReaderText(
         val isFirstChapterOfSession = lastScrolledChapterId == null
         lastScrolledChapterId = chapterId
 
-        // Show loading during transition (for Page and Continuous modes only)
-        // Infinite scroll has its own loading indicator at the bottom
-        if (mode != ReadingMode.InfiniteScroll) {
-            isTransitioning = true
-            kotlinx.coroutines.delay(500)
-            isTransitioning = false
+        // Show loading only when the chapter is not already available locally.
+        // Infinite scroll has its own bottom loading indicator.
+        val instantTransition = successState?.isInstantTransition == true
+        if (ReaderPreloadPolicy.shouldShowTransitionSpinner(mode, instantTransition)) {
+            ReaderPreloadPolicy.awaitTransition { isTransitioning = it }
         }
 
         if (mode != ReadingMode.Continues) return@LaunchedEffect
@@ -175,7 +175,6 @@ fun ReaderText(
         }
 
         if (totalItems == 0) {
-            isTransitioning = false
             hasRestoredInitialPosition = true
             return@LaunchedEffect
         }
@@ -200,7 +199,6 @@ fun ReaderText(
         }
 
         hasRestoredInitialPosition = true
-        isTransitioning = false
     }
 
     // Separate LaunchedEffect for scrollToEnd changes (when navigating to previous chapter in Continuous mode)
