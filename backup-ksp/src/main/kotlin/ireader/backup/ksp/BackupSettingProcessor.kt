@@ -168,6 +168,7 @@ class BackupSettingProcessor(
             return null
         }
         val backupKey = annotation.stringArgument("backupKey").ifBlank { key }
+        if (isExcluded(key) || isExcluded(backupKey)) return null
         val type = annotation.stringArgument("type").uppercase()
         if (type !in VALID_TYPES) {
             logger.error("Invalid @BackupSetting type '$type' on ${function.qualifiedName?.asString()}", function)
@@ -256,7 +257,8 @@ class BackupSettingProcessor(
         // Normalize camelCase first so a future `apiKey` / `accessToken` preference is excluded
         // just like its snake_case equivalent.
         val normalized = key.replace(CAMEL_BOUNDARY_REGEX, "$1_$2").lowercase()
-        return SENSITIVE_REGEX.containsMatchIn(normalized) || TRANSIENT_REGEX.containsMatchIn(normalized)
+        return normalized in NON_PORTABLE_KEYS ||
+            SENSITIVE_REGEX.containsMatchIn(normalized) || TRANSIENT_REGEX.containsMatchIn(normalized)
     }
 
     private fun com.google.devtools.ksp.symbol.KSAnnotation.stringArgument(name: String): String =
@@ -277,6 +279,12 @@ class BackupSettingProcessor(
         const val SOURCE_ROOTS_OPTION = "backup.settings.sourceRoots"
 
         val VALID_TYPES = setOf("INT", "LONG", "FLOAT", "BOOLEAN", "STRING", "STRING_SET")
+
+        val NON_PORTABLE_KEYS = setOf(
+            "gradio_tts_configs", "local_tts_config", "user_supabase_anon_key",
+            "download_location", "downloaded_models", "has_requested_storage_permission",
+            "selected_storage_folder_uri", "sync_saved_devices_json",
+        )
 
         val CAMEL_BOUNDARY_REGEX = Regex("([a-z0-9])([A-Z])")
 

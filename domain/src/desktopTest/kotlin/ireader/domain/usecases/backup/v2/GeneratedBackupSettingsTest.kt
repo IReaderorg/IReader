@@ -45,4 +45,16 @@ class GeneratedBackupSettingsTest {
         assertTrue("mangaupdates_session_token" !in keys)
         assertTrue("saved_local_catalog_location" !in keys)
     }
+
+    @Test
+    fun `embedded credentials and device-local preferences stay outside backups`() {
+        val keys = GeneratedBackupSettings.entries.map { it.preferenceKey }.toSet()
+        for (key in listOf(
+            "gradio_tts_configs", "local_tts_config", "user_supabase_anon_key",
+            "download_location", "downloaded_models", "has_requested_storage_permission",
+            "selected_storage_folder_uri", "sync_saved_devices_json",
+        )) {
+            assertTrue(key !in keys, "$key must not be backed up")
+        }
+    }
 }
