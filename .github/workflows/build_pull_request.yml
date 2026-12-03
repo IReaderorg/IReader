@@ -29,7 +29,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
-          cache-read-only: true
+          cache-read-only: false
       - name: Build simulator app
         run: |
           ./.github/scripts/SetupClUnix.sh
@@ -47,4 +47,8 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-          xcrun simctl launch "$device" "$bundle"
+          launch=$(xcrun simctl launch "$device" "$bundle")
+          echo "$launch"
+          pid=${launch##*: }
+          sleep 5
+          kill -0 "$pid"
