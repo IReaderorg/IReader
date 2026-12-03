@@ -1,29 +1,13 @@
 import UIKit
-import SwiftUI
-import domain
 import presentation
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
-
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        window = UIWindow(frame: UIScreen.main.bounds)
-        
-        // Initialize Koin dependency injection
-        IosKoinInitKt.shared.initKoin(additionalModules: [])
-
-        // Register automatic backup background tasks (requires Koin to be ready)
-        IosAutoBackupRegistration.shared.registerBackgroundTasks()
-        
-        // Use Compose Multiplatform UI - MainKt is from Main.kt (no package)
-        let composeVC = MainKt.MainViewController()
-        window?.rootViewController = composeVC
-        window?.makeKeyAndVisible()
-        
+        IosKoinInitKt.shared.doInitKoin(additionalModules: [])
         return true
     }
 

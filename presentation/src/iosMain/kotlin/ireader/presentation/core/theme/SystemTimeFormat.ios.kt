@@ -6,6 +6,7 @@ import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSDateFormatterNoStyle
 import platform.Foundation.NSDateFormatterShortStyle
 import platform.Foundation.NSLocale
+import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
 
 @OptIn(ExperimentalForeignApi::class)
