@@ -1,5 +1,6 @@
 package ireader.presentation.ui.reader
 
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,10 +80,10 @@ class PagedReaderLayoutTest {
     }
 
     @Test
-    fun `font metric change triggers repagination only for real changes`() {
-        assertTrue(fontMetricsKeyChanged(previous = 0f, current = 42f))
-        assertTrue(fontMetricsKeyChanged(previous = 42f, current = 38f))
-        assertTrue(fontMetricsKeyChanged(previous = 42f, current = 42.2f).not())
+    fun `repaginate when the resolved font changes line width at the same height`() {
+        assertTrue(fontMetricsKeyChanged(previous = IntSize(45, 42), current = IntSize(50, 42)))
+        assertTrue(fontMetricsKeyChanged(previous = IntSize(50, 42), current = IntSize(50, 38)))
+        assertTrue(fontMetricsKeyChanged(previous = IntSize(50, 38), current = IntSize(50, 38)).not())
     }
 
     @Test

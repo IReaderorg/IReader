@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.request.CachePolicy
@@ -154,11 +155,11 @@ internal fun pagedContentUsableHeightPx(
 
 /**
  * A real [Text] measures with fallback metrics until an async font (the default
- * reader font is a Google Font) has loaded. Compare its height to detect when
- * pagination must be recomputed with the resolved font; ignore tiny jitter.
+ * reader font is a Google Font) has loaded. The resolved font can change line
+ * width even when the height stays the same.
  */
-internal fun fontMetricsKeyChanged(previous: Float, current: Float): Boolean =
-    previous == 0f || kotlin.math.abs(current - previous) > 0.5f
+internal fun fontMetricsKeyChanged(previous: IntSize, current: IntSize): Boolean =
+    previous != current
 
 /** Y offset that keeps the footer glued to the bottom of the page slot. */
 internal fun pagedFooterTop(viewportHeightPx: Int, footerHeightPx: Int): Int =
@@ -200,10 +201,10 @@ internal fun PagedReaderContent(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
-    // Height of a real Text measured with the resolved font. Async fonts (the
+    // Size of a real Text measured with the resolved font. Async fonts (the
     // default reader font is a Google Font) make TextMeasurer use fallback
     // metrics on cold start; this key forces re-pagination once they change.
-    var fontMetricsKey by remember { mutableStateOf(0f) }
+    var fontMetricsKey by remember { mutableStateOf(IntSize.Zero) }
 
     val currentIndex = vm.currentChapterIndex
     val chapters = vm.stateChapters
@@ -309,9 +310,9 @@ internal fun PagedReaderContent(
                 text = "Ag",
                 style = styleParams.textStyle,
                 onTextLayout = { layoutResult ->
-                    val measuredHeight = layoutResult.size.height.toFloat()
-                    if (fontMetricsKeyChanged(fontMetricsKey, measuredHeight)) {
-                        fontMetricsKey = measuredHeight
+                    val measuredSize = layoutResult.size
+                    if (fontMetricsKeyChanged(fontMetricsKey, measuredSize)) {
+                        fontMetricsKey = measuredSize
                     }
                 }
             )
@@ -428,7 +429,7 @@ internal fun PagedReaderContent(
         }
 
         // Track current page & reading time
-        val currentContentPageIndex by remember {
+        val currentContentPageIndex by remember(pagerState, hasStartPage, startPageOffset, totalContentPages) {
             derivedStateOf {
                 val rawPage = pagerState.currentPage
                 if (hasStartPage && rawPage == 0) {
