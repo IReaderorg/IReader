@@ -63,22 +63,25 @@ jobs:
 
           class KokoroHostedSynthesisTest {
               @Test
-              fun synthesizeAudioWithConfiguredInterpreter() = runBlocking {
-                  val engine = KokoroTTSEngine(
-                      appDataDir = File(checkNotNull(System.getenv("IREADER_KOKORO_DATA"))),
-                      pythonPathOverride = checkNotNull(System.getenv("IREADER_KOKORO_PYTHON")),
-                  )
-                  try {
-                      engine.initialize().getOrThrow()
-                      val wav = engine.synthesize("IReader is reading this test.").getOrThrow()
-                      AudioSystem.getAudioInputStream(ByteArrayInputStream(wav)).use { audio ->
-                          assertEquals(24_000f, audio.format.sampleRate)
-                          assertEquals(1, audio.format.channels)
-                          assertTrue(audio.frameLength > 0)
-                          assertTrue(audio.readAllBytes().any { it != 0.toByte() })
+              fun synthesizeAudioWithConfiguredAndDiscoveredInterpreters() = runBlocking {
+                  val configured = checkNotNull(System.getenv("IREADER_KOKORO_PYTHON"))
+                  for (override in listOf(configured, null)) {
+                      val engine = KokoroTTSEngine(
+                          appDataDir = File(checkNotNull(System.getenv("IREADER_KOKORO_DATA"))),
+                          pythonPathOverride = override,
+                      )
+                      try {
+                          engine.initialize().getOrThrow()
+                          val wav = engine.synthesize("IReader went to the café.").getOrThrow()
+                          AudioSystem.getAudioInputStream(ByteArrayInputStream(wav)).use { audio ->
+                              assertEquals(24_000f, audio.format.sampleRate)
+                              assertEquals(1, audio.format.channels)
+                              assertTrue(audio.frameLength > 0)
+                              assertTrue(audio.readAllBytes().any { it != 0.toByte() })
+                          }
+                      } finally {
+                          engine.shutdown()
                       }
-                  } finally {
-                      engine.shutdown()
                   }
               }
           }
