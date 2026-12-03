@@ -5,6 +5,8 @@ import ireader.core.storage.AppDir
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -36,7 +38,8 @@ class KokoroTTSEngine(
     private val modelsDir = File(kokoroDir, "models").apply { mkdirs() }
     private val tempDir = File(kokoroDir, "temp").apply { mkdirs() }
     
-    private var isInitialized = false
+    @Volatile private var isInitialized = false
+    private val initializationMutex = Mutex()
     private var pythonExecutable: String? = null
     private var kokoroScriptPath: String? = null
     
@@ -60,76 +63,35 @@ class KokoroTTSEngine(
      * 4. Verify installation
      */
     suspend fun initialize(): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            Log.info { "Initializing Kokoro TTS engine..." }
-            
-            // Step 1: Find Python
-            pythonExecutable = findPythonExecutable()
-            if (pythonExecutable == null) {
-                return@withContext Result.failure(
-                    KokoroException("Compatible Python not found. Kokoro requires Python 3.8-3.12 (not 3.13+). Please install Python 3.12 from python.org")
-                )
-            }
-            
-            Log.info { "Found compatible Python: $pythonExecutable" }
-            
-            // Step 2: Setup Kokoro
-            val kokoroPath = File(kokoroDir, "kokoro-tts")
-            
-            // Check if repository exists and is valid
-            if (kokoroPath.exists()) {
-                Log.info { "Kokoro repository already exists at: ${kokoroPath.absolutePath}" }
-                
-                // List contents for debugging
-                val contents = kokoroPath.listFiles()?.map { it.name } ?: emptyList()
-                Log.info { "Repository contents: $contents" }
-                
-                // Check if it's a valid git repository
-                val gitDir = File(kokoroPath, ".git")
-                if (!gitDir.exists() || contents.isEmpty()) {
-                    Log.warn { "Repository appears incomplete or corrupted, deleting and re-cloning..." }
-                    kokoroPath.deleteRecursively()
+        initializationMutex.withLock {
+            if (isInitialized) return@withLock Result.success(Unit)
+            try {
+                pythonExecutable = findPythonExecutable()
+                    ?: throw KokoroException("Compatible Python not found. Kokoro requires Python 3.10–3.12.")
+                Log.info { "Found compatible Python: $pythonExecutable" }
+
+                val kokoroPath = File(kokoroDir, "kokoro-tts")
+                if (!File(kokoroPath, ".git").exists()) {
+                    if (kokoroPath.exists()) kokoroPath.deleteRecursively()
                     cloneKokoroRepo(kokoroPath)
                 }
-            } else {
-                Log.info { "Cloning Kokoro repository..." }
-                cloneKokoroRepo(kokoroPath)
+                if (!File(kokoroPath, "kokoro/__main__.py").isFile) {
+                    throw KokoroException("Kokoro module not found in repository: ${kokoroPath.absolutePath}")
+                }
+                kokoroScriptPath = kokoroPath.absolutePath
+
+                if (!verifyInstallation()) {
+                    installDependencies(kokoroPath)
+                    if (!verifyInstallation()) throw KokoroException("Kokoro installation verification failed")
+                }
+
+                isInitialized = true
+                Log.info { "Kokoro TTS engine initialized successfully" }
+                Result.success(Unit)
+            } catch (e: Exception) {
+                Log.error { "Failed to initialize Kokoro: ${e.message}" }
+                Result.failure(KokoroException("Initialization failed: ${e.message}", e))
             }
-            
-            // Kokoro is a Python package, use -m kokoro to run it
-            val kokoroModuleDir = File(kokoroPath, "kokoro")
-            val mainFile = File(kokoroModuleDir, "__main__.py")
-            
-            if (!kokoroModuleDir.exists() || !mainFile.exists()) {
-                Log.error { "Kokoro module not found in repository" }
-                Log.error { "Expected: ${kokoroModuleDir.absolutePath}" }
-                return@withContext Result.failure(
-                    KokoroException("Kokoro module not found in repository")
-                )
-            }
-            
-            // Store the repository path (we'll use python -m kokoro)
-            kokoroScriptPath = kokoroPath.absolutePath
-            Log.info { "Found Kokoro module at: ${kokoroModuleDir.absolutePath}" }
-            
-            // Step 3: Install dependencies
-            Log.info { "Installing Kokoro dependencies..." }
-            installDependencies(kokoroPath)
-            
-            // Step 4: Verify installation
-            if (!verifyInstallation()) {
-                return@withContext Result.failure(
-                    KokoroException("Kokoro installation verification failed")
-                )
-            }
-            
-            isInitialized = true
-            Log.info { "Kokoro TTS engine initialized successfully" }
-            Result.success(Unit)
-            
-        } catch (e: Exception) {
-            Log.error { "Failed to initialize Kokoro: ${e.message}" }
-            Result.failure(KokoroException("Initialization failed: ${e.message}", e))
         }
     }
     
@@ -479,7 +441,7 @@ class KokoroTTSEngine(
     
     /**
      * Find Python executable on the system
-     * Kokoro requires Python 3.8 to 3.12 (not 3.13+)
+     * Kokoro uses Python 3.10 to 3.12.
      */
     private fun findPythonExecutable(): String? {
         pythonPathOverride?.takeIf { it.isNotBlank() }?.let { override ->
@@ -493,7 +455,7 @@ class KokoroTTSEngine(
 
         val userProfile = System.getenv("USERPROFILE") ?: System.getProperty("user.home")
         val pythonBaseDir = File(userProfile, "AppData/Local/Programs/Python")
-        val installed = listOf("Python312", "Python311", "Python310", "Python39", "Python38")
+        val installed = listOf("Python312", "Python311", "Python310")
             .map { File(pythonBaseDir, "$it/python.exe") }
             .filter { it.isFile }
             .map { it.absolutePath }
@@ -517,7 +479,7 @@ class KokoroTTSEngine(
             val version = Regex("""Python (\d+)\.(\d+)""").find(output) ?: return null
             val major = version.groupValues[1].toIntOrNull()
             val minor = version.groupValues[2].toIntOrNull() ?: return null
-            return output.takeIf { major == 3 && minor in 8..12 }
+            return output.takeIf { major == 3 && minor in 10..12 }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             return null
@@ -564,102 +526,19 @@ class KokoroTTSEngine(
      * Install Python dependencies
      */
     private fun installDependencies(kokoroPath: File) {
+        check(File(kokoroPath, "pyproject.toml").isFile) { "Missing Kokoro pyproject.toml" }
+        Log.info { "Installing Kokoro dependencies..." }
+        val process = ProcessBuilder(
+            checkNotNull(pythonExecutable), "-m", "pip", "install", "-e", kokoroPath.absolutePath
+        ).directory(kokoroPath).inheritIO().start()
         try {
-            // Kokoro uses pyproject.toml for dependency management
-            val pyprojectFile = File(kokoroPath, "pyproject.toml")
-            
-            if (!pyprojectFile.exists()) {
-                Log.warn { "pyproject.toml not found, skipping dependency installation" }
-                return
+            if (!process.waitFor(30, TimeUnit.MINUTES)) {
+                throw KokoroException("Kokoro dependency installation timed out after 30 minutes")
             }
-            
-            Log.info { "=" .repeat(80) }
-            Log.info { "Installing Kokoro dependencies..." }
-            Log.info { "This will download ~2-3 GB and may take 10-20 minutes" }
-            Log.info { "Dependencies: PyTorch, Transformers, NumPy, Hugging Face Hub, Loguru, Misaki" }
-            Log.info { "=" .repeat(80) }
-            Log.info { "Opening terminal window to show installation progress..." }
-            
-            // Build command for CMD window
-            val cmdCommand = buildString {
-                append("cmd.exe /k \"")
-                append("echo ========================================")
-                append(" && echo Kokoro TTS - Dependency Installation")
-                append(" && echo ========================================")
-                append(" && echo Dependencies: PyTorch, Transformers, NumPy, HF Hub, Loguru, Misaki")
-                append(" && echo Download size: ~2-3 GB")
-                append(" && echo Time: 10-20 minutes")
-                append(" && echo.")
-                append(" && echo Installation will start now...")
-                append(" && echo.")
-                append(" && cd /d \"${kokoroPath.absolutePath}\"")
-                append(" && \"${pythonExecutable}\" -m pip install -e \"${kokoroPath.absolutePath}\" --verbose")
-                append(" && echo.")
-                append(" && echo ========================================")
-                append(" && echo Installation complete!")
-                append(" && echo You can close this window now.")
-                append(" && echo ========================================")
-                append(" && pause")
-                append("\"")
-            }
-            
-            Log.info { "Launching CMD window for dependency installation..." }
-            
-            // Start CMD window
-            val cmdProcess = ProcessBuilder("cmd.exe", "/c", "start", cmdCommand)
-                .start()
-            
-            cmdProcess.waitFor(5, TimeUnit.SECONDS) // Just wait for CMD to launch
-            
-            Log.info { "Terminal window opened. Please wait for installation to complete..." }
-            Log.info { "The window will show real-time progress and close when done." }
-            
-            // Wait for installation to complete by checking if packages are installed
-            Log.info { "Waiting for dependency installation to complete..." }
-            
-            var waitTime = 0
-            val maxWaitTime = 1800 // 30 minutes max
-            var installationComplete = false
-            
-            while (!installationComplete && waitTime < maxWaitTime) {
-                Thread.sleep(5000) // Check every 5 seconds
-                waitTime += 5
-                
-                // Check if kokoro module is installed
-                try {
-                    val checkProcess = ProcessBuilder(
-                        pythonExecutable!!,
-                        "-c",
-                        "import kokoro; print('OK')"
-                    ).directory(kokoroPath)
-                        .redirectErrorStream(true)
-                        .start()
-                    
-                    val checkCompleted = checkProcess.waitFor(10, TimeUnit.SECONDS)
-                    if (checkCompleted && checkProcess.exitValue() == 0) {
-                        val output = checkProcess.inputStream.bufferedReader().readText().trim()
-                        if (output.contains("OK")) {
-                            installationComplete = true
-                            Log.info { "✓ Dependencies installed successfully!" }
-                        }
-                    }
-                } catch (e: Exception) {
-                    // Still installing, continue waiting
-                }
-                
-                // Log progress every 30 seconds
-                if (waitTime % 30 == 0 && !installationComplete) {
-                    Log.info { "Still installing dependencies... (${waitTime}s elapsed)" }
-                }
-            }
-            
-            if (!installationComplete) {
-                Log.warn { "Dependency installation timeout or incomplete after ${waitTime}s" }
-                Log.warn { "Please check the terminal window for errors" }
-            }
-            
-        } catch (e: Exception) {
-            Log.warn { "Error installing dependencies: ${e.message}" }
+            val exitCode = process.exitValue()
+            if (exitCode != 0) throw KokoroException("Kokoro dependency installation failed with exit code $exitCode")
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
         }
     }
     
@@ -667,45 +546,23 @@ class KokoroTTSEngine(
      * Verify Kokoro installation
      */
     private fun verifyInstallation(): Boolean {
-        try {
-            val repoDir = File(kokoroScriptPath!!)
-            if (!repoDir.exists()) {
-                Log.error { "Kokoro repository not found: ${repoDir.absolutePath}" }
-                return false
-            }
-            
-            // Try to run with --help using python -m kokoro
-            val process = ProcessBuilder(
-                pythonExecutable!!,
-                "-m",
-                "kokoro",
-                "--help"
+        val repoDir = File(checkNotNull(kokoroScriptPath))
+        // The CLI's --help alone does not import the synthesis dependencies.
+        val process = try {
+            ProcessBuilder(
+                checkNotNull(pythonExecutable), "-c", "from kokoro import KPipeline; import kokoro.__main__"
             ).directory(repoDir)
                 .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .start()
-            
-            // Read output first (before checking exit code)
-            val output = process.inputStream.bufferedReader().readText()
-            
-            val completed = process.waitFor(10, TimeUnit.SECONDS)
-            
-            if (completed && process.exitValue() == 0) {
-                // Check if output contains expected help text
-                if (output.contains("--voice") && output.contains("--output-file")) {
-                    Log.info { "✓ Kokoro verification successful - CLI is working" }
-                    return true
-                } else {
-                    Log.warn { "Kokoro help output unexpected: $output" }
-                    return false
-                }
-            } else {
-                Log.error { "Kokoro verification failed with exit code ${process.exitValue()}: $output" }
-                return false
-            }
-            
         } catch (e: Exception) {
-            Log.error { "Verification failed: ${e.message}" }
+            Log.warn { "Unable to check Kokoro installation: ${e.message}" }
             return false
+        }
+        try {
+            return process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
         }
     }
     
