@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import ireader.presentation.ui.component.animations.animateFloat
 import ireader.presentation.ui.component.animations.infiniteRepeatable
+import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
 import androidx.compose.animation.core.rememberInfiniteTransition
 import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.BorderStroke
@@ -108,8 +109,6 @@ import ireader.presentation.ui.reader.viewmodel.ReaderState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-
-import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
 
 /** Time insets must stay unchanged before the first pager frame is painted. */
 internal const val PAGED_LAYOUT_SETTLE_MS = 300L
