@@ -4,6 +4,7 @@ import ir.kazemcodes.infinityreader.Database
 import ireader.core.log.IReaderLog
 
 import ireader.data.chapter.chapterMapper
+import ireader.data.chapter.stripDownloadedPlaceholder
 import ireader.data.core.DatabaseHandler
 import ireader.data.util.toDB
 import ireader.domain.data.repository.consolidated.ChapterRepository
@@ -87,6 +88,7 @@ class ChapterRepositoryImpl(
         return try {
             handler.awaitListAsync(inTransaction = true) {
                 chapters.forEach { chapter ->
+                    val content = chapter.content.stripDownloadedPlaceholder()
                     if (chapter.id != 0L) {
                         chapterQueries.removeConflictingChapterUrls(chapter.bookId, chapter.key, chapter.id)
                         chapterQueries.upsertById(
@@ -103,7 +105,7 @@ class ChapterRepositoryImpl(
                             date_upload = chapter.dateUpload,
                             translator = chapter.translator,
                             type = chapter.type,
-                            content = chapter.content
+                            content = content
                         )
                     } else {
                         chapterQueries.upsert(
@@ -120,7 +122,7 @@ class ChapterRepositoryImpl(
                             date_upload = chapter.dateUpload,
                             translator = chapter.translator,
                             type = chapter.type,
-                            content = chapter.content
+                            content = content
                         )
                     }
                 }
