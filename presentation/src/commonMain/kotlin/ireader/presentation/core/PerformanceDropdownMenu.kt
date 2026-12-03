@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -63,29 +64,12 @@ fun DropdownMenu(
     if (!expanded) return
 
     val scrollState = rememberScrollState()
-    val positionProvider = object : PopupPositionProvider {
-        override fun calculatePosition(
-            anchorBounds: IntRect,
-            windowSize: IntSize,
-            layoutDirection: LayoutDirection,
-            popupContentSize: IntSize,
-        ): IntOffset {
-            val x = if (layoutDirection == LayoutDirection.Ltr) {
-                anchorBounds.left + offset.x.value.toInt()
-            } else {
-                anchorBounds.right - popupContentSize.width - offset.x.value.toInt()
-            }
-            val y = anchorBounds.bottom + if (popupContentSize.height + anchorBounds.bottom > windowSize.height) {
-                anchorBounds.top - popupContentSize.height - offset.y.value.toInt()
-            } else {
-                offset.y.value.toInt()
-            }
-            return IntOffset(x, y)
-        }
+    val pixelOffset = with(LocalDensity.current) {
+        IntOffset(offset.x.roundToPx(), offset.y.roundToPx())
     }
 
     Popup(
-        popupPositionProvider = positionProvider,
+        popupPositionProvider = InstantDropdownPositionProvider(pixelOffset),
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true),
     ) {
@@ -141,29 +125,8 @@ fun ExposedDropdownMenuBoxScope.PerformanceExposedDropdownMenu(
 
     if (!expanded) return
 
-    val positionProvider = object : PopupPositionProvider {
-        override fun calculatePosition(
-            anchorBounds: IntRect,
-            windowSize: IntSize,
-            layoutDirection: LayoutDirection,
-            popupContentSize: IntSize,
-        ): IntOffset {
-            val x = if (layoutDirection == LayoutDirection.Ltr) {
-                anchorBounds.left
-            } else {
-                anchorBounds.right - popupContentSize.width
-            }
-            val y = if (popupContentSize.height + anchorBounds.bottom > windowSize.height) {
-                anchorBounds.top - popupContentSize.height
-            } else {
-                anchorBounds.bottom
-            }
-            return IntOffset(x, y)
-        }
-    }
-
     Popup(
-        popupPositionProvider = positionProvider,
+        popupPositionProvider = InstantDropdownPositionProvider(),
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true),
     ) {
@@ -180,5 +143,31 @@ fun ExposedDropdownMenuBoxScope.PerformanceExposedDropdownMenu(
                 content = content,
             )
         }
+    }
+}
+
+internal class InstantDropdownPositionProvider(
+    private val offset: IntOffset = IntOffset.Zero,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+        val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+        val x = if (layoutDirection == LayoutDirection.Ltr) {
+            anchorBounds.left + offset.x
+        } else {
+            anchorBounds.right - popupContentSize.width - offset.x
+        }
+        val belowAnchor = anchorBounds.bottom + offset.y
+        val y = if (belowAnchor <= maxY) {
+            belowAnchor
+        } else {
+            anchorBounds.top - popupContentSize.height - offset.y
+        }
+        return IntOffset(x.coerceIn(0, maxX), y.coerceIn(0, maxY))
     }
 }

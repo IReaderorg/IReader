@@ -5,14 +5,21 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween as composeTween
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import ireader.presentation.core.InstantDropdownPositionProvider
 import ireader.presentation.core.shouldRenderInstantSheet
 import ireader.presentation.ui.component.animations.fadeIn
 import ireader.presentation.ui.component.animations.infiniteRepeatable
+import ireader.presentation.ui.component.animations.instantContentTransform
 import ireader.presentation.ui.component.animations.slideInVertically
 import ireader.presentation.ui.component.animations.tween
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -22,6 +29,36 @@ import kotlin.test.assertTrue
  * runtime policy that all animation wrappers consult.
  */
 class MaxPerformanceAnimationTest {
+
+    @Test
+    fun `instant dropdown opens above anchors near the bottom edge`() {
+        val provider = InstantDropdownPositionProvider(IntOffset(0, 10))
+
+        val position = provider.calculatePosition(
+            anchorBounds = IntRect(50, 700, 150, 750),
+            windowSize = IntSize(900, 800),
+            layoutDirection = LayoutDirection.Ltr,
+            popupContentSize = IntSize(100, 300),
+        )
+
+        assertEquals(IntOffset(50, 390), position)
+    }
+
+    @Test
+    fun `instant dropdown stays within the window in both layout directions`() {
+        val provider = InstantDropdownPositionProvider()
+        val window = IntSize(900, 800)
+        val popup = IntSize(100, 300)
+
+        assertEquals(
+            IntOffset(800, 150),
+            provider.calculatePosition(IntRect(850, 100, 900, 150), window, LayoutDirection.Ltr, popup),
+        )
+        assertEquals(
+            IntOffset(0, 150),
+            provider.calculatePosition(IntRect(0, 100, 50, 150), window, LayoutDirection.Rtl, popup),
+        )
+    }
 
     @Test
     fun `max performance config overrides platform config when enabled`() {
@@ -89,6 +126,15 @@ class MaxPerformanceAnimationTest {
             assertEquals(ExitTransition.None, ireader.presentation.ui.component.animations.fadeOut())
             assertEquals(EnterTransition.None, slideInVertically(initialOffsetY = { it }))
         }
+    }
+
+    @Test
+    fun `instant content changes skip size as well as enter and exit animations`() {
+        val transform = instantContentTransform()
+
+        assertEquals(EnterTransition.None, transform.targetContentEnter)
+        assertEquals(ExitTransition.None, transform.initialContentExit)
+        assertNull(transform.sizeTransform)
     }
 
     @Test

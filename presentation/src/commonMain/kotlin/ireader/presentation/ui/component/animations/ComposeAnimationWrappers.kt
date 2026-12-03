@@ -12,7 +12,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
@@ -425,11 +424,7 @@ public fun <S> AnimatedContent(
             if (animationsEnabled) {
                 transitionSpec()
             } else {
-                ContentTransform(
-                    targetContentEnter = EnterTransition.None,
-                    initialContentExit = ExitTransition.None,
-                    sizeTransform = SizeTransform(clip = false),
-                )
+                instantContentTransform()
             }
         },
         contentAlignment = contentAlignment,
@@ -438,6 +433,12 @@ public fun <S> AnimatedContent(
         content = content,
     )
 }
+
+internal fun instantContentTransform(): ContentTransform = ContentTransform(
+    targetContentEnter = EnterTransition.None,
+    initialContentExit = ExitTransition.None,
+    sizeTransform = null,
+)
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
