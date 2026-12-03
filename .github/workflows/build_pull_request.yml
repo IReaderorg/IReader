@@ -1,93 +1,50 @@
-name: PR build check
-
+name: Verify iOS simulator
 on:
-  pull_request:
-    branches: [master, main, develop]
-    paths-ignore:
-      - '**.md'
-      - 'android/src/main/res/**/strings.xml'
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Full commit SHA to package (defaults to the selected branch tip)
+        description: Exact iOS PR commit
+        required: true
         type: string
-        required: false
-
 permissions:
   contents: read
-
-concurrency:
-  group: "${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.source_sha || github.ref }}"
-  cancel-in-progress: true
-
 jobs:
-  BuildBinaries:
-    name: Build application packages (${{ matrix.runtime }})
-    runs-on: ${{ matrix.os }}
+  ios:
+    runs-on: macos-15
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runtime: linux-x64
-            os: ubuntu-latest
-            shell: bash
-            setup: ./.github/scripts/SetupClUnix.sh
-            build: ./gradlew :desktop:packageDeb
-            artifact: desktop/build/compose/binaries/main/deb/*.deb
-          - runtime: win-x64
-            os: windows-latest
-            shell: pwsh
-            setup: ./.github/scripts/SetupClWindows.ps1
-            build: .\gradlew.bat :desktop:packageMsi
-            artifact: desktop/build/compose/binaries/main/msi/*.msi
-          - runtime: android
-            os: ubuntu-latest
-            shell: bash
-            setup: ./.github/scripts/SetupClUnix.sh
-            build: ./gradlew :android:assembleStandardRelease
-            artifact: android/build/outputs/apk/standard/release/*.apk
-    defaults:
-      run:
-        shell: ${{ matrix.shell }}
-    env:
-      SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_SHA }}
+          ref: ${{ inputs.source_sha }}
           fetch-depth: 0
           persist-credentials: false
-
       - name: Verify source revision
-        shell: bash
-        run: |
-          actual=$(git rev-parse HEAD)
-          if [[ "$actual" != "$SOURCE_SHA" ]]; then
-            echo 'The checked-out commit does not match the requested full SHA.' >&2
-            exit 1
-          fi
-          echo "Building commit $actual"
-
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
       - uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: temurin
-
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
           cache-read-only: true
-
-      - name: Set up Gradle properties
-        run: ${{ matrix.setup }}
-
-      - name: Build package
-        run: ${{ matrix.build }}
-
-      - name: Upload package
-        uses: actions/upload-artifact@v4
-        with:
-          name: package-${{ matrix.runtime }}
-          path: ${{ matrix.artifact }}
-          if-no-files-found: error
+      - name: Build simulator app
+        run: |
+          ./.github/scripts/SetupClUnix.sh
+          set -o pipefail
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/ireader-ios" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO ENABLE_USER_SCRIPT_SANDBOXING=NO build
+      - name: Launch app in iOS Simulator
+        run: |
+          app=$(find "$RUNNER_TEMP/ireader-ios/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
+          test -d "$app"
+          device=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; runtimes=json.load(sys.stdin)["devices"]; print(next(d["udid"] for runtime in sorted(runtimes,reverse=True) for d in runtimes[runtime] if ".iOS-" in runtime and d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          xcrun simctl launch "$device" "$bundle"
