@@ -1,5 +1,4 @@
 import UIKit
-import domain
 import presentation
 
 @main
@@ -9,7 +8,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         IosKoinInitKt.shared.doInitKoin(additionalModules: [])
-        IosAutoBackupRegistration.shared.registerBackgroundTasks()
         return true
     }
 

@@ -16,6 +16,7 @@ import ireader.domain.di.UseCasesInject
 import ireader.domain.di.localModule
 import ireader.domain.di.platformServiceModule
 import ireader.domain.di.preferencesInjectModule
+import ireader.domain.usecases.backup.IosAutoBackupRegistration
 import ireader.presentation.core.di.PresentationModules
 import ireader.presentation.core.di.presentationPlatformModule
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -70,6 +71,7 @@ object IosKoinInit {
         }
         // iOS loads every module in this call, same as desktop.
         ireader.domain.di.ModuleInitializationState.markFullyInitialized()
+        IosAutoBackupRegistration.registerBackgroundTasks()
     }
 
     /**
