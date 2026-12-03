@@ -1,6 +1,8 @@
 package ireader.presentation.ui.leaderboard
 
 import androidx.compose.runtime.Stable
+import ireader.domain.catalogs.CatalogStore
+import ireader.domain.data.repository.BookRepository
 import ireader.domain.usecases.leaderboard.LeaderboardUseCases
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
 import kotlinx.coroutines.Job
@@ -24,7 +26,9 @@ import ireader.domain.utils.extensions.currentTimeToLong
  */
 @Stable
 class LeaderboardViewModel(
-    private val leaderboardUseCases: LeaderboardUseCases
+    private val leaderboardUseCases: LeaderboardUseCases,
+    private val bookRepository: BookRepository? = null,
+    private val catalogStore: CatalogStore? = null,
 ) : BaseViewModel() {
     
     private val _state = MutableStateFlow(LeaderboardScreenState())
@@ -180,7 +184,7 @@ class LeaderboardViewModel(
     fun clearError() {
         _state.update { it.copy(error = null, syncError = null) }
     }
-    
+
     override fun onCleared() {
         super.onCleared()
         stopRealtimeUpdates()

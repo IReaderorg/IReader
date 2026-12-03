@@ -29,6 +29,8 @@ data class ExploreScreenState(
     val page: Int = 1,
     val endReached: Boolean = false,
     val books: List<Book> = emptyList(),
+    // Pre-search state for restoring when search is cancelled
+    val preSearchState: PreSearchState? = null,
     // Scroll position state for preserving scroll when returning
     val savedScrollIndex: Int = 0,
     val savedScrollOffset: Int = 0,
@@ -42,7 +44,6 @@ data class ExploreScreenState(
     /**
      * Derived property for the source from catalog
      */
-    @Stable
     val source: ireader.core.source.CatalogSource?
         get() {
             val src = catalog?.source
@@ -52,41 +53,33 @@ data class ExploreScreenState(
     /**
      * Check if we're in initial loading state (first page)
      */
-    @Stable
     val isInitialLoading: Boolean
         get() = isLoading && page == 1 && books.isEmpty()
     
     /**
      * Check if we have content to display
      */
-    @Stable
     val hasContent: Boolean
         get() = books.isNotEmpty()
     
     /**
      * Check if we're in error state with no content (network error, not broken source)
      */
-    @Stable
     val isErrorWithNoContent: Boolean
         get() = error != null && books.isEmpty() && !isLoading && !isSourceBroken && !isLikelyBrokenSource
     
     /**
      * Check if the source is likely broken.
      * This is true when:
+     * - An error occurred (or explicitly marked broken)
      * - No books were loaded on first page
      * - Not in search mode (browsing default listing)
      * - Not currently loading
-     * - Either explicitly marked as broken OR got empty results without search
      * - NOT a built-in source (Community Source, Local Source)
-     * 
-     * When browsing (not searching), a source should always return books.
-     * Empty results without search mode indicates the source parsing is broken.
      */
-    @Stable
     val isLikelyBrokenSource: Boolean
         get() {
             // Built-in sources should never be marked as broken
-            // Community Source (-300) and Local Source (-1, -2) are built-in
             val sourceId = catalog?.sourceId ?: 0L
             if (sourceId < 0) return false
             
@@ -96,22 +89,44 @@ data class ExploreScreenState(
             // If we're loading or have content, not broken
             if (isLoading || books.isNotEmpty()) return false
             
-            // If in search mode, empty results are normal (user might search for something that doesn't exist)
+            // If in search mode, empty results are normal
             if (isSearchModeEnabled && !searchQuery.isNullOrBlank()) return false
             
-            // If we're on page 1, not loading, not in search mode, and have no books = likely broken
-            // A working source should always return books when browsing default listing
-            return page >= 1 && !isLoading && books.isEmpty() && !isSearchModeEnabled
+            // Only considered broken if an error occurred or explicitly broken while browsing
+            return (error != null || isSourceBroken) && !isLoading && books.isEmpty() && !isSearchModeEnabled
         }
     
     /**
      * Check if the source is broken (parsing error, not network error).
      * Uses isLikelyBrokenSource for detection.
      */
-    @Stable
     val isBrokenSourceError: Boolean
         get() = isLikelyBrokenSource && !isLoading
+        
+    /**
+     * Number of filters actively applied (non-default value).
+     */
+    val activeFilterCount: Int
+        get() = appliedFilters?.count { !it.isDefaultValue() } ?: 0
+
+    /**
+     * Whether any non-default filters are currently applied.
+     */
+    val hasActiveFilters: Boolean
+        get() = activeFilterCount > 0
 }
+
+/**
+ * Saved state before entering search mode, used to restore when search is cancelled.
+ */
+@Immutable
+data class PreSearchState(
+    val books: List<Book>,
+    val currentListing: Listing?,
+    val appliedFilters: List<Filter<*>>?,
+    val page: Int,
+    val endReached: Boolean
+)
 
 /**
  * Sealed interface for explore screen dialogs

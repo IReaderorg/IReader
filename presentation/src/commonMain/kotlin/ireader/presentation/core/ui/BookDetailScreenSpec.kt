@@ -40,20 +40,24 @@ import ireader.core.source.HttpSource
 import ireader.core.startup.ScreenProfiler
 import ireader.domain.models.entities.Chapter
 import ireader.domain.models.entities.isLockedChapter
+import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.services.processstate.BookDetailProcessState
 import ireader.domain.services.processstate.ProcessStateManager
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.i18n.LAST_CHAPTER
 import ireader.i18n.UiText
 import ireader.i18n.localize
-import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.go_back
 import ireader.i18n.resources.no_chapter_is_available
 import ireader.i18n.resources.resume
 import ireader.i18n.resources.source_not_available
 import ireader.i18n.resources.start
 import ireader.presentation.core.IModalSheets
 import ireader.presentation.core.LocalNavigator
+import ireader.presentation.core.NavigationRoutes
 import ireader.presentation.core.ensureAbsoluteUrlForWebView
+import ireader.presentation.core.hasExploreInBackStack
 import ireader.presentation.core.navigateTo
 import ireader.presentation.core.safePopBackStack
 import ireader.presentation.ui.book.BookDetailScreen
@@ -65,17 +69,18 @@ import ireader.presentation.ui.book.viewmodel.BookDetailState
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.isTableUi
+import ireader.presentation.core.util.shouldExpandFAB
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.theme.TransparentStatusBar
-import ireader.presentation.ui.core.utils.isScrolledToEnd
-import ireader.presentation.ui.core.utils.isScrollingUp
+
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * Stable holder for navigation callbacks to prevent recomposition
@@ -108,13 +113,13 @@ data class BookDetailScreenSpec constructor(
             }
         }
         
-        val vm: BookDetailViewModel = getIViewModel(
-            key = bookId,
+        val vm: BookDetailViewModel = koinViewModel(
             parameters = { parametersOf(BookDetailViewModel.Param(bookId)) }
         )
         
         // Inject process state manager for process death handling
         val processStateManager: ProcessStateManager = koinInject()
+
         
         // Mark after ViewModel obtained
         LaunchedEffect(Unit) {
@@ -133,6 +138,8 @@ data class BookDetailScreenSpec constructor(
         val snackbarHostState = remember { SnackbarHostState() }
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
         val scope = rememberCoroutineScope()
+
+
         
         // Finish navigation profiling when state is ready
         LaunchedEffect(state) {
@@ -167,6 +174,9 @@ data class BookDetailScreenSpec constructor(
                     }
                     BookDetailEvent.NavigateBack -> {
                         navController.safePopBackStack()
+                    }
+                    is BookDetailEvent.NavigateToBookDetail -> {
+                        navController.navigate(NavigationRoutes.bookDetail(event.bookId))
                     }
                 }
             }
@@ -292,7 +302,13 @@ data class BookDetailScreenSpec constructor(
                 scrollState.scrollToItem(vm.savedScrollIndex, vm.savedScrollOffset)
             }
         }
-        
+        val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
+        val uiPreferences: UiPreferences = koinInject()
+        val onlyInExplore by uiPreferences.onlyShowSimilarTitlesInExplore().changes().collectAsState(initial = uiPreferences.onlyShowSimilarTitlesInExplore().get())
+        val hasExploreInBackstack = remember(navController.currentBackStackEntry) {
+            navController.hasExploreInBackStack()
+        }
+        val isSimilarTitlesVisible = !onlyInExplore || hasExploreInBackstack
         // Sheet state
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
         
@@ -445,11 +461,10 @@ data class BookDetailScreenSpec constructor(
                                     }
                                 }
                                 
-                                val isScrollingUp = scrollState.isScrollingUp()
-                                val isScrolledToEnd = scrollState.isScrolledToEnd()
-                                val isExpanded = isScrollingUp || isScrolledToEnd
+                                val isExpanded = scrollState.shouldExpandFAB()
                                 
                                 ExtendedFloatingActionButton(
+
                                     text = { Text(text = localize(fabTextRes)) },
                                     icon = {
                                         Icon(
@@ -539,9 +554,9 @@ data class BookDetailScreenSpec constructor(
                                 } else {
                                     val comparator: Comparator<Chapter> = when (currentSorting.type) {
                                         ireader.presentation.ui.book.viewmodel.ChapterSort.Type.Default -> compareBy { it.sourceOrder } // Won't be used
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.ByName -> compareBy { it.name }
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.BySource -> compareBy { it.sourceOrder }
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.ByChapterNumber -> compareBy { it.number }
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.ByName -> ireader.domain.models.entities.ChapterSorting.ByName
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.BySource -> ireader.domain.models.entities.ChapterSorting.BySource
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.ByChapterNumber -> ireader.domain.models.entities.ChapterSorting.ByNumber
                                         ireader.presentation.ui.book.viewmodel.ChapterSort.Type.DateFetched -> compareBy { it.dateFetch }
                                         ireader.presentation.ui.book.viewmodel.ChapterSort.Type.DateUpload -> compareBy { it.dateUpload }
                                         ireader.presentation.ui.book.viewmodel.ChapterSort.Type.Bookmark -> compareByDescending { it.bookmark }
@@ -563,6 +578,11 @@ data class BookDetailScreenSpec constructor(
                         val chaptersState = remember { mutableStateOf<List<Chapter>>(emptyList()) }
                         LaunchedEffect(filteredChapters) {
                             chaptersState.value = filteredChapters
+                        }
+                        
+                        val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
+                        val onRecommendationClick: (ireader.domain.models.entities.Recommendation) -> Unit = { recommendation ->
+                            vm.openRecommendation(recommendation)
                         }
                         
                         BookDetailScreen(
@@ -625,6 +645,14 @@ data class BookDetailScreenSpec constructor(
                             onCharacterArtDetail = navigationCallbacks.onNavigateToCharacterArtDetail,
                             onTracking = { vm.showTrackingDialog() },
                             isTracked = vm.isTracked,
+                            recommendations = state.sourceRecommendations,
+                            isLoadingRecommendations = state.isLoadingRecommendations,
+                            isSimilarTitlesVisible = isSimilarTitlesVisible,
+                            onRecommendationClick = onRecommendationClick,
+                            onViewMore = {
+                                val route = NavigationRoutes.recommendationsList(bookId)
+                                navController.navigate(route)
+                            },
                         )
                     }
                 }
@@ -854,6 +882,15 @@ data class BookDetailScreenSpec constructor(
                         status = vm.myNovelListStatus,
                         progress = vm.myNovelListProgress,
                         score = vm.myNovelListScore
+                    ),
+                    ireader.presentation.ui.book.components.TrackingServiceInfo(
+                        id = "mangabaka",
+                        name = "MangaBaka",
+                        isLoggedIn = vm.isMangaBakaLoggedIn,
+                        isTracked = vm.isMangaBakaTracked,
+                        status = vm.mangaBakaStatus,
+                        progress = vm.mangaBakaProgress,
+                        score = vm.mangaBakaScore
                     )
                 ),
                 onServiceClick = { serviceId ->
@@ -869,6 +906,7 @@ data class BookDetailScreenSpec constructor(
                         "kitsu" -> ireader.domain.models.entities.TrackerService.KITSU
                         "mangaupdates" -> ireader.domain.models.entities.TrackerService.MANGAUPDATES
                         "mynovellist" -> ireader.domain.models.entities.TrackerService.MYNOVELLIST
+                        "mangabaka" -> ireader.domain.models.entities.TrackerService.MANGABAKA
                         else -> ireader.domain.models.entities.TrackerService.ANILIST
                     }
                     vm.searchOnService(trackerServiceId, book.title)
@@ -880,6 +918,7 @@ data class BookDetailScreenSpec constructor(
                         "kitsu" -> ireader.domain.models.entities.TrackerService.KITSU
                         "mangaupdates" -> ireader.domain.models.entities.TrackerService.MANGAUPDATES
                         "mynovellist" -> ireader.domain.models.entities.TrackerService.MYNOVELLIST
+                        "mangabaka" -> ireader.domain.models.entities.TrackerService.MANGABAKA
                         else -> ireader.domain.models.entities.TrackerService.ANILIST
                     }
                     vm.removeTrackingFromService(trackerServiceId)
@@ -891,6 +930,7 @@ data class BookDetailScreenSpec constructor(
                         "kitsu" -> ireader.domain.models.entities.TrackerService.KITSU
                         "mangaupdates" -> ireader.domain.models.entities.TrackerService.MANGAUPDATES
                         "mynovellist" -> ireader.domain.models.entities.TrackerService.MYNOVELLIST
+                        "mangabaka" -> ireader.domain.models.entities.TrackerService.MANGABAKA
                         else -> ireader.domain.models.entities.TrackerService.ANILIST
                     }
                     vm.updateServiceStatus(trackerServiceId, status)
@@ -902,6 +942,7 @@ data class BookDetailScreenSpec constructor(
                         "kitsu" -> ireader.domain.models.entities.TrackerService.KITSU
                         "mangaupdates" -> ireader.domain.models.entities.TrackerService.MANGAUPDATES
                         "mynovellist" -> ireader.domain.models.entities.TrackerService.MYNOVELLIST
+                        "mangabaka" -> ireader.domain.models.entities.TrackerService.MANGABAKA
                         else -> ireader.domain.models.entities.TrackerService.ANILIST
                     }
                     vm.updateServiceProgress(trackerServiceId, progress)
@@ -913,6 +954,7 @@ data class BookDetailScreenSpec constructor(
                         "kitsu" -> ireader.domain.models.entities.TrackerService.KITSU
                         "mangaupdates" -> ireader.domain.models.entities.TrackerService.MANGAUPDATES
                         "mynovellist" -> ireader.domain.models.entities.TrackerService.MYNOVELLIST
+                        "mangabaka" -> ireader.domain.models.entities.TrackerService.MANGABAKA
                         else -> ireader.domain.models.entities.TrackerService.ANILIST
                     }
                     vm.updateServiceScore(trackerServiceId, score)

@@ -14,10 +14,9 @@ import ireader.domain.usecases.reader.TextReplacementUseCase
 import ireader.domain.usecases.remote.RemoteUseCases
 import ireader.domain.usecases.tts.TTSTextSanitizer
 import ireader.domain.utils.extensions.ioDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.withContext
 
 /**
  * Implementation of TTSContentLoader that uses existing repositories
@@ -43,6 +42,13 @@ class TTSContentLoaderImpl(
     
     companion object {
         private const val TAG = "TTSContentLoader"
+
+        // Only real tags: known name, then nothing, "/", or name="value" attributes (issue #276)
+        internal val HTML_TAG = Regex(
+            """</?(?:a|b|i|u|s|p|em|strong|span|div|font|sup|sub|small|big|mark|del|ins|strike|code|pre|br|hr|img|h[1-6]|ul|ol|li|blockquote|center|section|article|table|tr|td|th|tbody|thead)""" +
+                """(?:\s+[\w:-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))*\s*/?>""",
+            RegexOption.IGNORE_CASE
+        )
     }
     
     override suspend fun loadChapter(bookId: Long, chapterId: Long): TTSContentLoader.ChapterContent {
@@ -64,13 +70,13 @@ class TTSContentLoaderImpl(
         
         // Check if content is available, fetch if needed
         var content = chapter.content
-        if (content.isEmpty()) {
-            Log.warn { "$TAG: Chapter content empty, attempting to fetch from remote" }
+        if (chapter.isEmpty()) {
+            Log.warn { "$TAG: Chapter content empty or placeholder, attempting to fetch from remote" }
             val fetchedContent = fetchChapterContent(book, chapter)
             if (fetchedContent != null && fetchedContent.isNotEmpty()) {
                 // Re-read from DB to get filtered content
                 val refreshedChapter = chapterUseCase.findChapterById(chapterId)
-                if (refreshedChapter != null) {
+                if (refreshedChapter != null && !refreshedChapter.isEmpty()) {
                     chapter = refreshedChapter
                     content = refreshedChapter.content
                 } else {
@@ -82,7 +88,7 @@ class TTSContentLoaderImpl(
         
         // Parse content into paragraphs (extract text from Page objects)
         // Note: content is already filtered by the use case
-        val paragraphs = parseContent(content)
+        val paragraphs = parseContent(content, bookId)
         
         Log.warn { "$TAG: Loaded chapter with ${paragraphs.size} paragraphs" }
         
@@ -108,30 +114,20 @@ class TTSContentLoaderImpl(
         }
         
         return try {
-            // Use suspendCancellableCoroutine to convert callback-based API to suspend
-            suspendCancellableCoroutine { continuation ->
-                var resumed = false
-                
-                CoroutineScope(ioDispatcher).launch {
-                    remoteUseCases.fetchAndSaveChapterContent(
-                        chapter = chapter,
-                        catalog = catalog,
-                        onError = { error ->
-                            Log.error { "$TAG: Failed to fetch from remote: $error" }
-                            if (!resumed) {
-                                resumed = true
-                                continuation.resume(null)
-                            }
-                        },
-                        onSuccess = { filteredChapter ->
-                            Log.warn { "$TAG: Successfully fetched and filtered ${filteredChapter.content.size} pages" }
-                            if (!resumed) {
-                                resumed = true
-                                continuation.resume(filteredChapter.content)
-                            }
-                        }
-                    )
-                }
+            withContext(ioDispatcher) {
+                var result: List<Page>? = null
+                remoteUseCases.fetchAndSaveChapterContent(
+                    chapter = chapter,
+                    catalog = catalog,
+                    onError = { error ->
+                        Log.error { "$TAG: Failed to fetch from remote: $error" }
+                    },
+                    onSuccess = { filteredChapter ->
+                        Log.warn { "$TAG: Successfully fetched and filtered ${filteredChapter.content.size} pages" }
+                        result = filteredChapter.content
+                    }
+                )
+                result
             }
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to fetch chapter content: ${e.message}" }
@@ -146,7 +142,7 @@ class TTSContentLoaderImpl(
      * Note: Content is already filtered at the Page level by FindChapterById use case.
      * This method applies additional string-level processing after HTML cleaning/splitting.
      */
-    private suspend fun parseContent(content: List<Page>): List<String> {
+    private suspend fun parseContent(content: List<Page>, bookId: Long? = null): List<String> {
         if (content.isEmpty()) {
             return emptyList()
         }
@@ -155,7 +151,7 @@ class TTSContentLoaderImpl(
         val textContent = content
             .filterIsInstance<Text>()
             .map { it.text }
-            .filter { it.isNotBlank() }
+            .filter { it.isNotBlank() && !it.contains("PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER") }
         
         // If we have text pages, process them
         if (textContent.isNotEmpty()) {
@@ -163,14 +159,13 @@ class TTSContentLoaderImpl(
                 cleanAndSplitText(text)
             }
             
-            // Step 1: Apply text replacements first
-            val replaced = textReplacementUseCase?.applyReplacementsToStrings(paragraphs) ?: paragraphs
+            // Step 1: Apply text replacements first (with bookId support)
+            val replaced = textReplacementUseCase?.applyReplacementsToStrings(paragraphs, bookId) ?: paragraphs
             
-            // Step 2: Apply content filter to remove unwanted patterns
-            val filtered = contentFilterUseCase?.filterStrings(replaced) ?: replaced
+            // Step 2: Apply content filter to remove unwanted patterns (with bookId support)
+            val filtered = contentFilterUseCase?.filterStrings(replaced, bookId) ?: replaced
             
-            // Step 3: Sanitize for TTS - remove brackets and special characters that shouldn't be read aloud
-            return ttsSanitizer.sanitizeList(filtered)
+            return filtered.filter { it.isNotBlank() && !it.contains("PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER") }
         }
         
         return emptyList()
@@ -185,7 +180,7 @@ class TTSContentLoaderImpl(
             .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("<p[^>]*>", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
-            .replace(Regex("<[^>]+>"), "") // Remove remaining HTML tags
+            .replace(HTML_TAG, "") // Remove remaining HTML tags, keep novel text like <Skill: Fireball>
             .replace("&nbsp;", " ")
             .replace("&amp;", "&")
             .replace("&lt;", "<")
@@ -253,5 +248,18 @@ class TTSContentLoaderImpl(
             Log.error { "$TAG: Failed to get previous chapter: ${e.message}" }
             return null
         }
+    }
+    
+    override suspend fun markChapterRead(chapter: Chapter) {
+        try {
+            chapterUseCase.updateLastReadTime(chapter)
+        } catch (e: Exception) {
+            Log.error { "$TAG: Failed to save reading progress for chapter ${chapter.id}: ${e.message}" }
+        }
+    }
+
+    override fun subscribeChapters(bookId: Long): Flow<List<Chapter>> {
+        return chapterRepository.subscribeChaptersByBookId(bookId)
+            .distinctUntilChangedBy { chapters -> chapters.map { it.id } }
     }
 }

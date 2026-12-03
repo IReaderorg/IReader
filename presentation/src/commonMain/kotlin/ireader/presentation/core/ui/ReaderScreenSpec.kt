@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -37,8 +38,11 @@ import ireader.domain.services.processstate.ProcessStateManager
 import ireader.domain.services.processstate.ReaderProcessState
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.i18n.UiText
-import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 import ireader.i18n.resources.this_is_first_chapter
+import ireader.i18n.LAST_CHAPTER
+import ireader.i18n.NO_VALUE
+import ireader.i18n.NULL_VALUE
 import ireader.i18n.resources.this_is_last_chapter
 import ireader.presentation.core.IModalDrawer
 import ireader.presentation.core.IModalSheets
@@ -46,6 +50,7 @@ import ireader.presentation.core.LocalNavigator
 import ireader.presentation.core.NavigationRoutes
 import ireader.presentation.core.ensureAbsoluteUrlForWebView
 import ireader.presentation.core.navigateTo
+import ireader.presentation.core.safePopBackStack
 import ireader.presentation.core.toComposeColor
 import ireader.presentation.ui.component.getContextWrapper
 import ireader.presentation.ui.core.theme.AppColors
@@ -62,11 +67,40 @@ import ireader.presentation.ui.reader.reverse_swip_refresh.rememberSwipeRefreshS
 import ireader.presentation.ui.reader.viewmodel.PlatformReaderSettingReader
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
 import ireader.presentation.ui.reader.viewmodel.ReaderState
+import ireader.presentation.core.theme.AppThemeViewModel
+import ireader.domain.models.BookCover
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import ireader.presentation.core.safePopBackStack
+
+/**
+ * Resolves the initial chapter ID to load in the reader.
+ *
+ * If the user explicitly tapped a specific chapter (e.g., chapter 74 in the chapter list),
+ * that explicit chapter ID MUST take precedence over any previously restored reading state.
+ * Restored process state is only used for resume operations (LAST_CHAPTER / NO_VALUE / NULL_VALUE).
+ */
+fun resolveInitialReaderChapterId(
+    requestedChapterId: Long,
+    bookId: Long,
+    restoredState: ReaderProcessState?
+): Long {
+    val isExplicitChapter = requestedChapterId > 0 &&
+        requestedChapterId != LAST_CHAPTER &&
+        requestedChapterId != NO_VALUE &&
+        requestedChapterId != NULL_VALUE
+
+    return if (isExplicitChapter) {
+        requestedChapterId
+    } else if (restoredState != null && restoredState.bookId == bookId && restoredState.chapterId > 0) {
+        restoredState.chapterId
+    } else {
+        requestedChapterId
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 data class ReaderScreenSpec(
@@ -83,22 +117,58 @@ data class ReaderScreenSpec(
     fun Content() {
         val scope = rememberCoroutineScope()
 
+        val platformReader: PlatformReaderSettingReader = koinInject()
+        val processStateManager: ProcessStateManager = koinInject()
+
+        // Check for process death / orientation state restoration
+        val restoredState = remember { processStateManager.getReaderState() }
+
+        // Track active chapter ID with rememberSaveable so orientation change retains the current chapter
+        var activeChapterId by rememberSaveable(bookId, chapterId) {
+            mutableStateOf(
+                resolveInitialReaderChapterId(
+                    requestedChapterId = chapterId,
+                    bookId = bookId,
+                    restoredState = restoredState
+                )
+            )
+        }
+
+        // One VM per back-stack entry: survives forward navigation, handles chapter
+        // switches internally via contentVM (no VM recreation per chapter).
         val vm: ReaderScreenViewModel =
-            getIViewModel(parameters = {
+            koinViewModel(parameters = {
                 parametersOf(
                     ReaderScreenViewModel.Param(
-                        chapterId,
+                        activeChapterId,
                         bookId
                     )
                 )
             })
-        val platformReader: PlatformReaderSettingReader = koinInject()
-        val processStateManager: ProcessStateManager = koinInject()
         val readerState by vm.state.collectAsState()
 
+        // Cover-based dynamic color theme: feed the current book cover to the
+        // AppThemeViewModel; the root AppTheme applies the resulting scheme globally.
+        val appThemeViewModel: AppThemeViewModel = koinInject()
+        val coverOwner = remember { Any() }  // composition-scoped claim token
+        val successStateForCover = readerState as? ReaderState.Success
+        val bookForCover = successStateForCover?.book
+        val rawCoverUrl = bookForCover?.let { BookCover.from(it).cover }
+        val effectiveCoverUrl = remember(bookForCover?.id, rawCoverUrl) {
+            rawCoverUrl?.takeIf { it.isNotBlank() }
+        }
+        val isSystemDark = isSystemInDarkTheme()
+        DisposableEffect(effectiveCoverUrl, isSystemDark) {
+            appThemeViewModel.setCurrentCoverUrl(effectiveCoverUrl, bookForCover?.sourceId, isSystemDark, coverOwner)
+            onDispose {
+                // Fires both on pop-away and on back-nav resume of the detail screen;
+                // owner check + grace delay keep the handoff flash-free.
+                appThemeViewModel.setCurrentCoverUrl(null, null, false, coverOwner)
+            }
+        }
+
         // Plugin integration for reader menu items
-        // Use getKoin().getOrNull() instead of try-catch around koinInject (composable)
-        val koin = org.koin.compose.getKoin()
+        val koin = getKoin()
         val featurePluginIntegration: FeaturePluginIntegration? = remember {
             koin.getOrNull<FeaturePluginIntegration>()
         }
@@ -118,7 +188,22 @@ data class ReaderScreenSpec(
         val successState = readerState as? ReaderState.Success
         val currentIndex = successState?.currentChapterIndex ?: 0
         val chapters = successState?.chapters ?: emptyList()
-        val chapter = successState?.currentChapter
+        // Use infiniteScrollVisibleChapter for infinite scroll mode
+        val infiniteScrollChapter by vm.contentVM.infiniteScrollVisibleChapter.collectAsState()
+        val chapter = if (vm.readingMode.value == ireader.domain.preferences.prefs.ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
+            infiniteScrollChapter
+        } else {
+            successState?.currentChapter
+        }
+
+        // Keep activeChapterId updated as user reads through chapters
+        LaunchedEffect(chapter?.id) {
+            chapter?.id?.let { id ->
+                if (id > 0 && id != activeChapterId) {
+                    activeChapterId = id
+                }
+            }
+        }
 
         val context = getContextWrapper()
         val scrollState = rememberScrollState()
@@ -135,42 +220,76 @@ data class ReaderScreenSpec(
 
         val swipeState = rememberSwipeRefreshState(isRefreshing = false)
 
-        // Restore scroll position from process death state
-        val restoredState = remember { processStateManager.getReaderState() }
-        LaunchedEffect(restoredState, successState) {
-            if (restoredState != null &&
-                restoredState.bookId == bookId &&
-                restoredState.chapterId == chapterId &&
-                successState != null
-            ) {
-                // Restore scroll position
-                try {
-                    delay(100) // Wait for content to load
-                    scrollState.scrollTo(restoredState.scrollPosition)
-                } catch (e: Exception) {
-                    Log.warn { "Failed to restore scroll position: ${e.message}" }
-                }
-                // Clear restored state after applying
-                processStateManager.clearReaderState()
-            }
+        // Track saved scroll position and offset across configuration changes
+        var savedScrollPosition by rememberSaveable(bookId, activeChapterId) {
+            mutableStateOf(if (restoredState != null && restoredState.bookId == bookId && restoredState.chapterId == activeChapterId) restoredState.scrollPosition else 0)
         }
+        var savedScrollOffset by rememberSaveable(bookId, activeChapterId) {
+            mutableStateOf(if (restoredState != null && restoredState.bookId == bookId && restoredState.chapterId == activeChapterId) restoredState.scrollOffset else 0)
+        }
+        var scrollRestoredForChapter by rememberSaveable(bookId, activeChapterId) { mutableStateOf(false) }
 
-        // Save state periodically for process death recovery
-        LaunchedEffect(scrollState.value, chapter?.id) {
+        // Save scroll position continuously for process death and orientation change recovery
+        LaunchedEffect(
+            scrollState.value,
+            lazyListState.firstVisibleItemIndex,
+            lazyListState.firstVisibleItemScrollOffset,
+            chapter?.id
+        ) {
             if (chapter != null) {
+                val isContinuous = vm.readingMode.value == ireader.domain.preferences.prefs.ReadingMode.Continues
+                val currentPosition = if (isContinuous) scrollState.value else lazyListState.firstVisibleItemIndex
+                val currentOffset = if (isContinuous) 0 else lazyListState.firstVisibleItemScrollOffset
+
+                if (currentPosition > 0 || currentOffset > 0) {
+                    savedScrollPosition = currentPosition
+                    savedScrollOffset = currentOffset
+                }
+
                 // Debounce state saving to avoid excessive writes
-                delay(500)
+                delay(300)
                 processStateManager.saveReaderState(
                     ReaderProcessState(
                         bookId = bookId,
                         chapterId = chapter.id,
-                        scrollPosition = scrollState.value,
-                        scrollOffset = 0,
+                        scrollPosition = if (currentPosition > 0) currentPosition else savedScrollPosition,
+                        scrollOffset = if (currentOffset > 0) currentOffset else savedScrollOffset,
                         readingParagraph = 0,
                         isReaderModeEnabled = successState?.isReaderModeEnabled ?: true,
                         timestamp = currentTimeToLong()
                     )
                 )
+            }
+        }
+
+        // Restore scroll position after content is rendered
+        LaunchedEffect(successState?.currentChapter?.id, activeChapterId) {
+            if (successState != null && !scrollRestoredForChapter) {
+                val isContinuous = vm.readingMode.value == ireader.domain.preferences.prefs.ReadingMode.Continues
+                val targetPosition = when {
+                    restoredState != null && restoredState.bookId == bookId && restoredState.chapterId == (chapter?.id ?: activeChapterId) -> restoredState.scrollPosition
+                    savedScrollPosition > 0 -> savedScrollPosition
+                    else -> 0
+                }
+                val targetOffset = when {
+                    restoredState != null && restoredState.bookId == bookId && restoredState.chapterId == (chapter?.id ?: activeChapterId) -> restoredState.scrollOffset
+                    savedScrollOffset > 0 -> savedScrollOffset
+                    else -> 0
+                }
+
+                if (targetPosition > 0 || targetOffset > 0) {
+                    try {
+                        delay(150) // Wait for layout pass
+                        if (isContinuous) {
+                            scrollState.scrollTo(targetPosition)
+                        } else {
+                            lazyListState.scrollToItem(targetPosition, targetOffset)
+                        }
+                        scrollRestoredForChapter = true
+                    } catch (e: Exception) {
+                        Log.warn { "Failed to restore scroll position: ${e.message}" }
+                    }
+                }
             }
         }
 
@@ -181,8 +300,6 @@ data class ReaderScreenSpec(
                         vm.restoreSetting(context, scrollState, lazyListState)
                     }
                 }
-                // Clear process state when user intentionally leaves the screen
-                processStateManager.clearReaderState()
             }
         }
 
@@ -249,9 +366,6 @@ data class ReaderScreenSpec(
                 } else {
                     Log.info { "Skipping final save: duration (${finalDuration}ms) is less than 5 seconds" }
                 }
-
-                // Clear process state when user intentionally leaves the screen
-                processStateManager.clearReaderState()
             }
         }
 
@@ -323,7 +437,7 @@ data class ReaderScreenSpec(
             }
         }
 
-        LaunchedEffect(key1 = vm.immersiveMode.value) {
+        LaunchedEffect(key1 = vm.immersiveMode.value, key2 = vm.isReaderModeEnable) {
             platformReader.apply {
                 if (context != null) {
                     vm.readImmersiveMode(
@@ -438,7 +552,7 @@ data class ReaderScreenSpec(
                                         }
                                     }
                                     when (vm.readingMode.value) {
-                                        ReadingMode.Continues -> {}
+                                        ReadingMode.Continues, ReadingMode.InfiniteScroll -> {}
                                         ReadingMode.Page -> {
                                             scope.launch {
                                                 scrollState.scrollTo(0)
@@ -746,13 +860,10 @@ data class ReaderScreenSpec(
             }
         }
     }
-
-    private fun LazyListState.getId(): Long? {
-        return kotlin.runCatching {
-            return@runCatching this.layoutInfo.visibleItemsInfo.firstOrNull()?.key.toString()
-                .substringAfter("-").toLong()
-        }.getOrNull()
-    }
-
 }
+
+private fun LazyListState.getId(): Long? = kotlin.runCatching {
+    layoutInfo.visibleItemsInfo.firstOrNull()?.key.toString()
+        .substringAfter("-").toLong()
+}.getOrNull()
 

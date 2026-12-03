@@ -22,8 +22,11 @@ class AndroidCatalogInstallationChanges(
     )
 
     init {
+        PackageInstallReceiver.installationChanges = this
+        
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addDataScheme("package")
         }
@@ -45,7 +48,7 @@ class AndroidCatalogInstallationChanges(
             val pkgName = intent.data?.encodedSchemeSpecificPart ?: return
 
             when (intent.action) {
-                Intent.ACTION_PACKAGE_ADDED -> {
+                Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REPLACED -> {
                     flow.tryEmit(CatalogInstallationChange.SystemInstall(pkgName))
                 }
                 Intent.ACTION_PACKAGE_REMOVED -> {

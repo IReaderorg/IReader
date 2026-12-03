@@ -1,6 +1,7 @@
 package ireader.domain.services.translationService
 
 import ireader.core.log.Log
+import ireader.core.util.synchronized
 import ireader.core.source.LocalCatalogSource
 import ireader.core.source.LocalSource
 import ireader.core.source.model.Page
@@ -82,6 +83,7 @@ class TranslationServiceImpl(
     override val currentBookId: StateFlow<Long?> = stateHolder.currentBookId
     
     // Queue of chapters to translate
+    private val queueLock = Any()
     private val translationQueue = mutableListOf<TranslationTask>()
     private var currentSourceLang: String = "en"
     private var currentTargetLang: String = "en"
@@ -108,6 +110,7 @@ class TranslationServiceImpl(
         0L,  // Google ML Kit (offline)
         4L,  // LibreTranslate (can be self-hosted)
         5L,  // Ollama (local)
+        12L, // Gemini Nano (offline AI)
     )
     
     // Engines that require rate limiting (web-based AI)
@@ -119,6 +122,7 @@ class TranslationServiceImpl(
         8L,  // Gemini API
         9L,  // OpenRouter
         10L, // NVIDIA NIM
+        13L, // Claude AI
     )
 
     override suspend fun initialize() {
@@ -128,7 +132,9 @@ class TranslationServiceImpl(
     override suspend fun cleanup() {
         translationJob?.cancel()
         stateHolder.reset()
-        translationQueue.clear()
+        synchronized(queueLock) {
+            translationQueue.clear()
+        }
         _state.value = ServiceState.IDLE
         Log.info { "TranslationService cleaned up" }
     }
@@ -215,11 +221,14 @@ class TranslationServiceImpl(
                     bookName = book.title,
                     needsDownload = chapter.isEmpty(),
                     sourceLang = currentSourceLang,
-                    targetLang = currentTargetLang
+                    targetLang = currentTargetLang,
+                    engineId = currentEngineId
                 )
             }
             // Insert at front of queue
-            translationQueue.addAll(0, newTasks)
+            synchronized(queueLock) {
+                translationQueue.addAll(0, newTasks)
+            }
             
             // Update progress for new chapters (this overwrites any old failed/completed status)
             chapters.forEach { chapter ->
@@ -251,18 +260,23 @@ class TranslationServiceImpl(
         stateHolder.setTranslationProgress(emptyMap())
         
         // Create translation tasks
-        translationQueue.clear()
+        synchronized(queueLock) {
+            translationQueue.clear()
+            chapters.forEach { chapter ->
+                val task = TranslationTask(
+                    chapterId = chapter.id,
+                    bookId = bookId,
+                    chapterName = chapter.name,
+                    bookName = book.title,
+                    needsDownload = chapter.isEmpty(),
+                    sourceLang = currentSourceLang,
+                    targetLang = currentTargetLang,
+                    engineId = currentEngineId
+                )
+                translationQueue.add(task)
+            }
+        }
         chapters.forEach { chapter ->
-            val task = TranslationTask(
-                chapterId = chapter.id,
-                bookId = bookId,
-                chapterName = chapter.name,
-                bookName = book.title,
-                needsDownload = chapter.isEmpty(),
-                sourceLang = currentSourceLang,
-                targetLang = currentTargetLang
-            )
-            translationQueue.add(task)
             stateHolder.updateChapterProgress(
                 chapter.id,
                 TranslationProgress(
@@ -286,17 +300,14 @@ class TranslationServiceImpl(
         _state.value = ServiceState.RUNNING
         stateHolder.setRunning(true)
         
-        // Register content translation with queue manager (cancels metadata translations)
-        val requestId = translationQueueManager?.let { manager ->
-            kotlinx.coroutines.runBlocking {
-                manager.registerRequest(
-                    priority = TranslationPriority.CONTENT,
-                    description = "Chapter content translation"
-                )
-            }
-        }
-        
         translationJob = scope.launch {
+            // Register content translation with queue manager (cancels metadata translations)
+            val requestId = translationQueueManager?.registerRequest(
+                priority = TranslationPriority.CONTENT,
+                description = "Chapter content translation",
+                job = coroutineContext[kotlinx.coroutines.Job]
+            )
+            
             try {
                 processQueue()
             } catch (e: CancellationException) {
@@ -309,22 +320,23 @@ class TranslationServiceImpl(
                 
                 // Unregister from queue manager
                 if (requestId != null) {
-                    translationQueueManager?.let { manager ->
-                        kotlinx.coroutines.runBlocking {
-                            manager.unregisterRequest(requestId)
-                        }
-                    }
+                    translationQueueManager?.unregisterRequest(requestId)
                 }
             }
         }
     }
 
+
     private suspend fun processQueue() {
         val delayMs = translationPreferences.translationRateLimitDelayMs().get()
         val burstSize = TranslationServiceConstants.RATE_LIMIT_BURST_SIZE
         
-        while (translationQueue.isNotEmpty() && !stateHolder.isPaused.value) {
-            val task = translationQueue.removeFirstOrNull() ?: break
+        while (!stateHolder.isPaused.value) {
+            val task = synchronized(queueLock) {
+                if (translationQueue.isNotEmpty()) {
+                    translationQueue.removeFirstOrNull()
+                } else null
+            } ?: break
             
             try {
                 // Apply rate limiting for web-based engines
@@ -355,13 +367,15 @@ class TranslationServiceImpl(
         }
         
         // Reset state when done
-        if (translationQueue.isEmpty()) {
+        val isQueueEmpty = synchronized(queueLock) { translationQueue.isEmpty() }
+        if (isQueueEmpty) {
             stateHolder.setCurrentBookId(null)
             
             // Clear progress map after a short delay to allow notification to show completion
             scope.launch {
                 delay(3000)
-                if (!stateHolder.isRunning.value && translationQueue.isEmpty()) {
+                val stillEmpty = synchronized(queueLock) { translationQueue.isEmpty() }
+                if (!stateHolder.isRunning.value && stillEmpty) {
                     stateHolder.setTranslationProgress(emptyMap())
                 }
             }
@@ -539,17 +553,26 @@ class TranslationServiceImpl(
         task: TranslationTask,
         totalParagraphs: Int
     ): List<String> {
-        val engine = translationEnginesManager.get()
+        val engine = (if (task.engineId > 0) {
+            translationEnginesManager.getEngineById(task.engineId.toString())?.let {
+                when (it) {
+                    is ireader.domain.usecases.translate.TranslationEngineSource.BuiltIn -> it.engine
+                    is ireader.domain.usecases.translate.TranslationEngineSource.Plugin -> 
+                        ireader.domain.usecases.translate.PluginTranslateEngineAdapter(it.plugin, translationEnginesManager)
+                }
+            }
+        } else null) ?: translationEnginesManager.get()
         val maxChars = engine.maxCharsPerRequest
+        val maxParagraphs = engine.maxParagraphsPerRequest
         val delayMs = if (engine.isOffline) 0L else maxOf(engine.rateLimitDelayMs, 3000L)
         
-        // Chunk content based on engine's max character limit
-        val chunks = chunkContent(content, maxChars)
+        // Chunk content based on engine's max character limit AND max paragraph limit
+        val chunks = chunkContent(content, maxChars, maxParagraphs)
         val result = mutableListOf<String>()
         val totalChunks = chunks.size
         var translatedParagraphCount = 0
         
-        Log.info { "Translating $totalParagraphs paragraphs in $totalChunks chunks (max $maxChars chars per chunk)" }
+        Log.info { "Translating $totalParagraphs paragraphs in $totalChunks chunks (max $maxChars chars, max $maxParagraphs paragraphs per chunk)" }
         
         for ((index, chunk) in chunks.withIndex()) {
             // Check circuit breaker before each chunk
@@ -557,8 +580,8 @@ class TranslationServiceImpl(
                 throw Exception("Translation service temporarily unavailable due to repeated failures. Please try again later.")
             }
             
-            // Update progress with chunk info
-            val progress = (index.toFloat() / totalChunks.toFloat()).coerceIn(0.3f, 0.9f)
+            // Update progress with chunk info (scaling smoothly across the 0.3 to 0.9 range)
+            val progress = 0.3f + (index.toFloat() / totalChunks.toFloat()) * 0.6f
             stateHolder.updateChapterProgress(
                 task.chapterId,
                 TranslationProgress(
@@ -748,13 +771,18 @@ class TranslationServiceImpl(
     }
     
     /**
-     * Chunk content into smaller pieces based on max character limit.
+     * Chunk content into smaller pieces based on max character limit and max paragraphs limit.
      * Tries to keep paragraphs together when possible.
      */
-    private fun chunkContent(content: List<String>, maxChars: Int): List<List<String>> {
+    private fun chunkContent(
+        content: List<String>,
+        maxChars: Int,
+        maxParagraphs: Int = TranslateEngine.DEFAULT_MAX_PARAGRAPHS_PER_CHUNK
+    ): List<List<String>> {
         val chunks = mutableListOf<List<String>>()
         var currentChunk = mutableListOf<String>()
         var currentChunkSize = 0
+        val effectiveMaxParagraphs = if (maxParagraphs > 0) maxParagraphs else TranslateEngine.DEFAULT_MAX_PARAGRAPHS_PER_CHUNK
         
         for (text in content) {
             val textSize = text.length
@@ -773,11 +801,9 @@ class TranslationServiceImpl(
                 for (splitText in splitTexts) {
                     chunks.add(listOf(splitText))
                 }
-            } else if (currentChunkSize + textSize > maxChars) {
-                // Current chunk is full, start new one
-                if (currentChunk.isNotEmpty()) {
-                    chunks.add(currentChunk.toList())
-                }
+            } else if (currentChunk.isNotEmpty() && (currentChunkSize + textSize > maxChars || currentChunk.size >= effectiveMaxParagraphs)) {
+                // Current chunk is full or max paragraphs reached, start new one
+                chunks.add(currentChunk.toList())
                 currentChunk = mutableListOf(text)
                 currentChunkSize = textSize
             } else {
@@ -853,13 +879,16 @@ class TranslationServiceImpl(
 
     override suspend fun resume() {
         stateHolder.setPaused(false)
-        if (translationQueue.isNotEmpty()) {
+        val hasPending = synchronized(queueLock) { translationQueue.isNotEmpty() }
+        if (hasPending) {
             startTranslation()
         }
     }
 
     override suspend fun cancelTranslation(chapterId: Long): ServiceResult<Unit> {
-        translationQueue.removeAll { it.chapterId == chapterId }
+        synchronized(queueLock) {
+            translationQueue.removeAll { it.chapterId == chapterId }
+        }
         stateHolder.updateChapterProgress(
             chapterId,
             stateHolder.translationProgress.value[chapterId]?.copy(
@@ -871,7 +900,12 @@ class TranslationServiceImpl(
 
     override suspend fun cancelAll(): ServiceResult<Unit> {
         translationJob?.cancel()
-        translationQueue.forEach { task ->
+        val tasks = synchronized(queueLock) {
+            val copy = translationQueue.toList()
+            translationQueue.clear()
+            copy
+        }
+        tasks.forEach { task ->
             stateHolder.updateChapterProgress(
                 task.chapterId,
                 TranslationProgress(
@@ -882,7 +916,6 @@ class TranslationServiceImpl(
                 )
             )
         }
-        translationQueue.clear()
         stateHolder.reset()
         _state.value = ServiceState.IDLE
         return ServiceResult.Success(Unit)
@@ -906,7 +939,9 @@ class TranslationServiceImpl(
             targetLang = currentTargetLang
         )
         
-        translationQueue.add(task)
+        synchronized(queueLock) {
+            translationQueue.add(task)
+        }
         stateHolder.updateChapterProgress(
             chapterId,
             progress.copy(
@@ -985,5 +1020,6 @@ private data class TranslationTask(
     val bookName: String,
     val needsDownload: Boolean,
     val sourceLang: String = "en",
-    val targetLang: String = "en"
+    val targetLang: String = "en",
+    val engineId: Long = 0L
 )

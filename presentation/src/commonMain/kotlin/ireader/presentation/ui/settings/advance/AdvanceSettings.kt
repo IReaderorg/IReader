@@ -24,8 +24,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -112,7 +113,8 @@ private class AdvanceSettingsDialogState {
 @Composable
 fun AdvanceSettings(
     vm: AdvanceSettingViewModel,
-    padding: PaddingValues
+    padding: PaddingValues,
+    onNavigateToNetworkSettings: () -> Unit = {}
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val scope = rememberCoroutineScope()
@@ -227,6 +229,22 @@ fun AdvanceSettings(
                 icon = Icons.Default.Construction,
                 onClick = {
                     vm.repairBookCategories()
+                }
+            ),
+            
+            Components.Space,
+            
+            // Network Settings
+            Components.Header(
+                text = "Network",
+                icon = Icons.Default.Storage
+            ),
+            Components.Row(
+                title = "Advanced Network",
+                subtitle = "User agent, cookies, and proxy settings",
+                icon = Icons.Default.Storage,
+                onClick = {
+                    onNavigateToNetworkSettings()
                 }
             ),
             
@@ -678,10 +696,11 @@ fun DangerZoneSection(
             )
             
             // Most dangerous action - Delete All Database
-            Divider(
+            HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp),
                 color = MaterialTheme.colorScheme.error.copy(alpha = 0.3f)
             )
+
             
             DangerButton(
                 text = localizeHelper.localize(Res.string.delete_all_database),

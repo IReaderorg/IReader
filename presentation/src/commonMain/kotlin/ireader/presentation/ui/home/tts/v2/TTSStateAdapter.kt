@@ -106,8 +106,9 @@ fun rememberTTSV2StateAdapter(
                     EngineType.NATIVE -> "Native TTS"
                     EngineType.KOKORO -> "Kokoro TTS"
                     EngineType.GRADIO -> "Gradio TTS"
+                    EngineType.LOCAL -> "Local Server TTS"
                 },
-                availableEngines = listOf("Native TTS", "Kokoro TTS", "Gradio TTS"),
+                availableEngines = listOf("Native TTS", "Kokoro TTS", "Gradio TTS", "Local Server TTS"),
                 isTTSReady = isEngineReady,
                 // Sentence highlighting
                 paragraphStartTime = paragraphStartTime,
@@ -169,6 +170,7 @@ fun rememberTTSV2Actions(
                     "Native TTS" -> adapter.useNativeTTS()
                     "Kokoro TTS" -> adapter.setEngine(EngineType.KOKORO)
                     "Gradio TTS" -> adapter.setEngine(EngineType.GRADIO)
+                    "Local Server TTS" -> adapter.setEngine(EngineType.LOCAL)
                 }
             }
             
@@ -221,11 +223,24 @@ fun TTSV2CommonScreen(
     // LazyList state for content scrolling
     val lazyListState = rememberLazyListState()
     
-    // Auto-scroll to current paragraph
+    // Auto-scroll to current paragraph only when not visible on screen
     val currentParagraph by adapter.currentParagraph.collectAsState()
     LaunchedEffect(currentParagraph) {
-        if (currentParagraph > 0 && commonState.hasContent) {
-            lazyListState.animateScrollToItem(currentParagraph)
+        if (currentParagraph >= 0 && commonState.hasContent) {
+            val layoutInfo = lazyListState.layoutInfo
+            val visibleItems = layoutInfo.visibleItemsInfo
+            val visibleItem = visibleItems.find { it.index == currentParagraph }
+            val isVisible = visibleItem != null &&
+                visibleItem.offset >= layoutInfo.viewportStartOffset &&
+                (visibleItem.offset + visibleItem.size * 0.5f) <= layoutInfo.viewportEndOffset
+
+            if (!isVisible) {
+                try {
+                    lazyListState.animateScrollToItem(currentParagraph)
+                } catch (_: Exception) {
+                    try { lazyListState.scrollToItem(currentParagraph) } catch (_: Exception) {}
+                }
+            }
         }
     }
     
@@ -237,14 +252,14 @@ fun TTSV2CommonScreen(
         adapter.events.collectLatest { event ->
             when (event) {
                 is TTSEvent.Error -> {
-                    val message = when (event.error) {
+                    val message = when (val err = event.error) {
                         is TTSError.NoContent -> "No content to read"
                         is TTSError.EngineNotReady -> "TTS engine not ready"
-                        is TTSError.SpeechFailed -> "Speech failed: ${(event.error as TTSError.SpeechFailed).message}"
-                        is TTSError.ContentLoadFailed -> "Failed to load content"
-                        is TTSError.NetworkError -> "Network error"
-                        is TTSError.EngineInitFailed -> "Engine initialization failed"
-                        else -> "An error occurred"
+                        is TTSError.SpeechFailed -> "Gradio TTS error: ${err.message}"
+                        is TTSError.ContentLoadFailed -> "Content load failed: ${err.message}"
+                        is TTSError.NetworkError -> "Gradio network error: ${err.message}"
+                        is TTSError.EngineInitFailed -> "Gradio engine init failed: ${err.message}"
+                        else -> "TTS error occurred"
                     }
                     snackbarHostState.showSnackbar(message)
                 }

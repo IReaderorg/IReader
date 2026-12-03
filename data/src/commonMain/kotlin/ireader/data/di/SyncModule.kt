@@ -28,7 +28,8 @@ val syncDataModule = module {
             localDataSource = get(),
             platformConfig = ireader.domain.config.PlatformConfig,
             syncPreferences = get(),
-            libraryController = getOrNull() // Optional - may not be available in all contexts
+            libraryController = getOrNull(), // Optional - may not be available in all contexts
+            deviceInfoService = getOrNull() // Optional - platform device info service
         )
     }
     
@@ -59,7 +60,32 @@ val syncDataModule = module {
             handler = get()
         )
     }
+
+    // ========== Unified Sync Engine & Providers ==========
+    
+    single { ireader.data.sync.providers.GoogleDriveSyncProvider(get()) }
+    single { ireader.data.sync.providers.SupabaseSyncProvider(get(), get(), get()) }
+    single { ireader.data.sync.providers.LocalWiFiSyncProvider(get()) }
+    single { ireader.data.sync.providers.WebDavSyncProvider(get(), get<ireader.core.http.HttpClients>().default) }
+
+    single {
+        ireader.domain.services.sync.UnifiedSyncEngine(
+            syncPreferences = get(),
+            providers = listOf(
+                get<ireader.data.sync.providers.GoogleDriveSyncProvider>(),
+                get<ireader.data.sync.providers.SupabaseSyncProvider>(),
+                get<ireader.data.sync.providers.LocalWiFiSyncProvider>(),
+                get<ireader.data.sync.providers.WebDavSyncProvider>()
+            ),
+            localRepository = get<SyncLocalDataSource>(),
+            deviceId = "ireader-client",
+            libraryController = getOrNull()
+        )
+    }
 }
+
+
+
 
 /**
  * Platform-specific sync module.

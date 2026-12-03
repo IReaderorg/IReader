@@ -3,6 +3,7 @@ package ireader.presentation.core.di
 // Enhanced Settings ViewModels
 import ireader.presentation.core.ScreenContentViewModel
 import ireader.presentation.core.theme.AppThemeViewModel
+import ireader.presentation.core.theme.CoverBasedThemeManager
 import ireader.presentation.di.screenModelModule
 import ireader.presentation.di.syncPresentationModule
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
@@ -37,6 +38,7 @@ import ireader.presentation.ui.settings.notifications.SettingsNotificationViewMo
 import ireader.presentation.ui.settings.reader.ReaderSettingScreenViewModel
 import ireader.presentation.ui.settings.reader.SettingsReaderViewModel
 import ireader.presentation.ui.settings.repository.SourceRepositoryViewModel
+import ireader.presentation.ui.settings.recommendations.SimilarTitlesSettingsViewModel
 import ireader.presentation.ui.settings.security.SecuritySettingsViewModel
 import ireader.presentation.ui.settings.security.SettingsSecurityViewModel
 import ireader.presentation.ui.settings.tracking.SettingsTrackingViewModel
@@ -49,7 +51,7 @@ val PresentationModules = module {
 
 
     // State objects removed - ViewModels now use Mihon-style MutableStateFlow internally
-    factory   { BackupScreenViewModel(get(),get(),get(),get(),get(),get(),get(),get(),get(),get(),get(),get()) }
+    factory   { BackupScreenViewModel(get(),get(),get(),get(),get(),get(),get(),get(),get(),get(),get(),get(), getOrNull(), get()) }
     factory   { CloudBackupViewModel(get(), get()) }
     factory   { ireader.presentation.ui.settings.backups.GoogleDriveViewModel(get(), get(), get(), get(), get()) }
 
@@ -58,7 +60,8 @@ val PresentationModules = module {
     factory <FontScreenStateImpl> { FontScreenStateImpl() }
 
     factory  { ScreenContentViewModel(get(), get(), get()) }
-    single<AppThemeViewModel> { AppThemeViewModel(get(), get(), get(), get()) }
+    single<AppThemeViewModel> { AppThemeViewModel(get(), get(), get(), get(), get()) }
+    single { CoverBasedThemeManager(get(), get()) }
 
     // ExploreViewModel - Simplified with ExploreUseCases aggregate (Requirements: 4.2, 4.4)
     // Reduced from 10 parameters to 6 using ExploreUseCases aggregate
@@ -139,6 +142,7 @@ val PresentationModules = module {
             applicationScope = get(),
             createEpub = get(),
             readerPreferences = get(),
+            uiPreferences = get(),
             param = params,
             checkSourceAvailabilityUseCase = get(),
             migrateToSourceUseCase = get(),
@@ -177,7 +181,7 @@ val PresentationModules = module {
     factory  { CategoryScreenViewModel(get(), get(), get(), get(), get()) }
     // DownloaderViewModel - Uses DownloadService for download operations
     // Dependencies: downloadService, downloadUseCases, networkStateProvider, downloadPreferences
-    factory  { DownloaderViewModel(get(), get(), get(), get()) }
+    factory  { DownloaderViewModel(get(), get(), get(), get(), get()) }
     factory  { FontScreenViewModel(get(), get(), get(), get(), get()) }
     factory  { GeneralSettingScreenViewModel(get(), get(), get(), get(), get(),get(), get(), get(), get()) }
     factory  { TranslationSettingsViewModel(get(), get(), getOrNull(), get(),get()) }
@@ -194,37 +198,24 @@ val PresentationModules = module {
     factory  { SettingsReaderViewModel(get()) }
     factory  { SettingsLibraryViewModel(get(), get(), get()) }
     factory  { SettingsDownloadViewModel(get()) }
+    factory  { SimilarTitlesSettingsViewModel(get()) }
     factory  { SettingsSecurityViewModel(get(), get()) }
     factory  { SettingsNotificationViewModel(get()) }
     factory  { SettingsTrackingViewModel(get(), get(), OAuthCallbackHandler(), getOrNull()) }
     factory  { SettingsDataViewModel(get(), getOrNull(), getOrNull()) }
     
+    // Network Settings ViewModel
+    factory  { ireader.presentation.ui.settings.network.NetworkSettingsViewModel(get(), get()) }
+    
     // Authentication ViewModels
     factory  { ireader.presentation.ui.settings.auth.AuthViewModel(getOrNull()) }
-    factory  { ireader.presentation.ui.settings.auth.ProfileViewModel(getOrNull(), getOrNull(), getOrNull()) }
+    factory  { ireader.presentation.ui.settings.auth.ProfileViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
     
     // Sync ViewModels
-    factory  { ireader.presentation.ui.settings.sync.SupabaseConfigViewModel(get(), get(), getOrNull(), getOrNull()) }
+    factory  { ireader.presentation.ui.settings.sync.SupabaseConfigViewModel(get(), get(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
     
     // Cloudflare Bypass Settings ViewModel
     factory { ireader.presentation.ui.settings.cloudflare.CloudflareBypassSettingsViewModel(get(), get(), get()) }
-    
-    // Badge ViewModels
-    factory { ireader.presentation.ui.settings.badges.store.BadgeStoreViewModel(get(), get()) }
-    factory { ireader.presentation.ui.settings.badges.nft.NFTBadgeViewModel(get(), get(), get(), get(), get()) }
-    factory { ireader.presentation.ui.settings.badges.manage.BadgeManagementViewModel(get(), get(), get()) }
-    
-    // Admin ViewModels
-    factory { 
-        ireader.presentation.ui.settings.admin.AdminBadgeVerificationViewModel(
-            getPendingPaymentProofsUseCase = get(),
-            verifyPaymentProofUseCase = get(),
-            getCurrentUser = {
-                val getCurrentUserUseCase: ireader.domain.usecases.remote.GetCurrentUserUseCase = get()
-                getCurrentUserUseCase().getOrNull()
-            }
-        )
-    }
     
     // Admin User Panel ViewModel
     factory {
@@ -362,7 +353,7 @@ val PresentationModules = module {
     }
     factory {
         ireader.presentation.ui.sourcecreator.legado.LegadoSourceImportViewModel(
-            httpClient = get(),
+            httpClient = get<ireader.core.http.HttpClients>().default,
             saveUserSource = get(),
             catalogStore = get()
         )

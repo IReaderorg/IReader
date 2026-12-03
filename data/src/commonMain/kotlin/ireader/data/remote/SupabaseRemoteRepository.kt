@@ -1,4 +1,4 @@
-﻿package ireader.data.remote
+package ireader.data.remote
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -20,6 +20,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import ireader.domain.utils.extensions.currentTimeToLong
 
@@ -27,12 +30,22 @@ import ireader.domain.utils.extensions.currentTimeToLong
  * Supabase implementation of RemoteRepository with email/password authentication
  */
 class SupabaseRemoteRepository(
-    private val supabaseClient: SupabaseClient,
+    private val clientProvider: () -> SupabaseClient,
     private val backendService: BackendService,
     private val syncQueue: SyncQueue,
     private val retryPolicy: RetryPolicy = RetryPolicy(),
     private val cache: RemoteCache = RemoteCache()
 ) : RemoteRepository {
+    
+    constructor(
+        supabaseClient: SupabaseClient,
+        backendService: BackendService,
+        syncQueue: SyncQueue,
+        retryPolicy: RetryPolicy = RetryPolicy(),
+        cache: RemoteCache = RemoteCache()
+    ) : this({ supabaseClient }, backendService, syncQueue, retryPolicy, cache)
+    
+    private val supabaseClient: SupabaseClient get() = clientProvider()
     
     private val json = Json {
         ignoreUnknownKeys = true
@@ -73,7 +86,14 @@ class SupabaseRemoteRepository(
         @SerialName("source_id") val source_id: Long,
         @SerialName("title") val title: String,
         @SerialName("book_url") val book_url: String,
-        @SerialName("last_read") val last_read: Long
+        @SerialName("last_read") val last_read: Long,
+        @SerialName("cover_url") val cover_url: String = "",
+        @SerialName("source_name") val source_name: String = "",
+        @SerialName("author") val author: String = "",
+        @SerialName("description") val description: String = "",
+        @SerialName("genres") val genres: String = "",
+        @SerialName("status") val status: Long = 0L,
+        @SerialName("favorite") val favorite: Boolean = true
     )
     
     init {
@@ -345,17 +365,17 @@ class SupabaseRemoteRepository(
                         when (action) {
                             is PostgresAction.Insert -> {
                                 val record = action.record
-                                val recordUserId = record["user_id"] as? String
-                                val recordBookId = record["book_id"] as? String
+                                val recordUserId = record["user_id"]?.jsonPrimitive?.contentOrNull
+                                val recordBookId = record["book_id"]?.jsonPrimitive?.contentOrNull
                                 
                                 if (recordUserId == userId && recordBookId == bookId) {
                                     val dto = ReadingProgressDto(
-                                        id = record["id"] as? String,
+                                        id = record["id"]?.jsonPrimitive?.contentOrNull,
                                         user_id = recordUserId ?: "",
                                         book_id = recordBookId ?: "",
-                                        last_chapter_slug = record["last_chapter_slug"] as? String ?: "",
-                                        last_scroll_position = (record["last_scroll_position"] as? Number)?.toFloat() ?: 0f,
-                                        updated_at = record["updated_at"] as? String
+                                        last_chapter_slug = record["last_chapter_slug"]?.jsonPrimitive?.contentOrNull ?: "",
+                                        last_scroll_position = record["last_scroll_position"]?.jsonPrimitive?.floatOrNull ?: 0f,
+                                        updated_at = record["updated_at"]?.jsonPrimitive?.contentOrNull
                                     )
                                     
                                     val progress = dto.toDomain()
@@ -365,17 +385,17 @@ class SupabaseRemoteRepository(
                             }
                             is PostgresAction.Update -> {
                                 val record = action.record
-                                val recordUserId = record["user_id"] as? String
-                                val recordBookId = record["book_id"] as? String
+                                val recordUserId = record["user_id"]?.jsonPrimitive?.contentOrNull
+                                val recordBookId = record["book_id"]?.jsonPrimitive?.contentOrNull
                                 
                                 if (recordUserId == userId && recordBookId == bookId) {
                                     val dto = ReadingProgressDto(
-                                        id = record["id"] as? String,
+                                        id = record["id"]?.jsonPrimitive?.contentOrNull,
                                         user_id = recordUserId ?: "",
                                         book_id = recordBookId ?: "",
-                                        last_chapter_slug = record["last_chapter_slug"] as? String ?: "",
-                                        last_scroll_position = (record["last_scroll_position"] as? Number)?.toFloat() ?: 0f,
-                                        updated_at = record["updated_at"] as? String
+                                        last_chapter_slug = record["last_chapter_slug"]?.jsonPrimitive?.contentOrNull ?: "",
+                                        last_scroll_position = record["last_scroll_position"]?.jsonPrimitive?.floatOrNull ?: 0f,
+                                        updated_at = record["updated_at"]?.jsonPrimitive?.contentOrNull
                                     )
                                     
                                     val progress = dto.toDomain()
@@ -385,8 +405,8 @@ class SupabaseRemoteRepository(
                             }
                             is PostgresAction.Delete -> {
                                 val oldRecord = action.oldRecord
-                                val deletedUserId = oldRecord["user_id"] as? String
-                                val deletedBookId = oldRecord["book_id"] as? String
+                                val deletedUserId = oldRecord["user_id"]?.jsonPrimitive?.contentOrNull
+                                val deletedBookId = oldRecord["book_id"]?.jsonPrimitive?.contentOrNull
                                 
                                 if (deletedUserId == userId && deletedBookId == bookId) {
                                     emit(null)
@@ -454,9 +474,9 @@ class SupabaseRemoteRepository(
     }
     
     private fun parseTimestamp(timestamp: String?): Long {
-        if (timestamp == null) return currentTimeToLong()
+        if (timestamp.isNullOrBlank()) return currentTimeToLong()
         return try {
-            currentTimeToLong()
+            timestamp.toLongOrNull() ?: kotlin.time.Instant.parse(timestamp).toEpochMilliseconds()
         } catch (e: Exception) {
             currentTimeToLong()
         }
@@ -474,6 +494,13 @@ class SupabaseRemoteRepository(
                     put("title", book.title)
                     put("book_url", book.bookUrl)
                     put("last_read", book.lastRead)
+                    put("cover_url", book.coverUrl)
+                    put("source_name", book.sourceName)
+                    put("author", book.author)
+                    put("description", book.description)
+                    put("genres", book.genres)
+                    put("status", book.status)
+                    put("favorite", book.favorite)
                 }
                 
                 backendService.upsert(
@@ -512,6 +539,68 @@ class SupabaseRemoteRepository(
             ).getOrThrow()
             Unit
         }
+
+    override suspend fun getSyncManifest(userId: String): Result<String?> =
+        RemoteErrorMapper.withErrorMapping {
+            try {
+                val queryResult = backendService.query(
+                    table = "sync_manifest",
+                    filters = mapOf("user_id" to userId)
+                ).getOrNull()
+                val manifestElement = queryResult?.firstOrNull()?.let {
+                    (it as? kotlinx.serialization.json.JsonObject)?.get("manifest")
+                }
+                manifestElement?.toString()
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    override suspend fun saveSyncManifest(userId: String, manifestJson: String): Result<Unit> =
+        RemoteErrorMapper.withErrorMapping {
+            val manifestElement = json.parseToJsonElement(manifestJson)
+            val data = buildJsonObject {
+                put("user_id", userId)
+                put("manifest", manifestElement)
+                put("updated_at", ireader.core.util.currentTimeMillis())
+            }
+            backendService.upsert(
+                table = "sync_manifest",
+                data = data,
+                onConflict = "user_id",
+                returning = false
+            ).getOrThrow()
+        }
+
+    override suspend fun syncChapter(chapter: ireader.domain.models.remote.SyncedChapter): Result<Unit> =
+        RemoteErrorMapper.withErrorMapping {
+            retryPolicy.executeWithRetry {
+                val chapterData = buildJsonObject {
+                    put("user_id", chapter.userId)
+                    put("chapter_id", chapter.chapterId)
+                    put("book_id", chapter.bookId)
+                    put("chapter_key", chapter.chapterKey)
+                    put("name", chapter.name)
+                    put("chapter_number", chapter.chapterNumber)
+                    put("source_order", chapter.sourceOrder)
+                    put("read", chapter.read)
+                    put("bookmark", chapter.bookmark)
+                    put("last_page_read", chapter.lastPageRead)
+                    put("date_upload", chapter.dateUpload)
+                    put("date_fetch", chapter.dateFetch)
+                    put("translator", chapter.translator)
+                    if (chapter.content.isNotBlank()) {
+                        put("content", chapter.content)
+                    }
+                }
+                backendService.upsert(
+                    table = "synced_chapters",
+                    data = chapterData,
+                    onConflict = "user_id,chapter_id",
+                    returning = false
+                ).getOrThrow()
+            }
+        }
     
     // DTO Converters for Books
     
@@ -522,7 +611,14 @@ class SupabaseRemoteRepository(
             source_id = sourceId,
             title = title,
             book_url = bookUrl,
-            last_read = lastRead
+            last_read = lastRead,
+            cover_url = coverUrl,
+            source_name = sourceName,
+            author = author,
+            description = description,
+            genres = genres,
+            status = status,
+            favorite = favorite
         )
     }
     
@@ -533,7 +629,14 @@ class SupabaseRemoteRepository(
             sourceId = source_id,
             title = title,
             bookUrl = book_url,
-            lastRead = last_read
+            lastRead = last_read,
+            coverUrl = cover_url,
+            sourceName = source_name,
+            author = author,
+            description = description,
+            genres = genres,
+            status = status,
+            favorite = favorite
         )
     }
 }

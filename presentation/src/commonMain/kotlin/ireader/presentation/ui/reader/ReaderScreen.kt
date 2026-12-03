@@ -4,10 +4,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,6 +63,7 @@ import ireader.presentation.ui.reader.components.MainBottomSettingComposable
 import ireader.presentation.ui.reader.components.PreloadIndicator
 import ireader.presentation.ui.reader.components.ReaderSettingsBottomSheet
 import ireader.presentation.ui.reader.components.ReadingTimeEstimator
+import ireader.presentation.ui.reader.components.ReadingTimeIndicator
 import ireader.presentation.ui.reader.components.ReadingTimeIndicator
 import ireader.presentation.ui.reader.components.ReportBrokenChapterDialog
 import ireader.presentation.ui.reader.components.TranslationProgressIndicator
@@ -114,7 +119,13 @@ fun ReadingScreen(
 
     val scope = rememberCoroutineScope()
     val context = LocalPlatformContext.current
-    val chapter = vm.stateChapter
+    val readerState by vm.state.collectAsState()
+    val infiniteScrollChapter by vm.contentVM.infiniteScrollVisibleChapter.collectAsState()
+    val chapter = if (vm.readingMode.value == ireader.domain.preferences.prefs.ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
+        infiniteScrollChapter
+    } else {
+        (readerState as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success)?.currentChapter ?: vm.stateChapter
+    }
     var showChapterReviews =
         androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
@@ -220,13 +231,56 @@ private fun ReadingScreenContent(
     // No complex syncing needed - Material3 ModalBottomSheet is controlled by boolean condition
     // The sheet visibility is controlled by !vm.isReaderModeEnable
 
+    fun handleVolumeAction(isVolumeUp: Boolean) {
+        val action = determineVolumeKeyAction(
+            isVolumeUp = isVolumeUp,
+            volumeKeyInverted = vm.volumeKeyInverted.value,
+            readingMode = vm.readingMode.value,
+            canScrollForward = lazyListState.canScrollForward,
+            canScrollBackward = lazyListState.canScrollBackward,
+        )
+        when (action) {
+            VolumeKeyAction.PAGE_NEXT -> vm.navigatePageNext()
+            VolumeKeyAction.PAGE_PREV -> vm.navigatePagePrev()
+            VolumeKeyAction.NEXT_CHAPTER -> onNextWithReset()
+            VolumeKeyAction.PREV_CHAPTER -> onPrevWithReset()
+            VolumeKeyAction.SCROLL_FORWARD -> {
+                scope.launch {
+                    if (!vm.verticalScrolling.value && scrollState.maxValue > 0) {
+                        val viewportWidth = scrollState.maxValue.toFloat()
+                        val scrollDistance = (viewportWidth * 0.85f).coerceAtLeast(300f)
+                        scrollState.animateScrollBy(scrollDistance)
+                    } else {
+                        val viewportHeight = lazyListState.layoutInfo.viewportSize.height
+                        val scrollDistance = if (viewportHeight > 0) (viewportHeight * 0.85f) else 600f
+                        lazyListState.animateScrollBy(scrollDistance)
+                    }
+                }
+            }
+            VolumeKeyAction.SCROLL_BACKWARD -> {
+                scope.launch {
+                    if (!vm.verticalScrolling.value && scrollState.maxValue > 0) {
+                        val viewportWidth = scrollState.maxValue.toFloat()
+                        val scrollDistance = (viewportWidth * 0.85f).coerceAtLeast(300f)
+                        scrollState.animateScrollBy(-scrollDistance)
+                    } else {
+                        val viewportHeight = lazyListState.layoutInfo.viewportSize.height
+                        val scrollDistance = if (viewportHeight > 0) (viewportHeight * 0.85f) else 600f
+                        lazyListState.animateScrollBy(-scrollDistance)
+                    }
+                }
+            }
+            VolumeKeyAction.NONE -> Unit
+        }
+    }
+
     Box(
         modifier = ReaderScreenModifiers.fillMaxSize
             .background(backgroundColor)
             .volumeKeyHandler(
                 enabled = vm.volumeKeyNavigation.value,
-                onVolumeUp = onPrevWithReset,
-                onVolumeDown = onNextWithReset
+                onVolumeUp = { handleVolumeAction(isVolumeUp = true) },
+                onVolumeDown = { handleVolumeAction(isVolumeUp = false) }
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -275,10 +329,11 @@ private fun ReadingScreenContent(
                                 lazyListState = lazyListState,
                                 onChapterShown = onChapterShown,
                                 onShowComments = {
-                                    if (vm.book != null && vm.stateChapter != null) {
+                                    if (vm.book != null && chapter != null) {
                                         showChapterReviews.value = true
                                     }
                                 },
+                                onOpenDrawer = { scope.launch { drawerState.open() } },
                                 onCopyModeDone = onNavigateToQuoteCreation
                             )
 
@@ -303,7 +358,7 @@ private fun ReadingScreenContent(
                             // Chapter Reviews Modal
                             if (showChapterReviews.value) {
                                 val currentBook = vm.book
-                                val currentChapter = vm.stateChapter
+                                val currentChapter = chapter
                                 if (currentBook != null && currentChapter != null) {
                                     androidx.compose.material3.ModalBottomSheet(
                                         onDismissRequest = { showChapterReviews.value = false },
@@ -318,18 +373,22 @@ private fun ReadingScreenContent(
                                 }
                             }
 
-                            // Translation toggle button
-                            // Directly observe translationViewModel.translationState.hasTranslation for reactivity
-                            // This ensures the button shows/hides immediately when translation is loaded
-                            TranslationToggleButton(
-                                isTranslated = vm.showTranslatedContent.value,
-                                hasTranslation = vm.translationViewModel.translationState.hasTranslation,
-                                onToggle = { vm.toggleTranslation() },
+                            // Translation toggle button (hidden during active reading)
+                            AnimatedVisibility(
+                                visible = !vm.isReaderModeEnable,
+                                enter = fadeIn(),
+                                exit = fadeOut(),
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .statusBarsPadding()
-                                    .padding(top = 56.dp, end = 16.dp) // Below top bar
-                            )
+                                    .padding(top = 56.dp, end = 16.dp)
+                            ) {
+                                TranslationToggleButton(
+                                    isTranslated = vm.showTranslatedContent.value,
+                                    hasTranslation = vm.translationViewModel.translationState.hasTranslation,
+                                    onToggle = { vm.toggleTranslation() }
+                                )
+                            }
 
                             // Translation progress indicator
                             TranslationProgressIndicator(
@@ -457,14 +516,26 @@ private fun ReadingScreenContent(
                                     .padding(bottom = 16.dp)
                             )
 
-                            // Current reading time indicator
+                            // Reading timer indicator (hourglass)
                             ReadingTimeIndicator(
                                 sessionStartTime = vm.statisticsViewModel.currentSessionStartTime,
                                 isVisible = vm.showReadingTimeIndicator.value && !vm.isLoading,
+                                textColor = vm.textColorCompose.value,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
-                                    .padding(bottom = 16.dp, end = 16.dp)
+                                    .padding(end = 12.dp, bottom = 12.dp)
                             )
+
+                            // Reading time indicator (circular fill/empty timer)
+                            ReadingTimeIndicator(
+                                sessionStartTime = vm.statisticsViewModel.currentSessionStartTime,
+                                isVisible = vm.showReadingTimeIndicator.value,
+                                textColor = vm.textColorCompose.value,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 12.dp, bottom = 12.dp)
+                            )
+
                         }
 
                         // Glossary dialog
@@ -500,7 +571,7 @@ private fun ReadingScreenContent(
                         // Report broken chapter dialog
                         if (vm.showReportDialog) {
                             ReportBrokenChapterDialog(
-                                chapterName = vm.stateChapter?.name ?: "Unknown Chapter",
+                                chapterName = chapter?.name ?: "Unknown Chapter",
                                 onDismiss = { vm.toggleReportDialog() },
                                 onReport = { category, description ->
                                     vm.reportBrokenChapter(category, description)
@@ -512,7 +583,7 @@ private fun ReadingScreenContent(
                         if (vm.showChapterArtDialog) {
                             ChapterArtFocusDialog(
                                 bookTitle = vm.book?.title ?: "Unknown Book",
-                                chapterTitle = vm.stateChapter?.name ?: "Unknown Chapter",
+                                chapterTitle = chapter?.name ?: "Unknown Chapter",
                                 onDismiss = { vm.dismissChapterArtDialog() },
                                 onGenerate = { focus ->
                                     vm.generateChapterArtPrompt(focus)
@@ -530,7 +601,7 @@ private fun ReadingScreenContent(
                         // Chapter Art Generation - Result dialog
                         vm.generatedArtPrompt?.let { prompt ->
                             val bookTitle = vm.book?.title ?: "Unknown Book"
-                            val chapterTitle = vm.stateChapter?.name ?: "Unknown Chapter"
+                            val chapterTitle = chapter?.name ?: "Unknown Chapter"
                             ChapterArtPromptResultDialog(
                                 prompt = prompt,
                                 bookTitle = bookTitle,
@@ -643,6 +714,8 @@ private fun ReadingScreenContent(
                                             .align(Alignment.CenterHorizontally)
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
+                                    val currentPage by vm.pagedCurrentPage.collectAsState()
+                                    val totalPages by vm.pagedTotalPages.collectAsState()
                                     MainBottomSettingComposable(
                                         scope = scope,
                                         drawerState = drawerState,
@@ -655,7 +728,9 @@ private fun ReadingScreenContent(
                                         onSliderChange = onSliderChange,
                                         onSliderFinished = onSliderFinished,
                                         onPlay = onReaderPlay,
-                                        onAutoScrollToggle = { vm.toggleAutoScroll() }
+                                        onAutoScrollToggle = { vm.toggleAutoScroll() },
+                                        currentPage = currentPage,
+                                        totalPages = totalPages
                                     )
                                 }
                             }

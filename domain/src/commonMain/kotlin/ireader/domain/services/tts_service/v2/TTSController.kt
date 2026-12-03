@@ -3,6 +3,7 @@ package ireader.domain.services.tts_service.v2
 import ireader.core.log.Log
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
+import ireader.domain.usecases.tts.TTSTextSanitizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +40,8 @@ class TTSController(
     private val nativeEngineFactory: () -> TTSEngine,
     private val gradioEngineFactory: ((GradioConfig) -> TTSEngine?)? = null,
     initialGradioConfig: GradioConfig? = null,
+    private val localEngineFactory: ((ireader.domain.services.tts_service.local.LocalTTSConfig) -> TTSEngine?)? = null,
+    initialLocalConfig: ireader.domain.services.tts_service.local.LocalTTSConfig? = null,
     private val cacheUseCase: TTSCacheUseCase? = null,
     // Produces a Kokoro engine on desktop when the user has installed it; returns null
     // on platforms or configurations where Kokoro isn't available. When null, selecting
@@ -50,10 +53,20 @@ class TTSController(
     private val persistedEngineType: (() -> EngineType?)? = null,
     private val saveEngineType: ((EngineType) -> Unit)? = null
 ) {
-    // Mutable Gradio config that can be updated at runtime
+    // Mutable configs that can be updated at runtime
     private var gradioConfig: GradioConfig? = initialGradioConfig
+    private var localConfig: ireader.domain.services.tts_service.local.LocalTTSConfig? = initialLocalConfig
+    // Applied only to text handed to the engine; the screen keeps showing the original brackets
+    private val ttsSanitizer = TTSTextSanitizer()
     companion object {
         private const val TAG = "TTSController"
+
+        // Bounds for the auto-next empty-content watch (issue #236). Poll loadChapter
+        // with exponential backoff until the next chapter's content is fetched, giving
+        // up after the timeout so the coroutine never leaks.
+        private const val CHAPTER_CONTENT_WATCH_TIMEOUT_MS = 5 * 60 * 1000L
+        private const val CHAPTER_CONTENT_WATCH_INITIAL_DELAY_MS = 500L
+        private const val CHAPTER_CONTENT_WATCH_MAX_DELAY_MS = 5_000L
     }
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -95,6 +108,12 @@ class TTSController(
     
     // Mutex to ensure commands are processed sequentially
     private val commandMutex = Mutex()
+
+    // Job for observing chapter DB changes when waiting for next chapter to appear
+    private var nextChapterWatchJob: kotlinx.coroutines.Job? = null
+
+    // Track whether next chapter pre-fetch has been triggered for the current chapter
+    private var nextChapterFetched: Boolean = false
     
     // State - single source of truth. Seeded from the persisted engine-type pref so
     // the UI immediately reflects the user's last choice instead of defaulting to
@@ -104,8 +123,16 @@ class TTSController(
     )
     val state: StateFlow<TTSState> = _state.asStateFlow()
     
-    // Events - one-time occurrences
-    private val _events = MutableSharedFlow<TTSEvent>()
+    // Events - one-time occurrences.
+    // Buffered with DROP_OLDEST so emitting a one-time event can NEVER suspend the
+    // command / engine-event processing coroutines. A zero-capacity (rendezvous) flow
+    // would suspend emit() when a subscriber applies back-pressure, stalling the
+    // controller mid-transition (e.g. chapter-end handler emitting ChapterCompleted right
+    // before dispatching NextChapter).
+    private val _events = MutableSharedFlow<TTSEvent>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+    )
     val events: SharedFlow<TTSEvent> = _events.asSharedFlow()
     
     // Current engine instance
@@ -116,6 +143,12 @@ class TTSController(
     
     // Pending chunk mode configuration (applied after content loads)
     private var pendingChunkWordCount: Int? = null
+    
+    // Active utterance ID to filter out stale completion events from cancelled or superseded utterances
+    private var currentUtteranceId: String? = null
+    
+    // User translation preference preserved across chapters
+    private var userWantsTranslation: Boolean = false
     
     /**
      * Process a command - ALL interactions go through here
@@ -170,6 +203,7 @@ class TTSController(
             is TTSCommand.SetAutoNextChapter -> setAutoNextChapter(command.enabled)
             is TTSCommand.SetEngine -> setEngine(command.type)
             is TTSCommand.SetGradioConfig -> setGradioConfig(command.config)
+            is TTSCommand.SetLocalConfig -> setLocalConfig(command.config)
             
             is TTSCommand.EnableChunkMode -> enableChunkMode(command.targetWordCount)
             is TTSCommand.DisableChunkMode -> disableChunkMode()
@@ -224,6 +258,21 @@ class TTSController(
                         nativeEngineFactory()
                     }
                 }
+                EngineType.LOCAL -> {
+                    Log.debug { "$TAG: Creating Local engine" }
+                    val config = localConfig
+                    if (config != null && localEngineFactory != null) {
+                        localEngineFactory.invoke(config) ?: run {
+                            Log.warn { "$TAG: Local engine creation failed, falling back to native" }
+                            _state.update { it.copy(engineType = EngineType.NATIVE) }
+                            nativeEngineFactory()
+                        }
+                    } else {
+                        Log.warn { "$TAG: No Local config, falling back to native" }
+                        _state.update { it.copy(engineType = EngineType.NATIVE) }
+                        nativeEngineFactory()
+                    }
+                }
             }
             observeEngineEvents()
         }
@@ -239,6 +288,9 @@ class TTSController(
         Log.debug { "$TAG: stopAndRelease()" }
         
         pendingPlay = false
+        nextChapterFetched = false
+        nextChapterWatchJob?.cancel()
+        nextChapterWatchJob = null
         engine?.stop()
         engine?.release()
         engine = null
@@ -265,6 +317,9 @@ class TTSController(
         Log.debug { "$TAG: cleanup()" }
         
         pendingPlay = false
+        nextChapterFetched = false
+        nextChapterWatchJob?.cancel()
+        nextChapterWatchJob = null
         engine?.stop()
         engine?.release()
         engine = null
@@ -289,11 +344,15 @@ class TTSController(
             is EngineEvent.Ready -> {
                 _state.update { it.copy(isEngineReady = true) }
                 
-                // If there's a pending play, execute it now
+                // If there's a pending play, execute it now.
+                // Guard with the command mutex so this engine-driven play() cannot run
+                // concurrently with an in-flight command's speak().
                 if (pendingPlay) {
                     Log.debug { "$TAG: Engine ready, executing pending play" }
                     pendingPlay = false
-                    play()
+                    commandMutex.withLock {
+                        play()
+                    }
                 }
             }
             is EngineEvent.Started -> {
@@ -308,10 +367,61 @@ class TTSController(
                 _events.emit(TTSEvent.PlaybackStarted)
             }
             is EngineEvent.Completed -> {
+                // Ignore stale completion events from old/cancelled utterances
+                if (event.utteranceId.isNotEmpty()) {
+                    if (event.utteranceId != currentUtteranceId) {
+                        Log.warn { "$TAG: Ignoring stale EngineEvent.Completed(utteranceId=${event.utteranceId}, current=$currentUtteranceId)" }
+                        return
+                    }
+                    // Consume it: a duplicate Completed for the last paragraph used to dispatch
+                    // NextChapter twice and skip a chapter
+                    currentUtteranceId = null
+                }
                 handleParagraphCompleted()
             }
             is EngineEvent.Error -> {
+                if (event.utteranceId.isNotEmpty() && currentUtteranceId != null && event.utteranceId != currentUtteranceId) {
+                    Log.warn { "$TAG: Ignoring stale EngineEvent.Error(utteranceId=${event.utteranceId}, current=$currentUtteranceId)" }
+                    return
+                }
+
+                // Resilience: If playback is currently active and there is a next paragraph available,
+                // try auto-advancing to avoid completely stopping playback on an individual paragraph synthesis glitch.
+                val currentState = _state.value
+                // LOADING too: an engine can reject text before it ever starts speaking
+                if ((currentState.isPlaying || currentState.isLoading) && currentState.canGoNext) {
+                    Log.warn { "$TAG: Speech failed for $currentUtteranceId (${event.message}), attempting to auto-advance to next paragraph" }
+                    commandMutex.withLock {
+                        val stateInLock = _state.value
+                        if ((stateInLock.isPlaying || stateInLock.isLoading) && stateInLock.canGoNext) {
+                            _state.update {
+                                it.copy(
+                                    previousParagraphIndex = it.currentParagraphIndex,
+                                    currentParagraphIndex = it.currentParagraphIndex + 1,
+                                    loadingParagraphs = it.loadingParagraphs - it.currentParagraphIndex
+                                )
+                            }
+                            play()
+                            return
+                        }
+                    }
+                }
+
                 handleError(TTSError.SpeechFailed(event.message))
+            }
+            is EngineEvent.Cached -> {
+                val match = Regex("""p_(\d+)""").matchEntire(event.utteranceId)
+                if (match != null) {
+                    val index = match.groupValues[1].toIntOrNull()
+                    if (index != null) {
+                        _state.update {
+                            it.copy(
+                                cachedParagraphs = it.cachedParagraphs + index,
+                                loadingParagraphs = it.loadingParagraphs - index
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -357,14 +467,36 @@ class TTSController(
         }
         
         // Use displayContent which respects showTranslation setting
-        val text = currentState.displayContent.getOrNull(paragraphIndex)
+        val text = currentState.displayContent.getOrNull(paragraphIndex)?.let(ttsSanitizer::sanitize)
         if (text != null) {
+            if (text.isBlank()) {
+                // If paragraph is blank (e.g. empty line or stripped by regex), advance immediately
+                if (currentState.canGoNext) {
+                    _state.update { 
+                        it.copy(
+                            previousParagraphIndex = it.currentParagraphIndex,
+                            currentParagraphIndex = it.currentParagraphIndex + 1,
+                            loadingParagraphs = it.loadingParagraphs - paragraphIndex
+                        ) 
+                    }
+                    play()
+                } else {
+                    handleParagraphCompleted()
+                }
+                return
+            }
             val utteranceId = "p_${paragraphIndex}"
+            currentUtteranceId = utteranceId
             
             // Pre-cache next paragraphs in background
             precacheUpcomingParagraphs(paragraphIndex)
+
+            // Pre-fetch next chapter when approaching end of current chapter
+            prefetchNextChapter()
             
             engine?.speak(text, utteranceId)
+        } else {
+            handleParagraphCompleted()
         }
     }
     
@@ -374,7 +506,7 @@ class TTSController(
     private fun precacheUpcomingParagraphs(currentIndex: Int) {
         val currentState = _state.value
         val content = currentState.displayContent
-        val prefetchCount = 3
+        val prefetchCount = 10
         
         val itemsToPrecache = mutableListOf<Pair<String, String>>()
         for (i in 1..prefetchCount) {
@@ -384,7 +516,7 @@ class TTSController(
             // Skip if already cached
             if (currentState.cachedParagraphs.contains(nextIndex)) continue
             
-            val text = content.getOrNull(nextIndex) ?: continue
+            val text = content.getOrNull(nextIndex)?.let(ttsSanitizer::sanitize) ?: continue
             if (text.isBlank()) continue
             
             itemsToPrecache.add("p_$nextIndex" to text)
@@ -393,6 +525,50 @@ class TTSController(
         if (itemsToPrecache.isNotEmpty()) {
             Log.debug { "$TAG: Precaching ${itemsToPrecache.size} upcoming paragraphs" }
             engine?.precacheNext(itemsToPrecache)
+        }
+    }
+
+    /**
+     * Pre-fetch the next chapter's content from the remote source when approaching
+     * the end of the current chapter (last 1/3). This avoids the gap between chapters
+     * where the user hears silence while the next chapter's content is being fetched.
+     *
+     * Runs in a background coroutine so it never blocks playback.
+     */
+    private fun prefetchNextChapter() {
+        if (nextChapterFetched) return
+
+        val currentState = _state.value
+        val book = currentState.book ?: return
+        val chapter = currentState.chapter ?: return
+        val totalParagraphs = currentState.totalParagraphs
+        if (totalParagraphs == 0) return
+
+        // Check if we're in the last 1/3 of the chapter
+        val progress = (currentState.currentParagraphIndex + 1).toFloat() / totalParagraphs
+        if (progress < 2f / 3f) return
+
+        nextChapterFetched = true
+        Log.debug { "$TAG: prefetchNextChapter - reached last 1/3 (${((progress * 1000).toInt() / 10.0)}%), starting background fetch" }
+
+        scope.launch {
+            try {
+                val nextChapterId = contentLoader.getNextChapterId(book.id, chapter.id)
+                if (nextChapterId == null) {
+                    Log.debug { "$TAG: prefetchNextChapter - no next chapter exists" }
+                    return@launch
+                }
+
+                // loadChapter will trigger remote fetch if content is empty
+                val content = contentLoader.loadChapter(book.id, nextChapterId)
+                if (content.paragraphs.isEmpty()) {
+                    Log.debug { "$TAG: prefetchNextChapter - next chapter $nextChapterId has no content after fetch attempt" }
+                } else {
+                    Log.debug { "$TAG: prefetchNextChapter - next chapter $nextChapterId fetched: ${content.paragraphs.size} paragraphs" }
+                }
+            } catch (e: Exception) {
+                Log.error { "$TAG: prefetchNextChapter failed: ${e.message}" }
+            }
         }
     }
     
@@ -405,6 +581,8 @@ class TTSController(
     
     private suspend fun stop() {
         pendingPlay = false
+        nextChapterWatchJob?.cancel()
+        nextChapterWatchJob = null
         engine?.stop()
         _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
         _events.emit(TTSEvent.PlaybackStopped)
@@ -433,7 +611,7 @@ class TTSController(
             it.copy(
                 cachedParagraphs = it.cachedParagraphs + completedIndex,
                 loadingParagraphs = it.loadingParagraphs - completedIndex
-            )
+            ) 
         }
         
         // Handle chunk mode completion
@@ -443,20 +621,34 @@ class TTSController(
         }
         
         if (currentState.canGoNext && currentState.isPlaying) {
-            // Auto-advance to next paragraph
-            _state.update { 
-                it.copy(
-                    previousParagraphIndex = it.currentParagraphIndex,
-                    currentParagraphIndex = it.currentParagraphIndex + 1
-                ) 
+            // Auto-advance to next paragraph.
+            // This runs on the engine-event collector (NOT under commandMutex), so guard it
+            // with the mutex. Otherwise this engine-driven speak() can race a mutex-held
+            // command (e.g. a NextChapter transition or a media-button Resume) and the engine
+            // ends up with two concurrent speak() calls — which makes native TTS read only the
+            // first syllable and then stop.
+            commandMutex.withLock {
+                val stateInLock = _state.value
+                if (stateInLock.canGoNext && stateInLock.isPlaying) {
+                    _state.update {
+                        it.copy(
+                            previousParagraphIndex = it.currentParagraphIndex,
+                            currentParagraphIndex = it.currentParagraphIndex + 1
+                        )
+                    }
+                    play()
+                }
             }
-            play()
         } else if (!currentState.canGoNext) {
             // Chapter finished
             _events.emit(TTSEvent.ChapterCompleted)
             
             if (currentState.autoNextChapter) {
-                nextChapter()
+                // Dispatch through commandMutex to prevent races with user-initiated commands.
+                // Calling nextChapter() directly here bypasses the mutex, which can cause
+                // the engine to receive concurrent speak() calls during the chapter transition,
+                // resulting in TTS reading only the first syllable then stopping.
+                dispatch(TTSCommand.NextChapter)
             } else {
                 _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
             }
@@ -469,26 +661,34 @@ class TTSController(
         
         Log.debug { "$TAG: handleChunkCompleted() - chunk ${currentState.currentChunkIndex}/${result.chunks.size}" }
         
-        if (currentState.canGoNextChunk) {
-            // Auto-advance to next chunk
-            val nextChunkIndex = currentState.currentChunkIndex + 1
-            val nextChunk = result.chunks.getOrNull(nextChunkIndex)
-            
-            _state.update {
-                it.copy(
-                    currentChunkIndex = nextChunkIndex,
-                    currentChunkParagraphs = nextChunk?.paragraphIndices ?: emptyList(),
-                    currentParagraphIndex = nextChunk?.startParagraph ?: it.currentParagraphIndex
-                )
+        if (currentState.canGoNextChunk && currentState.isPlaying) {
+            // Auto-advance to next chunk.
+            // Guard with the command mutex for the same reason as paragraph auto-advance:
+            // this runs on the engine-event collector and must not issue a concurrent speak().
+            commandMutex.withLock {
+                val stateInLock = _state.value
+                if (stateInLock.canGoNextChunk && stateInLock.isPlaying) {
+                    val nextChunkIndex = stateInLock.currentChunkIndex + 1
+                    val nextChunk = result.chunks.getOrNull(nextChunkIndex)
+
+                    _state.update {
+                        it.copy(
+                            currentChunkIndex = nextChunkIndex,
+                            currentChunkParagraphs = nextChunk?.paragraphIndices ?: emptyList(),
+                            currentParagraphIndex = nextChunk?.startParagraph ?: it.currentParagraphIndex
+                        )
+                    }
+
+                    playChunk()
+                }
             }
-            
-            playChunk()
-        } else {
+        } else if (!currentState.canGoNextChunk) {
             // All chunks finished - chapter complete
             _events.emit(TTSEvent.ChapterCompleted)
             
             if (currentState.autoNextChapter) {
-                nextChapter()
+                // Dispatch through commandMutex to prevent races with user-initiated commands
+                dispatch(TTSCommand.NextChapter)
             } else {
                 _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
             }
@@ -499,10 +699,15 @@ class TTSController(
     
     private suspend fun nextParagraph() {
         val currentState = _state.value
+        if (currentState.chunkModeEnabled && mergeResult != null) {
+            nextChunk()
+            return
+        }
         if (!currentState.canGoNext) return
         
         val wasPlaying = currentState.isPlaying
         engine?.stop()
+        currentUtteranceId = null
         
         _state.update { 
             it.copy(
@@ -518,10 +723,15 @@ class TTSController(
     
     private suspend fun previousParagraph() {
         val currentState = _state.value
+        if (currentState.chunkModeEnabled && mergeResult != null) {
+            previousChunk()
+            return
+        }
         if (!currentState.canGoPrevious) return
         
         val wasPlaying = currentState.isPlaying
         engine?.stop()
+        currentUtteranceId = null
         
         _state.update { 
             it.copy(
@@ -590,8 +800,24 @@ class TTSController(
 
         Log.debug { "$TAG: nextChapter() - current chapter: ${chapter.id}" }
 
-        val wasPlaying = _state.value.isPlaying
+        // If already loading a chapter (e.g., auto-next watch is fetching), skip to avoid race
+        if (_state.value.playbackState == PlaybackState.LOADING) {
+            Log.debug { "$TAG: nextChapter() - already loading, skipping" }
+            return
+        }
+
+        // Cancel any previous chapter watch
+        nextChapterWatchJob?.cancel()
+        nextChapterWatchJob = null
+
+        val wasPlaying = _state.value.isPlaying || _state.value.playbackState == PlaybackState.PLAYING || _state.value.playbackState == PlaybackState.LOADING
         engine?.stop()
+
+        // Give the native TTS engine time to fully process the stop command before the next
+        // speak(). On many Android OEMs stop() is not synchronous; a bare yield() is not
+        // enough and a speak() issued too soon is silently dropped after the first syllable,
+        // leaving playback stuck in LOADING. A short real delay reliably lets it settle.
+        kotlinx.coroutines.delay(150)
 
         _state.update { it.copy(playbackState = PlaybackState.LOADING) }
 
@@ -601,7 +827,32 @@ class TTSController(
             if (nextChapterId != null) {
                 Log.debug { "$TAG: Loading next chapter: $nextChapterId" }
                 loadChapter(book.id, nextChapterId, 0)
-                if (wasPlaying) { play() }
+
+                if (_state.value.hasContent) {
+                    // Content is present (already in DB or fetched synchronously by
+                    // loadChapter) — resume playback as before.
+                    if (wasPlaying || _state.value.autoNextChapter) { 
+                        play() 
+                    }
+                } else if (_state.value.autoNextChapter) {
+                    // The next chapter row exists but its content has not been fetched
+                    // yet (empty paragraphs after loadChapter, e.g. the remote fetch is
+                    // still in flight). Calling play() here would short-circuit on
+                    // TTSError.NoContent and leave playback stuck with a perpetual
+                    // loading bar (issue #236). Instead, watch this chapter for content
+                    // and resume once it arrives.
+                    Log.debug { "$TAG: Next chapter $nextChapterId has no content yet, watching for content (autoNext=true)" }
+                    startChapterContentWatch(book.id, nextChapterId, wasPlaying)
+                } else {
+                    // Auto-next disabled and no content — settle cleanly to STOPPED
+                    // rather than erroring or staying stuck in LOADING.
+                    Log.debug { "$TAG: Next chapter $nextChapterId has no content and autoNext is off, stopping" }
+                    _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
+                }
+            } else if (_state.value.autoNextChapter) {
+                // Next chapter not in DB yet — watch for new chapters from remote fetch
+                Log.debug { "$TAG: No next chapter in DB, watching for chapter DB changes (autoNext=true)" }
+                startNextChapterWatch(book.id, chapter.id, wasPlaying)
             } else {
                 Log.debug { "$TAG: No next chapter available" }
                 _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
@@ -612,6 +863,145 @@ class TTSController(
         }
     }
 
+    /**
+     * Watch for new chapters appearing in the DB (e.g. from a remote fetch).
+     * When a next chapter becomes available, dispatches LoadChapter and Play through the
+     * commandMutex so all state mutations are serialized with user-initiated commands.
+     * Times out after 5 minutes to avoid leaking the coroutine.
+     */
+    private fun startNextChapterWatch(bookId: Long, currentChapterId: Long, wasPlaying: Boolean) {
+        nextChapterWatchJob?.cancel()
+        var found = false
+        nextChapterWatchJob = scope.launch {
+            try {
+                kotlinx.coroutines.withTimeout(5 * 60 * 1000L) {
+                    contentLoader.subscribeChapters(bookId).collect { chapters ->
+                        if (found) return@collect
+
+                        val currentIdx = chapters.indexOfFirst { it.id == currentChapterId }
+                        if (currentIdx == -1) return@collect
+
+                        val nextIdx = currentIdx + 1
+                        if (nextIdx < chapters.size) {
+                            val nextId = chapters[nextIdx].id
+                            Log.debug { "$TAG: Chapter DB changed, found next chapter: $nextId" }
+                            found = true
+
+                            // Dispatch through commandMutex to serialize with user commands.
+                            // Read wasPlaying at resolution time (not watch-start) to respect
+                            // any pause/stop the user issued while waiting.
+                            dispatch(TTSCommand.LoadChapter(bookId, nextId, 0))
+                            if (_state.value.isPlaying) {
+                                dispatch(TTSCommand.Play)
+                            } else if (wasPlaying) {
+                                dispatch(TTSCommand.Play)
+                            }
+                        }
+                    }
+                }
+            } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+                Log.debug { "$TAG: nextChapterWatch timed out, no new chapter appeared" }
+                _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.error { "$TAG: nextChapterWatch failed: ${e.message}" }
+                handleError(TTSError.ContentLoadFailed(e.message ?: "Chapter watch failed"))
+            } finally {
+                nextChapterWatchJob = null
+            }
+        }
+    }
+
+    /**
+     * Watch a chapter that already exists in the DB but whose content has not been
+     * fetched yet, and resume playback once its content becomes available.
+     *
+     * This covers the auto-next case (issue #236) where getNextChapterId returns a
+     * chapter row but loadChapter produced no paragraphs because the remote fetch is
+     * still in flight. Without this, nextChapter() would call play() on empty content
+     * and short-circuit on TTSError.NoContent, leaving playback stuck in a perpetual
+     * loading state.
+     *
+     * Implementation note: we intentionally poll contentLoader.loadChapter rather than
+     * subscribing to the chapter list. The production subscribeChapters stream is keyed
+     * on chapter IDs (distinctUntilChangedBy { it.id }) and does NOT re-emit when an
+     * existing row simply gains content, so it cannot detect this transition. loadChapter
+     * itself re-attempts the remote fetch on empty content, so re-invoking it with backoff
+     * both drives the fetch and observes when content lands. Resume is dispatched through
+     * the commandMutex (via TTSCommand) so state mutations stay serialized with
+     * user-initiated commands, and the current playback state is re-checked at resolution
+     * time so a pause/stop issued while waiting is respected.
+     */
+    private fun startChapterContentWatch(bookId: Long, chapterId: Long, wasPlaying: Boolean) {
+        nextChapterWatchJob?.cancel()
+        nextChapterWatchJob = scope.launch {
+            try {
+                kotlinx.coroutines.withTimeout(CHAPTER_CONTENT_WATCH_TIMEOUT_MS) {
+                    var delayMs = CHAPTER_CONTENT_WATCH_INITIAL_DELAY_MS
+                    while (true) {
+                        kotlinx.coroutines.delay(delayMs)
+
+                        // If the user navigated elsewhere while waiting, abort the watch.
+                        if (_state.value.chapter?.id != chapterId) {
+                            Log.debug { "$TAG: chapterContentWatch - chapter changed while waiting, aborting" }
+                            return@withTimeout
+                        }
+
+                        val content = contentLoader.loadChapter(bookId, chapterId)
+
+                        // loadChapter suspends while fetching; re-check that the user is
+                        // still on this chapter afterwards. If they navigated elsewhere
+                        // during the fetch, drop the now-stale result instead of yanking
+                        // playback back to the old auto-next chapter.
+                        if (_state.value.chapter?.id != chapterId) {
+                            Log.debug { "$TAG: chapterContentWatch - chapter changed during fetch, dropping stale result" }
+                            return@withTimeout
+                        }
+
+                        if (content.paragraphs.isNotEmpty()) {
+                            Log.debug { "$TAG: Chapter $chapterId content arrived, resuming playback" }
+
+                            // Re-load to pull the now-available content into state, then
+                            // resume only if playback wasn't paused/stopped while waiting.
+                            // Read the live state at resolution time (not watch-start) so a
+                            // pause issued during the wait (e.g. audio-focus loss) is honored.
+                            dispatch(TTSCommand.LoadChapter(bookId, chapterId, 0))
+                            val shouldResume = wasPlaying &&
+                                _state.value.playbackState != PlaybackState.PAUSED &&
+                                _state.value.playbackState != PlaybackState.STOPPED
+                            if (shouldResume) {
+                                dispatch(TTSCommand.Play)
+                            }
+                            return@withTimeout
+                        }
+
+                        // Exponential backoff, capped, to avoid hammering the source.
+                        delayMs = (delayMs * 2).coerceAtMost(CHAPTER_CONTENT_WATCH_MAX_DELAY_MS)
+                    }
+                }
+            } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+                Log.debug { "$TAG: chapterContentWatch timed out, content never arrived for $chapterId" }
+                // Only settle to STOPPED if the user is still on the watched chapter — a
+                // late timeout must not clobber playback the user has since started elsewhere.
+                if (_state.value.chapter?.id == chapterId) {
+                    _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.error { "$TAG: chapterContentWatch failed: ${e.message}" }
+                // Same guard: don't surface this watch's error onto an unrelated chapter
+                // the user navigated to while the watch was pending.
+                if (_state.value.chapter?.id == chapterId) {
+                    handleError(TTSError.ContentLoadFailed(e.message ?: "Chapter content watch failed"))
+                }
+            } finally {
+                nextChapterWatchJob = null
+            }
+        }
+    }
+
     private suspend fun previousChapter() {
         val (book, chapter) = requireBookAndChapter() ?: return
 
@@ -619,6 +1009,10 @@ class TTSController(
 
         val wasPlaying = _state.value.isPlaying
         engine?.stop()
+
+        // Give the native TTS engine time to settle after stop() before the next speak()
+        // (see nextChapter() for the rationale — a bare yield() is not enough on many OEMs).
+        kotlinx.coroutines.delay(150)
 
         _state.update { it.copy(playbackState = PlaybackState.LOADING) }
 
@@ -643,6 +1037,9 @@ class TTSController(
     
     private suspend fun loadChapter(bookId: Long, chapterId: Long, startParagraph: Int) {
         Log.debug { "$TAG: loadChapter(bookId=$bookId, chapterId=$chapterId, startParagraph=$startParagraph)" }
+
+        // Reset next chapter pre-fetch flag when loading a new chapter
+        nextChapterFetched = false
         
         // Check if this EXACT chapter is already loaded with content - skip reload to preserve chunk mode
         // IMPORTANT: Must check BOTH bookId AND chapterId to avoid showing stale data from different book
@@ -672,6 +1069,15 @@ class TTSController(
         
         // Clear engine's internal state (queue, cache) - IMPORTANT for Gradio engines
         engine?.clearState()
+
+        // Let the native TTS engine settle after stop() before any subsequent speak().
+        // This stop() runs AFTER nextChapter()'s own stop+delay, so without a settle here
+        // a prefetched chapter (near-instant loadChapter) leads to speak() milliseconds
+        // after stop() — many OEM engines then silently drop the utterance after the
+        // first syllable, leaving playback stuck in LOADING (auto-next cutoff bug).
+        if (engine != null) {
+            kotlinx.coroutines.delay(150)
+        }
         
         // Clear chunk mode data - IMPORTANT: must be done before loading new content
         mergeResult = null
@@ -698,7 +1104,7 @@ class TTSController(
                     currentParagraphIndex = startParagraph.coerceIn(0, content.paragraphs.lastIndex.coerceAtLeast(0)),
                     playbackState = PlaybackState.IDLE,
                     error = null,
-                    // Reset translation state for new chapter
+                    // Translation state for new chapter (preserves user preference if translation is loaded later)
                     translatedParagraphs = null,
                     showTranslation = false,
                     isTranslationAvailable = false,
@@ -714,7 +1120,12 @@ class TTSController(
             }
             
             Log.debug { "$TAG: Chapter loaded - ${content.paragraphs.size} paragraphs" }
-            
+
+            // Persist progress here (not in the UI) so it is saved with the screen off / app in background
+            if (content.paragraphs.isNotEmpty()) {
+                content.chapter?.let { contentLoader.markChapterRead(it) }
+            }
+
             // Apply pending chunk mode if set
             val pendingWordCount = pendingChunkWordCount
             if (pendingWordCount != null && pendingWordCount > 0) {
@@ -724,6 +1135,8 @@ class TTSController(
             
             // Update cached paragraphs state for UI
             updateCachedParagraphsState(content.paragraphs)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to load chapter: ${e.message}" }
             handleError(TTSError.ContentLoadFailed(e.message ?: "Failed to load chapter"))
@@ -734,7 +1147,7 @@ class TTSController(
      * Update the cached paragraphs state by checking which paragraphs are in the cache
      */
     private suspend fun updateCachedParagraphsState(paragraphs: List<String>) {
-        val cachedIndices = engine?.getCachedIndices(paragraphs) ?: emptySet()
+        val cachedIndices = engine?.getCachedIndices(paragraphs.map(ttsSanitizer::sanitize)) ?: emptySet()
         Log.debug { "$TAG: updateCachedParagraphsState - ${cachedIndices.size} paragraphs cached" }
         _state.update { it.copy(cachedParagraphs = cachedIndices) }
     }
@@ -758,9 +1171,16 @@ class TTSController(
         val bookId = currentState.book?.id
         val chapterId = currentState.chapter?.id
         val currentParagraph = currentState.currentParagraphIndex
+        val wasPlaying = currentState.isPlaying || currentState.playbackState == PlaybackState.PLAYING
         
         if (bookId == null || chapterId == null) {
             Log.debug { "$TAG: refreshContent - no chapter loaded, skipping" }
+            return
+        }
+        
+        // If content is already present and actively playing, do not interrupt playback
+        if (currentState.hasContent && wasPlaying) {
+            Log.debug { "$TAG: refreshContent - chapter already has content and is playing, skipping reload to prevent interruption" }
             return
         }
         
@@ -771,22 +1191,29 @@ class TTSController(
         
         // Reload the chapter (content filter will be applied by contentLoader)
         loadChapter(bookId, chapterId, currentParagraph)
+        
+        if (wasPlaying && _state.value.hasContent) {
+            play()
+        }
     }
     
     // ========== Translation ==========
     
     private fun setTranslatedContent(paragraphs: List<String>?) {
         Log.debug { "$TAG: setTranslatedContent(${paragraphs?.size ?: 0} paragraphs)" }
+        val hasTrans = !paragraphs.isNullOrEmpty()
         _state.update { 
             it.copy(
                 translatedParagraphs = paragraphs,
-                isTranslationAvailable = paragraphs != null && paragraphs.isNotEmpty()
+                isTranslationAvailable = hasTrans,
+                showTranslation = if (hasTrans && userWantsTranslation) true else it.showTranslation
             )
         }
     }
     
     private fun toggleTranslation(show: Boolean) {
         Log.debug { "$TAG: toggleTranslation($show)" }
+        userWantsTranslation = show
         _state.update { it.copy(showTranslation = show) }
     }
     
@@ -825,6 +1252,10 @@ class TTSController(
     }
     
     private fun setAutoNextChapter(enabled: Boolean) {
+        if (!enabled) {
+            nextChapterWatchJob?.cancel()
+            nextChapterWatchJob = null
+        }
         _state.update { it.copy(autoNextChapter = enabled) }
     }
     
@@ -833,6 +1264,11 @@ class TTSController(
         if (currentState.engineType == type) return
 
         Log.debug { "$TAG: setEngine($type) - switching from ${currentState.engineType}" }
+
+        // Cancel chapter watch — engine is being replaced
+        nextChapterWatchJob?.cancel()
+        nextChapterWatchJob = null
+        nextChapterFetched = false
 
         // Stop current engine
         engine?.stop()
@@ -857,6 +1293,30 @@ class TTSController(
         
         // If currently using Gradio engine, reinitialize with new config
         if (_state.value.engineType == EngineType.GRADIO) {
+            // Cancel chapter watch — engine is being replaced
+            nextChapterWatchJob?.cancel()
+            nextChapterWatchJob = null
+            nextChapterFetched = false
+
+            engine?.stop()
+            engine?.release()
+            engine = null
+            _state.update { it.copy(isEngineReady = false) }
+            initialize()
+        }
+    }
+
+    private fun setLocalConfig(config: ireader.domain.services.tts_service.local.LocalTTSConfig) {
+        Log.debug { "$TAG: setLocalConfig(${config.name})" }
+
+        localConfig = config
+
+        // If currently using Local engine, reinitialize with new config
+        if (_state.value.engineType == EngineType.LOCAL) {
+            nextChapterWatchJob?.cancel()
+            nextChapterWatchJob = null
+            nextChapterFetched = false
+
             engine?.stop()
             engine?.release()
             engine = null
@@ -1053,7 +1513,9 @@ class TTSController(
         val chapterId = currentState.chapter?.id
         val chunkIndex = currentState.currentChunkIndex
         val utteranceId = "chunk_$chunkIndex"
-        
+        // Set before the cached-audio branch so its Completed event matches
+        currentUtteranceId = utteranceId
+
         // Check if this chunk is cached (for offline playback)
         if (chapterId != null && cacheUseCase != null) {
             val isCached = cacheUseCase.isChunkCached(chapterId, chunkIndex)
@@ -1090,7 +1552,7 @@ class TTSController(
         
         Log.debug { "$TAG: playChunk() - chunk $chunkIndex, text length=${textToSpeak.length}, useTranslation=${currentState.showTranslation}" }
         
-        engine?.speak(textToSpeak, utteranceId)
+        engine?.speak(ttsSanitizer.sanitize(textToSpeak), utteranceId)
         
         // Pre-cache next chunk(s) for smoother playback
         precacheNextChunks(currentState, result)
@@ -1121,10 +1583,10 @@ class TTSController(
             }
             
             if (text.isNotBlank()) {
-                itemsToPrecache.add(utteranceId to text)
+                itemsToPrecache.add(utteranceId to ttsSanitizer.sanitize(text))
             }
         }
-        
+
         if (itemsToPrecache.isNotEmpty()) {
             Log.debug { "$TAG: precacheNextChunks() - precaching ${itemsToPrecache.size} chunks" }
             engine?.precacheNext(itemsToPrecache)
@@ -1182,6 +1644,18 @@ interface TTSContentLoader {
      */
     suspend fun getPreviousChapterId(bookId: Long, currentChapterId: Long): Long?
     
+    /**
+     * Observe chapter list changes for a book.
+     * Emits whenever chapters are added/updated in the database (e.g. after a remote fetch).
+     */
+    fun subscribeChapters(bookId: Long): kotlinx.coroutines.flow.Flow<List<Chapter>>
+
+    /**
+     * Record that playback moved onto this chapter (read flag + history), like the reader does on open.
+     * Not part of loadChapter because prefetch also loads chapters that haven't been reached yet.
+     */
+    suspend fun markChapterRead(chapter: Chapter) {}
+
     data class ChapterContent(
         val book: Book?,
         val chapter: Chapter?,

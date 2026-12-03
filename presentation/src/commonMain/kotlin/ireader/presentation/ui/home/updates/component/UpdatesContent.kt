@@ -1,5 +1,9 @@
 package ireader.presentation.ui.home.updates.component
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +34,12 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
 
+private val ItemPlacementSpec = spring<IntOffset>(
+    stiffness = Spring.StiffnessMedium,
+    dampingRatio = Spring.DampingRatioNoBouncy
+)
+private val ItemFadeOutSpec = tween<Float>(durationMillis = 180, easing = FastOutSlowInEasing)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UpdatesContent(
@@ -48,23 +59,9 @@ fun UpdatesContent(
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val listState = rememberLazyListState()
     
-    // Calculate paginated updates
-    val paginatedUpdates by remember(updates, paginationState.loadedCount) {
+    val totalItemsCount by remember(updates) {
         derivedStateOf {
-            val allUpdates = updates.entries.flatMap { (date, list) -> 
-                list.map { date to it }
-            }
-            val paginatedList = allUpdates.take(paginationState.loadedCount)
-            
-            // Group back by date
-            paginatedList.groupBy({ it.first }, { it.second })
-        }
-    }
-    
-    // Calculate total visible items
-    val totalVisibleItems by remember(paginatedUpdates) {
-        derivedStateOf {
-            paginatedUpdates.values.sumOf { it.size }
+            if (updates.isEmpty()) 0 else 1 + updates.size + updates.values.sumOf { it.size }
         }
     }
     
@@ -73,7 +70,7 @@ fun UpdatesContent(
         snapshotFlow { 
             listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
         }.collect { lastVisibleIndex ->
-            state.checkAndLoadMore(lastVisibleIndex, totalVisibleItems)
+            state.checkAndLoadMore(lastVisibleIndex, totalItemsCount)
         }
     }
     
@@ -86,13 +83,13 @@ fun UpdatesContent(
             )
         ) {
             // New Updates Section
-            if (paginatedUpdates.isNotEmpty()) {
+            if (updates.isNotEmpty()) {
                 item {
                     TextSection(text = localizeHelper.localize(Res.string.new_updates))
                 }
             }
             
-            paginatedUpdates.entries.forEachIndexed { groupIndex, (date, updatesList) ->
+            updates.entries.forEachIndexed { groupIndex, (date, updatesList) ->
                 item(key = "date_${groupIndex}_${date.date}") {
                     TextSection(
                         text = date.date.asRelativeTimeString()
@@ -105,6 +102,11 @@ fun UpdatesContent(
                 ) { index ->
                     val update = updatesList[index]
                     UpdatesItem(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = null,
+                            placementSpec = ItemPlacementSpec,
+                            fadeOutSpec = ItemFadeOutSpec
+                        ),
                         book = update,
                         isSelected = update.chapterId in selection,
                         onClickItem = onClickItem,
@@ -127,6 +129,11 @@ fun UpdatesContent(
                     contentType = { "history_item" }
                 ) { index ->
                     UpdateHistoryItem(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = null,
+                            placementSpec = ItemPlacementSpec,
+                            fadeOutSpec = ItemFadeOutSpec
+                        ),
                         history = updateHistory[index]
                     )
                 }
@@ -136,7 +143,7 @@ fun UpdatesContent(
             item(key = "pagination_footer") {
                 UpdatesPaginationFooter(
                     paginationState = paginationState,
-                    totalVisibleItems = totalVisibleItems
+                    totalVisibleItems = totalItemsCount
                 )
             }
         }

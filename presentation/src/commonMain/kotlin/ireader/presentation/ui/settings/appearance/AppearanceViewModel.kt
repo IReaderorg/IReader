@@ -26,7 +26,7 @@ class AppearanceViewModel(
     private val _state = mutableStateOf(MainScreenState())
     val state = _state
 
-    val vmThemes = themes
+    val vmThemes: List<Theme> get() = themes
     var themeEditMode by mutableStateOf(false)
     var isSavable by mutableStateOf(false)
     
@@ -38,6 +38,7 @@ class AppearanceViewModel(
     val themeMode = uiPreferences.themeMode().asState()
     val colorTheme = uiPreferences.colorTheme().asState()
     val dynamicColorMode = uiPreferences.dynamicColorMode().asState()
+    val coverBasedThemeEnabled = uiPreferences.coverBasedThemeEnabled().asState()
     val useTrueBlack = uiPreferences.useTrueBlack().asState()
     val appUiFont = uiPreferences.appUiFont().asState()
     val dateFormat = uiPreferences.dateFormat().asState()

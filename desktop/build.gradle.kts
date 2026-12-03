@@ -5,6 +5,7 @@ import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.bundling.Zip
 import java.util.Properties
 import java.nio.file.Files
 import java.nio.file.Paths
@@ -12,10 +13,13 @@ import java.nio.file.Paths
 
 plugins {
     id(kotlinx.plugins.kotlin.jvm.get().pluginId)
-    id(kotlinx.plugins.ksp.get().pluginId)
     id(libs.plugins.jetbrainCompose.get().pluginId)
     alias(kotlinx.plugins.compose.compiler)
     alias(libs.plugins.composeHotReload)
+}
+
+composeCompiler {
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability_config.conf"))
 }
 
 // Load local.properties for local development
@@ -68,14 +72,6 @@ dependencies {
     testImplementation(kotlin("test-junit"))
 }
 
-kotlin {
-    sourceSets.main {
-        kotlin.srcDir("build/generated/ksp/main/kotlin")
-    }
-    sourceSets.test {
-        kotlin.srcDir("build/generated/ksp/test/kotlin")
-    }
-}
 
 // Configure the compose desktop application
 compose.desktop {
@@ -205,7 +201,7 @@ compose.desktop {
 val isPreview: Boolean
     get() = project.hasProperty("preview")
 val previewCode: String
-    get() = project.properties["preview"]?.toString()?.trim('"') ?: 0.toString()
+    get() = (project.findProperty("preview") as? String)?.trim('"') ?: 0.toString()
 
 // Add dependencies for package tasks
 listOf(
@@ -687,4 +683,8 @@ tasks.register("testAppImageDeltaUpdate") {
 // Add AppImage tasks to package dependencies
 listOf("packageDistributionForCurrentOS", "packageReleaseDistributionForCurrentOS").forEach { taskName ->
     tasks.findByName(taskName)?.finalizedBy("buildAppImageWithZsync")
+}
+
+tasks.withType<Zip>().configureEach {
+    isZip64 = true
 }

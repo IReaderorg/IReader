@@ -32,10 +32,7 @@ data class LibraryUiState(
     val searchQuery: String? = null,
     val inSearchMode: Boolean = false,
     val sort: LibrarySort = LibrarySort(LibrarySort.Type.LastRead, true),
-    
-    // Scroll positions per category (categoryId -> (index, offset))
-    val categoryScrollPositions: Map<Long, Pair<Int, Int>> = emptyMap(),
-    
+
     // Pagination state per category (categoryId -> PaginationState)
     val categoryPaginationState: Map<Long, PaginationState> = emptyMap(),
     
@@ -55,7 +52,7 @@ data class LibraryUiState(
     
     // Resume reading
     val lastReadInfo: ireader.domain.models.entities.LastReadInfo? = null,
-    val isResumeCardVisible: Boolean = true,
+    val isResumeCardVisible: Boolean = false,
     
     // Sync
     val isSyncAvailable: Boolean = false
@@ -73,12 +70,10 @@ data class PaginationState(
     val totalItems: Int = 0
 ) {
     companion object {
-        // Reduced for low-end devices with large libraries (10,000+ books)
-        const val INITIAL_PAGE_SIZE = 20
-        const val PAGE_SIZE = 15
+        const val INITIAL_PAGE_SIZE = 60
+        const val PAGE_SIZE = 50
     }
     
-    @Stable
     val canLoadMore: Boolean get() = hasMoreItems && !isLoadingMore
 }
 
@@ -161,10 +156,7 @@ data class LibraryScreenState(
     
     // Error
     val error: UiText? = null,
-    
-    // Scroll positions per category (categoryId -> (index, offset))
-    val categoryScrollPositions: Map<Long, Pair<Int, Int>> = emptyMap(),
-    
+
     // Pagination state per category (categoryId -> PaginationState)
     val categoryPaginationState: Map<Long, PaginationState> = emptyMap(),
     
@@ -185,7 +177,7 @@ data class LibraryScreenState(
     
     // Resume reading
     val lastReadInfo: ireader.domain.models.entities.LastReadInfo? = null,
-    val isResumeCardVisible: Boolean = true,
+    val isResumeCardVisible: Boolean = false,
     
     // Sync
     val isSyncAvailable: Boolean = false,
@@ -196,28 +188,21 @@ data class LibraryScreenState(
     
 
 ) {
-    @Stable
     val selectionMode: Boolean get() = selectedBookIds.isNotEmpty()
     
-    @Stable
     val selectedCount: Int get() = selectedBookIds.size
     
-    @Stable
     val isEmpty: Boolean get() = books.isEmpty() && !isLoading
     
-    @Stable
     val selectedCategory: CategoryWithCount? get() = categories.getOrNull(selectedCategoryIndex)
     
-    @Stable
     val isInitialLoading: Boolean get() = isLoading && books.isEmpty()
     
-    @Stable
     val hasContent: Boolean get() = books.isNotEmpty()
     
     /**
      * Get pagination state for the current category.
      */
-    @Stable
     fun getPaginationState(categoryId: Long): PaginationState {
         return categoryPaginationState[categoryId] ?: PaginationState(totalItems = books.size)
     }

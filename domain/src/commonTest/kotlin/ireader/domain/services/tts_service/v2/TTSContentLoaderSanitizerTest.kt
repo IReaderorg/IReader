@@ -19,7 +19,7 @@ class TTSContentLoaderSanitizerTest {
     private val sanitizer = TTSTextSanitizer()
     
     @Test
-    fun `parseContent should remove brackets from text pages`() {
+    fun `parseContent should preserve text inside brackets from text pages`() {
         // Arrange
         val pages = listOf(
             Text("Hello (note) world"),
@@ -32,9 +32,9 @@ class TTSContentLoaderSanitizerTest {
         
         // Assert
         assertEquals(3, result.size)
-        assertEquals("Hello world", result[0])
-        assertEquals("Test content", result[1])
-        assertEquals("More text", result[2])
+        assertEquals("Hello “note” world", result[0])
+        assertEquals("Test “TL: translation” content", result[1])
+        assertEquals("More “annotation” text", result[2])
     }
     
     @Test
@@ -64,11 +64,11 @@ class TTSContentLoaderSanitizerTest {
         
         // Assert
         assertEquals(1, result.size)
-        assertEquals("Hello world", result[0])
+        assertEquals("Hello “note” “TL” world", result[0])
     }
     
     @Test
-    fun `parseContent should remove empty paragraphs after sanitization`() {
+    fun `parseContent should preserve paragraphs with only brackets`() {
         // Arrange
         val pages = listOf(
             Text("(only brackets)"),
@@ -80,8 +80,10 @@ class TTSContentLoaderSanitizerTest {
         val result = parseContentWithSanitizer(pages)
         
         // Assert
-        assertEquals(1, result.size)
-        assertEquals("Hello world", result[0])
+        assertEquals(3, result.size)
+        assertEquals("“only brackets”", result[0])
+        assertEquals("Hello world", result[1])
+        assertEquals("“only translation note”", result[2])
     }
     
     @Test
@@ -97,8 +99,8 @@ class TTSContentLoaderSanitizerTest {
         
         // Assert
         assertEquals(2, result.size)
-        assertEquals("Hello world", result[0])
-        assertEquals("Test content", result[1])
+        assertEquals("Hello “note” world", result[0])
+        assertEquals("Test “TL” content", result[1])
     }
     
     @Test
@@ -128,7 +130,7 @@ class TTSContentLoaderSanitizerTest {
         
         // Assert
         assertEquals(1, result.size)
-        assertEquals("Hello world", result[0])
+        assertEquals("Hello “outer “inner” note” world", result[0])
     }
     
     @Test
@@ -143,7 +145,7 @@ class TTSContentLoaderSanitizerTest {
         
         // Assert
         assertEquals(1, result.size)
-        assertEquals("Hello world", result[0])
+        assertEquals("Hello “note” world", result[0])
     }
     
     @Test
@@ -158,36 +160,61 @@ class TTSContentLoaderSanitizerTest {
         
         // Assert
         assertEquals(3, result.size)
-        assertEquals("First paragraph", result[0])
-        assertEquals("Second paragraph", result[1])
-        assertEquals("Third paragraph", result[2])
+        assertEquals("First “note” paragraph", result[0])
+        assertEquals("Second “TL” paragraph", result[1])
+        assertEquals("Third “annotation” paragraph", result[2])
     }
     
     @Test
-    fun `parseContent should not contain any brackets in output`() {
+    fun `parseContent should preserve RPG system prompts and skills`() {
         // Arrange
         val pages = listOf(
-            Text("Text with (round) [square] {curly} <angle> brackets"),
-            Text("More * asterisks * here")
+            Text("[Skill: Shadow Step] activated!"),
+            Text("[Status Window: HP 100/100]")
         )
         
         // Act
         val result = parseContentWithSanitizer(pages)
         
         // Assert
-        result.forEach { paragraph ->
-            assertFalse(paragraph.contains("("), "Should not contain (")
-            assertFalse(paragraph.contains(")"), "Should not contain )")
-            assertFalse(paragraph.contains("["), "Should not contain [")
-            assertFalse(paragraph.contains("]"), "Should not contain ]")
-            assertFalse(paragraph.contains("{"), "Should not contain {")
-            assertFalse(paragraph.contains("}"), "Should not contain }")
-            assertFalse(paragraph.contains("<"), "Should not contain <")
-            assertFalse(paragraph.contains(">"), "Should not contain >")
-            assertFalse(paragraph.contains("*"), "Should not contain *")
-        }
+        assertEquals(2, result.size)
+        assertEquals("“Skill: Shadow Step” activated!", result[0])
+        assertEquals("“Status Window: HP 100/100”", result[1])
     }
     
+    @Test
+    fun `parseContent should filter out downloaded chapter placeholder`() {
+        val pages = listOf(
+            Text("Chapter title"),
+            Text("[DOWNLOADED_CONTENT_PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER]"),
+            Text("Actual story content paragraph.")
+        )
+        val result = parseContentWithSanitizer(pages)
+        assertEquals(2, result.size)
+        assertEquals("Chapter title", result[0])
+        assertEquals("Actual story content paragraph.", result[1])
+    }
+
+    @Test
+    fun `parseContent should return empty list when content only contains placeholder`() {
+        val pages = listOf(
+            Text("[DOWNLOADED_CONTENT_PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER]")
+        )
+        val result = parseContentWithSanitizer(pages)
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun `parseContent should keep angle bracket text and strip only real html tags`() {
+        val pages = listOf(
+            Text("<Skill: Fireball> activated"),
+            Text("<Status Window> <I will not lose>"),
+            Text("<p class=\"a\">Hello <b>bold</b> world</p>")
+        )
+        val result = parseContentWithSanitizer(pages)
+        assertEquals(listOf("“Skill: Fireball” activated", "“Status Window” “I will not lose”", "Hello bold world"), result)
+    }
+
     /**
      * Helper method that simulates the parseContent logic with sanitizer
      */
@@ -195,7 +222,7 @@ class TTSContentLoaderSanitizerTest {
         val textContent = pages
             .filterIsInstance<Text>()
             .map { it.text }
-            .filter { it.isNotBlank() }
+            .filter { it.isNotBlank() && !it.contains("PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER") }
         
         if (textContent.isEmpty()) {
             return emptyList()
@@ -217,7 +244,7 @@ class TTSContentLoaderSanitizerTest {
             .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("<p[^>]*>", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
-            .replace(Regex("<[^>]+>"), "")
+            .replace(TTSContentLoaderImpl.HTML_TAG, "")
             .replace("&nbsp;", " ")
             .replace("&amp;", "&")
             .replace("&lt;", "<")

@@ -88,6 +88,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ireader.i18n.localize
+import ireader.core.util.synchronized
 import ireader.i18n.resources.*
 import ireader.i18n.resources.auto_next
 import ireader.i18n.resources.auto_next_chapter_1
@@ -206,6 +207,10 @@ object SentenceHighlighter {
         return true
     }
     
+    private const val MAX_CACHE_SIZE = 512
+    private val cacheLock = Any()
+    private val sentenceCache = mutableMapOf<String, List<String>>()
+
     /**
      * Split text into sentences for highlighting
      * Only splits on sentence endings to keep chunks larger and more natural
@@ -213,6 +218,9 @@ object SentenceHighlighter {
      */
     fun splitIntoSentences(text: String): List<String> {
         if (text.isBlank()) return emptyList()
+        
+        val cached = synchronized(cacheLock) { sentenceCache[text] }
+        if (cached != null) return cached
         
         // Split by sentence endings
         val sentences = text.split(SENTENCE_END_PATTERN)
@@ -246,7 +254,14 @@ object SentenceHighlighter {
             }
         }
         
-        return if (result.isEmpty()) listOf(text.trim()) else result
+        val finalResult = if (result.isEmpty()) listOf(text.trim()) else result
+        synchronized(cacheLock) {
+            if (sentenceCache.size >= MAX_CACHE_SIZE) {
+                sentenceCache.clear()
+            }
+            sentenceCache[text] = finalResult
+        }
+        return finalResult
     }
     
     // Internal word count - counts only actual words, not punctuation
@@ -1173,7 +1188,9 @@ fun TTSMediaControls(
                     progressFraction = state.progressFraction,
                     sleepModeEnabled = state.sleepModeEnabled,
                     sleepTimeRemaining = state.sleepTimeRemaining,
-                    selectedVoiceModel = state.selectedVoiceModel
+                    selectedVoiceModel = state.selectedVoiceModel,
+                    isLoading = state.isLoading,
+                    currentEngine = state.currentEngine
                 )
             }
             
@@ -1224,7 +1241,9 @@ private fun TTSProgressBar(
     progressFraction: Float,
     sleepModeEnabled: Boolean,
     sleepTimeRemaining: Long,
-    selectedVoiceModel: String?
+    selectedVoiceModel: String?,
+    isLoading: Boolean = false,
+    currentEngine: String = ""
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     
@@ -1236,6 +1255,27 @@ private fun TTSProgressBar(
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        if (isLoading) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(bottom = 2.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(12.dp),
+                    strokeWidth = 1.5.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = if (currentEngine.contains("Gradio", ignoreCase = true))
+                        "Loading Gradio TTS voice..."
+                    else
+                        "Loading TTS voice...",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -1490,7 +1530,7 @@ private fun DesktopTTSControls(
     
     // Memoize speed text to avoid String.format on every recomposition
     val speedText = remember(state.speechSpeed) {
-        ireader.presentation.ui.core.utils.formatMultiplier(state.speechSpeed)
+        ireader.domain.utils.formatMultiplier(state.speechSpeed)
     }
     
     Column(
@@ -1650,7 +1690,7 @@ private fun MobileTTSControls(
     
     // Memoize speed text to avoid String.format on every recomposition
     val speedText = remember(state.speechSpeed) {
-        ireader.presentation.ui.core.utils.formatMultiplier(state.speechSpeed)
+        ireader.domain.utils.formatMultiplier(state.speechSpeed)
     }
     
     Row(
@@ -1897,7 +1937,7 @@ fun TTSSettingsPanelCommon(
                 }
                 
                 // Speed Control
-                SettingSectionCommon(title = "Speech Speed: ${ireader.presentation.ui.core.utils.formatMultiplier(speechSpeed)}") {
+                SettingSectionCommon(title = "Speech Speed: ${ireader.domain.utils.formatMultiplier(speechSpeed)}") {
                     Slider(
                         value = speechSpeed,
                         onValueChange = onSpeedChange,
@@ -1908,7 +1948,7 @@ fun TTSSettingsPanelCommon(
                 }
                 
                 // Pitch Control
-                SettingSectionCommon(title = "Speech Pitch: ${ireader.presentation.ui.core.utils.formatMultiplier(speechPitch)}") {
+                SettingSectionCommon(title = "Speech Pitch: ${ireader.domain.utils.formatMultiplier(speechPitch)}") {
                     Slider(
                         value = speechPitch,
                         onValueChange = onPitchChange,

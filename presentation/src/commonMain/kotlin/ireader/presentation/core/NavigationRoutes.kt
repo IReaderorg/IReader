@@ -17,11 +17,13 @@ object NavigationRoutes {
     const val auth = "auth"
     const val supabaseConfig = "supabaseConfig"
     const val badgeStore = "badgeStore"
-    const val nftBadge = "nftBadge"
     const val badgeManagement = "badgeManagement"
     const val adminBadgeVerification = "adminBadgeVerification"
     const val leaderboard = "leaderboard"
-    const val popularBooks = "popularBooks"
+    const val userProfile = "userProfile/{userId}"
+    const val rewards = "rewards"
+    const val spiritStones = "spiritStones"
+    const val userTitles = "userTitles"
     const val allReviews = "allReviews"
     const val fontSettings = "fontSettings"
     const val generalSettings = "generalSettings"
@@ -74,6 +76,7 @@ object NavigationRoutes {
     const val adminUserPanel = "adminUserPanel"
     const val cloudflareBypass = "cloudflareBypass"
     const val wifiSync = "wifiSync"
+    const val unifiedSync = "unifiedSync"
     const val featureStore = "featureStore"
     const val pluginRepository = "pluginRepository"
     const val developerPortal = "developerPortal"
@@ -89,6 +92,10 @@ object NavigationRoutes {
     const val quoteStoryEditor = "quoteStoryEditor"
     const val contentFilter = "contentFilter"
     const val textReplacement = "textReplacement"
+    const val networkSettings = "networkSettings"
+    const val similarTitlesSettings = "similarTitlesSettings"
+
+    fun recommendationsList(bookId: Long) = "recommendationsList/$bookId"
     
     fun quoteCreation(params: ireader.domain.models.quote.QuoteCreationParams): String {
         val encodedBookTitle = params.bookTitle.encodeForNav()

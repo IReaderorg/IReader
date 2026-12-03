@@ -18,7 +18,11 @@ actual class DownloadEventHandler actual constructor(
     private val receiver = AppUpdateDownloadReceiver(updateState)
     
     init {
-        // Register the broadcast receiver
+        // The download service sends package-explicit broadcasts (Intent.setPackage(packageName)),
+        // so this receiver is registered NOT_EXPORTED — the correct, secure pattern for
+        // app-internal broadcasts on Android 13+. Implicit (action-only) broadcasts were being
+        // dropped on Android 14+ and several OEM ROMs, which left the UI stuck at 0% until the
+        // download completed (issue #228).
         val filter = AppUpdateDownloadReceiver.createIntentFilter()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)

@@ -28,6 +28,7 @@ class SubscribeUpdates(private val updatesRepository: UpdatesRepository) {
 class DeleteAllUpdates(private val prefs: UiPreferences) {
     @OptIn(ExperimentalTime::class)
     operator fun invoke() {
+        ireader.domain.data.cache.UpdatesDataCache.invalidate()
         return prefs.showUpdatesAfter().set(kotlin.time.Clock.System.now().toEpochMilliseconds())
     }
 }
@@ -48,7 +49,11 @@ class FindUpdatesPaginated(private val updatesRepository: UpdatesRepository) {
         offset: Int
     ): Pair<Map<LocalDateTime, List<UpdatesWithRelations>>, Int> {
         val items = updatesRepository.findUpdatesPaginated(after, limit, offset)
-        val totalCount = updatesRepository.getUpdatesCount(after)
+        val totalCount = if (items.size < limit) {
+            offset + items.size
+        } else {
+            offset + items.size + 1
+        }
         val grouped = items.groupBy { it.dateFetch.toLocalDate() }
         return Pair(grouped, totalCount)
     }

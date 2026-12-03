@@ -4,6 +4,14 @@ Welcome to the IReader User Guide! Here you will find everything you need to kno
 
 ## 📚 Guides
 
+### ❓ [Frequently Asked Questions (FAQ)](guides/faq.md) ⭐ NEW
+Common questions and answers about IReader.
+*   **[About IReader](guides/faq.md#-about-ireader)**: What is IReader, where to download, platforms supported.
+*   **[Repositories](guides/faq.md#-repositories)**: How to add and manage extension repositories.
+*   **[Installing Sources](guides/faq.md#-installing-sources)**: How to install and update extensions.
+*   **[Adding & Reading Books](guides/faq.md#-adding--reading-books)**: Search, add to library, download chapters.
+*   **[Troubleshooting](guides/faq.md#-troubleshooting)**: Fix common issues.
+
 ### 🎧 [Text-to-Speech (TTS)](guides/tts.md)
 Learn how to listen to your novels using various TTS engines.
 *   **[Piper TTS](guides/tts.md#piper-tts-setup)**: Fast, offline, and lightweight.
@@ -29,8 +37,8 @@ Bypass protections and read from any site.
 
 ### 🔄 [Sync & Backup](guides/sync_backup.md)
 Keep your library safe and synchronized.
+*   **[Supabase Cloud Setup Guide](guides/supabase_setup_guide.md)** ⭐ NEW: Free personal cloud database setup.
 *   **[Supabase Sync](guides/sync_backup.md#supabase-sync)**: Sync across devices.
-*   **[Custom Config](guides/sync_backup.md#custom-supabase-configuration)**: Host your own backend.
 *   **[Backup/Restore](guides/sync_backup.md#backup--restore)**: Create local backups.
 
 ### ✨ [Features](guides/features.md)

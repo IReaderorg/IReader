@@ -5,10 +5,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
@@ -32,18 +33,15 @@ fun SettingsReaderScreen(
     scaffoldPaddingValues: PaddingValues = PaddingValues()
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    val listState = rememberSaveable(
-        key = "settings_reader_scroll_state",
-        saver = LazyListState.Saver
-    ) {
-        LazyListState()
-    }
+    val listState = rememberLazyListState()
+
 
     // Reader preferences state
     val readingMode by viewModel.readingMode.collectAsState()
     val pageTransitions by viewModel.pageTransitions.collectAsState()
     val doubleTapZoom by viewModel.doubleTapZoom.collectAsState()
     val showPageNumber by viewModel.showPageNumber.collectAsState()
+    val showCurrentTime by viewModel.showCurrentTime.collectAsState()
     val fullscreen by viewModel.fullscreen.collectAsState()
     val keepScreenOn by viewModel.keepScreenOn.collectAsState()
     val showStatusBar by viewModel.showStatusBar.collectAsState()
@@ -52,6 +50,7 @@ fun SettingsReaderScreen(
     val landscapeZoom by viewModel.landscapeZoom.collectAsState()
     val navigationMode by viewModel.navigationMode.collectAsState()
     val volumeKeysEnabled by viewModel.volumeKeysEnabled.collectAsState()
+    val volumeKeysInverted by viewModel.volumeKeysInverted.collectAsState()
     val invertTapping by viewModel.invertTapping.collectAsState()
     val flashOnPageChange by viewModel.flashOnPageChange.collectAsState()
 
@@ -77,23 +76,23 @@ fun SettingsReaderScreen(
             item {
                 SettingsSectionHeader(
                     title = localizeHelper.localize(Res.string.reading_mode),
-                    icon = Icons.Outlined.ChromeReaderMode
+                    icon = Icons.AutoMirrored.Outlined.ChromeReaderMode
                 )
             }
+
             
             item {
                 SettingsItemWithTrailing(
                     title = localizeHelper.localize(Res.string.default_reading_mode),
-                    description = "Choose between pager and webtoon modes",
+                    description = "Choose between webtoon and continuous modes",
                     icon = Icons.Outlined.ViewColumn,
                     onClick = { viewModel.showReadingModeDialog() }
                 ) {
                     Text(
                         text = when (readingMode) {
-                            "pager" -> "Pager"
                             "webtoon" -> "Webtoon"
                             "continuous_vertical" -> "Continuous Vertical"
-                            else -> "Pager"
+                            else -> "Continuous Vertical"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
@@ -146,6 +145,16 @@ fun SettingsReaderScreen(
                     icon = Icons.Outlined.Numbers,
                     checked = showPageNumber,
                     onCheckedChange = viewModel::setShowPageNumber
+                )
+            }
+
+            item {
+                SettingsSwitchItem(
+                    title = localizeHelper.localize(Res.string.show_current_time),
+                    description = "Display the current time in the page mode footer",
+                    icon = Icons.Outlined.Schedule,
+                    checked = showCurrentTime,
+                    onCheckedChange = viewModel::setShowCurrentTime
                 )
             }
             
@@ -251,11 +260,24 @@ fun SettingsReaderScreen(
                 SettingsSwitchItem(
                     title = localizeHelper.localize(Res.string.volume_key_navigation),
                     description = "Use volume keys to navigate pages",
-                    icon = Icons.Outlined.VolumeUp,
+                    icon = Icons.AutoMirrored.Outlined.VolumeUp,
                     checked = volumeKeysEnabled,
                     onCheckedChange = viewModel::setVolumeKeysEnabled
                 )
             }
+
+            if (volumeKeysEnabled) {
+                item {
+                    SettingsSwitchItem(
+                        title = localizeHelper.localize(Res.string.invert_volume_keys),
+                        description = "Reverse volume up/down actions",
+                        icon = Icons.Outlined.SwapVert,
+                        checked = volumeKeysInverted,
+                        onCheckedChange = viewModel::setVolumeKeysInverted
+                    )
+                }
+            }
+
             
             item {
                 SettingsSwitchItem(
@@ -330,7 +352,6 @@ fun SettingsReaderScreen(
             text = {
                 Column {
                     val modes = listOf(
-                        "pager" to "Pager",
                         "webtoon" to "Webtoon",
                         "continuous_vertical" to "Continuous Vertical"
                     )

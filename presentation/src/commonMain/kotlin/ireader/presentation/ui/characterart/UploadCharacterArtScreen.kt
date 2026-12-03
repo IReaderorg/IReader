@@ -87,6 +87,8 @@ import ireader.domain.models.characterart.ArtStyleFilter
 import ireader.presentation.ui.component.isTableUi
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 
 /**
  * Image source mode for upload
@@ -178,6 +180,10 @@ fun UploadCharacterArtScreen(
     val isFormValid = characterName.isNotBlank() && 
                       bookTitle.isNotBlank() && 
                       hasImage
+    
+    // Get platform context for save-to-gallery
+    val platformContext = coil3.compose.LocalPlatformContext.current
+    val saveScope = rememberCoroutineScope()
     
     // Get current API key based on provider
     val currentApiKey = when (currentProvider) {
@@ -288,6 +294,13 @@ fun UploadCharacterArtScreen(
                                         prompt = generationPrompt
                                     }
                                 },
+                                onSaveToGallery = if (generatedImagePreview != null) {
+                                    {
+                                        saveScope.launch {
+                                            saveImageToGallery(platformContext, generatedImagePreview)
+                                        }
+                                    }
+                                } else null,
                                 isWideScreen = isWideScreen
                             )
                             
@@ -875,6 +888,7 @@ private fun AIGeneratorSection(
     onModelSelect: (GeminiModelInfo) -> Unit,
     onFetchModels: () -> Unit,
     onGenerate: () -> Unit,
+    onSaveToGallery: (() -> Unit)? = null,
     isWideScreen: Boolean
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
@@ -1186,6 +1200,7 @@ private fun AIGeneratorSection(
                 GeneratedImagePreview(
                     imageBytes = generatedPreview,
                     onRegenerate = onGenerate,
+                    onSaveToGallery = onSaveToGallery,
                     isWideScreen = isWideScreen
                 )
             } else {
@@ -1226,6 +1241,7 @@ private fun AIGeneratorSection(
 private fun GeneratedImagePreview(
     imageBytes: ByteArray,
     onRegenerate: () -> Unit,
+    onSaveToGallery: (() -> Unit)? = null,
     isWideScreen: Boolean
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
@@ -1309,26 +1325,56 @@ private fun GeneratedImagePreview(
                     }
                 }
                 
-                // Regenerate button
-                Surface(
-                    onClick = onRegenerate,
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                // Action buttons
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Save to gallery button
+                    if (onSaveToGallery != null) {
+                        Surface(
+                            onClick = onSaveToGallery,
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFF4CAF50)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Image,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = Color.White
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "Save",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                    
+                    // Regenerate button
+                    Surface(
+                        onClick = onRegenerate,
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
                     ) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            "Regenerate",
-                            style = MaterialTheme.typography.labelMedium
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "Regenerate",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
                     }
                 }
             }
@@ -1586,6 +1632,12 @@ private fun ProviderSelectorDialog(
         }
     )
 }
+
+/**
+ * Save image bytes to the device gallery.
+ * On Android: uses MediaStore API. On other platforms: no-op.
+ */
+internal expect suspend fun saveImageToGallery(context: Any, imageBytes: ByteArray): Boolean
 
 /**
  * Overload for backward compatibility (without AI generation features)

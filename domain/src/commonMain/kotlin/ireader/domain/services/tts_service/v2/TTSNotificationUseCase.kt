@@ -147,6 +147,7 @@ class TTSNotificationUseCase(
                 EngineType.NATIVE -> "Native TTS"
                 EngineType.KOKORO -> "Kokoro TTS"
                 EngineType.GRADIO -> "Gradio TTS"
+                EngineType.LOCAL -> "Local Server TTS"
             }
         )
         

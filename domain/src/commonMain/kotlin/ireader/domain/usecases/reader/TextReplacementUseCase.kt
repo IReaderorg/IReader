@@ -1,6 +1,7 @@
 package ireader.domain.usecases.reader
 
 import ireader.core.log.Log
+import ireader.core.util.synchronized
 import ireader.core.source.model.Page
 import ireader.core.source.model.Text
 import ireader.domain.data.repository.TextReplacementRepository
@@ -9,6 +10,16 @@ import ireader.domain.preferences.prefs.ReaderPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+
+private val WHITESPACE_RUN = Regex("[\\s\\u00A0]+")
+
+/**
+ * Regex source matching [literal] with any run of whitespace where it has whitespace.
+ * Escapes each word separately: on JVM Regex.escape wraps the whole string in \Q...\E,
+ * so patching its output (the old approach) never matched anything.
+ */
+internal fun flexibleWhitespacePattern(literal: String): String =
+    literal.split(WHITESPACE_RUN).joinToString(WHITESPACE_RUN.pattern) { Regex.escape(it) }
 
 /**
  * Use case for applying text replacements to chapter content.
@@ -28,79 +39,261 @@ class TextReplacementUseCase(
     
     companion object {
         private const val TAG = "TextReplacement"
-        
-        // Regex metacharacters used to detect if a pattern is regex or literal
-        private val REGEX_META_CHARS = setOf('.', '*', '+', '?', '^', '$', '{', '}', '(', ')', '|', '[', ']', '\\')
-        
+
         /**
-         * Helper function to detect if a pattern contains regex metacharacters.
-         * Extracted to avoid duplication (Issue #17).
+         * Helper function to detect if a pattern contains regex constructs or is meant to be a regex.
+         * Distinguishes intentional regex patterns from common literal strings with punctuation.
          */
-        private fun isRegexPattern(pattern: String): Boolean {
-            return pattern.any { it in REGEX_META_CHARS }
+        fun isRegexPattern(pattern: String): Boolean {
+            val trimmed = pattern.trim()
+            if (trimmed.isEmpty()) return false
+
+            // Explicit slash-delimited regex: /pattern/ or /pattern/i
+            if (trimmed.length >= 2 && trimmed.startsWith("/") && trimmed.lastIndexOf('/') > 0) {
+                return true
+            }
+            // Standard regex character classes: \d, \D, \w, \W, \s, \S, \b, \B
+            if (Regex("""\\[dDwWsSbB]""").containsMatchIn(pattern)) {
+                return true
+            }
+            // Regex wildcards and repetition quantifiers: .*, .+, .?, .{, *?, +?
+            if (pattern.contains(".*") || pattern.contains(".+") || pattern.contains(".?") ||
+                pattern.contains("*?") || pattern.contains("+?")) {
+                return true
+            }
+            // Regex groups and assertions: (?:, (?=, (?!, (?<=, (?<!, (?i
+            if (pattern.contains("(?:") || pattern.contains("(?=") || pattern.contains("(?!") ||
+                pattern.contains("(?<=") || pattern.contains("(?<!") || pattern.contains("(?i")) {
+                return true
+            }
+            // Start/End line anchors: ^ at start, $ at end (not literal $100 price)
+            if (pattern.startsWith("^") || (pattern.endsWith("$") && !pattern.startsWith("$"))) {
+                return true
+            }
+            // Character range inside brackets: e.g. [a-z], [0-9], [A-Z], [^
+            if (Regex("""\[\^|\[[a-zA-Z0-9]-[a-zA-Z0-9]\]""").containsMatchIn(pattern)) {
+                return true
+            }
+            // Regex alternation: e.g. foo|bar
+            if (pattern.contains("|")) {
+                return true
+            }
+            return false
+        }
+        /**
+         * Normalizes common HTML entities, non-breaking spaces, and CRLF line breaks.
+         * Ensures consistent matching against both clean text and old fetched content.
+         */
+        fun normalizeText(input: String): String {
+            if (input.isEmpty()) return input
+            return input
+                .replace("\r\n", "\n")
+                .replace('\u00A0', ' ')
+                .replace("&nbsp;", " ")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&apos;", "'")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+        }
+
+        /**
+         * Checks if text is blank or only contains empty HTML tags (e.g. <p></p>, <div></div>).
+         */
+        fun isEffectivelyBlank(text: String): Boolean {
+            if (text.isBlank()) return true
+            if (text.contains('<') && text.contains('>')) {
+                val stripped = text.replace(Regex("<[^>]+>"), "").trim()
+                if (stripped.isBlank()) return true
+            }
+            return false
         }
     }
-    
+
     /**
-     * Apply replacements to a list of Page objects (for Reader screen)
+     * Pre-compiled replacement rule ready for batch evaluation.
+     * Caches compiled Regex so it is not re-created for each paragraph or page.
+     */
+    data class PreparedReplacement(
+        val findText: String,
+        val replaceText: String,
+        val caseSensitive: Boolean,
+        val regex: Regex? = null,
+        val flexibleRegex: Regex? = null
+    )
+
+    private val cacheLock = Any()
+    private val preparedCache = mutableMapOf<Long?, List<PreparedReplacement>>()
+
+    /**
+     * Prepare a single replacement rule into a compiled matcher.
+     */
+    fun prepareReplacement(replacement: TextReplacement): PreparedReplacement {
+        val pattern = replacement.findText
+        val trimmed = pattern.trim()
+
+        // 1. Check for slash-delimited regex: /pattern/flags
+        if (trimmed.length >= 2 && trimmed.startsWith("/") && trimmed.lastIndexOf('/') > 0) {
+            val lastSlash = trimmed.lastIndexOf('/')
+            val regexBody = trimmed.substring(1, lastSlash)
+            val flagsStr = trimmed.substring(lastSlash + 1)
+            val options = mutableSetOf<RegexOption>()
+            if (flagsStr.contains('i', ignoreCase = true) || !replacement.caseSensitive) {
+                options.add(RegexOption.IGNORE_CASE)
+            }
+            if (flagsStr.contains('m', ignoreCase = true)) {
+                options.add(RegexOption.MULTILINE)
+            }
+            try {
+                val regex = Regex(regexBody, options)
+                return PreparedReplacement(
+                    findText = pattern,
+                    replaceText = replacement.replaceText,
+                    caseSensitive = replacement.caseSensitive,
+                    regex = regex
+                )
+            } catch (e: Exception) {
+                Log.warn { "$TAG: Failed to compile slash-delimited regex '$pattern': ${e.message}" }
+            }
+        }
+
+        // 2. Check if it's likely a regex pattern
+        if (isRegexPattern(pattern)) {
+            val options = if (replacement.caseSensitive) {
+                emptySet()
+            } else {
+                setOf(RegexOption.IGNORE_CASE)
+            }
+            try {
+                val regex = Regex(pattern, options)
+                return PreparedReplacement(
+                    findText = pattern,
+                    replaceText = replacement.replaceText,
+                    caseSensitive = replacement.caseSensitive,
+                    regex = regex
+                )
+            } catch (e: Exception) {
+                Log.warn { "$TAG: Regex compilation failed for '$pattern', falling back to literal: ${e.message}" }
+            }
+        }
+
+        // 3. Literal replacement with normalization and flexible whitespace regex
+        val normalizedFind = normalizeText(pattern)
+        val flexibleRegex = if (normalizedFind.contains(" ") || normalizedFind.contains("\n")) {
+            val options = if (replacement.caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
+            runCatching { Regex(flexibleWhitespacePattern(normalizedFind), options) }.getOrNull()
+        } else {
+            null
+        }
+
+        return PreparedReplacement(
+            findText = normalizedFind,
+            replaceText = replacement.replaceText,
+            caseSensitive = replacement.caseSensitive,
+            regex = null,
+            flexibleRegex = flexibleRegex
+        )
+    }
+
+    /**
+     * Get pre-compiled replacements for a book, using in-memory cache when available.
+     */
+    private suspend fun getPreparedReplacements(bookId: Long?): List<PreparedReplacement> {
+        val cached = synchronized(cacheLock) {
+            preparedCache[bookId]
+        }
+        if (cached != null) return cached
+        val rawReplacements = getEnabledReplacements(bookId)
+        val prepared = rawReplacements.flatMap { replacement ->
+            val pattern = replacement.findText
+            val normalizedPattern = normalizeText(pattern)
+            // If literal replacement spans multiple lines, also generate per-line rules
+            // so individual paragraphs in chapter content are matched and replaced
+            if (!isRegexPattern(pattern) && normalizedPattern.contains("\n") && !pattern.trim().startsWith("/")) {
+                val lines = normalizedPattern.split("\n").map { it.trim() }.filter { it.isNotBlank() }
+                if (lines.size > 1) {
+                    val list = mutableListOf(prepareReplacement(replacement))
+                    for (line in lines) {
+                        list.add(prepareReplacement(replacement.copy(findText = line)))
+                    }
+                    list
+                } else {
+                    listOf(prepareReplacement(replacement))
+                }
+            } else {
+                listOf(prepareReplacement(replacement))
+            }
+        }
+        synchronized(cacheLock) {
+            preparedCache[bookId] = prepared
+        }
+        return prepared
+    }
+
+    /**
+     * Apply replacements to a list of Page objects (for Reader screen).
+     * Pre-compiles matchers once for all pages instead of recompiling per paragraph.
+     * Drops paragraphs that become blank after replacement (e.g. replacing unwanted text with "").
      */
     suspend fun applyReplacementsToPages(pages: List<Page>, bookId: Long? = null): List<Page> {
-        val replacements = getEnabledReplacements(bookId)
-        
-        if (replacements.isEmpty()) {
+        val prepared = getPreparedReplacements(bookId)
+
+        if (prepared.isEmpty()) {
             return pages
         }
-        
-        Log.debug { "$TAG: Applying ${replacements.size} replacements to ${pages.size} pages" }
-        
-        return pages.map { page ->
+
+        Log.debug { "$TAG: Applying ${prepared.size} precompiled replacements to ${pages.size} pages" }
+
+        return pages.mapNotNull { page ->
             when (page) {
                 is Text -> {
                     val originalText = page.text
-                    val replacedText = applyReplacements(originalText, replacements)
+                    val replacedText = applyPreparedReplacements(originalText, prepared)
                     if (originalText != replacedText) {
                         Log.debug { "$TAG: Text changed from ${originalText.length} to ${replacedText.length} chars" }
                     }
-                    Text(replacedText)
+                    if (isEffectivelyBlank(replacedText)) null else Text(replacedText)
                 }
                 else -> page // Keep non-text pages as-is
             }
         }
     }
-    
+
     /**
-     * Apply replacements to a list of strings (for TTS screen)
+     * Apply replacements to a list of strings (for TTS screen).
+     * Drops paragraphs that become blank after replacement (e.g. replacing unwanted text with "").
      */
     suspend fun applyReplacementsToStrings(content: List<String>, bookId: Long? = null): List<String> {
-        val replacements = getEnabledReplacements(bookId)
-        
-        if (replacements.isEmpty()) {
+        val prepared = getPreparedReplacements(bookId)
+
+        if (prepared.isEmpty()) {
             return content
         }
-        
-        Log.debug { "$TAG: Applying ${replacements.size} replacements to ${content.size} strings" }
-        
-        return content.map { text ->
-            applyReplacements(text, replacements)
+
+        Log.debug { "$TAG: Applying ${prepared.size} precompiled replacements to ${content.size} strings" }
+
+        return content.mapNotNull { text ->
+            val replacedText = applyPreparedReplacements(text, prepared)
+            if (isEffectivelyBlank(replacedText)) null else replacedText
         }
     }
-    
+
     /**
      * Apply replacements to a single string
      */
     suspend fun applyReplacementsToText(text: String, bookId: Long? = null): String {
-        val replacements = getEnabledReplacements(bookId)
-        
-        if (replacements.isEmpty()) {
+        val prepared = getPreparedReplacements(bookId)
+
+        if (prepared.isEmpty()) {
             return text
         }
-        
-        return applyReplacements(text, replacements)
+
+        return applyPreparedReplacements(text, prepared)
     }
-    
+
     /**
      * Get enabled replacements from repository.
-     * Fixed Issue #10: Now properly suspend instead of using runBlocking.
      */
     private suspend fun getEnabledReplacements(bookId: Long? = null): List<TextReplacement> {
         val replacements = if (repository != null) {
@@ -117,112 +310,71 @@ class TextReplacementUseCase(
         } else {
             emptyList()
         }
-        
+
         return replacements
     }
-    
+
     /**
-     * Apply all replacements to text efficiently.
-     * Supports both literal string replacement and regex patterns.
-     * Fixed Issue #17: Uses extracted isRegexPattern() helper to avoid duplication.
+     * Apply precompiled replacements to text efficiently.
+     * Uses Regex for regex patterns and fast native string replacement for literal rules,
+     * falling back to flexible whitespace matching if literal match fails.
      */
-    private fun applyReplacements(text: String, replacements: List<TextReplacement>): String {
-        if (replacements.isEmpty() || text.isEmpty()) {
+    private fun applyPreparedReplacements(text: String, prepared: List<PreparedReplacement>): String {
+        if (prepared.isEmpty() || text.isEmpty()) {
             return text
         }
-        
-        var result = text
-        
-        // Apply each replacement in order
-        for (replacement in replacements) {
-            try {
-                // Use extracted helper function (Issue #17 fix)
-                val isRegex = isRegexPattern(replacement.findText)
-                
-                result = if (isRegex) {
-                    // Use regex replacement
-                    val regexOptions = if (replacement.caseSensitive) {
-                        setOf()
-                    } else {
-                        setOf(RegexOption.IGNORE_CASE)
-                    }
-                    val regex = Regex(replacement.findText, regexOptions)
-                    regex.replace(result, replacement.replaceText)
+
+        var result = normalizeText(text)
+        for (rep in prepared) {
+            result = if (rep.regex != null) {
+                rep.regex.replace(result, rep.replaceText)
+            } else {
+                val exactFound = if (rep.caseSensitive) {
+                    result.contains(rep.findText)
                 } else {
-                    // Use literal string replacement
-                    if (replacement.caseSensitive) {
-                        result.replace(replacement.findText, replacement.replaceText)
-                    } else {
-                        result.replace(replacement.findText, replacement.replaceText, ignoreCase = true)
-                    }
+                    result.contains(rep.findText, ignoreCase = true)
                 }
-            } catch (e: Exception) {
-                // If regex fails, try literal replacement as fallback
-                Log.warn { "$TAG: Regex failed for '${replacement.findText}', using literal replacement: ${e.message}" }
-                result = if (replacement.caseSensitive) {
-                    result.replace(replacement.findText, replacement.replaceText)
+                if (exactFound) {
+                    if (rep.caseSensitive) {
+                        result.replace(rep.findText, rep.replaceText)
+                    } else {
+                        result.replace(rep.findText, rep.replaceText, ignoreCase = true)
+                    }
+                } else if (rep.flexibleRegex != null && rep.flexibleRegex.containsMatchIn(result)) {
+                    rep.flexibleRegex.replace(result, rep.replaceText)
                 } else {
-                    result.replace(replacement.findText, replacement.replaceText, ignoreCase = true)
+                    result
                 }
             }
         }
-        
         return result
     }
-    
+
     /**
      * Invalidate the replacement cache (call when replacements are modified)
-     * 
-     * **Note:** This method is currently a no-op. Caching was removed to ensure real-time updates
-     * from the database. The method is kept for API compatibility with existing code that may
-     * call it, but it no longer performs any action.
-     * 
-     * **Background:** Previously, this use case cached replacements in memory for performance.
-     * However, this caused issues with stale data when replacements were modified. The caching
-     * logic was removed, and now the repository/database layer handles any necessary caching.
-     * 
-     * **Future:** This method may be removed in a future version once all callers are verified
-     * to not depend on it.
      */
     fun invalidateCache() {
-        // No-op: caching removed to ensure real-time updates
+        synchronized(cacheLock) {
+            preparedCache.clear()
+        }
     }
-    
+
     /**
      * Test replacements against sample text
      * @return the replaced result
-     * Fixed Issue #17: Uses extracted isRegexPattern() helper.
      */
     fun testReplacement(text: String, findText: String, replaceText: String, caseSensitive: Boolean = false): String {
-        return try {
-            // Use extracted helper function (Issue #17 fix)
-            val isRegex = isRegexPattern(findText)
-            
-            if (isRegex) {
-                // Use regex replacement
-                val regexOptions = if (caseSensitive) {
-                    setOf()
-                } else {
-                    setOf(RegexOption.IGNORE_CASE)
-                }
-                val regex = Regex(findText, regexOptions)
-                regex.replace(text, replaceText)
-            } else {
-                // Use literal string replacement
-                if (caseSensitive) {
-                    text.replace(findText, replaceText)
-                } else {
-                    text.replace(findText, replaceText, ignoreCase = true)
-                }
-            }
-        } catch (e: Exception) {
-            // If regex fails, try literal replacement as fallback
-            if (caseSensitive) {
-                text.replace(findText, replaceText)
-            } else {
-                text.replace(findText, replaceText, ignoreCase = true)
-            }
-        }
+        val prepared = prepareReplacement(
+            TextReplacement(
+                name = "Test",
+                findText = findText,
+                replaceText = replaceText,
+                caseSensitive = caseSensitive,
+                createdAt = 0L,
+                updatedAt = 0L
+            )
+        )
+        return applyPreparedReplacements(text, listOf(prepared))
     }
     
     // ==================== Repository Operations ====================

@@ -122,17 +122,16 @@ actual val DomainModule = module {
         ireader.domain.usecases.backup.AutoBackupWorker(
             androidContext(),
             get(),
+            get<ireader.domain.usecases.backup.v2.BackupOrchestrator>(),
             get(),
-            get()
+            get<ireader.domain.usecases.backup.AutoBackupStorage>()
         )
     }
 
     single {
         AutomaticBackup(
-                get(),
-                get(),
-                get(),
-                get()
+            get(),
+            get()
         )
     }
     single<ireader.domain.usecases.backup.ScheduleAutomaticBackup> {
@@ -170,6 +169,13 @@ actual val DomainModule = module {
     single<ireader.domain.storage.SafStorageManager> { 
         ireader.domain.storage.SafStorageManager(get(), get()) 
     }
+
+    single<ireader.domain.usecases.backup.AutoBackupStorage> {
+        ireader.domain.usecases.backup.AutoBackupStorage(androidContext(), get())
+    }
+    single<ireader.domain.usecases.backup.BackupRetentionStorage> {
+        get<ireader.domain.usecases.backup.AutoBackupStorage>()
+    }
     
     // SAF Folder Checker - checks if SAF folder is available
     single<ireader.domain.storage.SafFolderChecker> { 
@@ -184,6 +190,9 @@ actual val DomainModule = module {
     }
     single<FileSaver> {
         AndroidFileSaver(get())
+    }
+    single<ireader.domain.usecases.backup.v2.BackupArchiveStreamer> {
+        ireader.domain.usecases.backup.v2.AndroidBackupArchiveStreamer(androidContext())
     }
     single {
         AndroidReaderPrefUseCases(
@@ -223,12 +232,29 @@ actual val DomainModule = module {
         ireader.core.http.WebViewManger(androidContext())
     }
     
+    single<ireader.core.http.CookieSynchronizer> { 
+        ireader.core.http.CookieSynchronizer(get(), get()).also {
+            get<ireader.core.http.WebViewCookieJar>().setCookieSynchronizer(it)
+        }
+    }
+    
     single<ireader.core.http.BrowserEngine> { 
-        ireader.core.http.BrowserEngine(get(), get())
+        ireader.core.http.BrowserEngine(get(), get(), get())
     }
     
     single<ireader.core.http.NetworkConfig> { 
-        ireader.core.http.NetworkConfig() 
+        val networkPrefs = get<ireader.domain.preferences.prefs.NetworkPreferences>()
+        val useDefaultUA = networkPrefs.useDefaultUserAgent().get()
+        val customUA = networkPrefs.customUserAgent().get()
+        val proxyEnabled = networkPrefs.proxyEnabled().get()
+        val proxyHost = networkPrefs.proxyHost().get()
+        val proxyPort = networkPrefs.proxyPort().get()
+        
+        ireader.core.http.NetworkConfig(
+            userAgent = if (useDefaultUA) ireader.core.http.DEFAULT_USER_AGENT else customUA,
+            proxyHost = if (proxyEnabled && proxyHost.isNotBlank()) proxyHost else null,
+            proxyPort = if (proxyEnabled && proxyPort > 0) proxyPort else null
+        )
     }
     
     single<ireader.core.http.HttpClients> { 
@@ -339,6 +365,17 @@ actual val DomainModule = module {
             saveConfigs = { json -> appPrefs.gradioTTSConfigs().set(json) },
             loadConfigs = { appPrefs.gradioTTSConfigs().get().ifEmpty { null } },
             pluginManager = get()  // Load TTS configs from installed GRADIO_TTS plugins
+        )
+    }
+
+    // Local TTS Manager for local or remote TTS servers (e.g. Chatterbox Persian TTS)
+    single<ireader.domain.services.tts_service.local.LocalTTSManager> {
+        val appPrefs: ireader.domain.preferences.prefs.AppPreferences = get()
+        ireader.domain.services.tts_service.local.LocalTTSManager(
+            httpClient = get<ireader.core.http.HttpClients>().default,
+            audioPlayerFactory = { ireader.domain.services.tts_service.AndroidGradioAudioPlayer(androidContext()) },
+            saveConfig = { json -> appPrefs.localTTSConfig().set(json) },
+            loadConfig = { appPrefs.localTTSConfig().get().ifEmpty { null } }
         )
     }
 }

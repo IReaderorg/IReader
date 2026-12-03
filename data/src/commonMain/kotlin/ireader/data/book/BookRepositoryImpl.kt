@@ -97,11 +97,14 @@ class BookRepositoryImpl(
 
     override suspend fun deleteBooks(book: List<Book>) {
         val bookIds = book.map { it.id }
+        dbOptimizations?.invalidateCache("library_books_all")
+        ireader.domain.data.cache.LibraryDataCache.invalidate()
         handler.await(inTransaction = true) {
             dbOperation(book) { book ->
                 bookQueries.deleteBook(book.id)
             }
         }
+        dbOptimizations?.invalidateCache("library_books_all")
         // Notify deletions
         if (bookIds.size <= 100) {
             bookIds.forEach { bookId ->
@@ -113,10 +116,14 @@ class BookRepositoryImpl(
     }
 
     override suspend fun insertBooksAndChapters(books: List<Book>, chapters: List<Chapter>) {
+        dbOptimizations?.invalidateCache("library_books_all")
+        ireader.domain.data.cache.LibraryDataCache.invalidate()
         insertBooksOperation(books)
     }
 
     override suspend fun deleteBookById(id: Long) {
+        dbOptimizations?.invalidateCache("library_books_all")
+        ireader.domain.data.cache.LibraryDataCache.invalidate()
         handler.await {
             bookQueries.deleteBook(id)
         }
@@ -134,12 +141,16 @@ class BookRepositoryImpl(
     }
 
     override suspend fun deleteAllBooks() {
+        dbOptimizations?.clearAllCache()
+        ireader.domain.data.cache.LibraryDataCache.invalidate()
         handler.await {
             bookQueries.deleteAll()
         }
     }
 
     override suspend fun deleteNotInLibraryBooks() {
+        dbOptimizations?.invalidateCache("library_books_all")
+        ireader.domain.data.cache.LibraryDataCache.invalidate()
         handler.await {
             bookQueries.deleteNotInLibraryBooks()
         }
@@ -166,7 +177,7 @@ class BookRepositoryImpl(
                 id = book.id,
                 initialized = book.initialized,
                 favorite = book.favorite,
-                genre = book.genres.let(bookGenresConverter::encode),
+                genre = book.genres,
                 isPinned = book.isPinned,
                 pinnedOrder = book.pinnedOrder.toLong(),
                 isArchived = book.isArchived,
@@ -189,37 +200,41 @@ class BookRepositoryImpl(
     }
 
     override suspend fun updateBook(book: List<Book>) {
-        handler.await(inTransaction = true) {
-            book.forEach { bookItem ->
-                try {
-                    bookQueries.update(
-                        source = bookItem.sourceId,
-                        dateAdded = bookItem.dateAdded,
-                        lastUpdate = bookItem.lastUpdate,
-                        title = bookItem.title,
-                        status = bookItem.status,
-                        description = bookItem.description,
-                        author = bookItem.author,
-                        url = bookItem.key,
-                        chapterFlags = bookItem.flags,
-                        coverLastModified = 0,
-                        thumbnailUrl = bookItem.cover,
-                        customCover = bookItem.customCover,
-                        viewer = bookItem.viewer,
-                        id = bookItem.id,
-                        initialized = bookItem.initialized,
-                        favorite = bookItem.favorite,
-                        genre = bookItem.genres.let(bookGenresConverter::encode),
-                        isPinned = bookItem.isPinned,
-                        pinnedOrder = bookItem.pinnedOrder.toLong(),
-                        isArchived = bookItem.isArchived,
-                    )
-                } catch (e: Exception) {
-                    IReaderLog.error("Failed to update book: ${bookItem.title}", e)
+        if (book.isEmpty()) return
+        val batchSize = 100
+        book.chunked(batchSize).forEach { chunk ->
+            handler.await(inTransaction = true) {
+                chunk.forEach { bookItem ->
+                    try {
+                        bookQueries.update(
+                            source = bookItem.sourceId,
+                            dateAdded = bookItem.dateAdded,
+                            lastUpdate = bookItem.lastUpdate,
+                            title = bookItem.title,
+                            status = bookItem.status,
+                            description = bookItem.description,
+                            author = bookItem.author,
+                            url = bookItem.key,
+                            chapterFlags = bookItem.flags,
+                            coverLastModified = 0,
+                            thumbnailUrl = bookItem.cover,
+                            customCover = bookItem.customCover,
+                            viewer = bookItem.viewer,
+                            id = bookItem.id,
+                            initialized = bookItem.initialized,
+                            favorite = bookItem.favorite,
+                            genre = bookItem.genres,
+                            isPinned = bookItem.isPinned,
+                            pinnedOrder = bookItem.pinnedOrder.toLong(),
+                            isArchived = bookItem.isArchived,
+                        )
+                    } catch (e: Exception) {
+                        IReaderLog.error("Failed to update book: ${bookItem.title}", e)
+                    }
                 }
             }
-            IReaderLog.info("Batch book update completed: ${book.size} books")
         }
+        IReaderLog.info("Batch book update completed: ${book.size} books")
         // Notify batch update
         if (book.size <= 100) {
             changeNotifier?.notifyChange(LibraryChangeNotifier.ChangeType.BooksUpdated(book.map { it.id }))
@@ -326,7 +341,7 @@ class BookRepositoryImpl(
                     id = existingBook.id,
                     initialized = initializedToUse,
                     favorite = existingBook.favorite, // Preserve favorite status
-                    genre = genresToUse.let(bookGenresConverter::encode),
+                    genre = genresToUse,
                     isPinned = existingBook.isPinned, // Preserve pin status
                     pinnedOrder = existingBook.pinnedOrder.toLong(),
                     isArchived = existingBook.isArchived, // Preserve archive status
@@ -547,7 +562,7 @@ class BookRepositoryImpl(
                     id = book.id,
                     initialized = book.initialized,
                     favorite = book.favorite,
-                    genre = book.genres.let(bookGenresConverter::encode),
+                    genre = book.genres,
                     isPinned = book.isPinned,
                     pinnedOrder = book.pinnedOrder.toLong(),
                     isArchived = book.isArchived,
@@ -577,7 +592,7 @@ class BookRepositoryImpl(
                     id = book.id,
                     initialized = book.initialized,
                     favorite = book.favorite,
-                    genre = book.genres.let(bookGenresConverter::encode),
+                    genre = book.genres,
                     isPinned = book.isPinned,
                     pinnedOrder = book.pinnedOrder.toLong(),
                     isArchived = book.isArchived,

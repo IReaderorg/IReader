@@ -2,13 +2,17 @@ package ireader.presentation.ui.settings.backups
 
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
-import ireader.core.util.IO
 import ireader.domain.models.BackUpBook
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.storage.StorageManager
 import ireader.domain.usecases.backup.CreateBackup
 import ireader.domain.usecases.backup.RestoreBackup
 import ireader.domain.usecases.backup.lnreader.ImportLNReaderBackup
+import ireader.domain.usecases.backup.v2.BackupException
+import ireader.domain.usecases.backup.v2.BackupOptions
+import ireader.domain.usecases.backup.v2.BackupOrchestrator
+import ireader.domain.usecases.backup.v2.BackupProgress
+import ireader.domain.usecases.backup.v2.RestoreProgress
 import ireader.domain.usecases.files.GetSimpleStorage
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.i18n.LocalizeHelper
@@ -33,6 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import okio.buffer
@@ -152,17 +157,68 @@ class BackupScreenViewModel(
     private val fileSystemService: ireader.domain.services.platform.FileSystemService,
     private val localizeHelper: LocalizeHelper,
     // LNReader backup import
-    private val importLNReaderBackup: ImportLNReaderBackup? = null
+    private val importLNReaderBackup: ImportLNReaderBackup? = null,
+    // V2 orchestrator — injected alongside old deps during migration
+    private val orchestrator: BackupOrchestrator? = null,
+    private val backupRetentionStorage: ireader.domain.usecases.backup.BackupRetentionStorage,
 ) : ireader.presentation.ui.core.viewmodel.BaseViewModel() {
     private val _state = mutableStateOf(SettingState())
     val state: State<SettingState> = _state
 
     val automaticBackup = uiPreferences.automaticBackupTime().asState()
     val maxAutomaticFiles = uiPreferences.maxAutomaticBackupFiles().asState()
+    val maxAutomaticAgeDays = uiPreferences.maxAutomaticBackupAgeDays().asState()
+    val maxAutomaticSizeMb = uiPreferences.maxAutomaticBackupSizeMb().asState()
+
+    private val _backupDirectorySize = mutableStateOf(0L)
+    val backupDirectorySize: State<Long> = _backupDirectorySize
+
+    /** Refresh the "current size" indicator shown next to the size limit setting. */
+    fun refreshBackupDirectorySize() {
+        scope.launch {
+            _backupDirectorySize.value = runCatching {
+                backupRetentionStorage.automaticDirectorySize()
+            }.getOrDefault(0L)
+        }
+    }
     
     // Backup/Restore progress state
     private val _backupRestoreProgress = MutableStateFlow<BackupRestoreProgress>(BackupRestoreProgress.Idle)
     val backupRestoreProgress: StateFlow<BackupRestoreProgress> = _backupRestoreProgress.asStateFlow()
+    
+    // Backup customization options (all enabled by default for full backup)
+    private val _backupOptions = MutableStateFlow(BackupOptions())
+    val backupOptions: StateFlow<BackupOptions> = _backupOptions.asStateFlow()
+
+    fun updateBackupOptions(transform: (BackupOptions) -> BackupOptions) {
+        _backupOptions.value = transform(_backupOptions.value)
+    }
+
+    fun selectAllBackupOptions() {
+        _backupOptions.value = BackupOptions(
+            includeBooks = true,
+            includeChapters = true,
+            includeChapterContent = true,
+            includeCategories = true,
+            includeHistory = true,
+            includeTracks = true,
+            includeThemes = true,
+            includeSettings = true,
+        )
+    }
+
+    fun deselectAllBackupOptions() {
+        _backupOptions.value = BackupOptions(
+            includeBooks = false,
+            includeChapters = false,
+            includeChapterContent = false,
+            includeCategories = false,
+            includeHistory = false,
+            includeTracks = false,
+            includeThemes = false,
+            includeSettings = false,
+        )
+    }
     
     // LNReader import state
     private val _lnReaderImportProgress = MutableStateFlow<ImportLNReaderBackup.ImportProgress?>(null)
@@ -189,7 +245,14 @@ class BackupScreenViewModel(
      * Update automatic backup frequency and reschedule
      */
     fun updateAutomaticBackupFrequency(frequency: ireader.domain.models.prefs.PreferenceValues.AutomaticBackup) {
+        val changed = automaticBackup.value != frequency
         automaticBackup.value = frequency
+
+        // A new/updated frequency should produce a backup right away, even if a stale
+        // lastBackUpTime was left behind by an older, broken implementation.
+        if (changed && frequency != ireader.domain.models.prefs.PreferenceValues.AutomaticBackup.Off) {
+            uiPreferences.lastBackUpTime().set(0L)
+        }
         
         // Check storage permissions before scheduling
         if (!storageManager.hasStoragePermission()) {
@@ -202,31 +265,6 @@ class BackupScreenViewModel(
             scheduleAutomaticBackup?.schedule(frequency)
         }
     }
-//    fun onLocalBackupRequested(onStart: (Intent) -> Unit) {
-//        val mimeTypes = arrayOf("application/gzip")
-//        val fn = "IReader_${convertLongToTime(currentTimeToLong())}.gz"
-//        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-//            .addCategory(Intent.CATEGORY_OPENABLE)
-//            .setType("application/gzip")
-//            .putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-//            .putExtra(
-//                Intent.EXTRA_TITLE, fn
-//            )
-//
-//        onStart(intent)
-//    }
-//
-//    fun onRestoreBackupRequested(onStart: (Intent) -> Unit) {
-//        val mimeTypes = arrayOf("application/gzip")
-//        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-//            .addCategory(Intent.CATEGORY_OPENABLE)
-//            .setType("application/*")
-//            .putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-//            .addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-//            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-//
-//        onStart(intent)
-//    }
 
     suspend fun getAllBooks(): String {
         val list = mutableListOf<BackUpBook>()
@@ -269,7 +307,6 @@ class BackupScreenViewModel(
                 title = localizeHelper.localize(Res.string.save_backup)
             )) {
                 is ireader.domain.services.common.ServiceResult.Success -> {
-                    // Create backup to selected location
                     createBackupToLocation(result.data)
                 }
                 is ireader.domain.services.common.ServiceResult.Error -> {
@@ -290,7 +327,6 @@ class BackupScreenViewModel(
                 title = localizeHelper.localize(Res.string.select_backup_file)
             )) {
                 is ireader.domain.services.common.ServiceResult.Success -> {
-                    // Restore from selected file
                     restoreFromLocation(result.data)
                 }
                 is ireader.domain.services.common.ServiceResult.Error -> {
@@ -320,31 +356,143 @@ class BackupScreenViewModel(
     }
     
     /**
-     * Create backup to specified location
+     * Create backup using v2 orchestrator (checksummed, verified, single pipeline).
+     * Falls back to legacy path if orchestrator is not injected.
      */
     private suspend fun createBackupToLocation(uri: ireader.domain.models.common.Uri) {
+        val orch = orchestrator
+        if (orch != null) {
+            createBackupV2(orch, uri)
+        } else {
+            createBackupLegacy(uri)
+        }
+    }
+    
+    /**
+     * Restore backup using v2 orchestrator (legacy-aware, partial-failure safe).
+     * Falls back to legacy path if orchestrator is not injected.
+     */
+    private suspend fun restoreFromLocation(uri: ireader.domain.models.common.Uri) {
+        val orch = orchestrator
+        if (orch != null) {
+            restoreBackupV2(orch, uri)
+        } else {
+            restoreBackupLegacy(uri)
+        }
+    }
+
+    // ── V2 backup path ────────────────────────────────────────────────────
+
+    private suspend fun createBackupV2(orch: BackupOrchestrator, uri: ireader.domain.models.common.Uri) {
+        withContext(ireader.domain.utils.extensions.ioDispatcher) {
+            orch.createBackup(uri, _backupOptions.value) { progress ->
+                _backupRestoreProgress.value = when (progress) {
+                    is BackupProgress.Collecting ->
+                        BackupRestoreProgress.BackupStarting()
+                    is BackupProgress.Serializing ->
+                        BackupRestoreProgress.BackupInProgress(
+                            currentBook = progress.bookIndex,
+                            totalBooks = progress.totalBooks,
+                            bookName = progress.bookName,
+                        )
+                    is BackupProgress.Compressing ->
+                        BackupRestoreProgress.BackupCompressing()
+                    is BackupProgress.Writing ->
+                        BackupRestoreProgress.BackupWriting()
+                    is BackupProgress.Verifying ->
+                        BackupRestoreProgress.BackupWriting() // reuse "writing" state for verify step
+                    is BackupProgress.Complete ->
+                        BackupRestoreProgress.BackupComplete()
+                }
+            }.fold(
+                onSuccess = { summary ->
+                    val msg = buildString {
+                        append("Backup completed! ")
+                        append("${summary.booksCount} books, ${summary.chaptersCount} chapters")
+                        if (summary.historyCount > 0) append(", ${summary.historyCount} histories")
+                        if (summary.categoriesCount > 0) append(", ${summary.categoriesCount} categories")
+                        if (summary.tracksCount > 0) append(", ${summary.tracksCount} tracks")
+                        append(" saved.")
+                    }
+                    _backupRestoreProgress.value = BackupRestoreProgress.BackupComplete(
+                        message = msg
+                    )
+                },
+                onFailure = { error ->
+                    _backupRestoreProgress.value = BackupRestoreProgress.BackupError(
+                        error = mapBackupError(error)
+                    )
+                },
+            )
+        }
+    }
+
+    private suspend fun restoreBackupV2(orch: BackupOrchestrator, uri: ireader.domain.models.common.Uri) {
+        withContext(ireader.domain.utils.extensions.ioDispatcher) {
+            orch.restoreBackup(uri) { progress ->
+                _backupRestoreProgress.value = when (progress) {
+                    is RestoreProgress.Reading ->
+                        BackupRestoreProgress.RestoreStarting()
+                    is RestoreProgress.Decompressing ->
+                        BackupRestoreProgress.RestoreDecompressing()
+                    is RestoreProgress.Validating ->
+                        BackupRestoreProgress.RestoreParsing()
+                    is RestoreProgress.Restoring ->
+                        BackupRestoreProgress.RestoreInProgress(
+                            currentBook = progress.bookIndex,
+                            totalBooks = progress.totalBooks,
+                            bookName = progress.bookName,
+                        )
+                    is RestoreProgress.Complete ->
+                        BackupRestoreProgress.RestoreComplete(0, 0, "Restore completed!")
+                }
+            }.fold(
+                onSuccess = { summary ->
+                    val msg = buildString {
+                        append("Restored ${summary.booksRestored} books, ${summary.chaptersRestored} chapters")
+                        if (summary.historyRestored > 0) append(", ${summary.historyRestored} histories")
+                        if (summary.categoriesRestored > 0) append(", ${summary.categoriesRestored} categories")
+                        if (summary.tracksRestored > 0) append(", ${summary.tracksRestored} tracks")
+                        if (summary.themesRestored > 0) append(", ${summary.themesRestored} themes")
+                        if (summary.settingsRestored > 0) append(", ${summary.settingsRestored} settings")
+                        if (summary.errors.isNotEmpty()) {
+                            append(" (${summary.errors.size} items had errors)")
+                        }
+                    }
+                    _backupRestoreProgress.value = BackupRestoreProgress.RestoreComplete(
+                        booksRestored = summary.booksRestored,
+                        chaptersRestored = summary.chaptersRestored,
+                        message = msg,
+                    )
+                },
+                onFailure = { error ->
+                    _backupRestoreProgress.value = BackupRestoreProgress.RestoreError(
+                        error = mapBackupError(error)
+                    )
+                },
+            )
+        }
+    }
+
+    // ── Legacy backup path (kept for safety during migration) ─────────────
+
+    private suspend fun createBackupLegacy(uri: ireader.domain.models.common.Uri) {
         try {
             _backupRestoreProgress.value = BackupRestoreProgress.BackupStarting()
             
-            // Run on IO dispatcher to avoid blocking main thread
-            kotlinx.coroutines.withContext(ireader.domain.utils.extensions.ioDispatcher) {
-                // Get all books
+            withContext(ireader.domain.utils.extensions.ioDispatcher) {
                 val books = booksUseCasa.findAllInLibraryBooks()
                 val totalBooks = books.size
                 
                 _backupRestoreProgress.value = BackupRestoreProgress.BackupInProgress(
-                    currentBook = 0,
-                    totalBooks = totalBooks,
-                    bookName = "",
+                    currentBook = 0, totalBooks = totalBooks, bookName = "",
                     message = "Found $totalBooks books to backup..."
                 )
                 
-                // Create backup data with progress updates
                 val backupData = createBackup.createBackupData(books)
                 
                 _backupRestoreProgress.value = BackupRestoreProgress.BackupCompressing()
                 
-                // Compress with gzip
                 val compressedData = okio.Buffer().let { buffer ->
                     okio.GzipSink(buffer).buffer().use { gzipSink ->
                         gzipSink.write(backupData)
@@ -354,7 +502,6 @@ class BackupScreenViewModel(
                 
                 _backupRestoreProgress.value = BackupRestoreProgress.BackupWriting()
                 
-                // Write to file
                 when (val result = fileSystemService.writeFileBytes(uri, compressedData)) {
                     is ireader.domain.services.common.ServiceResult.Success -> {
                         _backupRestoreProgress.value = BackupRestoreProgress.BackupComplete(
@@ -363,9 +510,10 @@ class BackupScreenViewModel(
                     }
                     is ireader.domain.services.common.ServiceResult.Error -> {
                         _backupRestoreProgress.value = BackupRestoreProgress.BackupError(
-                            error = result.message ?: "Unknown error"
+                            error = result.message
                         )
                     }
+
                     else -> {}
                 }
             }
@@ -376,43 +524,32 @@ class BackupScreenViewModel(
         }
     }
     
-    /**
-     * Restore backup from specified location
-     */
-    private suspend fun restoreFromLocation(uri: ireader.domain.models.common.Uri) {
+    private suspend fun restoreBackupLegacy(uri: ireader.domain.models.common.Uri) {
         try {
             _backupRestoreProgress.value = BackupRestoreProgress.RestoreStarting()
             
-            // Run on IO dispatcher to avoid blocking main thread
-            kotlinx.coroutines.withContext(ireader.domain.utils.extensions.ioDispatcher) {
-                // Read backup file
+            withContext(ireader.domain.utils.extensions.ioDispatcher) {
                 when (val result = fileSystemService.readFileBytes(uri)) {
                     is ireader.domain.services.common.ServiceResult.Success -> {
                         _backupRestoreProgress.value = BackupRestoreProgress.RestoreDecompressing()
                         
-                        // Decompress gzip if needed (backup files are gzip compressed)
-                        // Use Okio for KMP compatibility
                         val decompressedData = try {
                             okio.Buffer().apply { write(result.data) }
                                 .let { okio.GzipSource(it) }
                                 .let { okio.Buffer().apply { writeAll(it) } }
                                 .readByteArray()
                         } catch (e: Exception) {
-                            // Not gzip compressed, use raw data
                             result.data
                         }
                         
                         _backupRestoreProgress.value = BackupRestoreProgress.RestoreParsing()
                         
-                        // Restore using existing use case with progress callback
                         val restoreResult = restoreBackup.restoreFromBytesWithProgress(
                             decompressedData
                         ) { current, total, bookName ->
                             _backupRestoreProgress.value = BackupRestoreProgress.RestoreInProgress(
-                                currentBook = current,
-                                totalBooks = total,
-                                bookName = bookName,
-                                message = "Restoring: $bookName"
+                                currentBook = current, totalBooks = total,
+                                bookName = bookName, message = "Restoring: $bookName"
                             )
                         }
                         
@@ -433,9 +570,10 @@ class BackupScreenViewModel(
                     }
                     is ireader.domain.services.common.ServiceResult.Error -> {
                         _backupRestoreProgress.value = BackupRestoreProgress.RestoreError(
-                            error = result.message ?: "Failed to read backup file"
+                            error = result.message
                         )
                     }
+
                     else -> {}
                 }
             }
@@ -445,7 +583,23 @@ class BackupScreenViewModel(
             )
         }
     }
-    
+
+    // ── Error mapping ─────────────────────────────────────────────────────
+
+    private fun mapBackupError(error: Throwable): String {
+        return when (error) {
+            is BackupException.ReadFailed -> "Cannot read backup file"
+            is BackupException.WriteFailed -> "Cannot write backup file"
+            is BackupException.ChecksumMismatch -> "Backup file is corrupted (integrity check failed)"
+            is BackupException.Corrupted -> error.message ?: "Backup file is corrupted"
+            is BackupException.UnsupportedVersion -> "This backup was created with a newer app version"
+            is BackupException.InsufficientSpace -> "Not enough storage space"
+            is BackupException.VerificationFailed -> "Backup verification failed"
+            is BackupException.PartialRestore -> "Some items failed to restore"
+            else -> error.message ?: "Unknown error"
+        }
+    }
+
     // ==================== LNReader Import Progress Dialog ====================
 
     private val _lnReaderImportProgressDialog = MutableStateFlow<LNReaderImportProgress>(LNReaderImportProgress.Idle)
@@ -470,7 +624,7 @@ class BackupScreenViewModel(
         }
         
         scope.launch {
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 importLNReaderBackup.invoke(uri, options).collect { progress ->
                     _lnReaderImportProgress.value = progress
 
@@ -551,11 +705,11 @@ class BackupScreenViewModel(
             is ireader.domain.usecases.backup.lnreader.LNReaderImportException.EmptyBackupException ->
                 localizeHelper.localize(Res.string.lnreader_error_empty_backup)
             is ireader.domain.usecases.backup.lnreader.LNReaderImportException.ReadFailedException ->
-                error.message ?: localizeHelper.localize(Res.string.lnreader_error_read_failed)
+                error.message
             is ireader.domain.usecases.backup.lnreader.LNReaderImportException.ParseFailedException ->
-                error.message ?: localizeHelper.localize(Res.string.lnreader_error_parse_failed)
+                error.message
             is ireader.domain.usecases.backup.lnreader.LNReaderImportException.DatabaseException ->
-                error.message ?: localizeHelper.localize(Res.string.lnreader_error_database_failed)
+                error.message
             is ireader.domain.usecases.backup.lnreader.LNReaderImportException.PermissionDeniedException ->
                 localizeHelper.localize(Res.string.lnreader_error_permission_denied)
             is ireader.domain.usecases.backup.lnreader.LNReaderImportException.FileNotFoundException ->
@@ -563,9 +717,10 @@ class BackupScreenViewModel(
             is ireader.domain.usecases.backup.lnreader.LNReaderImportException.OutOfMemoryException ->
                 localizeHelper.localize(Res.string.lnreader_error_out_of_memory)
             is ireader.domain.usecases.backup.lnreader.LNReaderImportException.UnknownException ->
-                error.message ?: "An unexpected error occurred"
+                error.message
             else ->
                 error.message ?: "Import failed: Unknown error"
+
         }
     }
     

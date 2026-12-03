@@ -20,6 +20,8 @@ actual object TTSEngineFactory {
         // Gradio TTS can work on iOS via HTTP - not implemented yet
         return null
     }
+
+    actual fun createKokoroEngine(): TTSEngine? = null
 }
 
 /**

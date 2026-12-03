@@ -11,6 +11,10 @@ plugins {
     id("com.gradleup.nmcp")
 }
 
+configurations.configureEach {
+    exclude(group = "androidx.compose.runtime")
+}
+
 kotlin {
     androidLibrary {
         namespace = "ireader.source.api"
@@ -34,35 +38,29 @@ kotlin {
         }
     }
     
-//    // iOS targets
-//    listOf(
-//        iosX64(),
-//        iosArm64(),
-//        iosSimulatorArm64()
-//    ).forEach { iosTarget ->
-//        iosTarget.binaries.framework {
-//            baseName = "sourceApi"
-//            isStatic = true
-//        }
-//    }
+    // iOS targets
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "sourceApi"
+            isStatic = true
+        }
+    }
 //
-//    // JS target for iOS JavaScriptCore runtime
-//    js(IR) {
-//        browser {
-//            webpackTask {
-//                mainOutputFileName = "source-api.js"
-//            }
-//            testTask {
-//                useKarma {
-//                    useChromeHeadless()
-//                }
-//            }
-//        }
-//        binaries.library()
-//
-//        // Generate TypeScript declarations for better interop
-//        generateTypeScriptDefinitions()
-//    }
+    // JS target for iOS JavaScriptCore runtime
+    js(IR) {
+        browser {
+            webpackTask {
+                mainOutputFileName = "source-api.js"
+            }
+        }
+        binaries.library()
+
+        // Generate TypeScript declarations for better interop
+        generateTypeScriptDefinitions()
+    }
 
     sourceSets {
          commonMain {
@@ -88,10 +86,16 @@ kotlin {
                 // Platform-specific Ktor engines and JVM-only serialization
                 api(libs.ktor.okhttp)
                 api(libs.ktor.core.android)
+                api(libs.okhttp.brotli)
+                api(libs.okhttp.zstd)
                 implementation(libs.ktor.contentNegotiation.gson)
                 
                 implementation(androidx.core)
-//                implementation(libs.quickjs.android)
+                
+                // Tsundoku extension support
+                implementation("io.reactivex:rxjava:1.3.8")
+                implementation("com.github.mihonapp:injekt:91edab2317")
+                implementation("org.jsoup:jsoup:1.22.1")
             }
         }
         
@@ -100,9 +104,17 @@ kotlin {
             dependencies {
                 // Platform-specific Ktor engine and JVM-only serialization
                 api(libs.ktor.okhttp)
+                api(libs.okhttp.brotli)
+                api(libs.okhttp.zstd)
                 implementation(libs.ktor.contentNegotiation.gson)
                 
-//                implementation(libs.quickjs.jvm)
+                // android-compat provides Android API stubs for Desktop
+                implementation(project(":android-compat"))
+                
+                // Tsundoku extension support
+                implementation("io.reactivex:rxjava:1.3.8")
+                implementation("com.github.mihonapp:injekt:91edab2317")
+                implementation("org.jsoup:jsoup:1.22.1")
             }
         }
         
@@ -112,42 +124,38 @@ kotlin {
             }
         }
         
-//        // JS source set for iOS JavaScriptCore runtime
-//        val jsMain by getting {
-//            dependencies {
-//                api(libs.ktor.client.js)
-//            }
-//        }
-//
-//        val jsTest by getting {
-//            dependencies {
-//                implementation(kotlin("test-js"))
-//            }
-//        }
-//
-//        val iosX64Main by getting
-//        val iosArm64Main by getting
-//        val iosSimulatorArm64Main by getting
-//        val iosMain by creating {
-//            dependsOn(commonMain.get())
-//            iosX64Main.dependsOn(this)
-//            iosArm64Main.dependsOn(this)
-//            iosSimulatorArm64Main.dependsOn(this)
-//            dependencies {
-//                api(libs.ktor.core)
-//                implementation(libs.ktor.client.darwin.v333)
-//            }
-//        }
-//
-//        val iosX64Test by getting
-//        val iosArm64Test by getting
-//        val iosSimulatorArm64Test by getting
-//        val iosTest by creating {
-//            dependsOn(commonTest.get())
-//            iosX64Test.dependsOn(this)
-//            iosArm64Test.dependsOn(this)
-//            iosSimulatorArm64Test.dependsOn(this)
-//        }
+        // JS source set for iOS JavaScriptCore runtime
+        val jsMain by getting {
+            dependencies {
+                api(libs.ktor.client.js)
+            }
+        }
+
+        val jsTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
+
+        val iosArm64Main by getting
+        val iosSimulatorArm64Main by getting
+        val iosMain by creating {
+            dependsOn(commonMain.get())
+            iosArm64Main.dependsOn(this)
+            iosSimulatorArm64Main.dependsOn(this)
+            dependencies {
+                api(libs.ktor.core)
+                implementation(libs.ktor.client.darwin.v333)
+            }
+        }
+        
+        val iosArm64Test by getting
+        val iosSimulatorArm64Test by getting
+        val iosTest by creating {
+            dependsOn(commonTest.get())
+            iosArm64Test.dependsOn(this)
+            iosSimulatorArm64Test.dependsOn(this)
+        }
         
         commonTest {
             dependencies {
@@ -161,7 +169,7 @@ kotlin {
 }
 
 // Version for the improved source-api with internal optimizations
-val packageVersion = "1.5.1"
+val packageVersion = (findProperty("packageVersion") as String?) ?: "1.5.3"
 
 
 // Create empty javadoc jar for Maven Central requirements
@@ -284,12 +292,27 @@ afterEvaluate {
 }
 
 // NMCP publishing configuration for Maven Central Portal
-// The publishAllPublications task is provided by the nmcp plugin automatically
-// Credentials are configured via environment variables or gradle.properties:
-// - MAVEN_USERNAME / mavenCentralUsername / mavenUsername
-// - MAVEN_PASSWORD / mavenCentralPassword / mavenPassword
+nmcp {
+    publishAllPublicationsToCentralPortal {
+        username.set(
+            (findProperty("mavenCentralUsername") as String?)
+                ?: (findProperty("mavenUsername") as String?)
+                ?: (findProperty("ossrhUsername") as String?)
+                ?: System.getenv("MAVEN_USERNAME")
+                ?: ""
+        )
+        password.set(
+            (findProperty("mavenCentralPassword") as String?)
+                ?: (findProperty("mavenPassword") as String?)
+                ?: (findProperty("ossrhPassword") as String?)
+                ?: System.getenv("MAVEN_PASSWORD")
+                ?: ""
+        )
+        publishingType.set("AUTOMATIC")
+    }
+}
 
 // Fix task dependencies: signing must happen before publishing
-tasks.withType<PublishToMavenRepository>().configureEach {
+tasks.withType<AbstractPublishToMaven>().configureEach {
     dependsOn(tasks.withType<Sign>())
 }

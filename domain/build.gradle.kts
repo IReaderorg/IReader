@@ -5,7 +5,6 @@ plugins {
     id("com.android.kotlin.multiplatform.library")
     alias(libs.plugins.jetbrainCompose)
     id("kotlinx-serialization")
-    id("com.google.devtools.ksp")
     alias(kotlinx.plugins.compose.compiler)
     id(libs.plugins.buildkonfig.get().pluginId)
 }
@@ -18,12 +17,45 @@ val localProperties = Properties().apply {
     }
 }
 
+// Load config.properties as fallback
+val configProperties = Properties().apply {
+    val configPropertiesFile = rootProject.file("config.properties")
+    if (configPropertiesFile.exists()) {
+        configPropertiesFile.inputStream().use { stream -> load(stream) }
+    }
+}
+
 // Helper function to get property with fallback chain
-fun getConfigProperty(envVar: String, propertyKey: String): String {
-    return System.getenv(envVar)
-        ?: localProperties.getProperty(propertyKey)
-        ?: project.findProperty(propertyKey) as? String
-        ?: ""
+fun getConfigProperty(
+    envVar: String,
+    propertyKey: String,
+    fallbackEnvVars: List<String> = emptyList(),
+    fallbackPropertyKeys: List<String> = emptyList()
+): String {
+    // 1. Primary env var
+    System.getenv(envVar)?.takeIf { it.isNotBlank() }?.let { return it }
+    // 2. Fallback env vars
+    for (fEnv in fallbackEnvVars) {
+        System.getenv(fEnv)?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    // 3. Primary local.properties
+    localProperties.getProperty(propertyKey)?.takeIf { it.isNotBlank() }?.let { return it }
+    // 4. Fallback local.properties
+    for (fProp in fallbackPropertyKeys) {
+        localProperties.getProperty(fProp)?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    // 5. Primary config.properties
+    configProperties.getProperty(propertyKey)?.takeIf { it.isNotBlank() }?.let { return it }
+    // 6. Fallback config.properties
+    for (fProp in fallbackPropertyKeys) {
+        configProperties.getProperty(fProp)?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    // 7. Project properties
+    (project.findProperty(propertyKey) as? String)?.takeIf { it.isNotBlank() }?.let { return it }
+    for (fProp in fallbackPropertyKeys) {
+        (project.findProperty(fProp) as? String)?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    return ""
 }
 
 kotlin {
@@ -53,17 +85,16 @@ kotlin {
         }
     }
 
-//    // iOS targets
-//    listOf(
-//        iosX64(),
-//        iosArm64(),
-//        iosSimulatorArm64()
-//    ).forEach { iosTarget ->
-//        iosTarget.binaries.framework {
-//            baseName = "domain"
-//            isStatic = true
-//        }
-//    }
+    // iOS targets
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "domain"
+            isStatic = true
+        }
+    }
 
 
     sourceSets {
@@ -97,6 +128,7 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.coroutines.test)
+                implementation(libs.test.truth)
                 // Ktor mock engine for HTTP testing (matching project Ktor version 3.3.2)
                 implementation(libs.ktor.client.mock)
                 // Data module for testing certificate service implementations
@@ -193,29 +225,25 @@ kotlin {
             }
         }
 
-//        val iosX64Main by getting
-//        val iosArm64Main by getting
-//        val iosSimulatorArm64Main by getting
-//        val iosMain by creating {
-//            dependsOn(commonMain.get())
-//            iosX64Main.dependsOn(this)
-//            iosArm64Main.dependsOn(this)
-//            iosSimulatorArm64Main.dependsOn(this)
-//            dependencies {
-//                implementation(libs.ktor.core)
-//                implementation(libs.ktor.client.darwin)
-//            }
-//        }
-//
-//        val iosX64Test by getting
-//        val iosArm64Test by getting
-//        val iosSimulatorArm64Test by getting
-//        val iosTest by creating {
-//            dependsOn(commonTest.get())
-//            iosX64Test.dependsOn(this)
-//            iosArm64Test.dependsOn(this)
-//            iosSimulatorArm64Test.dependsOn(this)
-//        }
+        val iosArm64Main by getting
+        val iosSimulatorArm64Main by getting
+        val iosMain by creating {
+            dependsOn(commonMain.get())
+            iosArm64Main.dependsOn(this)
+            iosSimulatorArm64Main.dependsOn(this)
+            dependencies {
+                implementation(libs.ktor.core)
+                implementation(libs.ktor.client.darwin.v333)
+            }
+        }
+
+        val iosArm64Test by getting
+        val iosSimulatorArm64Test by getting
+        val iosTest by creating {
+            dependsOn(commonTest.get())
+            iosArm64Test.dependsOn(this)
+            iosSimulatorArm64Test.dependsOn(this)
+        }
     }
 }
 
@@ -232,30 +260,36 @@ buildkonfig {
     
     defaultConfigs {
         // Supabase Configuration - 7 Projects
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_AUTH_URL", "\"${getConfigProperty("SUPABASE_AUTH_URL", "supabase.auth.url")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_AUTH_KEY", "\"${getConfigProperty("SUPABASE_AUTH_KEY", "supabase.auth.key")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_READING_URL", "\"${getConfigProperty("SUPABASE_READING_URL", "supabase.reading.url")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_READING_KEY", "\"${getConfigProperty("SUPABASE_READING_KEY", "supabase.reading.key")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_LIBRARY_URL", "\"${getConfigProperty("SUPABASE_LIBRARY_URL", "supabase.library.url")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_LIBRARY_KEY", "\"${getConfigProperty("SUPABASE_LIBRARY_KEY", "supabase.library.key")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_BOOK_REVIEWS_URL", "\"${getConfigProperty("SUPABASE_BOOK_REVIEWS_URL", "supabase.book_reviews.url")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_BOOK_REVIEWS_KEY", "\"${getConfigProperty("SUPABASE_BOOK_REVIEWS_KEY", "supabase.book_reviews.key")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_CHAPTER_REVIEWS_URL", "\"${getConfigProperty("SUPABASE_CHAPTER_REVIEWS_URL", "supabase.chapter_reviews.url")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_CHAPTER_REVIEWS_KEY", "\"${getConfigProperty("SUPABASE_CHAPTER_REVIEWS_KEY", "supabase.chapter_reviews.key")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_BADGES_URL", "\"${getConfigProperty("SUPABASE_BADGES_URL", "supabase.badges.url")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_BADGES_KEY", "\"${getConfigProperty("SUPABASE_BADGES_KEY", "supabase.badges.key")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_ANALYTICS_URL", "\"${getConfigProperty("SUPABASE_ANALYTICS_URL", "supabase.analytics.url")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_ANALYTICS_KEY", "\"${getConfigProperty("SUPABASE_ANALYTICS_KEY", "supabase.analytics.key")}\"")
+        // Note: buildkonfig automatically adds quotes for STRING type, so we don't need escaped quotes
+        val supabaseUrlFallbacks = listOf("SUPABASE_URL", "SUPABASE_COMMUNITY_URL")
+        val supabasePropUrlFallbacks = listOf("supabase.url", "supabase.community.url")
+        val supabaseKeyFallbacks = listOf("SUPABASE_KEY", "SUPABASE_ANON_KEY", "SUPABASE_COMMUNITY_KEY")
+        val supabasePropKeyFallbacks = listOf("supabase.key", "supabase.anon.key", "supabase.community.key")
+
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_AUTH_URL", getConfigProperty("SUPABASE_AUTH_URL", "supabase.auth.url", supabaseUrlFallbacks, supabasePropUrlFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_AUTH_KEY", getConfigProperty("SUPABASE_AUTH_KEY", "supabase.auth.key", supabaseKeyFallbacks, supabasePropKeyFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_READING_URL", getConfigProperty("SUPABASE_READING_URL", "supabase.reading.url", supabaseUrlFallbacks, supabasePropUrlFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_READING_KEY", getConfigProperty("SUPABASE_READING_KEY", "supabase.reading.key", supabaseKeyFallbacks, supabasePropKeyFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_LIBRARY_URL", getConfigProperty("SUPABASE_LIBRARY_URL", "supabase.library.url", supabaseUrlFallbacks, supabasePropUrlFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_LIBRARY_KEY", getConfigProperty("SUPABASE_LIBRARY_KEY", "supabase.library.key", supabaseKeyFallbacks, supabasePropKeyFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_BOOK_REVIEWS_URL", getConfigProperty("SUPABASE_BOOK_REVIEWS_URL", "supabase.book_reviews.url", supabaseUrlFallbacks, supabasePropUrlFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_BOOK_REVIEWS_KEY", getConfigProperty("SUPABASE_BOOK_REVIEWS_KEY", "supabase.book_reviews.key", supabaseKeyFallbacks, supabasePropKeyFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_CHAPTER_REVIEWS_URL", getConfigProperty("SUPABASE_CHAPTER_REVIEWS_URL", "supabase.chapter_reviews.url", supabaseUrlFallbacks, supabasePropUrlFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_CHAPTER_REVIEWS_KEY", getConfigProperty("SUPABASE_CHAPTER_REVIEWS_KEY", "supabase.chapter_reviews.key", supabaseKeyFallbacks, supabasePropKeyFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_BADGES_URL", getConfigProperty("SUPABASE_BADGES_URL", "supabase.badges.url", supabaseUrlFallbacks, supabasePropUrlFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_BADGES_KEY", getConfigProperty("SUPABASE_BADGES_KEY", "supabase.badges.key", supabaseKeyFallbacks, supabasePropKeyFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_ANALYTICS_URL", getConfigProperty("SUPABASE_ANALYTICS_URL", "supabase.analytics.url", supabaseUrlFallbacks, supabasePropUrlFallbacks))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_ANALYTICS_KEY", getConfigProperty("SUPABASE_ANALYTICS_KEY", "supabase.analytics.key", supabaseKeyFallbacks, supabasePropKeyFallbacks))
         
         // Cloudflare D1 + R2 Community Translations Configuration
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_CLOUDFLARE_ACCOUNT_ID", "\"${getConfigProperty("COMMUNITY_CLOUDFLARE_ACCOUNT_ID", "community.cloudflare.accountId")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_CLOUDFLARE_API_TOKEN", "\"${getConfigProperty("COMMUNITY_CLOUDFLARE_API_TOKEN", "community.cloudflare.apiToken")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_D1_DATABASE_ID", "\"${getConfigProperty("COMMUNITY_D1_DATABASE_ID", "community.d1.databaseId")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_R2_BUCKET_NAME", "\"${getConfigProperty("COMMUNITY_R2_BUCKET_NAME", "community.r2.bucketName")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_R2_PUBLIC_URL", "\"${getConfigProperty("COMMUNITY_R2_PUBLIC_URL", "community.r2.publicUrl")}\"")
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_CLOUDFLARE_ACCOUNT_ID", getConfigProperty("COMMUNITY_CLOUDFLARE_ACCOUNT_ID", "community.cloudflare.accountId"))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_CLOUDFLARE_API_TOKEN", getConfigProperty("COMMUNITY_CLOUDFLARE_API_TOKEN", "community.cloudflare.apiToken"))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_D1_DATABASE_ID", getConfigProperty("COMMUNITY_D1_DATABASE_ID", "community.d1.databaseId"))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_R2_BUCKET_NAME", getConfigProperty("COMMUNITY_R2_BUCKET_NAME", "community.r2.bucketName"))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_R2_PUBLIC_URL", getConfigProperty("COMMUNITY_R2_PUBLIC_URL", "community.r2.publicUrl"))
         
         // Discord Webhooks Configuration
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "DISCORD_CHARACTER_ART_WEBHOOK_URL", "\"${getConfigProperty("DISCORD_CHARACTER_ART_WEBHOOK_URL", "discord.characterArt.webhookUrl")}\"")
-        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "DISCORD_QUOTE_WEBHOOK_URL", "\"${getConfigProperty("DISCORD_QUOTE_WEBHOOK_URL", "discord.quote.webhookUrl")}\"")
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "DISCORD_CHARACTER_ART_WEBHOOK_URL", getConfigProperty("DISCORD_CHARACTER_ART_WEBHOOK_URL", "discord.characterArt.webhookUrl"))
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "DISCORD_QUOTE_WEBHOOK_URL", getConfigProperty("DISCORD_QUOTE_WEBHOOK_URL", "discord.quote.webhookUrl"))
     }
 }

@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -21,21 +24,30 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Memory
+
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
+
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+
 import androidx.compose.material3.CircularProgressIndicator
+
 import androidx.compose.material3.DropdownMenuItem
+
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+
+
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,7 +102,10 @@ import ireader.i18n.resources.nvidia_model
 import ireader.i18n.resources.nvidia_nim
 import ireader.i18n.resources.ok
 import ireader.i18n.resources.ollama_configuration
+import ireader.i18n.resources.openai_api_key
+import ireader.i18n.resources.openai_api_url
 import ireader.i18n.resources.openai_configuration
+import ireader.i18n.resources.openai_model
 import ireader.i18n.resources.openrouter_api_key
 import ireader.i18n.resources.openrouter_fetch_models
 import ireader.i18n.resources.openrouter_info
@@ -98,6 +113,7 @@ import ireader.i18n.resources.openrouter_model
 import ireader.i18n.resources.ready
 import ireader.i18n.resources.refresh_models
 import ireader.i18n.resources.sign_in_required
+import ireader.i18n.resources.test
 import ireader.i18n.resources.to
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.settings.general.MlKitInitState
@@ -137,11 +153,30 @@ fun EngineSpecificConfig(
             onResetState = { viewModel.resetMlKitInitState() },
             modifier = modifier
         )
+        2L -> OpenAIConfig(
+            baseUrl = viewModel.openAIBaseUrl.value,
+            model = viewModel.openAIModel.value,
+            apiKey = viewModel.openAIApiKey.value,
+            contextSize = viewModel.getEngineContextSize(2L).value,
+            paragraphSize = viewModel.getEngineParagraphChunkSize(2L).value,
+            onBaseUrlChange = { viewModel.updateOpenAIBaseUrl(it) },
+            onModelChange = { viewModel.updateOpenAIModel(it) },
+            onApiKeyChange = { viewModel.updateOpenAIApiKey(it) },
+            onContextSizeChange = { viewModel.updateEngineContextSize(2L, it) },
+            onParagraphSizeChange = { viewModel.updateEngineParagraphChunkSize(2L, it) },
+            onTestConnection = { viewModel.testConnection() },
+            testState = viewModel.testConnectionState,
+            modifier = modifier
+        )
         5L -> OllamaConfig(
             ollamaUrl = viewModel.ollamaUrl.value,
             ollamaModel = viewModel.ollamaModel.value,
+            contextSize = viewModel.getEngineContextSize(5L).value,
+            paragraphSize = viewModel.getEngineParagraphChunkSize(5L).value,
             onUrlChange = { viewModel.updateOllamaUrl(it) },
             onModelChange = { viewModel.updateOllamaModel(it) },
+            onContextSizeChange = { viewModel.updateEngineContextSize(5L, it) },
+            onParagraphSizeChange = { viewModel.updateEngineParagraphChunkSize(5L, it) },
             onTestConnection = { viewModel.testConnection() },
             testState = viewModel.testConnectionState,
             modifier = modifier
@@ -160,8 +195,12 @@ fun EngineSpecificConfig(
         8L -> GeminiConfig(
             apiKey = viewModel.geminiApiKey.value,
             selectedModel = viewModel.geminiModel.value,
+            contextSize = viewModel.getEngineContextSize(8L).value,
+            paragraphSize = viewModel.getEngineParagraphChunkSize(8L).value,
             onApiKeyChange = { viewModel.updateGeminiApiKey(it) },
             onModelChange = { viewModel.updateGeminiModel(it) },
+            onContextSizeChange = { viewModel.updateEngineContextSize(8L, it) },
+            onParagraphSizeChange = { viewModel.updateEngineParagraphChunkSize(8L, it) },
             onLoadModels = { viewModel.loadGeminiModels() },
             availableModels = viewModel.geminiModels,
             isLoadingModels = viewModel.isLoadingGeminiModels,
@@ -170,8 +209,12 @@ fun EngineSpecificConfig(
         9L -> OpenRouterConfig(
             apiKey = viewModel.openRouterApiKey.value,
             selectedModel = viewModel.openRouterModel.value,
+            contextSize = viewModel.getEngineContextSize(9L).value,
+            paragraphSize = viewModel.getEngineParagraphChunkSize(9L).value,
             onApiKeyChange = { viewModel.updateOpenRouterApiKey(it) },
             onModelChange = { viewModel.updateOpenRouterModel(it) },
+            onContextSizeChange = { viewModel.updateEngineContextSize(9L, it) },
+            onParagraphSizeChange = { viewModel.updateEngineParagraphChunkSize(9L, it) },
             onLoadModels = { viewModel.loadOpenRouterModels() },
             availableModels = viewModel.openRouterModels,
             isLoadingModels = viewModel.isLoadingOpenRouterModels,
@@ -180,8 +223,12 @@ fun EngineSpecificConfig(
         10L -> NvidiaConfig(
             apiKey = viewModel.nvidiaApiKey.value,
             selectedModel = viewModel.nvidiaModel.value,
+            contextSize = viewModel.getEngineContextSize(10L).value,
+            paragraphSize = viewModel.getEngineParagraphChunkSize(10L).value,
             onApiKeyChange = { viewModel.updateNvidiaApiKey(it) },
             onModelChange = { viewModel.updateNvidiaModel(it) },
+            onContextSizeChange = { viewModel.updateEngineContextSize(10L, it) },
+            onParagraphSizeChange = { viewModel.updateEngineParagraphChunkSize(10L, it) },
             onLoadModels = { viewModel.loadNvidiaModels() },
             availableModels = viewModel.nvidiaModels,
             isLoadingModels = viewModel.isLoadingNvidiaModels,
@@ -905,8 +952,12 @@ private fun GenericPluginConfig(
 private fun OllamaConfig(
     ollamaUrl: String,
     ollamaModel: String,
+    contextSize: Int = 0,
+    paragraphSize: Int = 0,
     onUrlChange: (String) -> Unit,
     onModelChange: (String) -> Unit,
+    onContextSizeChange: (Int) -> Unit = {},
+    onParagraphSizeChange: (Int) -> Unit = {},
     onTestConnection: () -> Unit,
     testState: TestConnectionState,
     modifier: Modifier = Modifier
@@ -945,6 +996,18 @@ private fun OllamaConfig(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium
+            )
+
+            // Context & Chunk Size
+            ContextSizeSelector(
+                contextSize = contextSize,
+                onContextSizeChange = onContextSizeChange
+            )
+
+            // Paragraph Chunk Size
+            ParagraphChunkSizeSelector(
+                paragraphSize = paragraphSize,
+                onParagraphSizeChange = onParagraphSizeChange
             )
 
             // Test Connection Row
@@ -1041,6 +1104,154 @@ private fun OllamaConfig(
 }
 
 @Composable
+private fun OpenAIConfig(
+    baseUrl: String,
+    model: String,
+    apiKey: String,
+    contextSize: Int = 0,
+    paragraphSize: Int = 0,
+    onBaseUrlChange: (String) -> Unit,
+    onModelChange: (String) -> Unit,
+    onApiKeyChange: (String) -> Unit,
+    onContextSizeChange: (Int) -> Unit = {},
+    onParagraphSizeChange: (Int) -> Unit = {},
+    onTestConnection: () -> Unit,
+    testState: TestConnectionState,
+    modifier: Modifier = Modifier
+) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    var showApiKey by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Header
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "OpenAI & Compatible Endpoints",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            // Base URL Input
+            OutlinedTextField(
+                value = baseUrl,
+                onValueChange = onBaseUrlChange,
+                label = { Text(localizeHelper.localize(Res.string.openai_api_url), maxLines = 1) },
+                placeholder = { Text("https://api.openai.com/v1", maxLines = 1) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium
+            )
+
+            // Model Input
+            OutlinedTextField(
+                value = model,
+                onValueChange = onModelChange,
+                label = { Text(localizeHelper.localize(Res.string.openai_model), maxLines = 1) },
+                placeholder = { Text("gpt-3.5-turbo", maxLines = 1) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium
+            )
+
+            // API Key Input
+            OutlinedTextField(
+                value = apiKey,
+                onValueChange = onApiKeyChange,
+                label = { Text(localizeHelper.localize(Res.string.openai_api_key) + " (Optional for local)", maxLines = 1) },
+                placeholder = { Text("sk-...", maxLines = 1) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { showApiKey = !showApiKey }) {
+                        Icon(
+                            imageVector = if (showApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = if (showApiKey) "Hide" else "Show"
+                        )
+                    }
+                },
+                textStyle = MaterialTheme.typography.bodyMedium
+            )
+
+            // Context & Chunk Size
+            ContextSizeSelector(
+                contextSize = contextSize,
+                onContextSizeChange = onContextSizeChange
+            )
+
+            // Paragraph Chunk Size
+            ParagraphChunkSizeSelector(
+                paragraphSize = paragraphSize,
+                onParagraphSizeChange = onParagraphSizeChange
+            )
+
+            // Test Connection Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Supports OpenAI, Groq, vLLM, Ollama, LM Studio, etc.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = onTestConnection,
+                    enabled = testState !is TestConnectionState.Testing
+                ) {
+                    if (testState is TestConnectionState.Testing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(localizeHelper.localize(Res.string.test))
+                    }
+                }
+            }
+
+            if (testState is TestConnectionState.Success) {
+                Text(
+                    text = testState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            } else if (testState is TestConnectionState.Error) {
+                Text(
+                    text = testState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun LibreTranslateInfo(
     modifier: Modifier = Modifier
 ) {
@@ -1117,10 +1328,11 @@ private fun WebViewLoginConfig(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Login,
+                    imageVector = Icons.AutoMirrored.Filled.Login,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
+
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Sign in", style = MaterialTheme.typography.labelMedium)
             }
@@ -1259,11 +1471,12 @@ private fun GoogleMlKitConfig(
                 )
                 
                 Icon(
-                    imageVector = Icons.Default.ArrowForward,
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
+
                 
                 // Target language dropdown
                 LanguageDropdown(
@@ -1404,8 +1617,11 @@ private fun LanguageDropdown(
             label = { Text(label, maxLines = 1) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
-                .menuAnchor()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                 .fillMaxWidth(),
+
+
+
             singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall
         )
@@ -1435,8 +1651,12 @@ private fun LanguageDropdown(
 private fun GeminiConfig(
     apiKey: String,
     selectedModel: String,
+    contextSize: Int = 0,
+    paragraphSize: Int = 0,
     onApiKeyChange: (String) -> Unit,
     onModelChange: (String) -> Unit,
+    onContextSizeChange: (Int) -> Unit = {},
+    onParagraphSizeChange: (Int) -> Unit = {},
     onLoadModels: () -> Unit,
     availableModels: List<Pair<String, String>>,
     isLoadingModels: Boolean,
@@ -1508,7 +1728,10 @@ private fun GeminiConfig(
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelExpanded) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(),
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+
+
+
                     textStyle = MaterialTheme.typography.bodyMedium
                 )
                 
@@ -1552,6 +1775,18 @@ private fun GeminiConfig(
                 }
             }
             
+            // Context & Chunk Size
+            ContextSizeSelector(
+                contextSize = contextSize,
+                onContextSizeChange = onContextSizeChange
+            )
+
+            // Paragraph Chunk Size
+            ParagraphChunkSizeSelector(
+                paragraphSize = paragraphSize,
+                onParagraphSizeChange = onParagraphSizeChange
+            )
+
             // Info
             Text(
                 text = localizeHelper.localize(Res.string.enter_gemini_api_key),
@@ -1570,8 +1805,12 @@ private fun GeminiConfig(
 private fun OpenRouterConfig(
     apiKey: String,
     selectedModel: String,
+    contextSize: Int = 0,
+    paragraphSize: Int = 0,
     onApiKeyChange: (String) -> Unit,
     onModelChange: (String) -> Unit,
+    onContextSizeChange: (Int) -> Unit = {},
+    onParagraphSizeChange: (Int) -> Unit = {},
     onLoadModels: () -> Unit,
     availableModels: List<Pair<String, String>>,
     isLoadingModels: Boolean,
@@ -1623,7 +1862,10 @@ private fun OpenRouterConfig(
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelExpanded) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(),
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+
+
+
                     textStyle = MaterialTheme.typography.bodyMedium
                 )
                 
@@ -1667,6 +1909,18 @@ private fun OpenRouterConfig(
                 }
             }
             
+            // Context & Chunk Size
+            ContextSizeSelector(
+                contextSize = contextSize,
+                onContextSizeChange = onContextSizeChange
+            )
+
+            // Paragraph Chunk Size
+            ParagraphChunkSizeSelector(
+                paragraphSize = paragraphSize,
+                onParagraphSizeChange = onParagraphSizeChange
+            )
+
             // Info
             Text(
                 text = localizeHelper.localize(Res.string.openrouter_info),
@@ -1685,8 +1939,12 @@ private fun OpenRouterConfig(
 private fun NvidiaConfig(
     apiKey: String,
     selectedModel: String,
+    contextSize: Int = 0,
+    paragraphSize: Int = 0,
     onApiKeyChange: (String) -> Unit,
     onModelChange: (String) -> Unit,
+    onContextSizeChange: (Int) -> Unit = {},
+    onParagraphSizeChange: (Int) -> Unit = {},
     onLoadModels: () -> Unit,
     availableModels: List<Pair<String, String>>,
     isLoadingModels: Boolean,
@@ -1738,7 +1996,10 @@ private fun NvidiaConfig(
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelExpanded) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(),
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+
+
+
                     textStyle = MaterialTheme.typography.bodyMedium
                 )
                 
@@ -1782,6 +2043,18 @@ private fun NvidiaConfig(
                 }
             }
             
+            // Context & Chunk Size
+            ContextSizeSelector(
+                contextSize = contextSize,
+                onContextSizeChange = onContextSizeChange
+            )
+
+            // Paragraph Chunk Size
+            ParagraphChunkSizeSelector(
+                paragraphSize = paragraphSize,
+                onParagraphSizeChange = onParagraphSizeChange
+            )
+
             // Info
             Text(
                 text = localizeHelper.localize(Res.string.nvidia_info),
@@ -1985,7 +2258,7 @@ private fun RenderConfigField(
             val dynamicOptions = remember(plugin, config.key, refreshKey, reloadTrigger) {
                 if (config.key == "model") {
                     // Get models list from a special config value
-                    (plugin.getConfigValue("cached_models_list") as? List<String>) ?: emptyList()
+                    (plugin.getConfigValue("cached_models_list") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
                 } else {
                     config.options
                 }
@@ -2026,7 +2299,10 @@ private fun RenderConfigField(
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor(),
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+
+
+
                             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
                         )
                         
@@ -2213,10 +2489,11 @@ private fun RenderConfigField(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
-                    imageVector = Icons.Default.ArrowForward,
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
+
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.Start) {
                     Text(config.name)
@@ -2339,4 +2616,174 @@ private fun pow(base: Double, exponent: Int): Double {
         result *= base
     }
     return result
+}
+
+/**
+ * Reusable Context & Chunk Size Selector for AI Models
+ * Allows users to set chunk character limits (Auto, 8K, 16K, 32K, 64K, Custom).
+ */
+@Composable
+fun ContextSizeSelector(
+    contextSize: Int,
+    onContextSizeChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Context & Chunk Size"
+) {
+    val presets = listOf(
+        0 to "Auto",
+        8000 to "8K",
+        16000 to "16K",
+        32000 to "32K",
+        64000 to "64K"
+    )
+    val isStandardPreset = contextSize in listOf(0, 8000, 16000, 32000, 64000)
+    var showCustomInput by remember { mutableStateOf(!isStandardPreset && contextSize > 0) }
+    var customText by remember(contextSize) {
+        mutableStateOf(if (!isStandardPreset && contextSize > 0) contextSize.toString() else "")
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = "Character limit per AI request. Larger chunks reduce round-trips and translate much faster.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            presets.forEach { (size, chipLabel) ->
+                val selected = !showCustomInput && contextSize == size
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        showCustomInput = false
+                        onContextSizeChange(size)
+                    },
+                    label = { Text(chipLabel, style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+            FilterChip(
+                selected = showCustomInput,
+                onClick = {
+                    showCustomInput = true
+                },
+                label = { Text("Custom", style = MaterialTheme.typography.labelSmall) }
+            )
+        }
+
+        if (showCustomInput) {
+            OutlinedTextField(
+                value = customText,
+                onValueChange = { input ->
+                    val filtered = input.filter { it.isDigit() }
+                    customText = filtered
+                    val parsed = filtered.toIntOrNull()
+                    if (parsed != null && parsed in 1000..500000) {
+                        onContextSizeChange(parsed)
+                    }
+                },
+                label = { Text("Characters per request (e.g. 25000)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                supportingText = {
+                    Text("Recommended: 8,000 - 64,000 characters depending on model context window")
+                }
+            )
+        }
+    }
+}
+
+/**
+ * Reusable Paragraph Chunk Size Selector for AI Models
+ * Allows users to configure how many paragraphs are sent per request (Auto (12), 5, 10, 15, 20, Custom).
+ */
+@Composable
+fun ParagraphChunkSizeSelector(
+    paragraphSize: Int,
+    onParagraphSizeChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Paragraphs Per Request"
+) {
+    val presets = listOf(
+        0 to "Auto (12)",
+        5 to "5",
+        10 to "10",
+        15 to "15",
+        20 to "20"
+    )
+    val isStandardPreset = paragraphSize in listOf(0, 5, 10, 15, 20)
+    var showCustomInput by remember { mutableStateOf(!isStandardPreset && paragraphSize > 0) }
+    var customText by remember(paragraphSize) {
+        mutableStateOf(if (!isStandardPreset && paragraphSize > 0) paragraphSize.toString() else "")
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = "Maximum paragraphs per AI request. Smaller chunks (5-12) prevent timeouts, avoid rate limits, and keep paragraph breaks intact on free models.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            presets.forEach { (size, chipLabel) ->
+                val selected = !showCustomInput && paragraphSize == size
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        showCustomInput = false
+                        onParagraphSizeChange(size)
+                    },
+                    label = { Text(chipLabel, style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+            FilterChip(
+                selected = showCustomInput,
+                onClick = {
+                    showCustomInput = true
+                },
+                label = { Text("Custom", style = MaterialTheme.typography.labelSmall) }
+            )
+        }
+
+        if (showCustomInput) {
+            OutlinedTextField(
+                value = customText,
+                onValueChange = { input ->
+                    val filtered = input.filter { it.isDigit() }
+                    customText = filtered
+                    val parsed = filtered.toIntOrNull()
+                    if (parsed != null && parsed in 1..100) {
+                        onParagraphSizeChange(parsed)
+                    }
+                },
+                label = { Text("Paragraphs per request (1-100)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                supportingText = {
+                    Text("Recommended: 5 - 15 paragraphs per chunk for fast, reliable responses")
+                }
+            )
+        }
+    }
 }

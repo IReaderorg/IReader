@@ -99,7 +99,31 @@ class ChapterRepositoryImpl(
 
     override suspend fun insertChapter(chapter: Chapter): Long {
         dbOptimizations?.invalidateCache("book_${chapter.bookId}_chapters")
-        val result = handler.awaitOneAsync(inTransaction = true) {
+        val contentToSave = if (chapter.isEmpty()) emptyList() else chapter.content
+        val result = handler.await(inTransaction = true) {
+            // Chapters with an id already exist. Using the URL-based upsert for
+            // them fails with SQLITE_CONSTRAINT_PRIMARYKEY (1555) when the source
+            // changes the key during a refresh.
+            if (chapter.id != 0L) {
+                chapterQueries.removeConflictingChapterUrls(chapter.bookId, chapter.key, chapter.id)
+                chapterQueries.upsertById(
+                    chapter.id,
+                    chapter.bookId,
+                    chapter.key,
+                    chapter.name,
+                    chapter.translator,
+                    chapter.read,
+                    chapter.bookmark,
+                    chapter.lastPageRead,
+                    chapter.number,
+                    chapter.sourceOrder,
+                    chapter.dateFetch,
+                    chapter.dateUpload,
+                    contentToSave,
+                    chapter.type,
+                )
+                chapter.id
+            } else {
                 chapterQueries.upsert(
                     chapter.id.toDB(),
                     chapter.bookId,
@@ -113,10 +137,11 @@ class ChapterRepositoryImpl(
                     chapter.sourceOrder,
                     chapter.dateFetch,
                     chapter.dateUpload,
-                    chapter.content,
+                    contentToSave,
                     chapter.type,
                 )
-             chapterQueries.selectLastInsertedRowId()
+                chapterQueries.selectLastInsertedRowId().executeAsOne()
+            }
         }
         
         // Invalidate cache AFTER the insert to ensure fresh data is read
@@ -132,7 +157,7 @@ class ChapterRepositoryImpl(
         // Notify observers that chapter content was updated
         // This allows the reader screen to reload content when chapters are downloaded
         // by the downloader or other background processes
-        if (chapterNotifier != null && chapter.content.isNotEmpty()) {
+        if (chapterNotifier != null && !chapter.isEmpty()) {
             chapterNotifier.tryNotifyChange(
                 ChapterNotifier.ChangeType.ContentFetched(chapter.id, chapter.bookId)
             )
@@ -149,14 +174,14 @@ class ChapterRepositoryImpl(
         // Log batch insert
         Log.debug { 
             "$tag: insertChapters called with ${chapters.size} chapters. " +
-            "Empty content chapters: ${chapters.count { it.content.isEmpty() }}"
+            "Empty content chapters: ${chapters.count { it.isEmpty() }}"
         }
         
         // Check for chapters with empty content that might overwrite existing content
-        val chaptersWithEmptyContent = chapters.filter { it.content.isEmpty() }
+        val chaptersWithEmptyContent = chapters.filter { it.isEmpty() }
         if (chaptersWithEmptyContent.isNotEmpty()) {
             Log.warn { 
-                "$tag: WARNING - ${chaptersWithEmptyContent.size} chapters have empty content and may overwrite existing data. " +
+                "$tag: WARNING - ${chaptersWithEmptyContent.size} chapters have empty or placeholder content; content will be preserved. " +
                 "Chapter IDs: ${chaptersWithEmptyContent.take(5).map { it.id }}"
             }
         }
@@ -168,26 +193,53 @@ class ChapterRepositoryImpl(
             dbOptimizations?.invalidateCache("book_${bookId}_chapters")
         }
         
-        val result = handler.awaitListAsync(true) {
+        // A refresh must be atomic: with one transaction per chunk, a constraint
+        // failure in a later chunk left earlier chunks committed and produced a
+        // partially rewritten TOC (and stale By Source order).
+        val results = handler.await(inTransaction = true) {
+            val ids = mutableListOf<Long>()
             chapters.forEach { chapter ->
-                chapterQueries.upsert(
-                    chapter.id.toDB(),
-                    chapter.bookId,
-                    chapter.key,
-                    chapter.name,
-                    chapter.translator,
-                    chapter.read,
-                    chapter.bookmark,
-                    chapter.lastPageRead,
-                    chapter.number,
-                    chapter.sourceOrder,
-                    chapter.dateFetch,
-                    chapter.dateUpload,
-                    chapter.content,
-                    chapter.type
-                )
+                val contentToSave = if (chapter.isEmpty()) emptyList() else chapter.content
+                if (chapter.id != 0L) {
+                    chapterQueries.removeConflictingChapterUrls(chapter.bookId, chapter.key, chapter.id)
+                    chapterQueries.upsertById(
+                        chapter.id,
+                        chapter.bookId,
+                        chapter.key,
+                        chapter.name,
+                        chapter.translator,
+                        chapter.read,
+                        chapter.bookmark,
+                        chapter.lastPageRead,
+                        chapter.number,
+                        chapter.sourceOrder,
+                        chapter.dateFetch,
+                        chapter.dateUpload,
+                        contentToSave,
+                        chapter.type
+                    )
+                    ids.add(chapter.id)
+                } else {
+                    chapterQueries.upsert(
+                        chapter.id.toDB(),
+                        chapter.bookId,
+                        chapter.key,
+                        chapter.name,
+                        chapter.translator,
+                        chapter.read,
+                        chapter.bookmark,
+                        chapter.lastPageRead,
+                        chapter.number,
+                        chapter.sourceOrder,
+                        chapter.dateFetch,
+                        chapter.dateUpload,
+                        contentToSave,
+                        chapter.type
+                    )
+                    ids.add(chapterQueries.selectLastInsertedRowId().executeAsOne())
+                }
             }
-            chapterQueries.selectLastInsertedRowId()
+            ids
         }
         
         // Invalidate cache AFTER the insert to ensure fresh data is read
@@ -204,14 +256,16 @@ class ChapterRepositoryImpl(
             }
         }
         
-        return result
+        return results
     }
 
 
     override suspend fun deleteChaptersByBookId(bookId: Long) {
+        dbOptimizations?.invalidateCache("book_${bookId}_chapters")
         handler.await {
             chapterQueries.deleteChaptersByBookId(bookId)
         }
+        dbOptimizations?.invalidateCache("book_${bookId}_chapters")
         
         // Refresh cached chapter counts for the book (used by smart categories)
         handler.await {
@@ -223,11 +277,18 @@ class ChapterRepositoryImpl(
         if (chapters.isEmpty()) return
         
         val bookIds = chapters.map { it.bookId }.distinct()
+        bookIds.forEach { bookId ->
+            dbOptimizations?.invalidateCache("book_${bookId}_chapters")
+        }
         
         handler.await(inTransaction = true) {
             chapters.forEach { chapter ->
                 chapterQueries.delete(chapter.id)
             }
+        }
+        
+        bookIds.forEach { bookId ->
+            dbOptimizations?.invalidateCache("book_${bookId}_chapters")
         }
         
         // Refresh cached chapter counts for affected books (used by smart categories)
@@ -239,9 +300,11 @@ class ChapterRepositoryImpl(
     }
 
     override suspend fun deleteChapter(chapter: Chapter) {
+        dbOptimizations?.invalidateCache("book_${chapter.bookId}_chapters")
         handler.await {
             chapterQueries.delete(chapter.id)
         }
+        dbOptimizations?.invalidateCache("book_${chapter.bookId}_chapters")
         
         // Refresh cached chapter counts for the book (used by smart categories)
         handler.await {
@@ -251,6 +314,7 @@ class ChapterRepositoryImpl(
 
 
     override suspend fun deleteAllChapters() {
+        dbOptimizations?.clearAllCache()
         handler.await {
             chapterQueries.delelteAllChapters()
         }
@@ -275,6 +339,7 @@ class ChapterRepositoryImpl(
         
         Log.debug { "ChapterRepositoryImpl: clearChapterContent called for ${chapterIds.size} chapters" }
         
+        dbOptimizations?.clearAllCache()
         handler.await {
             chapterQueries.clearChapterContent(chapterIds)
         }

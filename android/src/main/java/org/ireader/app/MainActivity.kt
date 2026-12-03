@@ -3,6 +3,7 @@ package org.ireader.app
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -13,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +87,27 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
     val initializers: AppInitializers by inject()
     private val automaticBackup: AutomaticBackup by inject()
     private val localeHelper: LocaleHelper by inject()
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (ireader.presentation.ui.reader.AndroidVolumeKeyDispatcher.handleKeyEvent(event)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (ireader.presentation.ui.reader.AndroidVolumeKeyDispatcher.handleKeyEvent(event)) {
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (ireader.presentation.ui.reader.AndroidVolumeKeyDispatcher.handleKeyEvent(event)) {
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
     
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalCoilApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -106,6 +129,12 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
         
         // Critical UI setup
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            val params = window.attributes
+            params.layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes = params
+        }
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         
         // MUST be on main thread
@@ -158,11 +187,10 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
                             color = MaterialTheme.colorScheme.surface,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ) {
-                        // Check if we need to show onboarding screen
-                        var hasCompletedOnboarding by remember { 
-                            mutableStateOf(uiPreferences.hasCompletedOnboarding().get()) 
-                        }
-                        var showOnboarding by remember { mutableStateOf(!hasCompletedOnboarding) }
+                        // Observe onboarding state reactively so tests can dismiss it by setting the pref
+                        val hasCompletedOnboarding by uiPreferences.hasCompletedOnboarding().changes()
+                            .collectAsState(initial = uiPreferences.hasCompletedOnboarding().get())
+                        val showOnboarding = !hasCompletedOnboarding
                         
                         if (showOnboarding) {
                             // Show unified onboarding screen (language + storage + cloud setup)
@@ -172,15 +200,12 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
                                 communityPreferences = communityPreferences,
                                 localeHelper = localeHelper,
                                 onFolderUriSelected = { uriString ->
-                                    // Permissions are now taken in the platform-specific directory picker
-                                    // Just clear the cache so new path is used
-                                    android.util.Log.d("MainActivity", "Folder selected: $uriString")
+                                    ireader.core.log.Log.debug { "Folder selected: $uriString" }
                                     ireader.domain.storage.SecureStorageHelper.clearCache()
-                                    android.util.Log.d("MainActivity", "SecureStorageHelper cache cleared")
                                 },
                                 onComplete = {
-                                    hasCompletedOnboarding = true
-                                    showOnboarding = false
+                                    // Onboarding screen sets hasCompletedOnboarding pref;
+                                    // reactive observation auto-dismisses this screen
                                 }
                             )
                         } else {
@@ -203,7 +228,6 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
                                     ireader.presentation.ui.plugins.required.RequiredPluginHandler()
                                     ireader.presentation.ui.storage.SafFolderHandler(
                                         onFolderSelected = { uri ->
-                                            // Take persistent permission for the selected folder
                                             try {
                                                 val treeUri = android.net.Uri.parse(uri)
                                                 contentResolver.takePersistableUriPermission(
@@ -212,7 +236,7 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
                                                     android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                                                 )
                                             } catch (e: Exception) {
-                                                android.util.Log.e("MainActivity", "Failed to take SAF permission", e)
+                                                ireader.core.log.Log.warn(e, "Failed to take SAF permission")
                                             }
                                         }
                                     )
@@ -238,26 +262,27 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
         val themeMode by uiPreferences.themeMode().asStateIn(rememberCoroutineScope())
         val isSystemDarkMode = isSystemInDarkTheme()
         LaunchedEffect(themeMode) {
-            if (themes.firstOrNull { it.id == uiPreferences.colorTheme().get() } != null) {
+            val currentThemes = themes
+            if (currentThemes.firstOrNull { it.id == uiPreferences.colorTheme().get() } != null) {
                 return@LaunchedEffect
             }
 
 
             when (themeMode) {
                 PreferenceValues.ThemeMode.System -> {
-                    themes.find { it.isDark == isSystemDarkMode }?.let { theme ->
+                    currentThemes.find { it.isDark == isSystemDarkMode }?.let { theme ->
                         uiPreferences.colorTheme().set(theme.id)
                     }
                 }
 
                 PreferenceValues.ThemeMode.Dark -> {
-                    themes.find { it.isDark }?.let { theme ->
+                    currentThemes.find { it.isDark }?.let { theme ->
                         uiPreferences.colorTheme().set(theme.id)
                     }
                 }
 
                 PreferenceValues.ThemeMode.Light -> {
-                    themes.find { !it.isDark }?.let { theme ->
+                    currentThemes.find { !it.isDark }?.let { theme ->
                         uiPreferences.colorTheme().set(theme.id)
                     }
                 }
@@ -522,8 +547,6 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
         }
     }
     
-    // FirstLaunchDialogHandler removed - now handled in OnboardingScreen
-
     /**
      * Initialize Compose Multiplatform resources with Android context
      */
@@ -531,9 +554,9 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
     private fun initializeComposeResources() {
         try {
             org.jetbrains.compose.resources.setResourceReaderAndroidContext(this.applicationContext)
-            android.util.Log.d("MainActivity", "✅ Compose resources context initialized")
+            ireader.core.log.Log.info { "Compose resources context initialized" }
         } catch (e: Exception) {
-            android.util.Log.e("MainActivity", "⚠️ Failed to initialize Compose resources: ${e.message}")
+            ireader.core.log.Log.warn(e, "Failed to initialize Compose resources")
         }
     }
 

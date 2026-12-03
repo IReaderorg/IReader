@@ -52,13 +52,12 @@ val ttsV2Module = module {
     // No ChapterController - TTS has its own independent state, sync happens via onPop
     single {
         val appPrefs: ireader.domain.preferences.prefs.AppPreferences = get()
-        // Legacy DesktopTTSService writes TTSEngine.{PIPER,KOKORO,GRADIO,SIMULATION};
-        // V2 speaks EngineType.{NATIVE,KOKORO,GRADIO}. This mapping bridges both surfaces
-        // so whichever UI the user picks from, the other reflects it on next read.
+        val localTTSManager = getOrNull<ireader.domain.services.tts_service.local.LocalTTSManager>()
         fun nameToEngineType(name: String): EngineType? = when (name) {
             "NATIVE", "PIPER", "SIMULATION" -> EngineType.NATIVE
             "KOKORO" -> EngineType.KOKORO
             "GRADIO" -> EngineType.GRADIO
+            "LOCAL" -> EngineType.LOCAL
             else -> null
         }
 
@@ -67,6 +66,12 @@ val ttsV2Module = module {
             nativeEngineFactory = { TTSEngineFactory.createNativeEngine() },
             gradioEngineFactory = { config -> TTSEngineFactory.createGradioEngine(config) },
             initialGradioConfig = null, // Can be set via SetGradioConfig command
+            localEngineFactory = { config ->
+                localTTSManager?.createEngine(config)?.let {
+                    ireader.domain.services.tts_service.local.LocalTTSEngineV2(it)
+                }
+            },
+            initialLocalConfig = localTTSManager?.config?.value,
             cacheUseCase = getOrNull(), // Optional - for offline playback of cached audio
             kokoroEngineFactory = { TTSEngineFactory.createKokoroEngine() },
             persistedEngineType = { nameToEngineType(appPrefs.selectedTTSEngine().get()) },

@@ -48,16 +48,16 @@ fun FontPicker(
     var visibleFontsCount by remember { mutableStateOf(FONTS_PAGE_SIZE) }
     val listState = rememberLazyListState()
     
-    // Define 8 most popular fonts
+    // Define popular fonts
     val popularFontNames = listOf(
+        "Lora",
+        "Merriweather",
         "Roboto",
         "Open Sans",
         "Lato",
         "Montserrat",
-        "Oswald",
-        "Raleway",
-        "PT Sans",
-        "Merriweather"
+        "Playfair Display",
+        "PT Serif"
     )
     
     // Filter fonts based on search query and separate popular fonts
@@ -306,8 +306,9 @@ fun FontPicker(
             },
             dismissButton = {
                 TextButton(onClick = { fontToDelete = null }) {
-                    Text(localizeHelper?.localize(Res.string.cancel) ?: "Cancel")
+                    Text(localizeHelper.localize(Res.string.cancel))
                 }
+
             }
         )
     }
@@ -405,8 +406,9 @@ fun ImportFontDialog(
     onConfirm: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" } ?: return
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var fontName by remember { mutableStateOf("") }
+
     
     AlertDialog(
         onDismissRequest = onDismiss,

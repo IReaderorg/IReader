@@ -18,10 +18,14 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
+
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Label
+
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Source
+
+
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -278,8 +282,10 @@ private fun CategoryContent(
     onDelete: (CategoryWithCount) -> Unit,
     onRename: (CategoryWithCount) -> Unit
 ) {
-    // Filter out system categories (All, Uncategorized) - they cannot be deleted or reordered
-    val userCategories = remember(data) { data.filter { !it.isSystemCategory } }
+    // "All" is shown and reorderable; Uncategorized stays hidden
+    val userCategories = remember(data) {
+        data.filter { it.id != ireader.domain.models.entities.Category.UNCATEGORIZED_ID }
+    }
     
     LazyColumn(
         state = state.listState,
@@ -417,8 +423,8 @@ private fun EnhancedCategoryItem(
                     }
                 }
                 
-                // Action buttons
-                Row(
+                // Action buttons (system categories like "All" can only be reordered)
+                if (!category.isSystemCategory) Row(
                     modifier = Modifier.padding(start = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -523,9 +529,10 @@ private fun AutoRuleChip(
         ) {
             Icon(
                 imageVector = when (rule.ruleType) {
-                    CategoryAutoRule.RuleType.GENRE -> Icons.Default.Label
+                    CategoryAutoRule.RuleType.GENRE -> Icons.AutoMirrored.Filled.Label
                     CategoryAutoRule.RuleType.SOURCE -> Icons.Default.Source
                 },
+
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = if (rule.isEnabled) 
@@ -655,10 +662,11 @@ private fun AutoCategorizationRulesDialog(
                                 label = { Text("Genre") },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Default.Label,
+                                        imageVector = Icons.AutoMirrored.Filled.Label,
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp)
                                     )
+
                                 }
                             )
                             FilterChip(
@@ -788,9 +796,10 @@ private fun AutoRuleItem(
         ) {
             Icon(
                 imageVector = when (rule.ruleType) {
-                    CategoryAutoRule.RuleType.GENRE -> Icons.Default.Label
+                    CategoryAutoRule.RuleType.GENRE -> Icons.AutoMirrored.Filled.Label
                     CategoryAutoRule.RuleType.SOURCE -> Icons.Default.Source
                 },
+
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = if (rule.isEnabled)
