@@ -29,8 +29,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -90,6 +92,8 @@ import ireader.i18n.resources.continue_reading
 import ireader.i18n.resources.image
 import ireader.i18n.resources.loading_1
 import ireader.i18n.resources.next_chapter
+import ireader.i18n.resources.next_chapter_1
+import ireader.i18n.resources.next_chapter_2
 import ireader.i18n.resources.the_end
 import ireader.i18n.resources.view_comments
 import ireader.presentation.core.toComposeColor
@@ -742,6 +746,7 @@ private fun StartChapterTransitionPage(
     backgroundColor: Color,
     onNavigatePrev: () -> Unit
 ) {
+    val localizeHelper = LocalLocalizeHelper.current
     val infiniteTransition = rememberInfiniteTransition(label = "prevTransition")
     val arrowOffset by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -765,6 +770,7 @@ private fun StartChapterTransitionPage(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier
                 .clickable { onNavigatePrev() }
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
             Surface(
@@ -809,7 +815,7 @@ private fun StartChapterTransitionPage(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "NEXT CHAPTER",
+                text = localizeHelper?.localize(Res.string.next_chapter_2) ?: "NEXT CHAPTER",
                 color = textColor.copy(alpha = 0.5f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -818,7 +824,10 @@ private fun StartChapterTransitionPage(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            val currentChapterTitle = nextChapterTitle(currentChapter?.name)
+            val currentChapterTitle = nextChapterTitle(
+                currentChapter?.name,
+                localizeHelper?.localize(Res.string.next_chapter_1) ?: "Next Chapter",
+            )
             Text(
                 text = currentChapterTitle.text,
                 color = textColor,
@@ -876,7 +885,9 @@ private fun EndChapterCompletionPage(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
         ) {
             // Chapter complete icon
             Surface(
@@ -990,7 +1001,7 @@ private fun EndChapterCompletionPage(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    val nextTitleDisplay = nextChapterTitle(nextChapter?.name)
+                    val nextTitleDisplay = chapterNameForDisplay(nextChapter?.name.orEmpty())
                     Text(
                         text = nextTitleDisplay.text,
                         color = textColor.copy(alpha = 0.6f),

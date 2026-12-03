@@ -31,8 +31,9 @@ class ChapterNameDisplayTest {
 
     @Test
     fun `next chapter title keeps a long name and has a fallback`() {
-        assertEquals(longName, nextChapterTitle(longName).text)
-        assertEquals("Next Chapter", nextChapterTitle(null).text)
-        assertTrue(nextChapterTitle(longName).maxLines > 1)
+        val fallback = "Capítulo siguiente"
+        assertEquals(longName, nextChapterTitle(longName, fallback).text)
+        assertEquals(fallback, nextChapterTitle(null, fallback).text)
+        assertTrue(nextChapterTitle(longName, fallback).maxLines > 1)
     }
 }

@@ -16,5 +16,5 @@ internal fun chapterNameForDisplay(name: String): ChapterNameDisplay = ChapterNa
 internal fun previousChapterTitle(name: String?): ChapterNameDisplay =
     chapterNameForDisplay(name ?: "Previous Chapter")
 
-internal fun nextChapterTitle(name: String?): ChapterNameDisplay =
-    chapterNameForDisplay(name ?: "Next Chapter")
+internal fun nextChapterTitle(name: String?, fallback: String): ChapterNameDisplay =
+    chapterNameForDisplay(name ?: fallback)
