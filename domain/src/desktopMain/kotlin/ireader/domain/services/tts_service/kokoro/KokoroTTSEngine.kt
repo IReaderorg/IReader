@@ -229,10 +229,7 @@ class KokoroTTSEngine(
             
             Log.info { "Parallel synthesis completed, merging ${audioChunks.size} audio chunks..." }
             
-            // Merge audio chunks (simple concatenation for now)
-            val mergedAudio = audioChunks.reduce { acc, bytes -> acc + bytes }
-            
-            Result.success(mergedAudio)
+            Result.success(mergeKokoroWaveChunks(audioChunks))
             
         } catch (e: Exception) {
             Log.error { "Parallel synthesis error: ${e.message}" }
