@@ -11,6 +11,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.domain.utils.extensions.toLocalDate
+import ireader.domain.data.cache.UpdatesDataCache
 
 /**
  * Preloads critical database data during app startup for faster initial access.
@@ -54,26 +56,31 @@ class DatabasePreloader(
         val startTime = currentTimeToLong()
         
         try {
-            // First, fix last_read_at if not populated (migration may have failed)
-            fixLastReadAtIfNeeded()
+            // 1. Concurrently preload UI caches first for zero-latency cold start rendering
+            kotlinx.coroutines.coroutineScope {
+                launch { preloadLibraryBooks() }
+                launch { preloadRecentHistory() }
+                launch { preloadRecentUpdates() }
+                launch { preloadCategories() }
+            }
             
-            // Refresh cached chapter counts for smart categories
-            // This ensures counts are accurate after app updates or data imports
-            refreshCachedChapterCounts()
+            val duration = currentTimeToLong() - startTime
+            Log.info { "UI data preloaded into in-memory caches in ${duration}ms" }
             
-            // Run preloads SEQUENTIALLY to reduce peak memory usage
-            // This is important for low-memory devices with large libraries
-            preloadCategories()
-            preloadRecentHistory()
-            // Preload library books with user's preferred sort order
-            // Limited to first page to prevent OOM on large libraries
-            preloadLibraryBooks()
+            // 2. Run maintenance asynchronously in background without blocking UI
+            scope.launch {
+                try {
+                    fixLastReadAtIfNeeded()
+                } catch (e: Exception) {
+                    Log.error(e, "Background maintenance failed")
+                }
+            }
             
             // Log performance stats
             dbOptimizations.logPerformanceReport()
             
         } catch (e: Exception) {
-            Log.error("Critical data preload failed: ${e.message}", TAG)
+            Log.error(e, "Critical data preload failed")
         }
     }
     
@@ -97,7 +104,7 @@ class DatabasePreloader(
                 }
             }
         } catch (e: Exception) {
-            Log.error("Failed to fix last_read_at: ${e.message}", TAG)
+            Log.error(e, "Failed to fix last_read_at")
         }
     }
     
@@ -113,9 +120,9 @@ class DatabasePreloader(
                 chapterQueries.refreshAllBookChapterCounts()
             }
             val duration = currentTimeToLong() - startTime
-            Log.debug("Cached chapter counts refreshed in ${duration}ms", TAG)
+            Log.debug { "Cached chapter counts refreshed in ${duration}ms" }
         } catch (e: Exception) {
-            Log.error("Failed to refresh cached chapter counts: ${e.message}", TAG)
+            Log.error(e, "Failed to refresh cached chapter counts")
         }
     }
     
@@ -144,11 +151,11 @@ class DatabasePreloader(
                 val nextChapter = chapters.getOrNull(currentIndex + 1)
                 nextChapter?.let { chapter ->
                     // This will be loaded when user navigates
-                    Log.debug("Next chapter ready for preload: ${chapter.name}", TAG)
+                    Log.debug { "Next chapter ready for preload: ${chapter.name}" }
                 }
             }
         } catch (e: Exception) {
-            Log.error("Reader data preload failed: ${e.message}", TAG)
+            Log.error(e, "Reader data preload failed")
         }
     }
     
@@ -194,7 +201,7 @@ class DatabasePreloader(
             // Update the in-memory cache for instant display
             ireader.domain.data.cache.LibraryDataCache.updateCache(books)
         } catch (e: Exception) {
-            Log.error("Failed to preload library books: ${e.message}", TAG)
+            Log.error(e, "Failed to preload library books")
         }
     }
     
@@ -203,20 +210,41 @@ class DatabasePreloader(
             handler.awaitList {
                 categoryQueries.getCategories(ireader.data.category.categoryMapper)
             }
-            Log.debug("Categories preloaded", TAG)
+            Log.debug { "Categories preloaded" }
         } catch (e: Exception) {
-            Log.error("Failed to preload categories: ${e.message}", TAG)
+            Log.error(e, "Failed to preload categories")
         }
     }
     
     private suspend fun preloadRecentHistory() {
         try {
-            handler.awaitList {
-                historyViewQueries.history("", 20, 0, ireader.data.history.historyWithRelationsMapper)
+            val limit = 30L
+            val historyItems = handler.awaitList {
+                historyViewQueries.history("", limit, 0L, ireader.data.history.historyWithRelationsMapper)
             }
-            Log.debug("Recent history preloaded", TAG)
+            if (historyItems.isNotEmpty()) {
+                val grouped = historyItems.groupBy { it.readAt }
+                ireader.domain.data.cache.HistoryDataCache.updateCache(grouped)
+            }
+            Log.debug { "Recent history preloaded: ${historyItems.size} items" }
         } catch (e: Exception) {
-            Log.error("Failed to preload recent history: ${e.message}", TAG)
+            Log.error(e, "Failed to preload recent history")
+        }
+    }
+    
+    private suspend fun preloadRecentUpdates() {
+        try {
+            val limit = 30L
+            val updatesItems = handler.awaitList {
+                updateViewQueries.updatesPaginated(0L, limit, 0L, ireader.data.updates.updatesMapper)
+            }
+            if (updatesItems.isNotEmpty()) {
+                val grouped = updatesItems.groupBy { it.dateFetch.toLocalDate() }
+                UpdatesDataCache.updateCache(grouped)
+            }
+            Log.debug { "Recent updates preloaded: ${updatesItems.size} items" }
+        } catch (e: Exception) {
+            Log.error(e, "Failed to preload recent updates")
         }
     }
     
@@ -225,7 +253,8 @@ class DatabasePreloader(
      * Call this after major data changes (e.g., restore from backup).
      */
     suspend fun invalidateAllPreloadedData() {
+        UpdatesDataCache.invalidate()
         dbOptimizations.invalidateCache("preload_")
-        Log.info("All preloaded data invalidated", TAG)
+        Log.info { "All preloaded data invalidated" }
     }
 }

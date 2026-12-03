@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ireader.core.prefs.PreferenceStore
+import ireader.domain.preferences.prefs.ReaderPreferences
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +25,11 @@ class SettingsReaderViewModel(
     // Display preferences
     val doubleTapZoom: StateFlow<Boolean> = preferenceStore.getBoolean("double_tap_zoom", true).stateIn(scope)
     val showPageNumber: StateFlow<Boolean> = preferenceStore.getBoolean("show_page_number", true).stateIn(scope)
-    val fullscreen: StateFlow<Boolean> = preferenceStore.getBoolean("reader_fullscreen", true).stateIn(scope)
+    val showCurrentTime: StateFlow<Boolean> = preferenceStore.getBoolean(ReaderPreferences.SHOW_CURRENT_TIME, false).stateIn(scope)
+    val fullscreen: StateFlow<Boolean> = preferenceStore.getBoolean(
+        ReaderPreferences.SAVED_IMMERSIVE_MODE_PREFERENCES,
+        false
+    ).stateIn(scope)
     val keepScreenOn: StateFlow<Boolean> = preferenceStore.getBoolean("keep_screen_on", true).stateIn(scope)
     val showStatusBar: StateFlow<Boolean> = preferenceStore.getBoolean("show_status_bar", false).stateIn(scope)
     val showNavigationBar: StateFlow<Boolean> = preferenceStore.getBoolean("show_navigation_bar", false).stateIn(scope)
@@ -35,7 +40,8 @@ class SettingsReaderViewModel(
     
     // Navigation preferences
     val navigationMode: StateFlow<String> = preferenceStore.getString("navigation_mode", "tap").stateIn(scope)
-    val volumeKeysEnabled: StateFlow<Boolean> = preferenceStore.getBoolean("volume_keys_enabled", false).stateIn(scope)
+    val volumeKeysEnabled: StateFlow<Boolean> = preferenceStore.getBoolean("volume_key_navigation", false).stateIn(scope)
+    val volumeKeysInverted: StateFlow<Boolean> = preferenceStore.getBoolean("reader_volume_keys_inverted", false).stateIn(scope)
     val invertTapping: StateFlow<Boolean> = preferenceStore.getBoolean("invert_tapping", false).stateIn(scope)
     
     // Visual effects preferences
@@ -104,8 +110,13 @@ class SettingsReaderViewModel(
         preferenceStore.getBoolean("show_page_number", true).set(enabled)
     }
     
+    fun setShowCurrentTime(enabled: Boolean) {
+        preferenceStore.getBoolean(ReaderPreferences.SHOW_CURRENT_TIME, false).set(enabled)
+    }
+    
     fun setFullscreen(enabled: Boolean) {
-        preferenceStore.getBoolean("reader_fullscreen", true).set(enabled)
+        preferenceStore.getBoolean(ReaderPreferences.SAVED_IMMERSIVE_MODE_PREFERENCES, false).set(enabled)
+        preferenceStore.getBoolean("reader_fullscreen", false).set(enabled)
     }
     
     fun setKeepScreenOn(enabled: Boolean) {
@@ -143,7 +154,11 @@ class SettingsReaderViewModel(
     }
     
     fun setVolumeKeysEnabled(enabled: Boolean) {
-        preferenceStore.getBoolean("volume_keys_enabled", false).set(enabled)
+        preferenceStore.getBoolean("volume_key_navigation", false).set(enabled)
+    }
+    
+    fun setVolumeKeysInverted(enabled: Boolean) {
+        preferenceStore.getBoolean("reader_volume_keys_inverted", false).set(enabled)
     }
     
     fun setInvertTapping(enabled: Boolean) {

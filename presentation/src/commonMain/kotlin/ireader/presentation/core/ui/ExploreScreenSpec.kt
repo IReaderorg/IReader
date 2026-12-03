@@ -4,6 +4,7 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import ireader.presentation.ui.home.explore.FilterBottomSheet
 import ireader.presentation.ui.home.explore.viewmodel.ExploreViewModel
 import kotlinx.coroutines.launch
 
+import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @OptIn(
@@ -52,9 +54,18 @@ data class ExploreScreenSpec(
     )
     @Composable
     fun Content() {
-        val vm: ExploreViewModel = getIViewModel(
+        // Scoped to the NavBackStackEntry: survives navigation to detail/search,
+        // cleared only when explore itself is popped. Unique key per source+query prevents
+        // collision when switching sources.
+        val vm: ExploreViewModel = koinViewModel(
+            key = "explore_${sourceId}_${query ?: ""}",
             parameters = { parametersOf(ExploreViewModel.Param(sourceId, query)) }
         )
+        
+        // Ensure data is loaded/fresh when screen is revisited (e.g. NavBackStackEntry reused or popped & reentered)
+        LaunchedEffect(sourceId, query) {
+            vm.onScreenResumed()
+        }
         
         // Collect state as Compose state for efficient recomposition
         val state by vm.state.collectAsState()
@@ -83,10 +94,15 @@ data class ExploreScreenSpec(
                             softwareKeyboardController = keyboardController,
                             focusManager
                         )
+                        scope.launch { sheetState.hide() }
                     },
                     filters = state.modifiedFilters,
                     onReset = {
-                        vm.modifiedFilter = source?.getFilters() ?: emptyList()
+                        val defaultFilters = source?.getFilters() ?: emptyList()
+                        vm.modifiedFilter = defaultFilters
+                        vm.stateFilters = null
+                        vm.loadItems(reset = true)
+                        scope.launch { sheetState.hide() }
                     },
                     onUpdate = { filters ->
                         vm.modifiedFilter = filters
@@ -109,23 +125,29 @@ data class ExploreScreenSpec(
                         searchQuery = state.searchQuery ?: "",
                         isSearchMode = state.isSearchModeEnabled,
                         onValueChange = { vm.searchQuery = it },
+                        onFilterClick = {
+                            scope.launchIO { sheetState.partialExpand() }
+                        },
+                        activeFilterCount = state.activeFilterCount,
+                        onClearSearch = {
+                            if (!state.searchQuery.isNullOrBlank()) {
+                                vm.searchQuery = null
+                                vm.stateListing = source?.getListings()?.firstOrNull()
+                                vm.loadItems(reset = true)
+                            }
+                        },
                         onSearch = {
                             val searchQuery = state.searchQuery
                             if (!searchQuery.isNullOrBlank()) {
                                 vm.loadItems(true)
                             } else {
-                                vm.stateListing = source?.getListings()?.first()
-                                vm.loadItems()
-                                scope.launch {
-                                    vm.showSnackBar(UiText.MStringResource(Res.string.query_must_not_be_empty))
-                                }
+                                vm.stateListing = source?.getListings()?.firstOrNull()
+                                vm.loadItems(reset = true)
                             }
                             focusManager.clearFocus()
                         },
                         onSearchDisable = {
                             vm.toggleSearchMode(false)
-                            vm.searchQuery = null
-                            vm.loadItems(true)
                         },
                         onSearchEnable = {
                             vm.toggleSearchMode(true)
@@ -175,7 +197,7 @@ data class ExploreScreenSpec(
                             vm.stateFilters = filters
                             vm.loadItems(reset = true)
                         },
-                        loadItems = { reset -> vm.loadItems(reset) },
+                                        loadItems = { reset -> vm.loadItems(reset) },
                         onBook = { book ->
                             scope.launch {
                                 handleBookClick(vm, book, navController)

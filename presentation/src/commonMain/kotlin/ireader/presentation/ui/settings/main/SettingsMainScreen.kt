@@ -5,10 +5,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
+import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -52,23 +55,20 @@ fun SettingsMainScreen(
     onDownloadSettings: () -> Unit,
     onTrackingSettings: () -> Unit,
     onWifiSyncSettings: () -> Unit,
+    onUnifiedSyncSettings: () -> Unit = onWifiSyncSettings,
     onBackupSettings: () -> Unit,
     onSecuritySettings: () -> Unit,
     onAdvancedSettings: () -> Unit,
     onExtensionSettings: () -> Unit,
     onNotificationSettings: () -> Unit,
     onDataSettings: () -> Unit,
+    onNetworkSettings: () -> Unit,
     scaffoldPaddingValues: PaddingValues = PaddingValues()
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     
-    // Use rememberSaveable with Saver for scroll state persistence
-    val listState = rememberSaveable(
-        key = "settings_main_scroll_state",
-        saver = LazyListState.Saver
-    ) {
-        LazyListState()
-    }
+    val listState = rememberLazyListState()
+
     
     // Pre-compute click handlers map to avoid lambda recreation
     val clickHandlers = remember {
@@ -79,12 +79,14 @@ fun SettingsMainScreen(
             "downloads" to onDownloadSettings,
             "tracking" to onTrackingSettings,
             "wifiSync" to onWifiSyncSettings,
+            "unifiedSync" to onUnifiedSyncSettings,
             "backup" to onBackupSettings,
             "data" to onDataSettings,
             "extensions" to onExtensionSettings,
             "security" to onSecuritySettings,
             "notifications" to onNotificationSettings,
-            "advanced" to onAdvancedSettings
+            "advanced" to onAdvancedSettings,
+            "network" to onNetworkSettings
         )
     }
 
@@ -128,7 +130,7 @@ fun SettingsMainScreen(
             item(key = "header_reading") {
                 SettingsSectionHeader(
                     title = localizeHelper.localize(Res.string.reading_experience),
-                    icon = Icons.Outlined.MenuBook
+                    icon = Icons.AutoMirrored.Outlined.MenuBook
                 )
             }
             
@@ -136,7 +138,7 @@ fun SettingsMainScreen(
                 SettingsItem(
                     title = localizeHelper.localize(Res.string.reader),
                     description = "Reading mode, controls, and display preferences",
-                    icon = Icons.Outlined.ChromeReaderMode,
+                    icon = Icons.AutoMirrored.Outlined.ChromeReaderMode,
                     onClick = clickHandlers["reader"]!!
                 )
             }
@@ -145,7 +147,7 @@ fun SettingsMainScreen(
             item(key = "header_library") {
                 SettingsSectionHeader(
                     title = localizeHelper.localize(Res.string.library_management),
-                    icon = Icons.Outlined.LibraryBooks
+                    icon = Icons.AutoMirrored.Outlined.LibraryBooks
                 )
             }
             
@@ -153,10 +155,11 @@ fun SettingsMainScreen(
                 SettingsItem(
                     title = localizeHelper.localize(Res.string.library),
                     description = "Sorting, filtering, and update preferences",
-                    icon = Icons.Outlined.LibraryBooks,
+                    icon = Icons.AutoMirrored.Outlined.LibraryBooks,
                     onClick = clickHandlers["library"]!!
                 )
             }
+
             
             item(key = "item_downloads") {
                 SettingsItem(
@@ -176,10 +179,19 @@ fun SettingsMainScreen(
                 )
             }
             
+            item(key = "item_unified_sync") {
+                SettingsItem(
+                    title = "Sync & Cloud Backup",
+                    description = "Sync library & progress across Google Drive, Supabase, and devices",
+                    icon = Icons.Outlined.CloudSync,
+                    onClick = clickHandlers["unifiedSync"]!!
+                )
+            }
+
             item(key = "item_wifi_sync") {
                 SettingsItem(
-                    title = "WiFi Sync",
-                    description = "Sync books and progress between devices on local network",
+                    title = "Wi-Fi Device Sync",
+                    description = "Direct device-to-device synchronization, local discovery & pairing",
                     icon = Icons.Outlined.Wifi,
                     onClick = clickHandlers["wifiSync"]!!
                 )
@@ -268,6 +280,15 @@ fun SettingsMainScreen(
                     description = "Developer options and advanced configurations",
                     icon = Icons.Outlined.DeveloperMode,
                     onClick = clickHandlers["advanced"]!!
+                )
+            }
+            
+            item(key = "item_network") {
+                SettingsItem(
+                    title = "Advanced Network",
+                    description = "User agent, cookies, and proxy settings",
+                    icon = Icons.Outlined.Wifi,
+                    onClick = clickHandlers["network"]!!
                 )
             }
         }

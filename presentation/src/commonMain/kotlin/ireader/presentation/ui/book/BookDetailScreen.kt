@@ -1,5 +1,9 @@
 package ireader.presentation.ui.book
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,13 +12,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -33,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import ireader.core.source.Source
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
+import ireader.domain.models.BookCover
+import ireader.domain.models.entities.Recommendation
+import ireader.presentation.core.theme.AppThemeViewModel
 import ireader.domain.preferences.prefs.ChapterDisplayMode
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.presentation.core.ui.TwoPanelBoxStandalone
@@ -49,6 +59,7 @@ import ireader.presentation.ui.book.components.ModernActionButtons
 import ireader.presentation.ui.book.components.ModernBookBackdrop
 import ireader.presentation.ui.book.components.ModernBookHeader
 import ireader.presentation.ui.book.components.ModernBookSummary
+import ireader.presentation.ui.book.components.RecommendationsSection
 import ireader.presentation.ui.book.components.NovelInfoFab
 import ireader.presentation.ui.book.components.TranslationWarningDialog
 import ireader.presentation.ui.book.components.ChapterRangeDownloadDialog
@@ -65,6 +76,12 @@ import ireader.presentation.ui.component.list.scrollbars.IVerticalFastScroller
 import ireader.presentation.ui.component.reusable_composable.AppTextField
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+
+private val ChapterItemPlacementSpec = spring<IntOffset>(
+    stiffness = Spring.StiffnessMedium,
+    dampingRatio = Spring.DampingRatioNoBouncy
+)
+private val ChapterItemFadeOutSpec = tween<Float>(durationMillis = 180, easing = FastOutSlowInEasing)
 
 /**
  * Stable holder for chapter item click handlers to prevent recomposition
@@ -116,6 +133,11 @@ fun BookDetailScreen(
     onCharacterArtDetail: (String) -> Unit = {},
     onTracking: (() -> Unit)? = null,
     isTracked: Boolean = false,
+    recommendations: List<ireader.domain.models.entities.Recommendation> = emptyList(),
+    isLoadingRecommendations: Boolean = false,
+    isSimilarTitlesVisible: Boolean = true,
+    onRecommendationClick: (ireader.domain.models.entities.Recommendation) -> Unit = {},
+    onViewMore: () -> Unit = {},
     uiPreferences: UiPreferences = koinInject(),
 ) {
     val focusManager = LocalFocusManager.current
@@ -125,6 +147,24 @@ fun BookDetailScreen(
     val hideBackdrop by uiPreferences.hideNovelBackdrop().changes().collectAsState(initial = false)
     val useFab by uiPreferences.useFabInNovelInfo().changes().collectAsState(initial = false)
     
+    // Cover-based dynamic color theme: feed the current book cover to the
+    // AppThemeViewModel; the root AppTheme applies the resulting scheme globally.
+    val appThemeViewModel: AppThemeViewModel = koinInject()
+    val coverOwner = remember { Any() }  // composition-scoped claim token
+    val rawCoverUrl = BookCover.from(book).cover
+    val effectiveCoverUrl = remember(book.id, rawCoverUrl) {
+        rawCoverUrl?.takeIf { it.isNotBlank() }
+    }
+    val isSystemDark = isSystemInDarkTheme()
+    DisposableEffect(effectiveCoverUrl, isSystemDark) {
+        // Re-runs on every resume of this back-stack entry, so returning from the
+        // reader re-claims the theme immediately (fixes "color lost on back").
+        appThemeViewModel.setCurrentCoverUrl(effectiveCoverUrl, book.sourceId, isSystemDark, coverOwner)
+        onDispose {
+            appThemeViewModel.setCurrentCoverUrl(null, null, false, coverOwner)
+        }
+    }
+
     // Cache tablet check - computed once per composition
     val isTablet = isTableUi()
     
@@ -280,7 +320,12 @@ fun BookDetailScreen(
                     onCharacterArtGallery = onCharacterArtGallery,
                     onCharacterArtDetail = onCharacterArtDetail,
                     onTracking = onTracking,
-                    isTracked = isTracked
+                    isTracked = isTracked,
+                    recommendations = recommendations,
+                    isLoadingRecommendations = isLoadingRecommendations,
+                    isSimilarTitlesVisible = isSimilarTitlesVisible,
+                    onRecommendationClick = onRecommendationClick,
+                    onViewMore = onViewMore
                 )
             },
             endContent = {
@@ -393,6 +438,18 @@ fun BookDetailScreen(
                             onArtClick = { art -> onCharacterArtDetail(art.id) }
                         )
                     }
+                    // Recommendations Section
+                    if (isSimilarTitlesVisible && (recommendations.isNotEmpty() || isLoadingRecommendations)) {
+                        item(key = "recommendations") {
+                            RecommendationsSection(
+                                recommendations = recommendations,
+                                isLoading = isLoadingRecommendations,
+                                onRecommendationClick = onRecommendationClick,
+                                onViewMore = onViewMore,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
                     item(key = "chapter_bar") {
                         ChapterBar(
                             vm = vm,
@@ -469,7 +526,11 @@ fun BookDetailScreen(
                             }
                             
                             ChapterRow(
-                                modifier = Modifier.animateItem(),
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = null,
+                                    placementSpec = ChapterItemPlacementSpec,
+                                    fadeOutSpec = ChapterItemFadeOutSpec
+                                ),
                                 chapter = chapter,
                                 onItemClick = itemClickHandler,
                                 isLastRead = chapter.id == displayConfig.lastReadId,
@@ -546,6 +607,11 @@ private fun BookInfoPanel(
     onCharacterArtDetail: (String) -> Unit,
     onTracking: (() -> Unit)? = null,
     isTracked: Boolean = false,
+    recommendations: List<ireader.domain.models.entities.Recommendation> = emptyList(),
+    isLoadingRecommendations: Boolean = false,
+    isSimilarTitlesVisible: Boolean = true,
+    onRecommendationClick: (ireader.domain.models.entities.Recommendation) -> Unit = {},
+    onViewMore: () -> Unit = {},
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         // Backdrop behind everything
@@ -617,6 +683,19 @@ private fun BookInfoPanel(
                     onViewAllClick = onCharacterArtGallery,
                     onArtClick = { art -> onCharacterArtDetail(art.id) }
                 )
+            }
+            
+            // Recommendations Section
+            if (isSimilarTitlesVisible && (recommendations.isNotEmpty() || isLoadingRecommendations)) {
+                item {
+                    RecommendationsSection(
+                        recommendations = recommendations,
+                        isLoading = isLoadingRecommendations,
+                        onRecommendationClick = onRecommendationClick,
+                        onViewMore = onViewMore,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
+                }
             }
         }
     }
@@ -758,7 +837,11 @@ private fun ChapterListPanel(
                     val isSelected = chapter.id in selectionSet
                     
                     ChapterRow(
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = null,
+                            placementSpec = ChapterItemPlacementSpec,
+                            fadeOutSpec = ChapterItemFadeOutSpec
+                        ),
                         chapter = chapter,
                         onItemClick = itemClickHandler,
                         isLastRead = chapter.id == displayConfig.lastReadId,

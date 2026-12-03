@@ -1,6 +1,7 @@
 package ireader.domain.usecases.translate
 
 import io.ktor.client.call.body
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.headers
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -31,17 +32,34 @@ class OpenAITranslateEngine(
     override val supportsStylePreservation: Boolean = true
     override val requiresApiKey: Boolean = true
     
-    // GPT-4 has 8k token context, GPT-3.5 has 4k
-    // ~4 chars per token, so ~6000 chars is safe
-    override val maxCharsPerRequest: Int = 6000
+    // ~4 chars per token, 3500 chars is safe for OpenAI-compatible and free models
+    override val defaultMaxCharsPerRequest: Int = 3500
+    override val maxCharsPerRequest: Int
+        get() = readerPreferences.getEffectiveContextSize(id, defaultMaxCharsPerRequest)
+    override val maxParagraphsPerRequest: Int = 12
     
     // OpenAI rate limits vary by tier, 3 seconds is safe for most
     override val rateLimitDelayMs: Long = 3000L
     
     override val isOffline: Boolean = false
+
+    fun getBaseUrl(): String {
+        val url = readerPreferences.openAIBaseUrl().get().trim()
+        return if (url.isBlank()) "https://api.openai.com/v1" else url.trimEnd('/')
+    }
+
+    fun getChatEndpoint(): String {
+        val base = getBaseUrl()
+        return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+    }
+
+    fun getModel(): String {
+        val model = readerPreferences.openAIModel().get().trim()
+        return if (model.isBlank()) "gpt-3.5-turbo" else model
+    }
     
     /**
-     * Generate content using OpenAI API
+     * Generate content using OpenAI API or compatible endpoint
      */
     override suspend fun generateContent(
         systemPrompt: String,
@@ -49,19 +67,28 @@ class OpenAITranslateEngine(
         temperature: Float,
         maxTokens: Int
     ): Result<String> {
-        val apiKey = readerPreferences.openAIApiKey().get()
-        if (apiKey.isBlank()) {
+        val baseUrl = getBaseUrl()
+        val isOfficial = baseUrl.contains("api.openai.com", ignoreCase = true)
+        val apiKey = readerPreferences.openAIApiKey().get().trim().ifEmpty {
+            if (!isOfficial) "dummy-key" else ""
+        }
+        if (apiKey.isBlank() && isOfficial) {
             return Result.failure(Exception("OpenAI API key not configured"))
         }
         
         return try {
-            val response = client.default.post("https://api.openai.com/v1/chat/completions") {
+            val response = client.default.post(getChatEndpoint()) {
                 headers {
                     append(HttpHeaders.Authorization, "Bearer $apiKey")
                 }
                 contentType(ContentType.Application.Json)
+                timeout {
+                    requestTimeoutMillis = 60000
+                    connectTimeoutMillis = 15000
+                    socketTimeoutMillis = 60000
+                }
                 setBody(OpenAIRequest(
-                    model = "gpt-3.5-turbo",
+                    model = getModel(),
                     messages = listOf(
                         Message(role = "system", content = systemPrompt),
                         Message(role = "user", content = userPrompt)
@@ -229,90 +256,100 @@ class OpenAITranslateEngine(
             return
         }
         
-        val apiKey = readerPreferences.openAIApiKey().get()
+        val baseUrl = getBaseUrl()
+        val isOfficial = baseUrl.contains("api.openai.com", ignoreCase = true)
+        val apiKey = readerPreferences.openAIApiKey().get().trim().ifEmpty {
+            if (!isOfficial) "dummy-key" else ""
+        }
         
-        if (apiKey.isBlank()) {
+        if (apiKey.isBlank() && isOfficial) {
             onError(UiText.MStringResource(Res.string.openai_api_key_not_set))
             return
         }
         
         try {
             onProgress(0)
-            // Combine all paragraphs into a single text
-            val combinedText = texts.joinToString("\n---PARAGRAPH_BREAK---\n")
             val sourceLanguage = if (source == "auto") "the source language" else getLanguageName(source)
             val targetLanguage = getLanguageName(target)
+            val maxOutputTokens = maxOf(2048, (maxCharsPerRequest * 0.75).toInt().coerceAtMost(4096))
             
-            onProgress(20)
-            val prompt = buildPrompt(combinedText, sourceLanguage, targetLanguage, context)
+            val chunks = chunkTexts(texts, maxCharsPerRequest, maxParagraphsPerRequest)
+            val allResults = mutableListOf<String>()
+            val totalChunks = chunks.size
             
-            onProgress(40)
             try {
-                val response = client.default.post("https://api.openai.com/v1/chat/completions") {
-                    headers {
-                        append(HttpHeaders.Authorization, "Bearer $apiKey")
-                    }
-                    contentType(ContentType.Application.Json)
-                    setBody(OpenAIRequest(
-                        model = "gpt-3.5-turbo", // or "gpt-4" for better quality
-                        messages = listOf(
-                            Message(role = "system", content = "You are a professional translator with expertise in multiple languages."),
-                            Message(role = "user", content = prompt)
-                        ),
-                        temperature = 0.3, // Lower for more predictable translations
-                        max_tokens = 4000
-                    ))
-                }
-                
-                // Check the response status code
-                if (response.status.value == 402 || response.status.value == 429) {
-                    println("OpenAI API error: HTTP ${response.status.value} - Quota exceeded or rate limited")
-                    onError(UiText.MStringResource(Res.string.openai_quota_exceeded))
-                    return
-                } else if (response.status.value == 401) {
-                    println("OpenAI API error: HTTP 401 - Invalid API key")
-                    onError(UiText.MStringResource(Res.string.openai_api_key_invalid))
-                    return
-                }
-                
-                onProgress(80)
-                val result = response.body<OpenAIResponse>()
-                
-                // Detailed debugging of response
-                println("OpenAI API response received: ${result.id}")
-                println("OpenAI choices is null: ${result.choices == null}")
-                println("OpenAI choices is empty: ${result.choices?.isEmpty() ?: true}")
-                
-                // Add null checks for the choices collection
-                if (result.choices != null && result.choices.isNotEmpty()) {
-                    // Further null check on message content
-                    val choice = result.choices[0]
-                    val message = choice.message
-                    val messageContent = message?.content
+                for ((chunkIndex, chunk) in chunks.withIndex()) {
+                    val startProgress = (chunkIndex * 100) / totalChunks
+                    onProgress(startProgress + 20 / totalChunks)
                     
-                    if (messageContent != null && messageContent.isNotEmpty()) {
-                        val translatedText = messageContent.trim()
-                        // Split the response back into individual paragraphs
-                        val splitTexts = translatedText.split("\n---PARAGRAPH_BREAK---\n")
-                        
-                        // Ensure we have the right number of paragraphs to match input
-                        val finalTexts = if (splitTexts.size == texts.size) {
-                            splitTexts
-                        } else {
-                            // Adjust the paragraph count to match input
-                            adjustParagraphCount(splitTexts, texts)
+                    val combinedText = chunk.joinToString("\n---PARAGRAPH_BREAK---\n")
+                    val prompt = buildPrompt(combinedText, sourceLanguage, targetLanguage, context)
+                    
+                    onProgress(startProgress + 40 / totalChunks)
+                    val response = client.default.post(getChatEndpoint()) {
+                        headers {
+                            append(HttpHeaders.Authorization, "Bearer $apiKey")
                         }
-                        
-                        onProgress(100)
-                        onSuccess(finalTexts)
-                    } else {
+                        contentType(ContentType.Application.Json)
+                        timeout {
+                            requestTimeoutMillis = 90000
+                            connectTimeoutMillis = 15000
+                            socketTimeoutMillis = 90000
+                        }
+                        setBody(OpenAIRequest(
+                            model = getModel(),
+                            messages = listOf(
+                                Message(role = "system", content = "You are a professional translator with expertise in multiple languages."),
+                                Message(role = "user", content = prompt)
+                            ),
+                            temperature = 0.3, // Lower for more predictable translations
+                            max_tokens = maxOutputTokens
+                        ))
+                    }
+                    
+                    // Check the response status code
+                    if (response.status.value == 402 || response.status.value == 429) {
+                        println("OpenAI API error: HTTP ${response.status.value} - Quota exceeded or rate limited")
+                        onError(UiText.MStringResource(Res.string.openai_quota_exceeded))
+                        return
+                    } else if (response.status.value == 401) {
+                        println("OpenAI API error: HTTP 401 - Invalid API key")
+                        onError(UiText.MStringResource(Res.string.openai_api_key_invalid))
+                        return
+                    }
+                    
+                    onProgress(startProgress + 80 / totalChunks)
+                    val result = response.body<OpenAIResponse>()
+                    
+                    val choice = result.choices?.firstOrNull()
+                    val messageContent = choice?.message?.content
+                    
+                    if (messageContent.isNullOrBlank()) {
                         println("OpenAI API returned empty message content")
                         onError(UiText.MStringResource(Res.string.empty_response))
+                        return
                     }
-                } else {
-                    println("OpenAI API returned empty choices array")
-                    onError(UiText.MStringResource(Res.string.empty_response))
+                    
+                    val translatedText = messageContent.trim()
+                    val splitTexts = splitByParagraphMarkers(translatedText, chunk.size)
+                    val sanitizedChunk = sanitizeTranslatedParagraphs(splitTexts)
+                    val adjustedTexts = if (sanitizedChunk.size == chunk.size) {
+                        sanitizedChunk
+                    } else {
+                        adjustParagraphCount(sanitizedChunk, chunk)
+                    }
+                    allResults.addAll(adjustedTexts)
                 }
+                
+                val sanitizedAll = sanitizeTranslatedParagraphs(allResults)
+                val finalTexts = if (sanitizedAll.size == texts.size) {
+                    sanitizedAll
+                } else {
+                    adjustParagraphCount(sanitizedAll, texts)
+                }
+                
+                onProgress(100)
+                onSuccess(finalTexts)
             } catch (e: Exception) {
                 // Log the network error for debugging
                 println("OpenAI API error: $e")
@@ -333,6 +370,10 @@ class OpenAITranslateEngine(
                     e is NullPointerException && e.message?.contains("Collection.isEmpty()") == true ->
                         UiText.MStringResource(Res.string.api_response_error)
                         
+                    e.message?.contains("timeout", ignoreCase = true) == true ||
+                    e.message?.contains("timed out", ignoreCase = true) == true ->
+                        UiText.DynamicString("Translation request timed out. The server or model took too long to respond.")
+
                     else -> UiText.ExceptionString(e)
                 }
                 
@@ -436,21 +477,4 @@ class OpenAITranslateEngine(
         @SerialName("finish_reason")
         val finishReason: String = ""
     )
-
-    // Helper function to adjust paragraph count to match input
-    private fun adjustParagraphCount(translatedParagraphs: List<String>, originalTexts: List<String>): List<String> {
-        val result = translatedParagraphs.toMutableList()
-        
-        // If we have too few paragraphs, add original ones
-        while (result.size < originalTexts.size) {
-            result.add(originalTexts[result.size])
-        }
-        
-        // If we have too many paragraphs, remove extras
-        if (result.size > originalTexts.size) {
-            result.subList(originalTexts.size, result.size).clear()
-        }
-        
-        return result
-    }
 } 

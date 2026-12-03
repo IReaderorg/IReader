@@ -14,6 +14,12 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
+    <!-- Local network permission (Android 17+ / API 37+, NEARBY_DEVICES group).
+         Required for direct LAN connections, e.g. locally hosted OpenAI-compatible
+         translation endpoints at private IP addresses. Runtime permission; must be
+         requested from UI. See issue #295. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <!-- For background jobs -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -36,9 +42,21 @@
     <uses-permission android:name="android.permission.READ_INSTALL_SESSIONS" />
     
     <queries>
+        <!-- Correct Android TTS service action (lowercase service) for third-party engines like VoxSherpa -->
+        <intent>
+            <action android:name="android.intent.action.TTS_service" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+
+        <!-- Explicit package queries for popular third-party & offline TTS engines -->
+        <package android:name="com.CodeBySonu.VoxSherpa" />
+        <package android:name="com.CodeBySona.VoxSherpa" />
+        <package android:name="com.google.android.tts" />
+        <package android:name="com.samsung.SMT" />
+        <package android:name="com.github.olga_yakovleva.rhvoice.android" />
+        <package android:name="com.reecedunn.espeak" />
 
         <!-- Add other extension package names as needed -->
         <!-- Also add a generic intent filter for package visibility -->
@@ -46,13 +64,13 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="ireader.*" />
         </intent>
-        
-
     </queries>
 
     <application
         android:name="org.ireader.app.MyApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:configChanges="orientation|screenSize|screenLayout"
         android:fullBackupOnly="true"
         android:hardwareAccelerated="true"
@@ -237,6 +255,17 @@
             </intent-filter>
         </receiver>
         
+        <receiver
+            android:name="ireader.data.catalog.impl.PackageInstallReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <action android:name="android.intent.action.PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.PACKAGE_REMOVED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+
         <!-- TTS V2 actions are handled by TTSV2Service's internal receiver -->
     </application>
 

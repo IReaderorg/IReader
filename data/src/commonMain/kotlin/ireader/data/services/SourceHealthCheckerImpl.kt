@@ -1,4 +1,4 @@
-﻿package ireader.data.services
+package ireader.data.services
 
 import ireader.core.source.HttpSource
 import ireader.core.source.Source
@@ -12,6 +12,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.core.util.synchronized
 
 /**
  * Implementation of SourceHealthChecker that performs actual health checks on sources
@@ -21,6 +22,7 @@ class SourceHealthCheckerImpl(
 ) : SourceHealthChecker {
     
     // Cache for storing health check results
+    private val lock = Any()
     private val statusCache = mutableMapOf<Long, SourceHealth>()
     
     // Cache expiration time (5 minutes)
@@ -37,7 +39,9 @@ class SourceHealthCheckerImpl(
         val health = performHealthCheck(sourceId)
         
         // Cache the result
-        statusCache[sourceId] = health
+        synchronized(lock) {
+            statusCache[sourceId] = health
+        }
         
         return health
     }
@@ -51,7 +55,7 @@ class SourceHealthCheckerImpl(
     }
     
     override suspend fun getCachedStatus(sourceId: Long): SourceHealth? {
-        val cached = statusCache[sourceId]
+        val cached = synchronized(lock) { statusCache[sourceId] }
         return if (cached != null && !isCacheExpired(cached)) {
             cached
         } else {
@@ -60,11 +64,15 @@ class SourceHealthCheckerImpl(
     }
     
     override suspend fun clearCache(sourceId: Long) {
-        statusCache.remove(sourceId)
+        synchronized(lock) {
+            statusCache.remove(sourceId)
+        }
     }
     
     override suspend fun clearAllCache() {
-        statusCache.clear()
+        synchronized(lock) {
+            statusCache.clear()
+        }
     }
     
     /**

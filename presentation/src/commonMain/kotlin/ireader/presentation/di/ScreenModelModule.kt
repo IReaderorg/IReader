@@ -31,7 +31,9 @@ val screenModelModule = module {
     // Leaderboard screen model
     factory {
         ireader.presentation.ui.leaderboard.LeaderboardViewModel(
-            leaderboardUseCases = get()
+            leaderboardUseCases = get(),
+            bookRepository = get(),
+            catalogStore = get()
         )
     }
     
@@ -49,21 +51,7 @@ val screenModelModule = module {
             getCatalogsByType = get(),
         )
     }
-    
-    // Community screens
-    factory {
-        ireader.presentation.ui.community.PopularBooksViewModel(
-            popularBooksRepository = get(),
-            bookRepository = get()
-        )
-    }
-    
-    factory {
-        ireader.presentation.ui.community.AllReviewsViewModel(
-            allReviewsRepository = get()
-        )
-    }
-    
+
     // Glossary ViewModel - Community feature for managing book glossaries
     // Supports both local book glossaries and global glossaries with cloud sync
     factory {
@@ -223,7 +211,21 @@ val screenModelModule = module {
             getCurrentUser = {
                 val getCurrentUserUseCase: ireader.domain.usecases.remote.GetCurrentUserUseCase = get()
                 getCurrentUserUseCase().getOrNull()
-            }
+            },
+            challengeRepository = getOrNull()
+        )
+    }
+    
+    // Spirit Stone Shop ViewModel
+    factory {
+        ireader.presentation.ui.spiritstone.SpiritStoneShopViewModel(
+            gamificationRepository = get(),
+            badgeRepository = get(),
+            getCurrentUser = {
+                val getCurrentUserUseCase: ireader.domain.usecases.remote.GetCurrentUserUseCase = get()
+                getCurrentUserUseCase().getOrNull()
+            },
+            uiPreferences = getOrNull()
         )
     }
     
@@ -312,4 +314,37 @@ val screenModelModule = module {
             textReplacementUseCase = get()
         )
     }
+
+    // ==================== Audio Studio ====================
+    factory {
+        ireader.presentation.ui.settings.audio.AudioStudioViewModel(
+            readerPreferences = get(),
+            appPreferences = get(),
+            platformCapabilities = getOrNull(),
+            gradioTTSManager = getOrNull(),
+            localTTSManager = getOrNull(),
+            piperVoiceService = getOrNull(),
+            piperVoiceDownloader = getOrNull(),
+            chapterCache = getOrNull(),
+            ttsController = getOrNull(),
+            pluginManager = getOrNull(),
+            pluginTTSManager = getOrNull()
+        )
+    }
+
+
+    // ==================== Translation Suite ====================
+    factory {
+        ireader.presentation.ui.settings.translation_suite.TranslationSuiteViewModel(
+            readerPreferences = get(),
+            translationPreferences = get(),
+            translationEnginesManager = getOrNull(),
+            textReplacementUseCase = getOrNull(),
+            communityPreferences = getOrNull(),
+            localizeHelper = getOrNull(),
+            httpClient = getOrNull()
+        )
+    }
 }
+
+

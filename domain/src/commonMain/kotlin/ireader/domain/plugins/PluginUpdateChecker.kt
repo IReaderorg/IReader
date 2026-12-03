@@ -1,7 +1,9 @@
-﻿package ireader.domain.plugins
+package ireader.domain.plugins
 
 import ireader.core.io.VirtualFile
 import ireader.core.util.createICoroutineScope
+import okio.FileSystem
+import okio.SYSTEM
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -174,6 +176,22 @@ class PluginUpdateChecker(
             // Disable the plugin before updating
             if (wasEnabled) {
                 pluginManager.disablePlugin(pluginId)
+            }
+            
+            // Delete old .iplugin files for this plugin to prevent version conflicts
+            try {
+                val pluginsDir = pluginManager.getPluginsDirectory()
+                val fs = FileSystem.SYSTEM
+                if (fs.exists(pluginsDir)) {
+                    fs.list(pluginsDir)
+                        .filter { it.name.startsWith(pluginId) && it.name.endsWith(".iplugin") }
+                        .forEach { oldFile ->
+                            println("[PluginUpdateChecker] Removing old version: ${oldFile.name}")
+                            fs.delete(oldFile)
+                        }
+                }
+            } catch (e: Exception) {
+                println("[PluginUpdateChecker] Warning: Could not clean old versions: ${e.message}")
             }
             
             // Load the new plugin to validate it

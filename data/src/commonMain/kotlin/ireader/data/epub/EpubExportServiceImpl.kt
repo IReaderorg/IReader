@@ -1,4 +1,4 @@
-﻿package ireader.data.epub
+package ireader.data.epub
 
 import ireader.core.log.Log
 import ireader.core.source.model.ImageUrl
@@ -13,7 +13,6 @@ import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.ExperimentalTime
 
 /**
@@ -143,7 +142,7 @@ class EpubExportServiceImpl(
         }
         
         // 4. Chapter images - download and embed images from chapter content
-        val imageCounter = AtomicInteger(1)
+        var imageCounter = 1
         chapters.forEachIndexed { chapterIndex, chapter ->
             chapter.content.forEach { page ->
                 if (page is ireader.core.source.model.ImageUrl) {
@@ -151,7 +150,7 @@ class EpubExportServiceImpl(
                         val imageData = fileProvider.downloadCoverImage(page.url)
                         if (imageData != null) {
                             val (extension, _) = detectImageFormat(imageData)
-                            val imageName = "chapter${chapterIndex + 1}_image${imageCounter.getAndIncrement()}.$extension"
+                            val imageName = "chapter${chapterIndex + 1}_image${imageCounter++}.$extension"
                             entries.add(EpubZipEntry("OEBPS/images/$imageName", imageData))
                         }
                     } catch (e: Exception) {
@@ -162,7 +161,20 @@ class EpubExportServiceImpl(
         }
         
         // 5. OEBPS/content.opf (metadata and manifest) - after images so hasCover is known
-        entries.add(EpubZipEntry("OEBPS/content.opf", generateContentOpf(book, chapters, options, hasCover).encodeToByteArray()))
+        val coverFormat = if (hasCover) {
+            // Find the cover image entry to get its actual format
+            entries.firstOrNull { it.path.contains("cover.") }?.let { coverEntry ->
+                val ext = coverEntry.path.substringAfterLast(".")
+                val mime = when (ext) {
+                    "png" -> "image/png"
+                    "gif" -> "image/gif"
+                    "webp" -> "image/webp"
+                    else -> "image/jpeg"
+                }
+                ext to mime
+            }
+        } else null
+        entries.add(EpubZipEntry("OEBPS/content.opf", generateContentOpf(book, chapters, options, hasCover, coverFormat).encodeToByteArray()))
         
         // 6. OEBPS/toc.ncx (table of contents)
         entries.add(EpubZipEntry("OEBPS/toc.ncx", generateTocNcx(book, chapters).encodeToByteArray()))
@@ -210,7 +222,7 @@ class EpubExportServiceImpl(
      * Generate OEBPS/content.opf (metadata and manifest)
      */
     @OptIn(ExperimentalTime::class)
-    private fun generateContentOpf(book: Book, chapters: List<Chapter>, options: EpubExportOptions, hasCover: Boolean = false): String {
+    private fun generateContentOpf(book: Book, chapters: List<Chapter>, options: EpubExportOptions, hasCover: Boolean = false, coverFormat: Pair<String, String>? = null): String {
         val uuid = randomUUID()
         val chapterManifest = chapters.indices.joinToString("\n") { index ->
             """        <item id="chapter${index + 1}" href="chapter${index + 1}.xhtml" media-type="application/xhtml+xml"/>"""
@@ -218,7 +230,11 @@ class EpubExportServiceImpl(
         val chapterSpine = chapters.indices.joinToString("\n") { index ->
             """        <itemref idref="chapter${index + 1}"/>"""
         }
-        val coverItem = if (hasCover) {
+        val coverItem = if (hasCover && coverFormat != null) {
+            val (ext, mime) = coverFormat
+            """        <item id="cover-image" href="images/cover.$ext" media-type="$mime"/>"""
+        } else if (hasCover) {
+            // Fallback for backward compatibility
             """        <item id="cover-image" href="images/cover.jpg" media-type="image/jpeg"/>"""
         } else ""
         val coverMeta = if (hasCover) {
@@ -332,6 +348,13 @@ $chapterSpine
             margin: 0 auto;
             max-width: 40em;
         }
+        
+        img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 1em auto;
+        }
     """.trimIndent()
     
     /**
@@ -368,26 +391,16 @@ $chapterSpine
     private fun formatContent(content: String): String {
         // Remove script tags and other unwanted elements
         var cleaned = content
-            .replace(Regex("<script[^>]*>.*?</script>", RegexOption.DOT_MATCHES_ALL), "")
-            .replace(Regex("<style[^>]*>.*?</style>", RegexOption.DOT_MATCHES_ALL), "")
+            .replace(Regex("(?s)<script[^>]*>.*?</script>"), "")
+            .replace(Regex("(?s)<style[^>]*>.*?</style>"), "")
         
         // If content doesn't have paragraph tags, add them
         if (!cleaned.contains("<p>") && !cleaned.contains("<p ")) {
-            // Split by double newlines and wrap in paragraphs
+            // Split by double newlines and wrap in paragraphs with XML escaping
             cleaned = cleaned.split(Regex("\n\n+"))
                 .filter { it.trim().isNotBlank() }
-                .joinToString("\n") { "<p>${it.trim()}</p>" }
+                .joinToString("\n") { "<p>${escapeXml(it.trim())}</p>" }
         }
-        
-        // Fix quotation marks
-        cleaned = cleaned
-            .replace("\"", """)
-            .replace("\"", """)
-            .replace("'", "'")
-            .replace("'", "'")
-        
-        // Fix em dashes
-        cleaned = cleaned.replace(" - ", "—")
         
         // Remove extra whitespace
         cleaned = cleaned.replace(Regex("\\s+"), " ")
@@ -399,6 +412,12 @@ $chapterSpine
      * Escape XML special characters
      */
     private fun escapeXml(text: String): String = text
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&#39;", "'")
         .replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")

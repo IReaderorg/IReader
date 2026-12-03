@@ -6,6 +6,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import ireader.core.util.synchronized
 
 /**
  * Service that automatically syncs queued data when network connectivity is restored
@@ -16,13 +17,15 @@ class AutoSyncService(
     private val networkMonitor: NetworkConnectivityMonitor,
     private val remoteRepository: SupabaseRemoteRepository
 ) {
+    private val lock = Any()
     private var monitoringJob: Job? = null
-    private val scope = CoroutineScope(ioDispatcher)
+    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + ioDispatcher)
     
     /**
      * Starts monitoring network connectivity and auto-syncing
      */
-    fun start() {
+    fun start() = synchronized(lock) {
+        monitoringJob?.cancel()
         networkMonitor.startMonitoring()
         
         var wasConnected = false
@@ -47,7 +50,7 @@ class AutoSyncService(
     /**
      * Stops monitoring and auto-syncing
      */
-    fun stop() {
+    fun stop() = synchronized(lock) {
         monitoringJob?.cancel()
         monitoringJob = null
         networkMonitor.stopMonitoring()

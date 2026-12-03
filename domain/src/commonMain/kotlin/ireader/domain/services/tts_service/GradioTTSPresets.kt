@@ -1,4 +1,4 @@
-﻿package ireader.domain.services.tts_service
+package ireader.domain.services.tts_service
 
 import ireader.domain.utils.extensions.currentTimeToLong
 
@@ -39,14 +39,15 @@ object GradioTTSPresets {
         description = "High-quality English TTS powered by Coqui (fast_pitch model). Default IReader TTS engine.",
         apiType = GradioApiType.GRADIO_API_CALL
     )
-    
+
     /**
      * Get all available built-in presets.
-     * Additional TTS engines are available as plugins.
+     * Only Coqui TTS is built-in; all additional TTS engines are installed from the Feature Store as plugins.
      */
     fun getAllPresets(): List<GradioTTSConfig> = listOf(
         COQUI_IREADER
     )
+
     
     /**
      * Get preset by ID

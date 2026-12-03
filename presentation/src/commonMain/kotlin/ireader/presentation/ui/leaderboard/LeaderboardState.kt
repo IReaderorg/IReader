@@ -17,18 +17,14 @@ data class LeaderboardScreenState(
     val error: String? = null,
     val syncError: String? = null,
     val lastSyncTime: Long = 0,
-    val isRealtimeEnabled: Boolean = false
+    val isRealtimeEnabled: Boolean = false,
 ) {
-    @Stable
     val isEmpty: Boolean get() = leaderboard.isEmpty() && !isLoading
     
-    @Stable
     val isInitialLoading: Boolean get() = isLoading && leaderboard.isEmpty()
     
-    @Stable
     val hasContent: Boolean get() = leaderboard.isNotEmpty()
     
-    @Stable
     val hasUserRank: Boolean get() = userRank != null
 }
 
@@ -43,15 +39,11 @@ data class DonationLeaderboardScreenState(
     val error: String? = null,
     val isRealtimeEnabled: Boolean = false
 ) {
-    @Stable
     val isEmpty: Boolean get() = leaderboard.isEmpty() && !isLoading
     
-    @Stable
     val isInitialLoading: Boolean get() = isLoading && leaderboard.isEmpty()
     
-    @Stable
     val hasContent: Boolean get() = leaderboard.isNotEmpty()
     
-    @Stable
     val hasUserRank: Boolean get() = userRank != null
 }

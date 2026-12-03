@@ -41,7 +41,11 @@ class OllamaTranslateEngine(
     override val requiresApiKey: Boolean = false
     
     // Ollama is local, can handle larger chunks
-    override val maxCharsPerRequest: Int = 10000
+    override val defaultMaxCharsPerRequest: Int = 10000
+    override val maxCharsPerRequest: Int
+        get() = readerPreferences.getEffectiveContextSize(id, defaultMaxCharsPerRequest)
+    override val maxParagraphsPerRequest: Int
+        get() = readerPreferences.getEffectiveParagraphChunkSize(id, DEFAULT_MAX_PARAGRAPHS_PER_CHUNK)
     
     // Local engine, minimal rate limiting
     override val rateLimitDelayMs: Long = 100L
@@ -429,8 +433,8 @@ class OllamaTranslateEngine(
             val sourceLang = supportedLanguages.find { it.first == source }?.second ?: source
             val targetLang = supportedLanguages.find { it.first == target }?.second ?: target
             
-            // Chunk texts like Gemini does
-            val chunks = texts.chunked(MAX_CHUNK_SIZE)
+            // Chunk texts based on configured context size and paragraph limits
+            val chunks = chunkTexts(texts, maxCharsPerRequest, maxParagraphsPerRequest)
             val allResults = mutableListOf<String>()
             val totalChunks = chunks.size
             
@@ -446,10 +450,11 @@ class OllamaTranslateEngine(
             }
             
             // Ensure correct paragraph count
-            val finalResults = if (allResults.size == texts.size) {
-                allResults
+            val sanitizedAll = sanitizeTranslatedParagraphs(allResults)
+            val finalResults = if (sanitizedAll.size == texts.size) {
+                sanitizedAll
             } else {
-                adjustParagraphCount(allResults, texts)
+                adjustParagraphCount(sanitizedAll, texts)
             }
             
             onProgress(100)
@@ -534,13 +539,14 @@ Text to translate:
 
 $combinedText"""
         
+        val numPredict = maxOf(8192, (maxCharsPerRequest * 0.75).toInt().coerceAtMost(32768))
         val request = OllamaChatRequest(
             model = model,
             messages = listOf(
                 OllamaMessage(role = "system", content = systemPrompt),
                 OllamaMessage(role = "user", content = userPrompt)
             ),
-            options = OllamaOptions(temperature = 0.1f, num_predict = 8192)
+            options = OllamaOptions(temperature = 0.1f, num_predict = numPredict)
         )
         
         val response = client.default.post(chatUrl) {
@@ -576,61 +582,12 @@ $combinedText"""
             throw Exception("Empty response from Ollama")
         }
         
-        return splitResponse(content, chunk.size)
-    }
-    
-
-    
-    /**
-     * Split response back into paragraphs using PARAGRAPH_BREAK marker
-     */
-    private fun splitResponse(response: String, expectedCount: Int): List<String> {
-        // Split by marker and clean up
-        if (response.contains(MARKER)) {
-            val parts = response
-                .split(MARKER)
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-            
-            if (parts.size == expectedCount) {
-                return parts
-            }
-            
-            // If count doesn't match but we have parts, adjust
-            if (parts.isNotEmpty()) {
-                return adjustParagraphCount(parts, List(expectedCount) { "" })
-            }
+        val split = splitByParagraphMarkers(content, chunk.size)
+        val sanitized = sanitizeTranslatedParagraphs(split)
+        return if (sanitized.size == chunk.size) {
+            sanitized
+        } else {
+            adjustParagraphCount(sanitized, chunk)
         }
-        
-        // Fallback: try double newlines
-        if (expectedCount > 1) {
-            val parts = response.split("\n\n")
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-            
-            if (parts.size >= expectedCount) {
-                return parts.take(expectedCount)
-            }
-        }
-        
-        // Single paragraph fallback
-        return listOf(response.trim())
-    }
-    
-    /**
-     * Adjust paragraph count to match input
-     */
-    private fun adjustParagraphCount(translatedParagraphs: List<String>, originalTexts: List<String>): List<String> {
-        val result = translatedParagraphs.toMutableList()
-        
-        while (result.size < originalTexts.size) {
-            result.add(originalTexts[result.size])
-        }
-        
-        if (result.size > originalTexts.size) {
-            result.subList(originalTexts.size, result.size).clear()
-        }
-        
-        return result
     }
 } 

@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import ireader.core.util.synchronized
 
 private const val TAG = "LibraryViewModel"
 
@@ -93,21 +94,12 @@ class LibraryViewModel(
     private val _searchResults = MutableStateFlow<List<LibraryBook>>(emptyList())
     private val _searchTotalCount = MutableStateFlow(0)
     
-    // Loaded manga cache
-    private val loadedManga = mutableMapOf<Long, List<BookItem>>()
-    
-    // MutableStateFlow for each category's books - cached to avoid recreation
-    private val categoryBooksState = mutableMapOf<Long, MutableStateFlow<List<BookItem>>>()
-    
-    // Cached category book lists to avoid recomputation
-    private val categoryBooksCache = mutableMapOf<Long, List<BookItem>>()
-    private var lastBooksCacheKey: Int = 0
-    
     // ==================== True DB Pagination State ====================
     // Paginated books loaded directly from database (bypasses LibraryController for initial load)
     private val _paginatedBooks = MutableStateFlow<Map<Long, List<LibraryBook>>>(emptyMap())
     private val _paginatedTotalCounts = MutableStateFlow<Map<Long, Int>>(emptyMap())
-    private var paginationLoadJobs = mutableMapOf<Long, Job?>()
+    private val paginationLock = Any()
+    private val paginationLoadJobs = mutableMapOf<Long, Job?>()
     
     // Track categories that are currently loading to prevent duplicate loads
     private val loadingCategories = mutableSetOf<Long>()
@@ -123,6 +115,7 @@ class LibraryViewModel(
     val sorting = libraryPreferences.sorting().asState()
     val showCategoryTabs = libraryPreferences.showCategoryTabs().asState()
     val showAllCategoryTab = libraryPreferences.showAllCategory().asState()
+    val hideCategorizedFromAll = libraryPreferences.hideCategorizedFromAll().asState()
     val showCountInCategory = libraryPreferences.showCountInCategory().asState()
     val readBadge = libraryPreferences.downloadBadges().asState()
     val unreadBadge = libraryPreferences.unreadBadges().asState()
@@ -195,7 +188,6 @@ class LibraryViewModel(
                 .map { it.type }
                 .toImmutableSet(),
             error = controllerState.error?.let { ireader.i18n.UiText.DynamicString(it.toUserMessage()) },
-            categoryScrollPositions = uiState.categoryScrollPositions,
             showUpdateCategoryDialog = uiState.showUpdateCategoryDialog,
             showImportEpubDialog = uiState.showImportEpubDialog,
             showImportPdfDialog = uiState.showImportPdfDialog,
@@ -357,9 +349,8 @@ class LibraryViewModel(
                         )
                         current.copy(categoryPaginationState = newPaginationState)
                     }
-                    // Still load from DB to get accurate count and potentially more books
-                    // Use forceRefresh=true since we already have cached data
-                    loadInitialBooksForCategory(categoryId, forceRefresh = true)
+                    // Still load from DB in background to get accurate count and sync fresh data
+                    loadInitialBooksForCategory(categoryId, forceRefresh = false)
                 } else {
                     // No cache or different category - load from DB
                     loadInitialBooksForCategory(categoryId)
@@ -369,6 +360,11 @@ class LibraryViewModel(
                 loadInitialBooksForCategory(0L)
             }
         }
+        
+        // Reload books when "hide categorized from All" toggles
+        libraryPreferences.hideCategorizedFromAll().changes()
+            .onEach { resetAllPagination() }
+            .launchIn(scope)
         
         // Debounced search
         searchQueryFlow
@@ -565,16 +561,22 @@ class LibraryViewModel(
 
     // ==================== Scroll Position ====================
     
+    // Scroll positions kept OUT of observable state: written on every scroll frame,
+    // and pushing them through _uiState re-ran the whole combine pipeline per frame
+    // (new LibraryScreenState + immutable list rebuild -> visible scroll jank).
+    private val scrollLock = Any()
+    private val categoryScrollPositions = mutableMapOf<Long, Pair<Int, Int>>()
+
     fun saveScrollPosition(categoryId: Long, index: Int, offset: Int) {
-        _uiState.update { current ->
-            current.copy(
-                categoryScrollPositions = current.categoryScrollPositions + (categoryId to (index to offset))
-            )
+        synchronized(scrollLock) {
+            categoryScrollPositions[categoryId] = index to offset
         }
     }
-    
+
     fun getScrollPosition(categoryId: Long): Pair<Int, Int> {
-        return _uiState.value.categoryScrollPositions[categoryId] ?: (0 to 0)
+        return synchronized(scrollLock) {
+            categoryScrollPositions[categoryId] ?: (0 to 0)
+        }
     }
 
     // ==================== Category Management ====================
@@ -959,28 +961,15 @@ class LibraryViewModel(
             }
         }
         
-        // Create a stable cache key based on paginated data
-        val cacheKey = remember(
-            paginatedBooksMap[categoryId]?.size ?: 0,
-            category?.id,
-            paginationState?.loadedCount ?: 0
-        ) {
-            Triple(
-                paginatedBooksMap[categoryId]?.hashCode() ?: 0,
-                category?.id,
-                paginationState?.loadedCount ?: 0
-            )
-        }
-        
-        // Use derivedStateOf for efficient recomputation only when needed
-        val booksState = remember(cacheKey) {
+        // Memoize mapped BookItems based on the paginated books list reference for this category
+        val paginatedBooks = paginatedBooksMap[categoryId]
+        val booksState = remember(paginatedBooks, categoryId) {
             androidx.compose.runtime.derivedStateOf {
-                if (category == null) {
+                if (category == null || paginatedBooks == null) {
                     emptyList()
                 } else {
                     // Use paginated books from database
                     // Use distinctBy to ensure no duplicate book IDs (prevents LazyColumn key errors)
-                    val paginatedBooks = paginatedBooksMap[categoryId] ?: emptyList()
                     paginatedBooks.distinctBy { it.id }.map { it.toBookItem() }
                 }
             }
@@ -1003,26 +992,14 @@ class LibraryViewModel(
         val category = currentState.categories.getOrNull(categoryIndex)
         val categoryId = category?.id ?: 0L
         
-        val cacheKey = remember(
-            paginatedBooksMap[categoryId]?.size ?: 0,
-            totalCountsMap[categoryId] ?: 0,
-            category?.id
-        ) {
-            Triple(
-                paginatedBooksMap[categoryId]?.hashCode() ?: 0,
-                totalCountsMap[categoryId] ?: 0,
-                category?.id
-            )
-        }
-        
-        val booksState = remember(cacheKey) {
+        val paginatedBooks = paginatedBooksMap[categoryId]
+        val booksState = remember(paginatedBooks, categoryId) {
             androidx.compose.runtime.derivedStateOf {
-                if (category == null) {
+                if (category == null || paginatedBooks == null) {
                     emptyList()
                 } else {
                     // Return currently loaded paginated books
                     // Use distinctBy to ensure no duplicate book IDs (prevents LazyColumn key errors)
-                    val paginatedBooks = paginatedBooksMap[categoryId] ?: emptyList()
                     paginatedBooks.distinctBy { it.id }.map { it.toBookItem() }
                 }
             }
@@ -1256,10 +1233,21 @@ class LibraryViewModel(
         sortOverride: LibrarySort? = null,
         filtersOverride: List<LibraryFilter>? = null
     ) {
-        // Cancel any existing load job for this category
-        paginationLoadJobs[categoryId]?.cancel()
+        synchronized(paginationLock) {
+            val existingJob = paginationLoadJobs[categoryId]
+            if (!forceRefresh) {
+                if (existingJob?.isActive == true) {
+                    return
+                }
+                if (_paginatedBooks.value.containsKey(categoryId)) {
+                    return
+                }
+            } else {
+                existingJob?.cancel()
+            }
+        }
         
-        paginationLoadJobs[categoryId] = scope.launch {
+        val job = scope.launch {
             // Prevent duplicate loads - check if already loading or loaded (inside coroutine for thread safety)
             val shouldLoad = loadingCategoriesMutex.withLock {
                 when {
@@ -1295,7 +1283,9 @@ class LibraryViewModel(
                 )
                 
                 // Track when this category was loaded
-                lastCategoryLoadTime[categoryId] = ireader.domain.utils.extensions.currentTimeToLong()
+                synchronized(loadTimeLock) {
+                    lastCategoryLoadTime[categoryId] = ireader.domain.utils.extensions.currentTimeToLong()
+                }
                 
                 // Update paginated books state
                 _paginatedBooks.update { current ->
@@ -1339,6 +1329,9 @@ class LibraryViewModel(
                     loadingCategories.remove(categoryId)
                 }
             }
+        }
+        synchronized(paginationLock) {
+            paginationLoadJobs[categoryId] = job
         }
     }
     
@@ -1462,8 +1455,10 @@ class LibraryViewModel(
             }
             
             // Cancel all existing load jobs
-            paginationLoadJobs.values.forEach { it?.cancel() }
-            paginationLoadJobs.clear()
+            synchronized(paginationLock) {
+                paginationLoadJobs.values.forEach { it?.cancel() }
+                paginationLoadJobs.clear()
+            }
             
             // Clear all cached data
             _paginatedBooks.value = emptyMap()
@@ -1499,8 +1494,10 @@ class LibraryViewModel(
         Log.info { "$TAG: refreshCurrentCategory() called for categoryId=$currentCategoryId" }
         
         // Cancel any existing load job for this category to prevent race conditions
-        paginationLoadJobs[currentCategoryId]?.cancel()
-        paginationLoadJobs[currentCategoryId] = null
+        synchronized(paginationLock) {
+            paginationLoadJobs[currentCategoryId]?.cancel()
+            paginationLoadJobs[currentCategoryId] = null
+        }
         
         // Launch a coroutine to handle the refresh properly
         scope.launch {
@@ -1535,7 +1532,9 @@ class LibraryViewModel(
                 Log.info { "$TAG: refreshCurrentCategory() loaded ${books.size} books (total=$totalCount)" }
                 
                 // Track when this category was loaded
-                lastCategoryLoadTime[currentCategoryId] = ireader.domain.utils.extensions.currentTimeToLong()
+                synchronized(loadTimeLock) {
+                    lastCategoryLoadTime[currentCategoryId] = ireader.domain.utils.extensions.currentTimeToLong()
+                }
                 
                 // Update paginated books state - this atomically replaces the old books
                 _paginatedBooks.update { current ->
@@ -1569,7 +1568,8 @@ class LibraryViewModel(
     }
     
     // Track when the current category was last loaded
-    private var lastCategoryLoadTime = mutableMapOf<Long, Long>()
+    private val loadTimeLock = Any()
+    private val lastCategoryLoadTime = mutableMapOf<Long, Long>()
     private val STALE_THRESHOLD_MS = 5000L // Consider data stale after 5 seconds
     
     /**
@@ -1579,7 +1579,7 @@ class LibraryViewModel(
      */
     fun refreshCurrentCategoryIfStale() {
         val currentCategoryId = categories.getOrNull(selectedCategoryIndex)?.id ?: 0L
-        val lastLoad = lastCategoryLoadTime[currentCategoryId] ?: 0L
+        val lastLoad = synchronized(loadTimeLock) { lastCategoryLoadTime[currentCategoryId] ?: 0L }
         val now = ireader.domain.utils.extensions.currentTimeToLong()
         val timeSinceLastLoad = now - lastLoad
         

@@ -1,4 +1,4 @@
-﻿package ireader.domain.services.tts_service
+package ireader.domain.services.tts_service
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -180,8 +180,10 @@ class PiperVoiceService(
             repository.upsertAll(voicesWithStatus)
         }
         
+        lastFetchTime = currentTimeToLong()
         return voices.size
     }
+
     
     /**
      * Parse the Piper voices JSON format

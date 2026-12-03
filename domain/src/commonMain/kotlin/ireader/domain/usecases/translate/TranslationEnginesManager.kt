@@ -35,28 +35,45 @@ class TranslationEnginesManager(
     private val pluginManager: PluginManager? = null
 ) {
 
-    // Built-in translation engines:
-    // - Google ML Kit (offline, requires model download)
-    // - Google Translate Free (online, no setup required)
-    // - Gemini Nano (offline AI, Android 14+ only, best quality) - NEW!
-    // - Gemini API (requires API key, for users who prefer Google's AI)
-    // - OpenRouter AI (requires API key, access to multiple AI models)
-    // - NVIDIA NIM (requires API key, access to NVIDIA-optimized AI models)
-    // Other engines (like Ollama) are available as plugins from the Feature Store
+    // Built-in translation engines / AI models:
     val builtInEngines = listOf(
-        GoogleTranslateML(),  // id=0, offline, default
-        GoogleTranslateFree(),  // id=11, online, no setup - RECOMMENDED
-        GeminiNano(),  // id=12, offline AI, Android 14+, best quality
-        GeminiTranslateEngine(httpClients, readerPreferences),  // id=8, requires API key
-        OpenRouterTranslateEngine(httpClients, readerPreferences),  // id=9, requires API key
-        NvidiaTranslateEngine(httpClients, readerPreferences)  // id=10, requires API key
+        GoogleTranslateML(),  // id=0, offline
+        GoogleTranslateFree(),  // id=11, online free, no setup required
+        GeminiNano(),  // id=12, offline AI, Android 14+
+        ClaudeTranslateEngine(httpClients, readerPreferences),  // id=13, Claude AI (Anthropic)
+        GeminiTranslateEngine(httpClients, readerPreferences),  // id=8, Google Gemini API
+        OpenAITranslateEngine(httpClients, readerPreferences),  // id=2, OpenAI (ChatGPT)
+        DeepSeekTranslateEngine(httpClients, readerPreferences),  // id=3, DeepSeek AI
+        OpenRouterTranslateEngine(httpClients, readerPreferences),  // id=9, OpenRouter AI
+        NvidiaTranslateEngine(httpClients, readerPreferences),  // id=10, NVIDIA NIM
+        OllamaTranslateEngine(httpClients, readerPreferences),  // id=5, Ollama Local LLM
+        LibreTranslateEngine(httpClients),  // id=4, LibreTranslate
+        FreeAITranslateEngine(httpClients)  // id=7, AI Webscraping
     )
+
+    /**
+     * Alias for builtInEngines as these models are used for multiple tasks (AI models)
+     */
+    val aiModels: List<TranslateEngine> get() = builtInEngines
     
     // Cache for translation results to improve performance
     // Requirements: 4.4
     private val translationCache = mutableMapOf<String, String>()
 
+    /**
+     * Get the active AI Model / Translation Engine
+     */
+    fun getAiModel(): TranslateEngine = get()
+
     fun get(): TranslateEngine {
+        val pluginId = readerPreferences.translatorPluginId().get()
+        if (pluginId.isNotEmpty()) {
+            val plugin = getTranslationPlugins().find { it.manifest.id == pluginId }
+            if (plugin != null) {
+                return PluginTranslateEngineAdapter(plugin, this)
+            }
+        }
+
         val engineId = readerPreferences.translatorEngine().get()
         
         // First check built-in engines
@@ -73,8 +90,10 @@ class TranslationEnginesManager(
             return PluginTranslateEngineAdapter(plugin, this)
         }
         
-        // Fall back to first built-in engine
-        return builtInEngines.first()
+        // Fall back to Google Translate Free (11L) or first available built-in engine
+        val defaultEngine = builtInEngines.find { it.id == 11L }
+            ?: builtInEngines.find { it.supportedLanguages.isNotEmpty() }
+        return defaultEngine ?: builtInEngines.first()
     }
     
     /**
@@ -82,6 +101,14 @@ class TranslationEnginesManager(
      * This handles both built-in and plugin engines
      */
     fun getSelectedEngineId(): Long {
+        val pluginId = readerPreferences.translatorPluginId().get()
+        if (pluginId.isNotEmpty()) {
+            val plugin = getTranslationPlugins().find { it.manifest.id == pluginId }
+            if (plugin != null) {
+                return plugin.manifest.id.hashCode().toLong()
+            }
+        }
+
         val engineId = readerPreferences.translatorEngine().get()
         
         // Check if it's a built-in engine
@@ -96,9 +123,11 @@ class TranslationEnginesManager(
             return engineId
         }
         
-        // Fall back to first built-in engine
-        return builtInEngines.first().id
+        // Fall back to Google Translate Free (11L)
+        val defaultEngine = builtInEngines.find { it.id == 11L }
+        return defaultEngine?.id ?: builtInEngines.first().id
     }
+
     
     /**
      * Get all available translation engines combining built-in and plugin engines
@@ -124,7 +153,7 @@ class TranslationEnginesManager(
     /**
      * Get a specific translation engine source by ID
      * For built-in engines, use the engine ID
-     * For plugin engines, use the plugin manifest ID
+     * For plugin engines, use the plugin manifest ID or hash ID
      * Requirements: 4.2
      */
     fun getEngineById(id: String): TranslationEngineSource? {
@@ -134,6 +163,10 @@ class TranslationEnginesManager(
             val builtIn = builtInEngines.find { it.id == engineId }
             if (builtIn != null) {
                 return TranslationEngineSource.BuiltIn(builtIn)
+            }
+            val pluginByHash = getTranslationPlugins().find { it.manifest.id.hashCode().toLong() == engineId }
+            if (pluginByHash != null) {
+                return TranslationEngineSource.Plugin(pluginByHash)
             }
         }
         
@@ -156,8 +189,14 @@ class TranslationEnginesManager(
             }
         }
         
-        // Fall back to built-in engine
+        // Check if engineId is a plugin hash
         val engineId = readerPreferences.translatorEngine().get()
+        val pluginByHash = getTranslationPlugins().find { it.manifest.id.hashCode().toLong() == engineId }
+        if (pluginByHash != null) {
+            return TranslationEngineSource.Plugin(pluginByHash)
+        }
+
+        // Fall back to built-in engine
         val engine = builtInEngines.find { it.id == engineId } ?: builtInEngines.first()
         return TranslationEngineSource.BuiltIn(engine)
     }
@@ -174,6 +213,7 @@ class TranslationEnginesManager(
             }
             is TranslationEngineSource.Plugin -> {
                 readerPreferences.translatorPluginId().set(engine.plugin.manifest.id)
+                readerPreferences.translatorEngine().set(engine.plugin.manifest.id.hashCode().toLong())
             }
         }
     }
@@ -360,16 +400,18 @@ class TranslationEnginesManager(
             }
         )
         
-        return if (result != null) {
+        val translations = result
+        return if (translations != null) {
             // Cache the results
-            texts.zip(result!!).forEach { (original, translated) ->
+            texts.zip(translations).forEach { (original, translated) ->
                 val cacheKey = "$original|$from|$to|builtin_${engine.id}"
                 translationCache[cacheKey] = translated
             }
-            Result.success(result!!)
+            Result.success(translations)
         } else {
             Result.failure(Exception(error?.toString() ?: "Translation failed"))
         }
+
     }
     
     /**
@@ -497,12 +539,16 @@ class TranslationEnginesManager(
      */
     fun getApiKeyForCurrentEngine(): String {
         val engine = get()
+        if (engine is PluginTranslateEngineAdapter) {
+            return engine.getApiKey() ?: ""
+        }
         return when (engine.id) {
             2L -> readerPreferences.openAIApiKey().get()
             3L -> readerPreferences.deepSeekApiKey().get()
             8L -> readerPreferences.geminiApiKey().get()
             9L -> readerPreferences.openRouterApiKey().get()
             10L -> readerPreferences.nvidiaApiKey().get()
+            13L -> readerPreferences.claudeApiKey().get()
             else -> ""
         }
     }
@@ -622,10 +668,17 @@ class TranslationEnginesManager(
      * @return TranslationError if API key is not configured, null if valid
      */
     private fun validateApiKey(engine: TranslateEngine): TranslationError? {
+        if (engine is PluginTranslateEngineAdapter) {
+            return if (engine.requiresApiKey && engine.getApiKey().isNullOrBlank()) {
+                TranslationError.ApiKeyNotSet(engine.engineName)
+            } else null
+        }
         return when (engine.id) {
             2L -> { // OpenAI
-                val apiKey = readerPreferences.openAIApiKey().get()
-                if (apiKey.isBlank()) TranslationError.ApiKeyNotSet("OpenAI") else null
+                val baseUrl = readerPreferences.openAIBaseUrl().get().trim()
+                val isOfficial = baseUrl.isBlank() || baseUrl.contains("api.openai.com", ignoreCase = true)
+                val apiKey = readerPreferences.openAIApiKey().get().trim()
+                if (apiKey.isBlank() && isOfficial) TranslationError.ApiKeyNotSet("OpenAI") else null
             }
             3L -> { // DeepSeek
                 val apiKey = readerPreferences.deepSeekApiKey().get()
@@ -642,6 +695,10 @@ class TranslationEnginesManager(
             10L -> { // NVIDIA NIM
                 val apiKey = readerPreferences.nvidiaApiKey().get()
                 if (apiKey.isBlank()) TranslationError.ApiKeyNotSet("NVIDIA NIM") else null
+            }
+            13L -> { // Claude AI
+                val apiKey = readerPreferences.claudeApiKey().get()
+                if (apiKey.isBlank()) TranslationError.ApiKeyNotSet("Claude AI") else null
             }
             else -> null
         }

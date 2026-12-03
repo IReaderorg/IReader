@@ -68,11 +68,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
 
       - name: Build and verify F-Droid APK
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx5120m -XX:+UseG1GC -XX:MaxMetaspaceSize=768m"
         run: fastlane android fdroid_verify
         working-directory: fastlane
 
       - name: Build Release APK
         if: ${{ github.event.inputs.build-release == 'true' }}
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx5120m -XX:+UseG1GC -XX:MaxMetaspaceSize=768m"
         run: fastlane android fdroid
         working-directory: fastlane
 
@@ -81,10 +85,10 @@ jobs:
         uses: r0adkll/sign-android-release@v1
         with:
           releaseDirectory: android/build/outputs/apk/fdroid/release
-          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
-          alias: ${{ secrets.ALIAS }}
-          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
-          keyPassword: ${{ secrets.KEY_PASSWORD }}
+          signingKeyBase64: ${{ secrets.ANDROID_SIGNING_KEY || secrets.SIGNING_KEY }}
+          alias: ${{ secrets.ANDROID_KEY_ALIAS || secrets.ALIAS }}
+          keyStorePassword: ${{ secrets.ANDROID_KEY_STORE_PASSWORD || secrets.KEY_STORE_PASSWORD }}
+          keyPassword: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD }}
         env:
           BUILD_TOOLS_VERSION: "34.0.0"
 

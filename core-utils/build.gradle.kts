@@ -1,0 +1,130 @@
+
+
+plugins {
+    kotlin("multiplatform")
+    id("com.android.kotlin.multiplatform.library")
+    id("org.jetbrains.dokka")
+    kotlin("plugin.serialization")
+    alias(libs.plugins.jetbrainCompose)
+    alias(kotlinx.plugins.compose.compiler)
+}
+
+kotlin {
+    androidLibrary {
+        namespace = "ireader.core"
+        compileSdk = ProjectConfig.compileSdk
+        minSdk = ProjectConfig.minSdk
+        
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
+        }
+    }
+    
+    jvm("desktop") {
+        compilations.all {
+            compileTaskProvider.configure {
+                compilerOptions {
+                    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.desktopJvmTarget.toString()))
+                }
+            }
+        }
+    }
+    
+    // iOS targets
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "core"
+            isStatic = true
+        }
+    }
+
+    sourceSets {
+         commonMain {
+            dependencies {
+                api(project(Modules.commonResources))
+                api(project(Modules.sourceApi))
+                api(kotlinx.coroutines.core)
+                api(kotlinx.stdlib)
+                api(kotlinx.datetime)
+                api(kotlinx.serialization.json)
+                api(libs.ktor.core)
+                api(libs.ktor.contentNegotiation)
+                // Needed for Compose Resources StringResource type
+                implementation(compose.runtime)
+                implementation(compose.components.resources)
+                api(libs.ktor.contentNegotiation.kotlinx)
+                api(libs.okio)
+                api(libs.navigation.compose)
+                api(libs.koin.core)
+                api(libs.androidx.datastore.core)
+                api(libs.androidx.datastore.preferences.core)
+                
+                // Immutable Collections - Critical for Compose performance (Mihon pattern)
+                api(libs.kotlinx.collections.immutable)
+                
+                // Kermit logging - explicitly included for direct usage in core module
+                api(libs.kermit)
+            }
+        }
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.coroutines.test)
+                // Ktor mock engine for HTTP testing (matching project Ktor version 3.3.2)
+                implementation(libs.ktor.client.mock)
+            }
+        }
+         androidMain {
+            kotlin.srcDir("./src/jvmMain/kotlin")
+            dependencies {
+                // JVM-only Ktor serialization
+                implementation(libs.ktor.contentNegotiation.gson)
+                
+                implementation(androidx.core)
+                implementation(androidx.dataStore)
+//                implementation(libs.quickjs.android)
+                api(libs.ktor.okhttp)
+            }
+        }
+        
+        val desktopMain by getting {
+            kotlin.srcDir("./src/jvmMain/kotlin")
+            dependencies {
+                // JVM-only Ktor serialization
+                implementation(libs.ktor.contentNegotiation.gson)
+                
+//                implementation(libs.quickjs.jvm)
+                api(libs.ktor.okhttp)
+            }
+        }
+        
+        val desktopTest by getting {
+            dependencies {
+                implementation(libs.mock)
+            }
+        }
+        
+        val iosArm64Main by getting
+        val iosSimulatorArm64Main by getting
+        val iosMain by creating {
+            dependsOn(commonMain.get())
+            iosArm64Main.dependsOn(this)
+            iosSimulatorArm64Main.dependsOn(this)
+            dependencies {
+                implementation(libs.ktor.core)
+                implementation(libs.ktor.client.darwin.v333)
+            }
+        }
+
+        val iosArm64Test by getting
+        val iosSimulatorArm64Test by getting
+        val iosTest by creating {
+            dependsOn(commonTest.get())
+            iosArm64Test.dependsOn(this)
+            iosSimulatorArm64Test.dependsOn(this)
+        }
+    }
+}

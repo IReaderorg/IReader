@@ -5,7 +5,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -51,7 +50,6 @@ fun CleanCatalogCard(
     onLogin: (() -> Unit)? = null,
     onMigrate: (() -> Unit)? = null,
     onDeleteUserSource: (() -> Unit)? = null,
-    isLoading: Boolean = false,
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val lang = when (catalog) {
@@ -66,15 +64,12 @@ fun CleanCatalogCard(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if ((onClick != null || onShowDetails != null) && !isLoading) {
+                if (onClick != null || onShowDetails != null) {
                     Modifier.combinedClickable(
                         onClick = { onClick?.invoke() },
                         onLongClick = { onShowDetails?.invoke() }
                     )
                 } else Modifier
-            )
-            .then(
-                if (isLoading) Modifier.alpha(0.6f) else Modifier
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -104,23 +99,6 @@ fun CleanCatalogCard(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 
-                if (isLoading) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp
-                        )
-                        Text(
-                            text = localizeHelper.localize(Res.string.loading_1),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                
                 if (sourceStatus != null && catalog is CatalogInstalled) {
                     SourceStatusIndicator(
                         status = sourceStatus,
@@ -129,12 +107,53 @@ fun CleanCatalogCard(
                 }
             }
 
-            if (lang != null) {
-                Text(
-                    text = lang.code.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (lang != null && lang.code.isNotBlank()) {
+                    Text(
+                        text = lang.code.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                val version = when (catalog) {
+                    is CatalogInstalled -> catalog.versionName
+                    is CatalogRemote -> catalog.versionName
+                    else -> null
+                }
+                if (!version.isNullOrBlank()) {
+                    Text(
+                        text = "v$version",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                val typeBadge = when {
+                    catalog.description.contains("Tsundoku", ignoreCase = true) || 
+                        (catalog as? CatalogRemote)?.repositoryType.equals("TSUNDOKU", ignoreCase = true) -> "Tsundoku"
+                    catalog is JSPluginCatalog -> "JS"
+                    catalog is UserSourceCatalog -> "Custom"
+                    catalog is CatalogInstalled -> "IReader"
+                    else -> null
+                }
+                if (typeBadge != null) {
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                    ) {
+                        Text(
+                            text = typeBadge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -183,6 +202,19 @@ private fun CleanSourceIcon(
                     model = catalog,
                     contentDescription = catalog.name,
                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                    onError = {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Text(
+                                text = catalog.name.take(2).uppercase(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 )
             }
         }

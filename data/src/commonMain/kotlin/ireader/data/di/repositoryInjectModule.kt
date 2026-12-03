@@ -13,6 +13,7 @@ import ireader.domain.data.repository.VoiceModelRepository
 import ireader.domain.plugins.PluginDatabase
 import ireader.domain.services.library.LibraryChangeNotifier
 import ireader.domain.usecases.database.RepairDatabaseUseCase
+import ireader.core.log.Log
 import org.koin.dsl.module
 
 
@@ -156,28 +157,9 @@ val repositoryInjectModule = module {
                     backendService = get()
                 )
             } catch (e: Exception) {
+                Log.error(e, "Failed to initialize LeaderboardRepositoryImpl")
                 // Fallback to NoOp singleton if something goes wrong
                 ireader.data.repository.NoOpLeaderboardRepository
-            }
-        }
-    }
-    
-    // Popular books repository
-    single<ireader.domain.data.repository.PopularBooksRepository> {
-        val provider = get<ireader.domain.data.repository.SupabaseClientProvider>()
-        if (provider is ireader.data.remote.NoOpSupabaseClientProvider) {
-            // No Supabase configured, use NoOp singleton
-            ireader.data.repository.NoOpPopularBooksRepository
-        } else {
-            try {
-                val supabaseClient = (provider as ireader.data.remote.MultiSupabaseClientProvider).libraryClient
-                ireader.data.popular.PopularBooksRepositoryImpl(
-                    supabaseClient = supabaseClient,
-                    backendService = get()
-                )
-            } catch (e: Exception) {
-                // Fallback to NoOp singleton if something goes wrong
-                ireader.data.repository.NoOpPopularBooksRepository
             }
         }
     }
@@ -196,6 +178,7 @@ val repositoryInjectModule = module {
                     backendService = get()
                 )
             } catch (e: Exception) {
+                Log.error(e, "Failed to initialize AllReviewsRepositoryImpl")
                 // Fallback to NoOp singleton if something goes wrong
                 ireader.data.repository.NoOpAllReviewsRepository
             }
@@ -217,6 +200,7 @@ val repositoryInjectModule = module {
                     backendService = get()
                 )
             } catch (e: Exception) {
+                Log.error(e, "Failed to initialize DonationLeaderboardRepositoryImpl")
                 // Fallback to NoOp singleton if something goes wrong
                 ireader.data.repository.NoOpDonationLeaderboardRepository
             }
@@ -284,8 +268,12 @@ val repositoryInjectModule = module {
     // Discord Quote repository - for community quote sharing
     single<ireader.domain.data.repository.DiscordQuoteRepository> {
         val discordWebhookUrl = ireader.domain.config.PlatformConfig.getDiscordQuoteWebhookUrl()
+        val supabaseUrl = ireader.domain.config.PlatformConfig.getSupabaseAuthUrl()
+        val supabaseKey = ireader.domain.config.PlatformConfig.getSupabaseAuthKey()
         ireader.data.quote.DiscordQuoteRepositoryImpl(
             webhookUrl = discordWebhookUrl,
+            supabaseUrl = supabaseUrl,
+            supabaseKey = supabaseKey,
             httpClient = get<ireader.core.http.HttpClients>().default,
             quoteCardGenerator = ireader.data.quote.createQuoteCardGenerator()
         )
@@ -294,17 +282,108 @@ val repositoryInjectModule = module {
     // Character Art Gallery repository - Discord only
     single<ireader.domain.data.repository.CharacterArtRepository> {
         val discordWebhookUrl = ireader.domain.config.PlatformConfig.getDiscordCharacterArtWebhookUrl()
-        
-        if (discordWebhookUrl.isNotBlank()) {
-            // Use Discord webhook integration
+        val supabaseUrl = ireader.domain.config.PlatformConfig.getSupabaseAuthUrl()
+        val supabaseKey = ireader.domain.config.PlatformConfig.getSupabaseAuthKey()
+
+        if (discordWebhookUrl.isNotBlank() || supabaseUrl.isNotBlank()) {
+            // Use Discord webhook integration via Supabase proxy or direct
             val discordService = ireader.domain.services.discord.DiscordWebhookService(
                 httpClient = get<ireader.core.http.HttpClients>().default,
-                webhookUrl = discordWebhookUrl
+                webhookUrl = discordWebhookUrl,
+                supabaseUrl = supabaseUrl,
+                supabaseKey = supabaseKey
             )
             ireader.data.repository.DiscordCharacterArtRepository(discordService)
         } else {
             // No Discord configured, use no-op implementation
             ireader.data.repository.NoOpCharacterArtRepository
         }
+    }
+
+    // ---- Profile & community gamification (No-Money edition) ----
+    // All four degrade to NoOp when Supabase isn't configured; otherwise they ride the
+    // shared BackendService (PostgREST/RPC) and resolve the current user lazily.
+    single<ireader.domain.data.repository.GamificationRepository> {
+        val provider = get<ireader.domain.data.repository.SupabaseClientProvider>()
+        val getCurrentUser: ireader.domain.usecases.remote.GetCurrentUserUseCase = get()
+        if (provider is ireader.data.remote.NoOpSupabaseClientProvider) {
+            ireader.data.repository.NoOpGamificationRepository
+        } else runCatching {
+            ireader.data.gamification.GamificationRepositoryImpl(
+                backend = get(),
+                getCurrentUserId = { getCurrentUser().getOrNull()?.id },
+            )
+        }.getOrElse { ireader.data.repository.NoOpGamificationRepository }
+    }
+
+    single<ireader.domain.data.repository.SocialRepository> {
+        val provider = get<ireader.domain.data.repository.SupabaseClientProvider>()
+        val getCurrentUser: ireader.domain.usecases.remote.GetCurrentUserUseCase = get()
+        if (provider is ireader.data.remote.NoOpSupabaseClientProvider) {
+            ireader.data.repository.NoOpSocialRepository
+        } else runCatching {
+            ireader.data.gamification.SocialRepositoryImpl(
+                backend = get(),
+                getCurrentUserId = { getCurrentUser().getOrNull()?.id },
+            )
+        }.getOrElse { ireader.data.repository.NoOpSocialRepository }
+    }
+
+    single<ireader.domain.data.repository.CommunityVotesRepository> {
+        val provider = get<ireader.domain.data.repository.SupabaseClientProvider>()
+        val getCurrentUser: ireader.domain.usecases.remote.GetCurrentUserUseCase = get()
+        if (provider is ireader.data.remote.NoOpSupabaseClientProvider) {
+            ireader.data.repository.NoOpCommunityVotesRepository
+        } else runCatching {
+            ireader.data.gamification.CommunityVotesRepositoryImpl(
+                backend = get(),
+                getCurrentUserId = { getCurrentUser().getOrNull()?.id },
+            )
+        }.getOrElse { ireader.data.repository.NoOpCommunityVotesRepository }
+    }
+
+    single<ireader.domain.data.repository.AnnouncementsRepository> {
+        val provider = get<ireader.domain.data.repository.SupabaseClientProvider>()
+        val getCurrentUser: ireader.domain.usecases.remote.GetCurrentUserUseCase = get()
+        if (provider is ireader.data.remote.NoOpSupabaseClientProvider) {
+            ireader.data.repository.NoOpAnnouncementsRepository
+        } else runCatching {
+            ireader.data.gamification.AnnouncementsRepositoryImpl(
+                backend = get(),
+                getCurrentUserId = { getCurrentUser().getOrNull()?.id },
+            )
+        }.getOrElse { ireader.data.repository.NoOpAnnouncementsRepository }
+    }
+
+    // Share-to-Discord (achievements / level-ups / streaks / reviews) — reuses the quote webhook.
+    single<ireader.domain.data.repository.DiscordShareRepository> {
+        val webhookUrl = ireader.domain.config.PlatformConfig.getDiscordQuoteWebhookUrl()
+        val supabaseUrl = ireader.domain.config.PlatformConfig.getSupabaseAuthUrl()
+        val supabaseKey = ireader.domain.config.PlatformConfig.getSupabaseAuthKey()
+        ireader.data.gamification.DiscordShareRepositoryImpl(
+            webhookUrl = webhookUrl,
+            service = ireader.domain.services.discord.DiscordWebhookService(
+                httpClient = get<ireader.core.http.HttpClients>().default,
+                webhookUrl = webhookUrl,
+                supabaseUrl = supabaseUrl,
+                supabaseKey = supabaseKey,
+            ),
+        )
+    }
+
+    // Discord live widget (public guild widget JSON — no bot/token).
+    single<ireader.domain.data.repository.DiscordWidgetRepository> {
+        ireader.data.gamification.DiscordWidgetRepositoryImpl(
+            widgetUrl = "https://discord.com/api/guilds/924642990314627143/widget.json",
+            httpClient = get<ireader.core.http.HttpClients>().default,
+        )
+    }
+
+    // Reading Challenge Repository (cross-platform, uses PreferenceStore)
+    single<ireader.domain.data.repository.ReadingChallengeRepository> {
+        ireader.data.challenge.ReadingChallengeRepositoryImpl(
+            prefs = get<ireader.core.prefs.PreferenceStoreFactory>().create("reading_challenges"),
+            uiPreferences = getOrNull(),
+        )
     }
 }

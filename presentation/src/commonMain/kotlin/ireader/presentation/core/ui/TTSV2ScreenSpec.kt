@@ -76,6 +76,7 @@ import ireader.domain.services.common.TranslationStatus
 import ireader.domain.services.processstate.ProcessStateManager
 import ireader.domain.services.processstate.TTSProcessState
 import ireader.domain.services.tts_service.GradioTTSManager
+import ireader.domain.services.tts_service.local.LocalTTSManager
 import ireader.domain.services.tts_service.TTSChapterCache
 import ireader.domain.services.tts_service.TTSChapterDownloadManager
 import ireader.domain.services.tts_service.TTSTextMerger
@@ -173,6 +174,7 @@ class TTSV2ScreenSpec(
         val chapterCache: TTSChapterCache = koinInject()
         val serviceStarter: TTSV2ServiceStarter = koinInject()
         val gradioTTSManager: GradioTTSManager = koinInject()
+        val localTTSManager: LocalTTSManager = koinInject()
         val processStateManager: ProcessStateManager = koinInject()
         val chapterNotifier: ChapterNotifier = koinInject()
         val trackReadingProgressUseCase: ireader.domain.usecases.statistics.TrackReadingProgressUseCase = koinInject()
@@ -279,6 +281,11 @@ class TTSV2ScreenSpec(
         val activeGradioConfigId by remember {
             derivedStateOf { savedGradioConfigId.ifEmpty { "coqui_ireader" } }
         }
+
+        // Local Server TTS state
+        val useLocalTTS by appPreferences.useLocalTTS().changes().collectAsState(
+            initial = appPreferences.useLocalTTS().get()
+        )
         
         // Selected Piper voice model - observe changes to display in UI
         val selectedPiperModel by appPreferences.selectedPiperModel().changes().collectAsState(
@@ -397,7 +404,7 @@ class TTSV2ScreenSpec(
             if (alreadyLoaded) {
                 Log.warn { "TTSV2ScreenSpec: Same book/chapter already loaded in controller, skipping reload" }
                 // Just load translations if needed
-                if (readTranslatedText && currentState.translatedParagraphs.isNullOrEmpty()) {
+                if (readTranslatedText) {
                     try {
                         val translations = getAllTranslationsUseCase.execute(chapterId)
                         if (translations.isNotEmpty()) {
@@ -412,6 +419,20 @@ class TTSV2ScreenSpec(
                                     viewModel.adapter.setShowTranslation(true)
                                 }
                             }
+                        } else {
+                            // Automatically queue translation for current chapter
+                            val engineId = translationEnginesManager.get().id
+                            val sourceLang = readerPreferences.translatorOriginLanguage().get()
+                            val targetLang = readerPreferences.translatorTargetLanguage().get()
+                            translationService.queueChapters(
+                                bookId = bookId,
+                                chapterIds = listOf(chapterId),
+                                sourceLanguage = sourceLang,
+                                targetLanguage = targetLang,
+                                engineId = engineId,
+                                bypassWarning = true,
+                                priority = true
+                            )
                         }
                     } catch (e: Exception) {
                         Log.warn { "TTSV2ScreenSpec: Translation not available: ${e.message}" }
@@ -451,6 +472,20 @@ class TTSV2ScreenSpec(
                                     viewModel.adapter.setShowTranslation(true)
                                 }
                             }
+                        } else {
+                            // Automatically queue translation for current chapter
+                            val engineId = translationEnginesManager.get().id
+                            val sourceLang = readerPreferences.translatorOriginLanguage().get()
+                            val targetLang = readerPreferences.translatorTargetLanguage().get()
+                            translationService.queueChapters(
+                                bookId = bookId,
+                                chapterIds = listOf(chapterId),
+                                sourceLanguage = sourceLang,
+                                targetLanguage = targetLang,
+                                engineId = engineId,
+                                bypassWarning = true,
+                                priority = true
+                            )
                         }
                     } catch (e: Exception) {
                         Log.warn { "TTSV2ScreenSpec: Translation not available: ${e.message}" }
@@ -461,8 +496,13 @@ class TTSV2ScreenSpec(
                 viewModel.loadChapter(bookId, chapterId, readingParagraph)
             }
             
-            // Configure Gradio TTS if enabled (only if not already configured)
-            if (useGradioTTS && activeGradioConfigId.isNotEmpty() && !alreadyLoaded) {
+            // Configure Local Server TTS or Gradio TTS if enabled
+            if (useLocalTTS && !alreadyLoaded) {
+                Log.warn { "TTSV2ScreenSpec: Configuring Local Server TTS" }
+                val localConfig = localTTSManager.config.value
+                viewModel.adapter.useLocalTTS(localConfig)
+                Log.warn { "TTSV2ScreenSpec: Local TTS configured: ${localConfig.serverUrl}" }
+            } else if (useGradioTTS && activeGradioConfigId.isNotEmpty() && !alreadyLoaded) {
                 Log.warn { "TTSV2ScreenSpec: Configuring Gradio TTS with config: $activeGradioConfigId" }
                 val gradioTTSConfig = gradioTTSManager.getConfigByIdOrPreset(activeGradioConfigId)
                 if (gradioTTSConfig != null) {
@@ -488,7 +528,7 @@ class TTSV2ScreenSpec(
                 } else {
                     Log.warn { "TTSV2ScreenSpec: Gradio config not found: $activeGradioConfigId" }
                 }
-            } else if (!useGradioTTS && !alreadyLoaded) {
+            } else if (!useGradioTTS && !useLocalTTS && !alreadyLoaded) {
                 // Native TTS - enable chunk mode if configured
                 if (mergeWordsNative > 0) {
                     viewModel.adapter.enableChunkMode(mergeWordsNative)
@@ -512,7 +552,6 @@ class TTSV2ScreenSpec(
             
             // Clear and reload translation for new chapter
             viewModel.adapter.setTranslatedContent(null)
-            viewModel.adapter.setShowTranslation(false)
             
             try {
                 val translations = getAllTranslationsUseCase.execute(chapter.id)
@@ -530,9 +569,54 @@ class TTSV2ScreenSpec(
                             }
                         }
                     }
+                } else if (readTranslatedText) {
+                    // Automatically queue translation for the newly loaded chapter
+                    val engineId = translationEnginesManager.get().id
+                    val sourceLang = readerPreferences.translatorOriginLanguage().get()
+                    val targetLang = readerPreferences.translatorTargetLanguage().get()
+                    
+                    Log.info { "TTSV2ScreenSpec: Auto-translating new chapter ${chapter.id}" }
+                    translationService.queueChapters(
+                        bookId = bookId,
+                        chapterIds = listOf(chapter.id),
+                        sourceLanguage = sourceLang,
+                        targetLanguage = targetLang,
+                        engineId = engineId,
+                        bypassWarning = true,
+                        priority = true
+                    )
                 }
             } catch (e: Exception) {
-                Log.warn { "TTSV2ScreenSpec: Translation not available for chapter ${chapter.id}" }
+                Log.warn { "TTSV2ScreenSpec: Translation not available for chapter ${chapter.id}: ${e.message}" }
+            }
+            
+            // Also pre-queue the next upcoming chapter for background translation
+            if (readTranslatedText || autoTranslateNextChapter) {
+                try {
+                    val currentIndex = chapters.indexOfFirst { it.id == chapter.id }
+                    if (currentIndex != -1 && currentIndex < chapters.size - 1) {
+                        val nextChapter = chapters[currentIndex + 1]
+                        val nextTranslations = getAllTranslationsUseCase.execute(nextChapter.id)
+                        if (nextTranslations.isEmpty()) {
+                            val engineId = translationEnginesManager.get().id
+                            val sourceLang = readerPreferences.translatorOriginLanguage().get()
+                            val targetLang = readerPreferences.translatorTargetLanguage().get()
+                            
+                            Log.info { "TTSV2ScreenSpec: Pre-translating next chapter ${nextChapter.id}" }
+                            translationService.queueChapters(
+                                bookId = bookId,
+                                chapterIds = listOf(nextChapter.id),
+                                sourceLanguage = sourceLang,
+                                targetLanguage = targetLang,
+                                engineId = engineId,
+                                bypassWarning = true,
+                                priority = false
+                            )
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.warn { "TTSV2ScreenSpec: Failed to pre-queue next chapter translation: ${e.message}" }
+                }
             }
             
             // Reset calibration for new chapter
@@ -544,22 +628,28 @@ class TTSV2ScreenSpec(
             wpmHistory = emptyList()
         }
         
-        // Watch for Gradio config changes (when user changes config in settings)
+        // Watch for TTS engine and config changes (when user changes config in settings)
         var previousGradioConfigId by remember { mutableStateOf(activeGradioConfigId) }
         var previousUseGradioTTS by remember { mutableStateOf(useGradioTTS) }
-        LaunchedEffect(activeGradioConfigId, useGradioTTS) {
-            // Skip initial composition (both values unchanged)
+        var previousUseLocalTTS by remember { mutableStateOf(useLocalTTS) }
+        LaunchedEffect(activeGradioConfigId, useGradioTTS, useLocalTTS) {
+            // Skip initial composition (values unchanged)
             val configChanged = previousGradioConfigId != activeGradioConfigId
             val useGradioChanged = previousUseGradioTTS != useGradioTTS
+            val useLocalChanged = previousUseLocalTTS != useLocalTTS
             
-            if (!configChanged && !useGradioChanged) return@LaunchedEffect
+            if (!configChanged && !useGradioChanged && !useLocalChanged) return@LaunchedEffect
             
             previousGradioConfigId = activeGradioConfigId
             previousUseGradioTTS = useGradioTTS
+            previousUseLocalTTS = useLocalTTS
             
-            Log.warn { "TTSV2ScreenSpec: Gradio settings changed - config=$activeGradioConfigId, useGradio=$useGradioTTS" }
+            Log.warn { "TTSV2ScreenSpec: TTS settings changed - config=$activeGradioConfigId, useGradio=$useGradioTTS, useLocal=$useLocalTTS" }
             
-            if (useGradioTTS && activeGradioConfigId.isNotEmpty()) {
+            if (useLocalTTS) {
+                Log.warn { "TTSV2ScreenSpec: Switched to Local Server TTS" }
+                viewModel.adapter.useLocalTTS(localTTSManager.config.value)
+            } else if (useGradioTTS && activeGradioConfigId.isNotEmpty()) {
                 val gradioTTSConfig = gradioTTSManager.getConfigByIdOrPreset(activeGradioConfigId)
                 if (gradioTTSConfig != null) {
                     val v2Config = GradioConfig(
@@ -580,7 +670,7 @@ class TTSV2ScreenSpec(
                     
                     Log.warn { "TTSV2ScreenSpec: Gradio engine updated to: ${gradioTTSConfig.name}" }
                 }
-            } else if (!useGradioTTS) {
+            } else if (!useGradioTTS && !useLocalTTS) {
                 // Switch back to native TTS
                 viewModel.adapter.useNativeTTS()
                 // Enable chunk mode for native TTS if configured
@@ -640,29 +730,40 @@ class TTSV2ScreenSpec(
             }
         }
         
-        // Auto-scroll to current paragraph/chunk (top of screen)
-        // Triggers on both playback progression AND paragraph tap
+        // Auto-scroll to current paragraph/chunk only when it is NOT visible on screen
+        // Prevents screen jumping on every single line, allowing comfortable reading while listening
         LaunchedEffect(currentParagraph, state.currentChunkIndex) {
             if (state.paragraphs.isNotEmpty() && currentParagraph < state.paragraphs.size) {
                 delay(100)
                 if (pageMode && pagerState != null) {
-                    // Page mode: animate pager to current page
+                    // Page mode: animate pager to current page if not already visible
                     val targetPage = if (chunkModeActive) {
                         state.currentChunkIndex.coerceIn(0, pagerState.pageCount - 1)
                     } else {
                         currentParagraph.coerceIn(0, pagerState.pageCount - 1)
                     }
-                    try {
-                        pagerState.animateScrollToPage(targetPage)
-                    } catch (e: Exception) {
-                        try { pagerState.scrollToPage(targetPage) } catch (_: Exception) {}
+                    if (pagerState.currentPage != targetPage) {
+                        try {
+                            pagerState.animateScrollToPage(targetPage)
+                        } catch (e: Exception) {
+                            try { pagerState.scrollToPage(targetPage) } catch (_: Exception) {}
+                        }
                     }
                 } else {
-                    // Scroll mode: scroll list to current paragraph
-                    try {
-                        lazyListState.animateScrollToItem(currentParagraph)
-                    } catch (e: Exception) {
-                        lazyListState.scrollToItem(currentParagraph)
+                    // Scroll mode: only scroll list when current paragraph is NOT visible in the viewport
+                    val layoutInfo = lazyListState.layoutInfo
+                    val visibleItems = layoutInfo.visibleItemsInfo
+                    val visibleItem = visibleItems.find { it.index == currentParagraph }
+                    val isVisible = visibleItem != null &&
+                        visibleItem.offset >= layoutInfo.viewportStartOffset &&
+                        (visibleItem.offset + visibleItem.size * 0.5f) <= layoutInfo.viewportEndOffset
+
+                    if (!isVisible) {
+                        try {
+                            lazyListState.animateScrollToItem(currentParagraph)
+                        } catch (e: Exception) {
+                            try { lazyListState.scrollToItem(currentParagraph) } catch (_: Exception) {}
+                        }
                     }
                 }
             }
@@ -713,7 +814,7 @@ class TTSV2ScreenSpec(
                         }
                     }
                     is ChapterNotifier.ChangeType.ContentFetched -> {
-                        if (change.chapterId == state.chapter?.id) {
+                        if (change.chapterId == state.chapter?.id && !state.hasContent) {
                             Log.warn { "TTSV2ScreenSpec: ChapterNotifier - Content fetched for current chapter ${change.chapterId}" }
                             // Refresh content from controller
                             viewModel.adapter.refreshContent()
@@ -727,8 +828,8 @@ class TTSV2ScreenSpec(
                         } catch (e: Exception) {
                             Log.error { "TTSV2ScreenSpec: Failed to reload chapters: ${e.message}" }
                         }
-                        // If current chapter was updated, refresh content
-                        if (change.chapterId == state.chapter?.id) {
+                        // If current chapter was updated and has no content yet, refresh content
+                        if (change.chapterId == state.chapter?.id && !state.hasContent) {
                             viewModel.adapter.refreshContent()
                         }
                     }
@@ -740,8 +841,8 @@ class TTSV2ScreenSpec(
                         } catch (e: Exception) {
                             Log.error { "TTSV2ScreenSpec: Failed to reload chapters: ${e.message}" }
                         }
-                        // If current chapter was updated, refresh content
-                        if (change.chapterIds.contains(state.chapter?.id)) {
+                        // If current chapter was updated and has no content yet, refresh content
+                        if (change.chapterIds.contains(state.chapter?.id) && !state.hasContent) {
                             viewModel.adapter.refreshContent()
                         }
                     }
@@ -913,8 +1014,9 @@ class TTSV2ScreenSpec(
                     currentEngine = when (state.engineType) {
                         EngineType.NATIVE -> "Native TTS"
                         EngineType.GRADIO -> "Gradio TTS"
+                        EngineType.LOCAL -> "Local Server TTS"
                     },
-                    availableEngines = listOf("Native TTS", "Gradio TTS"),
+                    availableEngines = listOf("Native TTS", "Gradio TTS", "Local Server TTS"),
                     isTTSReady = state.isEngineReady,
                     paragraphStartTime = paragraphStartTime,
                     sentenceHighlightEnabled = sentenceHighlightEnabled,
@@ -955,9 +1057,49 @@ class TTSV2ScreenSpec(
             }
             override fun onNextChapter() { viewModel.adapter.nextChapter() }
             override fun onPreviousChapter() { viewModel.adapter.previousChapter() }
-            override fun onParagraphClick(index: Int) { viewModel.adapter.jumpToParagraph(index) }
-            override fun onToggleTranslation() { viewModel.adapter.toggleTranslation() }
+            override fun onParagraphClick(index: Int) {
+                viewModel.adapter.jumpToParagraph(index)
+                // Bring the tapped paragraph to the top, so reading on is tap-by-tap instead of swiping.
+                // Auto-follow only scrolls when the current paragraph is off screen, and a tapped one never is.
+                if (!pageMode) scope.launch { lazyListState.animateScrollToItem(index) }
+            }
             override fun onToggleBilingualMode() { viewModel.adapter.toggleBilingualMode() }
+            override fun onToggleTranslation() {
+                val newShow = !state.showTranslation
+                readerPreferences.useTTSWithTranslatedText().set(newShow)
+                viewModel.adapter.setShowTranslation(newShow)
+                if (newShow && state.translatedParagraphs.isNullOrEmpty()) {
+                    val chId = state.chapter?.id ?: chapterId
+                    scope.launch {
+                        try {
+                            val translations = getAllTranslationsUseCase.execute(chId)
+                            if (translations.isNotEmpty()) {
+                                val latest = translations.maxByOrNull { it.updatedAt }
+                                val strings = latest?.translatedContent?.filterIsInstance<Text>()?.map { it.text }?.filter { it.isNotBlank() }
+                                if (!strings.isNullOrEmpty()) {
+                                    viewModel.adapter.setTranslatedContent(strings)
+                                    viewModel.adapter.setShowTranslation(true)
+                                }
+                            } else {
+                                val engineId = translationEnginesManager.get().id
+                                val sourceLang = readerPreferences.translatorOriginLanguage().get()
+                                val targetLang = readerPreferences.translatorTargetLanguage().get()
+                                translationService.queueChapters(
+                                    bookId = bookId,
+                                    chapterIds = listOf(chId),
+                                    sourceLanguage = sourceLang,
+                                    targetLanguage = targetLang,
+                                    engineId = engineId,
+                                    bypassWarning = true,
+                                    priority = true
+                                )
+                            }
+                        } catch (e: Exception) {
+                            Log.error { "TTSV2ScreenSpec: Failed on onToggleTranslation: ${e.message}" }
+                        }
+                    }
+                }
+            }
             override fun onToggleFullScreen() { fullScreenMode = !fullScreenMode }
             override fun onSpeedChange(speed: Float) { viewModel.adapter.setSpeed(speed) }
             override fun onAutoNextChange(enabled: Boolean) { viewModel.adapter.setAutoNextChapter(enabled) }
@@ -1009,6 +1151,7 @@ class TTSV2ScreenSpec(
             currentEngineName = when (state.engineType) {
                 EngineType.NATIVE -> "Native TTS"
                 EngineType.GRADIO -> "Gradio TTS"
+                EngineType.LOCAL -> "Local Server TTS"
             },
             readTranslatedText = readTranslatedText,
             hasTranslation = state.hasTranslation,
@@ -1219,12 +1362,25 @@ class TTSV2ScreenSpec(
                 if (!fullScreenMode) {
                     TopAppBar(
                         title = {
-                            if (state.chapter != null) {
-                                Text(
-                                    text = state.chapter?.name ?: "",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (state.chapter != null) {
+                                    Text(
+                                        text = state.chapter?.name ?: "",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                }
+                                if (useGradioTTS && (isLoading || state.playbackState == ireader.domain.services.tts_service.v2.PlaybackState.LOADING)) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         },
                         navigationIcon = {

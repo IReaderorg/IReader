@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -64,6 +65,18 @@ fun ReaderScreenTopBar(
     isLoaded: Boolean = false,
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+
+    // Android 17+ (issue #295): ask for ACCESS_LOCAL_NETWORK (Nearby devices)
+    // with a rationale before translating to a LAN endpoint. On other platforms,
+    // public endpoints, or when already granted, this proceeds immediately.
+    val requestLocalNetworkPermission = ireader.presentation.core.ui.rememberLocalNetworkPermissionRequest(
+        url = vm.translationEndpointUrl
+    )
+    val translateWithPermission = ireader.presentation.core.ui.rememberLocalNetworkPermissionWithRationale(
+        url = vm.translationEndpointUrl,
+        requestPermission = requestLocalNetworkPermission,
+        onProceed = { vm.translateCurrentChapter(forceRetranslate = false) }
+    )
 
     // Main top bar with instant animation (shown when reader mode is disabled)
     AnimatedVisibility(
@@ -155,6 +168,22 @@ fun ReaderScreenTopBar(
                                 onClick = { onPluginMenu() }
                             )
                         }
+                        AppIconButton(
+                            imageVector = Icons.Default.Translate,
+                            contentDescription = localizeHelper.localize(Res.string.translate_action),
+                            tint = if (vm.showTranslatedContent.value || vm.translationViewModel.isTranslating)
+                                MaterialTheme.colorScheme.primary
+                            else
+                                MaterialTheme.colorScheme.onSurface,
+                            onClick = {
+                                val successState = vm.state.value as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success
+                                if (successState?.hasTranslation == true) {
+                                    vm.showTranslatedContent.value = !vm.showTranslatedContent.value
+                                } else {
+                                    translateWithPermission()
+                                }
+                            }
+                        )
                         if (!vm.webViewIntegration.value) {
                             AppIconButton(
                                 imageVector = Icons.Default.Public,

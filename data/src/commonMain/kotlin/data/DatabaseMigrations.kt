@@ -13,7 +13,7 @@ object DatabaseMigrations {
     /**
      * Current database schema version. Increment this when adding new migrations.
      */
-    const val CURRENT_VERSION = 38
+    const val CURRENT_VERSION = 39
     
     /**
      * Applies all necessary migrations to bring the database from [oldVersion] to [CURRENT_VERSION]
@@ -103,6 +103,7 @@ object DatabaseMigrations {
             35 -> migrateV35toV36(driver)
             36 -> migrateV36toV37(driver)
             37 -> migrateV37toV38(driver)
+            38 -> migrateV38toV39(driver)
             // Add more migration cases as the database evolves
         }
     }
@@ -781,6 +782,32 @@ object DatabaseMigrations {
         return exists
     }
 
+    private fun addColumnIfNotExists(driver: SqlDriver, tableName: String, columnName: String, columnDef: String) {
+        var columnExists = false
+        try {
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info($tableName)",
+                mapper = { cursor ->
+                    var result = cursor.next()
+                    while (result.value) {
+                        if (cursor.getString(1) == columnName) {
+                            columnExists = true
+                        }
+                        result = cursor.next()
+                    }
+                    result
+                },
+                parameters = 0
+            )
+        } catch (_: Exception) {
+        }
+        if (!columnExists) {
+            driver.execute(null, "ALTER TABLE $tableName ADD COLUMN $columnName $columnDef;", 0)
+            Logger.logColumnAdded(tableName, columnName)
+        }
+    }
+
     fun forceViewReinit(driver: SqlDriver) {
         try {
             // First ensure all required columns exist
@@ -1228,29 +1255,13 @@ object DatabaseMigrations {
     
     /**
      * Migration from version 16 to version 17
-     * Adds nftWallets table for NFT wallet management
+     * Previously added nftWallets table - removed as part of NFT feature removal
      */
     private fun migrateV16toV17(driver: SqlDriver) {
         try {
             Logger.logMigrationStart(16, 17)
-            
-            // Create nftWallets table
-            val createNftWalletsSql = """
-                CREATE TABLE IF NOT EXISTS nftWallets(
-                    userId TEXT NOT NULL PRIMARY KEY,
-                    walletAddress TEXT NOT NULL,
-                    lastVerified INTEGER,
-                    ownsNFT INTEGER NOT NULL DEFAULT 0,
-                    nftTokenId TEXT,
-                    cacheExpiresAt INTEGER NOT NULL
-                );
-            """.trimIndent()
-            
-            driver.execute(null, createNftWalletsSql, 0)
-            Logger.logTableCreated("nftWallets")
-            
+            // No-op: nftWallets table creation removed
             Logger.logMigrationSuccess(17)
-            
         } catch (e: Exception) {
             Logger.logMigrationError(17, e)
         }
@@ -1973,20 +1984,11 @@ object DatabaseMigrations {
         try {
             Logger.logMigrationStart(25, 26)
             
-            driver.execute(null, "ALTER TABLE reading_statistics ADD COLUMN longest_streak INTEGER NOT NULL DEFAULT 0;", 0)
-            Logger.logColumnAdded("reading_statistics", "longest_streak")
-            
-            driver.execute(null, "ALTER TABLE reading_statistics ADD COLUMN buddy_level INTEGER NOT NULL DEFAULT 1;", 0)
-            Logger.logColumnAdded("reading_statistics", "buddy_level")
-            
-            driver.execute(null, "ALTER TABLE reading_statistics ADD COLUMN buddy_experience INTEGER NOT NULL DEFAULT 0;", 0)
-            Logger.logColumnAdded("reading_statistics", "buddy_experience")
-            
-            driver.execute(null, "ALTER TABLE reading_statistics ADD COLUMN unlocked_achievements TEXT NOT NULL DEFAULT '';", 0)
-            Logger.logColumnAdded("reading_statistics", "unlocked_achievements")
-            
-            driver.execute(null, "ALTER TABLE reading_statistics ADD COLUMN last_interaction_time INTEGER NOT NULL DEFAULT 0;", 0)
-            Logger.logColumnAdded("reading_statistics", "last_interaction_time")
+            addColumnIfNotExists(driver, "reading_statistics", "longest_streak", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfNotExists(driver, "reading_statistics", "buddy_level", "INTEGER NOT NULL DEFAULT 1")
+            addColumnIfNotExists(driver, "reading_statistics", "buddy_experience", "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfNotExists(driver, "reading_statistics", "unlocked_achievements", "TEXT NOT NULL DEFAULT ''")
+            addColumnIfNotExists(driver, "reading_statistics", "last_interaction_time", "INTEGER NOT NULL DEFAULT 0")
             
             Logger.logMigrationSuccess(26)
             
@@ -2004,8 +2006,7 @@ object DatabaseMigrations {
         try {
             Logger.logMigrationStart(26, 27)
             
-            driver.execute(null, "ALTER TABLE book ADD COLUMN custom_cover TEXT NOT NULL DEFAULT '';", 0)
-            Logger.logColumnAdded("book", "custom_cover")
+            addColumnIfNotExists(driver, "book", "custom_cover", "TEXT NOT NULL DEFAULT ''")
             
             // Drop and recreate views to include custom_cover
             driver.execute(null, "DROP VIEW IF EXISTS historyView;", 0)
@@ -2752,6 +2753,40 @@ object DatabaseMigrations {
             
         } catch (e: Exception) {
             Logger.logMigrationError(38, e)
+            // Don't throw - allow the app to continue even if migration fails
+        }
+    }
+
+    /**
+     * Migration from version 38 to version 39
+     * Deduplicates book/category assignments created by repeated backup restores and
+     * adds a unique index so a pair can never be inserted twice again.
+     */
+    private fun migrateV38toV39(driver: SqlDriver) {
+        try {
+            Logger.logMigrationStart(38, 39)
+
+            // Keep the oldest row for each (book, category) pair, exactly like the
+            // chapter de-duplication in migrateV35toV36.
+            driver.execute(null, """
+                DELETE FROM bookcategories
+                WHERE _id NOT IN (
+                    SELECT MIN(_id)
+                    FROM bookcategories
+                    GROUP BY book_id, category_id
+                );
+            """.trimIndent(), 0)
+            Logger.logDebug("Removed duplicate book category assignments before adding unique constraint")
+
+            driver.execute(null, """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_bookcategories_book_category_unique
+                ON bookcategories(book_id, category_id);
+            """.trimIndent(), 0)
+            Logger.logIndexCreated("idx_bookcategories_book_category_unique")
+
+            Logger.logMigrationSuccess(39)
+        } catch (e: Exception) {
+            Logger.logMigrationError(39, e)
             // Don't throw - allow the app to continue even if migration fails
         }
     }

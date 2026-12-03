@@ -1,21 +1,18 @@
 -- ==========================================================
 -- IReader Complete Database Schema
 -- ==========================================================
--- This file contains all tables, policies, triggers, and functions
--- Run this in your Supabase SQL Editor to set up the complete database
+-- This file contains all tables, policies, triggers, and functions.
 --
--- INCLUDED FEATURES:
--- ✓ Base schema (users, reading_progress, synced_books, reviews)
--- ✓ Badge system (badges, user_badges, payment_proofs, nft_wallets)
--- ✓ Leaderboard system with realtime support
--- ✓ Achievement badges (reading, reviews, streaks, etc.)
--- ✓ Admin role for badge verification
--- ✓ Username auto-generation
--- ✓ Quotes system with community submissions
--- ✓ Community source (books, chapters, translations)
--- ✓ Glossary sync system
--- ✓ Character art gallery
--- ✓ Donation leaderboard
+-- CHAPTER CONTENT STORAGE OPTIONS:
+-- IReader supports two schema configurations depending on your self-hosting setup:
+-- 1. OPTION A: schema_lightweight.sql (DEFAULT)
+--    Zero chapter body contents stored. Recommended for Supabase Free Tier (500MB limit).
+-- 2. OPTION B: schema_with_chapter_content.sql
+--    Includes 'content TEXT' column in public.synced_chapters for complete offline novel backups.
+--    Recommended for self-hosted instances (TrueNAS, VPS, Docker, PostgreSQL).
+--
+-- To upgrade an existing database to Option B at any time, run:
+--   supabase/migrations/007_optional_chapter_content.sql
 -- ==========================================================
 
 -- ============================================================================
@@ -58,37 +55,43 @@ COMMENT ON COLUMN public.users.is_admin IS 'Whether user has admin privileges fo
 -- ----------------------------------------------------------------------------
 -- Reading Progress Table
 -- ----------------------------------------------------------------------------
+-- Reading Progress Table
+-- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.reading_progress (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL,
     book_id TEXT NOT NULL,
     last_chapter_slug TEXT NOT NULL,
     last_scroll_position FLOAT DEFAULT 0,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at BIGINT DEFAULT 0,
     
-    CONSTRAINT unique_user_book UNIQUE(user_id, book_id),
-    CONSTRAINT scroll_position_range CHECK (last_scroll_position >= 0 AND last_scroll_position <= 1),
+    PRIMARY KEY (user_id, book_id),
     CONSTRAINT book_id_not_empty CHECK (LENGTH(book_id) > 0),
     CONSTRAINT chapter_slug_not_empty CHECK (LENGTH(last_chapter_slug) > 0)
 );
 
 CREATE INDEX IF NOT EXISTS idx_reading_progress_user_id ON public.reading_progress(user_id);
-CREATE INDEX IF NOT EXISTS idx_reading_progress_user_book ON public.reading_progress(user_id, book_id);
-CREATE INDEX IF NOT EXISTS idx_reading_progress_updated_at ON public.reading_progress(updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reading_progress_book_id ON public.reading_progress(book_id);
 
 COMMENT ON TABLE public.reading_progress IS 'Current reading position for each book';
 
 -- ----------------------------------------------------------------------------
--- Synced Books Table
+-- Synced Books Table (Relational Store)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.synced_books (
-    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL,
     book_id TEXT NOT NULL,
     source_id BIGINT NOT NULL,
     title TEXT NOT NULL,
     book_url TEXT NOT NULL,
     last_read BIGINT NOT NULL DEFAULT 0,
+    cover_url TEXT DEFAULT '',
+    source_name TEXT DEFAULT '',
+    author TEXT DEFAULT '',
+    description TEXT DEFAULT '',
+    genres TEXT DEFAULT '',
+    status BIGINT DEFAULT 0,
+    favorite BOOLEAN DEFAULT true,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     
     PRIMARY KEY (user_id, book_id),
     CONSTRAINT book_id_synced_not_empty CHECK (LENGTH(book_id) > 0),
@@ -98,10 +101,77 @@ CREATE TABLE IF NOT EXISTS public.synced_books (
 );
 
 CREATE INDEX IF NOT EXISTS idx_synced_books_user_id ON public.synced_books(user_id);
+CREATE INDEX IF NOT EXISTS idx_synced_books_book_id ON public.synced_books(book_id);
 CREATE INDEX IF NOT EXISTS idx_synced_books_last_read ON public.synced_books(user_id, last_read DESC);
 CREATE INDEX IF NOT EXISTS idx_synced_books_title ON public.synced_books(title);
 
-COMMENT ON TABLE public.synced_books IS 'Favorite books with essential metadata';
+COMMENT ON TABLE public.synced_books IS 'Favorite books with rich metadata';
+
+-- ----------------------------------------------------------------------------
+-- Sync Manifest Table (Document Store for Full-Fidelity Sync)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.sync_manifest (
+    user_id TEXT NOT NULL PRIMARY KEY,
+    manifest JSONB NOT NULL,
+    updated_at BIGINT NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_sync_manifest_gin 
+    ON public.sync_manifest USING GIN (manifest jsonb_path_ops);
+
+COMMENT ON TABLE public.sync_manifest IS 'Canonical full-fidelity JSONB sync manifest (books, chapters without content, progress, categories, tombstones)';
+
+-- ----------------------------------------------------------------------------
+-- Synced Chapters Table (Relational Store - Metadata Only, Zero Content)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.synced_chapters (
+    user_id TEXT NOT NULL,
+    chapter_id TEXT NOT NULL,
+    book_id TEXT NOT NULL,
+    chapter_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    chapter_number REAL DEFAULT 0,
+    source_order BIGINT DEFAULT 0,
+    read BOOLEAN DEFAULT false,
+    bookmark BOOLEAN DEFAULT false,
+    last_page_read BIGINT DEFAULT 0,
+    date_upload BIGINT DEFAULT 0,
+    date_fetch BIGINT DEFAULT 0,
+    translator TEXT DEFAULT '',
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    PRIMARY KEY (user_id, chapter_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_synced_chapters_user_id ON public.synced_chapters(user_id);
+CREATE INDEX IF NOT EXISTS idx_synced_chapters_book_id ON public.synced_chapters(user_id, book_id);
+CREATE INDEX IF NOT EXISTS idx_synced_chapters_read ON public.synced_chapters(user_id, read);
+CREATE INDEX IF NOT EXISTS idx_synced_chapters_bookmark ON public.synced_chapters(user_id, bookmark);
+CREATE INDEX IF NOT EXISTS idx_synced_chapters_order ON public.synced_chapters(user_id, book_id, source_order ASC);
+
+COMMENT ON TABLE public.synced_chapters IS 'Synced chapter metadata (no chapter contents stored)';
+
+-- ----------------------------------------------------------------------------
+-- Synced Chapters Dynamic View (Unpacked directly from sync_manifest)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW public.synced_chapters_view 
+WITH (security_invoker = true) AS
+SELECT 
+    sm.user_id,
+    ch->>'globalId' AS chapter_id,
+    ch->>'bookGlobalId' AS book_id,
+    ch->>'key' AS chapter_key,
+    ch->>'name' AS name,
+    COALESCE((ch->>'number')::numeric, 0) AS chapter_number,
+    COALESCE((ch->>'sourceOrder')::bigint, 0) AS source_order,
+    COALESCE((ch->>'read')::boolean, false) AS read,
+    COALESCE((ch->>'bookmark')::boolean, false) AS bookmark,
+    COALESCE((ch->>'lastPageRead')::bigint, 0) AS last_page_read,
+    COALESCE((ch->>'dateUpload')::bigint, 0) AS date_upload,
+    COALESCE((ch->>'dateFetch')::bigint, 0) AS date_fetch,
+    COALESCE(ch->>'translator', '') AS translator,
+    sm.updated_at
+FROM public.sync_manifest sm,
+LATERAL jsonb_array_elements(sm.manifest->'chapters') AS ch;
 
 -- ----------------------------------------------------------------------------
 -- Book Reviews Table
@@ -593,6 +663,12 @@ CREATE TABLE IF NOT EXISTS public.schema_version (
     description TEXT
 );
 
+ALTER TABLE public.schema_version ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow read access to schema_version"
+    ON public.schema_version FOR SELECT
+    USING (true);
+
 INSERT INTO public.schema_version (version, description)
 VALUES (2, 'Complete consolidated schema with all features')
 ON CONFLICT (version) DO NOTHING;
@@ -605,6 +681,8 @@ ON CONFLICT (version) DO NOTHING;
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reading_progress ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.synced_books ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sync_manifest ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.synced_chapters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.book_reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chapter_reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.badges ENABLE ROW LEVEL SECURITY;
@@ -626,27 +704,67 @@ ALTER TABLE public.character_art_likes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.character_art_reports ENABLE ROW LEVEL SECURITY;
 
 -- ----------------------------------------------------------------------------
--- Users Table Policies
+-- Users Table Policies & Permissions
 -- ----------------------------------------------------------------------------
+-- Revoke wide update permissions to prevent privilege escalation (is_admin / is_supporter)
+REVOKE UPDATE ON public.users FROM authenticated, anon, public;
+GRANT UPDATE (username, eth_wallet_address, updated_at) ON public.users TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.prevent_user_privilege_escalation()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF (NEW.is_admin IS DISTINCT FROM OLD.is_admin OR NEW.is_supporter IS DISTINCT FROM OLD.is_supporter) THEN
+        IF auth.role() != 'service_role' AND NOT EXISTS (
+            SELECT 1 FROM public.users WHERE id = auth.uid() AND is_admin = TRUE
+        ) THEN
+            RAISE EXCEPTION 'Unauthorized: cannot modify administrative privileges';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS tr_prevent_user_privilege_escalation ON public.users;
+CREATE TRIGGER tr_prevent_user_privilege_escalation
+    BEFORE UPDATE ON public.users
+    FOR EACH ROW
+    EXECUTE FUNCTION public.prevent_user_privilege_escalation();
+
 CREATE POLICY "Users can view their own data" ON public.users FOR SELECT USING (auth.uid() = id);
-CREATE POLICY "Users can update their own data" ON public.users FOR UPDATE USING (auth.uid() = id);
+CREATE POLICY "Users can update their own data" ON public.users FOR UPDATE USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
 CREATE POLICY "Users can insert their own data" ON public.users FOR INSERT WITH CHECK (auth.uid() = id);
 
 -- ----------------------------------------------------------------------------
 -- Reading Progress Table Policies
 -- ----------------------------------------------------------------------------
-CREATE POLICY "Users can view their own reading progress" ON public.reading_progress FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can insert their own reading progress" ON public.reading_progress FOR INSERT WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Users can update their own reading progress" ON public.reading_progress FOR UPDATE USING (auth.uid() = user_id);
-CREATE POLICY "Users can delete their own reading progress" ON public.reading_progress FOR DELETE USING (auth.uid() = user_id);
+CREATE POLICY "Users can view their own reading progress" ON public.reading_progress FOR SELECT USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can insert their own reading progress" ON public.reading_progress FOR INSERT WITH CHECK (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can update their own reading progress" ON public.reading_progress FOR UPDATE USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT) WITH CHECK (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can delete their own reading progress" ON public.reading_progress FOR DELETE USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
 
 -- ----------------------------------------------------------------------------
 -- Synced Books Table Policies
 -- ----------------------------------------------------------------------------
-CREATE POLICY "Users can view their own synced books" ON public.synced_books FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can insert their own synced books" ON public.synced_books FOR INSERT WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Users can update their own synced books" ON public.synced_books FOR UPDATE USING (auth.uid() = user_id);
-CREATE POLICY "Users can delete their own synced books" ON public.synced_books FOR DELETE USING (auth.uid() = user_id);
+CREATE POLICY "Users can view their own synced books" ON public.synced_books FOR SELECT USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can insert their own synced books" ON public.synced_books FOR INSERT WITH CHECK (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can update their own synced books" ON public.synced_books FOR UPDATE USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT) WITH CHECK (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can delete their own synced books" ON public.synced_books FOR DELETE USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+
+-- ----------------------------------------------------------------------------
+-- Sync Manifest Table Policies
+-- ----------------------------------------------------------------------------
+CREATE POLICY "Users can view their own sync manifest" ON public.sync_manifest FOR SELECT USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can insert their own sync manifest" ON public.sync_manifest FOR INSERT WITH CHECK (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can update their own sync manifest" ON public.sync_manifest FOR UPDATE USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT) WITH CHECK (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can delete their own sync manifest" ON public.sync_manifest FOR DELETE USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+
+-- ----------------------------------------------------------------------------
+-- Synced Chapters Table Policies
+-- ----------------------------------------------------------------------------
+CREATE POLICY "Users can view their own synced chapters" ON public.synced_chapters FOR SELECT USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can insert their own synced chapters" ON public.synced_chapters FOR INSERT WITH CHECK (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can update their own synced chapters" ON public.synced_chapters FOR UPDATE USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT) WITH CHECK (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
+CREATE POLICY "Users can delete their own synced chapters" ON public.synced_chapters FOR DELETE USING (auth.uid() IS NOT NULL AND user_id::TEXT = auth.uid()::TEXT);
 
 -- ----------------------------------------------------------------------------
 -- Book Reviews Table Policies
@@ -670,8 +788,32 @@ CREATE POLICY "Users can delete their own chapter reviews" ON public.chapter_rev
 CREATE POLICY "Everyone can view badges" ON public.badges FOR SELECT USING (true);
 
 -- ----------------------------------------------------------------------------
--- User Badges Table Policies
+-- User Badges Table Policies & Permissions
 -- ----------------------------------------------------------------------------
+-- Restrict column updates so users cannot tamper with badge_id, user_id, or earned_at
+REVOKE UPDATE ON public.user_badges FROM authenticated, anon, public;
+GRANT UPDATE (is_primary, is_featured) ON public.user_badges TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.prevent_badge_tampering()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF (NEW.badge_id IS DISTINCT FROM OLD.badge_id OR NEW.user_id IS DISTINCT FROM OLD.user_id OR NEW.earned_at IS DISTINCT FROM OLD.earned_at) THEN
+        IF auth.role() != 'service_role' AND NOT EXISTS (
+            SELECT 1 FROM public.users WHERE id = auth.uid() AND is_admin = TRUE
+        ) THEN
+            RAISE EXCEPTION 'Unauthorized: cannot alter badge identification or earned date';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tr_prevent_badge_tampering ON public.user_badges;
+CREATE TRIGGER tr_prevent_badge_tampering
+    BEFORE UPDATE ON public.user_badges
+    FOR EACH ROW
+    EXECUTE FUNCTION public.prevent_badge_tampering();
+
 CREATE POLICY "Everyone can view user badges" ON public.user_badges FOR SELECT USING (true);
 CREATE POLICY "Users can update their own badge settings" ON public.user_badges FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
@@ -692,8 +834,35 @@ CREATE POLICY "Users can insert their own NFT wallet" ON public.nft_wallets FOR 
 CREATE POLICY "Users can update their own NFT wallet" ON public.nft_wallets FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 -- ----------------------------------------------------------------------------
--- Leaderboard Table Policies
+-- Leaderboard Table Policies & Validation
 -- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.validate_leaderboard_update()
+RETURNS TRIGGER AS $$
+BEGIN
+    -- Prevent claiming badge status on leaderboard without actually having a badge
+    IF NEW.has_badge = TRUE THEN
+        IF NOT EXISTS (SELECT 1 FROM public.user_badges WHERE user_id = NEW.user_id) THEN
+            NEW.has_badge := FALSE;
+            NEW.badge_type := NULL;
+        END IF;
+    END IF;
+
+    -- Sanity check: prevent negative numbers
+    IF NEW.total_reading_time_minutes < 0 THEN NEW.total_reading_time_minutes := 0; END IF;
+    IF NEW.total_chapters_read < 0 THEN NEW.total_chapters_read := 0; END IF;
+    IF NEW.books_completed < 0 THEN NEW.books_completed := 0; END IF;
+    IF NEW.reading_streak < 0 THEN NEW.reading_streak := 0; END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tr_validate_leaderboard ON public.leaderboard;
+CREATE TRIGGER tr_validate_leaderboard
+    BEFORE INSERT OR UPDATE ON public.leaderboard
+    FOR EACH ROW
+    EXECUTE FUNCTION public.validate_leaderboard_update();
+
 CREATE POLICY "Leaderboard is publicly readable" ON public.leaderboard FOR SELECT USING (true);
 CREATE POLICY "Users can insert their own stats" ON public.leaderboard FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can update their own stats" ON public.leaderboard FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
@@ -829,17 +998,26 @@ END;
 $ LANGUAGE plpgsql;
 
 -- ----------------------------------------------------------------------------
--- Function: Award badge to user
+-- Function: Award badge to user (restricted)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION award_badge(p_user_id UUID, p_badge_id TEXT, p_metadata JSONB DEFAULT NULL)
-RETURNS BOOLEAN AS $
+RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER AS $$
 BEGIN
+    IF auth.role() != 'service_role' AND NOT EXISTS (
+        SELECT 1 FROM public.users WHERE id = auth.uid() AND is_admin = TRUE
+    ) THEN
+        RAISE EXCEPTION 'Unauthorized: admin only';
+    END IF;
+
     INSERT INTO public.user_badges (user_id, badge_id, metadata)
     VALUES (p_user_id, p_badge_id, p_metadata)
     ON CONFLICT (user_id, badge_id) DO NOTHING;
     RETURN FOUND;
 END;
-$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
+
+REVOKE EXECUTE ON FUNCTION award_badge(UUID, TEXT, JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION award_badge(UUID, TEXT, JSONB) TO service_role;
 
 -- ----------------------------------------------------------------------------
 -- Function: Get user badges
@@ -883,12 +1061,18 @@ END;
 $ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- ----------------------------------------------------------------------------
--- Function: Grant badge to user (admin)
+-- Function: Grant badge to user (admin only)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION grant_badge_to_user(p_user_id UUID, p_badge_id TEXT)
-RETURNS JSON LANGUAGE plpgsql SECURITY DEFINER AS $
+RETURNS JSON LANGUAGE plpgsql SECURITY DEFINER AS $$
 DECLARE result JSON;
 BEGIN
+    IF auth.role() != 'service_role' AND NOT EXISTS (
+        SELECT 1 FROM public.users WHERE id = auth.uid() AND is_admin = TRUE
+    ) THEN
+        RAISE EXCEPTION 'Unauthorized: only admins can grant badges';
+    END IF;
+
     INSERT INTO public.user_badges (user_id, badge_id, earned_at)
     VALUES (p_user_id, p_badge_id, NOW())
     ON CONFLICT (user_id, badge_id) DO NOTHING
@@ -900,17 +1084,38 @@ BEGIN
     END IF;
     RETURN result;
 END;
-$;
+$$;
 
 GRANT EXECUTE ON FUNCTION grant_badge_to_user(UUID, TEXT) TO authenticated;
 
 -- ----------------------------------------------------------------------------
--- Function: Check and award achievement badge
+-- Function: Check and award achievement badge (self-only & achievement type)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION check_and_award_achievement_badge(p_user_id UUID, p_badge_id TEXT)
-RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER AS $
-DECLARE v_already_has_badge BOOLEAN;
+RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER AS $$
+DECLARE 
+    v_already_has_badge BOOLEAN;
+    v_badge_type TEXT;
 BEGIN
+    -- Only allow awarding to self unless service_role or admin
+    IF auth.role() != 'service_role' AND p_user_id != auth.uid() AND NOT EXISTS (
+        SELECT 1 FROM public.users WHERE id = auth.uid() AND is_admin = TRUE
+    ) THEN
+        RAISE EXCEPTION 'Unauthorized: cannot award badges to other users';
+    END IF;
+
+    -- Verify badge exists and is of type ACHIEVEMENT
+    SELECT type INTO v_badge_type FROM public.badges WHERE id = p_badge_id;
+    IF v_badge_type IS NULL THEN
+        RAISE EXCEPTION 'Badge not found: %', p_badge_id;
+    END IF;
+    
+    IF v_badge_type != 'ACHIEVEMENT' AND auth.role() != 'service_role' AND NOT EXISTS (
+        SELECT 1 FROM public.users WHERE id = auth.uid() AND is_admin = TRUE
+    ) THEN
+        RAISE EXCEPTION 'Unauthorized: only achievement badges can be claimed via this function';
+    END IF;
+
     SELECT EXISTS(SELECT 1 FROM public.user_badges WHERE user_id = p_user_id AND badge_id = p_badge_id) INTO v_already_has_badge;
     IF NOT v_already_has_badge THEN
         INSERT INTO public.user_badges (user_id, badge_id, earned_at) VALUES (p_user_id, p_badge_id, NOW())
@@ -919,7 +1124,7 @@ BEGIN
     END IF;
     RETURN FALSE;
 END;
-$;
+$$;
 
 GRANT EXECUTE ON FUNCTION check_and_award_achievement_badge(UUID, TEXT) TO authenticated;
 
@@ -943,16 +1148,18 @@ $ LANGUAGE plpgsql SECURITY DEFINER;
 -- Function: Get popular books
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION get_popular_books(p_limit INTEGER DEFAULT 50)
-RETURNS TABLE (book_id TEXT, title TEXT, book_url TEXT, source_id BIGINT, reader_count INTEGER, last_read BIGINT) AS $
+RETURNS TABLE (book_id TEXT, title TEXT, book_url TEXT, source_id BIGINT, reader_count INTEGER, last_read BIGINT, cover_url TEXT, source_name TEXT) AS $$
 BEGIN
     RETURN QUERY
     SELECT sb.book_id, sb.title, sb.book_url, sb.source_id,
-           COUNT(DISTINCT sb.user_id)::INTEGER as reader_count, MAX(sb.last_read) as last_read
+           COUNT(DISTINCT sb.user_id)::INTEGER as reader_count, MAX(sb.last_read) as last_read,
+           COALESCE(MAX(sb.cover_url), '') as cover_url,
+           COALESCE(MAX(sb.source_name), '') as source_name
     FROM public.synced_books sb
     GROUP BY sb.book_id, sb.title, sb.book_url, sb.source_id
     ORDER BY reader_count DESC, last_read DESC LIMIT p_limit;
 END;
-$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 GRANT EXECUTE ON FUNCTION get_popular_books(INTEGER) TO authenticated;
 GRANT EXECUTE ON FUNCTION get_popular_books(INTEGER) TO anon;
@@ -1412,7 +1619,8 @@ CREATE TRIGGER character_art_updated_at BEFORE UPDATE ON public.character_art FO
 -- VIEWS
 -- ============================================================================
 
-CREATE OR REPLACE VIEW user_reading_summary AS
+CREATE OR REPLACE VIEW user_reading_summary 
+WITH (security_invoker = true) AS
 SELECT u.id AS user_id, u.email, u.username, u.is_supporter,
        COUNT(DISTINCT sb.book_id) AS total_books, 0 AS favorite_books, 0 AS total_chapters,
        0 AS read_chapters, COUNT(DISTINCT rp.id) AS books_in_progress,
@@ -1422,7 +1630,8 @@ LEFT JOIN public.synced_books sb ON u.id = sb.user_id
 LEFT JOIN public.reading_progress rp ON u.id = rp.user_id
 GROUP BY u.id, u.email, u.username, u.is_supporter, u.created_at;
 
-CREATE OR REPLACE VIEW recent_activity AS
+CREATE OR REPLACE VIEW recent_activity 
+WITH (security_invoker = true) AS
 SELECT 'reading_progress' AS activity_type, rp.user_id, u.email, rp.book_id, NULL AS title, rp.updated_at
 FROM public.reading_progress rp JOIN public.users u ON rp.user_id = u.id
 UNION ALL
@@ -1430,13 +1639,15 @@ SELECT 'synced_book', sb.user_id, u.email, sb.book_id, sb.title, to_timestamp(sb
 FROM public.synced_books sb JOIN public.users u ON sb.user_id = u.id
 ORDER BY updated_at DESC LIMIT 100;
 
-CREATE OR REPLACE VIEW public.leaderboard_with_rank AS
+CREATE OR REPLACE VIEW public.leaderboard_with_rank 
+WITH (security_invoker = true) AS
 SELECT id, user_id, username, total_reading_time_minutes, total_chapters_read, books_completed,
        reading_streak, has_badge, badge_type, updated_at, created_at,
        ROW_NUMBER() OVER (ORDER BY total_reading_time_minutes DESC) as rank
 FROM public.leaderboard ORDER BY total_reading_time_minutes DESC;
 
-CREATE OR REPLACE VIEW book_reviews_with_badges AS
+CREATE OR REPLACE VIEW book_reviews_with_badges 
+WITH (security_invoker = true) AS
 SELECT br.id, br.user_id, br.book_title, br.rating, br.review_text, br.created_at,
        u.username, ub.badge_id, b.name as badge_name, b.icon as badge_icon, b.image_url as badge_image_url
 FROM public.book_reviews br
@@ -1445,7 +1656,8 @@ LEFT JOIN public.user_badges ub ON br.user_id = ub.user_id AND ub.is_primary = t
 LEFT JOIN public.badges b ON ub.badge_id = b.id
 ORDER BY br.created_at DESC;
 
-CREATE OR REPLACE VIEW chapter_reviews_with_badges AS
+CREATE OR REPLACE VIEW chapter_reviews_with_badges 
+WITH (security_invoker = true) AS
 SELECT cr.id, cr.user_id, cr.book_title, cr.chapter_name, cr.rating, cr.review_text, cr.created_at,
        u.username, ub.badge_id, b.name as badge_name, b.icon as badge_icon, b.image_url as badge_image_url
 FROM public.chapter_reviews cr

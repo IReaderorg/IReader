@@ -110,8 +110,9 @@ fun PluginVoiceSelector(
             // Configuration section
             if (state.selectedVoiceId != null) {
                 Spacer(modifier = Modifier.height(16.dp))
-                Divider()
+                HorizontalDivider()
                 Spacer(modifier = Modifier.height(16.dp))
+
                 
                 VoiceConfigurationSection(
                     configuration = state.configuration,
@@ -417,7 +418,7 @@ private fun ConfigurationSlider(
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                text = ireader.presentation.ui.core.utils.toDecimalString(value.toDouble(), 2),
+                text = ireader.domain.utils.toDecimalString(value.toDouble(), 2),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
             )

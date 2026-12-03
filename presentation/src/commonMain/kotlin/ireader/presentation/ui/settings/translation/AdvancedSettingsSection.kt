@@ -30,6 +30,10 @@ fun AdvancedSettingsSection(
     onPreserveStyleChange: (Boolean) -> Unit,
     onCustomPromptChange: (String) -> Unit,
     isAiEngine: Boolean,
+    contextSize: Int = 0,
+    onContextSizeChange: (Int) -> Unit = {},
+    paragraphChunkSize: Int = 0,
+    onParagraphChunkSizeChange: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
@@ -163,6 +167,22 @@ fun AdvancedSettingsSection(
                     textStyle = MaterialTheme.typography.bodyMedium
                 )
             }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+            // Translation Context Size Selector
+            ContextSizeSelector(
+                contextSize = contextSize,
+                onContextSizeChange = onContextSizeChange
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+            // Paragraph Chunk Size Selector
+            ParagraphChunkSizeSelector(
+                paragraphSize = paragraphChunkSize,
+                onParagraphSizeChange = onParagraphChunkSizeChange
+            )
         }
     }
 }

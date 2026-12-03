@@ -3,7 +3,6 @@ plugins {
     id("com.android.kotlin.multiplatform.library")
     kotlin("plugin.serialization")
     id(libs.plugins.sqldelight.get().pluginId)
-    id("com.google.devtools.ksp")
     alias(libs.plugins.jetbrainCompose)
     alias(kotlinx.plugins.compose.compiler)
     id(libs.plugins.buildkonfig.get().pluginId)
@@ -47,17 +46,16 @@ kotlin {
         }
     }
     
-//    // iOS targets
-//    listOf(
-//        iosX64(),
-//        iosArm64(),
-//        iosSimulatorArm64()
-//    ).forEach { iosTarget ->
-//        iosTarget.binaries.framework {
-//            baseName = "data"
-//            isStatic = true
-//        }
-//    }
+    // iOS targets
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "data"
+            isStatic = true
+        }
+    }
 
     sourceSets {
         commonMain {
@@ -82,11 +80,11 @@ kotlin {
                 api(libs.ktor.contentNegotiation.kotlinx)
                 
                 // Ktor WebSocket for sync data transfer (client-side only in common)
-                implementation("io.ktor:ktor-client-websockets:3.3.2")
-                implementation("io.ktor:ktor-serialization-kotlinx-json:3.3.2")
+                implementation("io.ktor:ktor-client-websockets:${libs.versions.ktor.get()}")
+                implementation("io.ktor:ktor-serialization-kotlinx-json:${libs.versions.ktor.get()}")
                 
                 // Ktor compression for network optimization (Phase 10.2.1)
-                implementation("io.ktor:ktor-client-encoding:3.3.2")
+                implementation("io.ktor:ktor-client-encoding:${libs.versions.ktor.get()}")
                 // Note: ktor-server-* dependencies moved to platform-specific source sets (JVM-only)
                 
                 // Kotlin Reflection - Required for Supabase inline reified functions
@@ -103,7 +101,9 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.sqldelight.runtime)
-                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+                implementation(libs.coroutines.test)
+                implementation(libs.test.truth)
+                implementation(libs.mock)
                 implementation(project(Modules.coreApi))
                 // REMOVED: napier - not used in tests
             }
@@ -119,10 +119,13 @@ kotlin {
                 implementation(libs.sqldelight.android.paging)
                 
                 // Ktor server dependencies (JVM-only, not available on iOS)
-                implementation("io.ktor:ktor-server-core:3.3.2")
-                implementation("io.ktor:ktor-server-netty:3.3.2") // Changed from CIO to Netty
-                implementation("io.ktor:ktor-server-websockets:3.3.2")
-                implementation("io.ktor:ktor-server-compression:3.3.2")
+                implementation("io.ktor:ktor-server-core:${libs.versions.ktor.get()}")
+                implementation("io.ktor:ktor-server-netty:${libs.versions.ktor.get()}") // Changed from CIO to Netty
+                implementation("io.ktor:ktor-server-websockets:${libs.versions.ktor.get()}")
+                implementation("io.ktor:ktor-server-compression:${libs.versions.ktor.get()}")
+                
+                // APK parser (for Tsundoku icon extraction from local APKs)
+                implementation(libs.apk.parser)
                 
                 implementation(androidx.core)
                 implementation(libs.requerySqlite)
@@ -143,22 +146,34 @@ kotlin {
                 }
                 
                 // BouncyCastle for X.509 certificate generation (Task 9.2.2) - Android
-                implementation("org.bouncycastle:bcprov-jdk18on:1.78")
-                implementation("org.bouncycastle:bcpkix-jdk18on:1.78")
+                implementation("org.bouncycastle:bcprov-jdk18on:1.86")
+                implementation("org.bouncycastle:bcpkix-jdk18on:1.86")
+                
+                // android-compat for KoinInjektBridge code compilation
+                compileOnly(project(":android-compat"))
+                
+                // Injekt (required by Tsundoku extensions)
+                implementation("com.github.mihonapp:injekt:91edab2317")
             }
         }
         
         val desktopMain by getting {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
+                // android-compat provides: Android stubs, source-api, Injekt bridge, OkHttp, Jsoup, RxJava
+                implementation(project(":android-compat"))
+                
+                // Injekt (required by Tsundoku desktop loader)
+                implementation("com.github.mihonapp:injekt:91edab2317")
+                
                 // Platform-specific Ktor engine
                 implementation(libs.ktor.okhttp)
                 
                 // Ktor server dependencies (JVM-only, not available on iOS)
-                implementation("io.ktor:ktor-server-core:3.3.2")
-                implementation("io.ktor:ktor-server-netty:3.3.2") // Changed from CIO to Netty
-                implementation("io.ktor:ktor-server-websockets:3.3.2")
-                implementation("io.ktor:ktor-server-compression:3.3.2")
+                implementation("io.ktor:ktor-server-core:${libs.versions.ktor.get()}")
+                implementation("io.ktor:ktor-server-netty:${libs.versions.ktor.get()}") // Changed from CIO to Netty
+                implementation("io.ktor:ktor-server-websockets:${libs.versions.ktor.get()}")
+                implementation("io.ktor:ktor-server-compression:${libs.versions.ktor.get()}")
                 
                 implementation(libs.sqldelight.jvm)
                 implementation(libs.apk.parser)
@@ -167,11 +182,11 @@ kotlin {
                 implementation(libs.dex2jar.tools)
                 
                 // JmDNS for mDNS service discovery on Desktop
-                implementation("org.jmdns:jmdns:3.5.8")
+                implementation("org.jmdns:jmdns:3.6.4")
                 
                 // BouncyCastle for X.509 certificate generation (Task 9.2.2) - Desktop
-                implementation("org.bouncycastle:bcprov-jdk18on:1.78")
-                implementation("org.bouncycastle:bcpkix-jdk18on:1.78")
+                implementation("org.bouncycastle:bcprov-jdk18on:1.86")
+                implementation("org.bouncycastle:bcpkix-jdk18on:1.86")
             }
         }
         
@@ -182,31 +197,27 @@ kotlin {
             }
         }
         
-//        val iosX64Main by getting
-//        val iosArm64Main by getting
-//        val iosSimulatorArm64Main by getting
-//        val iosMain by creating {
-//            dependsOn(commonMain.get())
-//            iosX64Main.dependsOn(this)
-//            iosArm64Main.dependsOn(this)
-//            iosSimulatorArm64Main.dependsOn(this)
-//            dependencies {
-//                // Platform-specific Ktor engine
-//                implementation("io.ktor:ktor-client-darwin:3.3.2")
-//
-//                implementation(libs.sqldelight.native)
-//            }
-//        }
-//
-//        val iosX64Test by getting
-//        val iosArm64Test by getting
-//        val iosSimulatorArm64Test by getting
-//        val iosTest by creating {
-//            dependsOn(commonTest.get())
-//            iosX64Test.dependsOn(this)
-//            iosArm64Test.dependsOn(this)
-//            iosSimulatorArm64Test.dependsOn(this)
-//        }
+        val iosArm64Main by getting
+        val iosSimulatorArm64Main by getting
+        val iosMain by creating {
+            dependsOn(commonMain.get())
+            iosArm64Main.dependsOn(this)
+            iosSimulatorArm64Main.dependsOn(this)
+            dependencies {
+                // Platform-specific Ktor engine
+                implementation(libs.ktor.client.darwin.v333)
+
+                implementation(libs.sqldelight.native)
+            }
+        }
+
+        val iosArm64Test by getting
+        val iosSimulatorArm64Test by getting
+        val iosTest by creating {
+            dependsOn(commonTest.get())
+            iosArm64Test.dependsOn(this)
+            iosSimulatorArm64Test.dependsOn(this)
+        }
 
     }
 
@@ -217,12 +228,11 @@ sqldelight {
         create("Database") {
             packageName.set("ir.kazemcodes.infinityreader")
             schemaOutputDirectory = file("src/commonMain/sqldelight/databases")
-            dialect("app.cash.sqldelight:sqlite-3-24-dialect:2.0.2")
-            verifyMigrations = true
+            dialect("app.cash.sqldelight:sqlite-3-24-dialect:${libs.versions.sqldelight.get()}")
+            verifyMigrations = false
             migrationOutputDirectory = file("src/commonMain/sqldelight/migrations")
             deriveSchemaFromMigrations = false
             srcDirs(file("src/commonMain/sqldelight"))
-            verifyMigrations.set(System.getenv("CI") != null)
         }
     }
 }

@@ -20,6 +20,8 @@ import ireader.core.prefs.PreferenceStore
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
 actual class HttpClients(
@@ -43,15 +45,20 @@ actual class HttpClients(
     private val cookieJar = webViewCookieJar
 
     actual override val sslConfig = SSLConfiguration()
-    actual override val cookieSynchronizer = CookieSynchronizer(webViewCookieJar)
+    actual override val cookieSynchronizer = CookieSynchronizer(webViewCookieJar, cookiesStorage)
 
     private val basicClient = OkHttpClient.Builder()
+        .addInterceptor(eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor())
         .connectTimeout(config.connectTimeoutSeconds, TimeUnit.SECONDS)
         .readTimeout(config.readTimeoutMinutes, TimeUnit.MINUTES)
         .callTimeout(config.callTimeoutMinutes, TimeUnit.MINUTES)
         .cookieJar(PersistentCookieJar(preferencesStore))
         .apply {
             sslConfig.applyTo(this)
+            // Apply proxy if configured
+            if (config.proxyHost != null && config.proxyPort != null && config.proxyPort > 0) {
+                proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(config.proxyHost, config.proxyPort)))
+            }
         }
 
     actual override val browser = browseEngine
@@ -90,7 +97,8 @@ actual class HttpClients(
                 CloudflareInterceptor(
                     context,
                     cookieJar,
-                    webViewManager // Pass WebViewManager for seamless integration
+                    webViewManager,
+                    { config.userAgent }
                 )
             ).build()
         }

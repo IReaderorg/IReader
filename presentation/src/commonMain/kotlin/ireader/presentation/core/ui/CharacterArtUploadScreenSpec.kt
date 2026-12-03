@@ -39,6 +39,21 @@ class CharacterArtUploadScreenSpec(
         // Track if we've applied prefilled values
         var hasAppliedPrefill by remember { mutableStateOf(false) }
         
+        // Navigate back on successful upload
+        LaunchedEffect(state.successMessage) {
+            if (state.successMessage != null) {
+                vm.clearSuccessMessage()
+                navController.safePopBackStack()
+            }
+        }
+        
+        // Show error (navigate back so user sees the error on previous screen)
+        LaunchedEffect(state.error) {
+            if (state.error != null) {
+                vm.clearError()
+            }
+        }
+        
         val imagePicker = rememberImagePicker()
         
         // Convert ImageModel to GeminiModelInfo for UI
@@ -105,7 +120,6 @@ class CharacterArtUploadScreenSpec(
                         ),
                         imageBytes = imageBytes
                     )
-                    navController.safePopBackStack()
                 }
             },
             selectedImagePath = selectedImagePath,

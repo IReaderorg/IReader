@@ -5,10 +5,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
@@ -32,12 +32,8 @@ fun SettingsDataScreen(
     scaffoldPaddingValues: PaddingValues = PaddingValues()
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    val listState = rememberSaveable(
-        key = "settings_data_scroll_state",
-        saver = LazyListState.Saver
-    ) {
-        LazyListState()
-    }
+    val listState = rememberLazyListState()
+
 
     // Data preferences state
     val imageCacheSize by viewModel.imageCacheSize.collectAsState()
@@ -107,8 +103,9 @@ fun SettingsDataScreen(
                 SettingsItemWithTrailing(
                     title = localizeHelper.localize(Res.string.chapter_cache),
                     description = "Cached chapter content and metadata",
-                    icon = Icons.Outlined.Article,
+                    icon = Icons.AutoMirrored.Outlined.Article,
                     onClick = { viewModel.showChapterCacheDialog() }
+
                 ) {
                     Text(
                         text = formatFileSize(chapterCacheSize),
@@ -564,9 +561,9 @@ fun SettingsDataScreen(
 private fun formatFileSize(bytes: Long): String {
     if (bytes < 1024) return "$bytes B"
     val kb = bytes / 1024.0
-    if (kb < 1024) return "${ireader.presentation.ui.core.utils.toDecimalString(kb, 1)} KB"
+    if (kb < 1024) return "${ireader.domain.utils.toDecimalString(kb, 1)} KB"
     val mb = kb / 1024.0
-    if (mb < 1024) return "${ireader.presentation.ui.core.utils.toDecimalString(mb, 1)} MB"
+    if (mb < 1024) return "${ireader.domain.utils.toDecimalString(mb, 1)} MB"
     val gb = mb / 1024.0
-    return "${ireader.presentation.ui.core.utils.toDecimalString(gb, 1)} GB"
+    return "${ireader.domain.utils.toDecimalString(gb, 1)} GB"
 }

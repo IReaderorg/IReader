@@ -40,6 +40,7 @@ class ReaderPreferences constructor(
         const val SCROLL_INDICATOR_ALIGNMENT = "scroll_indicator_alignment"
         const val SELECTABLE_TEXT = "selectable_text"
         const val TEXT_ALIGNMENT = "text_alignment"
+        const val SHOW_CURRENT_TIME = "pref_show_current_time"
 
         const val TEXT_READER_SPEECH_RATE = "text_reader_speech_rate"
         const val TEXT_READER_SPEECH_PITCH = "text_reader_speech_pitch"
@@ -102,15 +103,15 @@ Visit.*for more chapters"""
     }
 
     fun lineHeight(): Preference<Int> {
-        return preferenceStore.getInt(SAVED_FONT_HEIGHT, 25)
+        return preferenceStore.getInt(SAVED_FONT_HEIGHT, 28)
     }
 
     fun readingMode(): Preference<ReadingMode> {
-        return preferenceStore.getEnum(READING_MODE, ReadingMode.Page)
+        return preferenceStore.getEnum(READING_MODE, ReadingMode.Continues)
     }
 
     fun paragraphDistance(): Preference<Int> {
-        return preferenceStore.getInt(SAVED_PARAGRAPH_DISTANCE, 2)
+        return preferenceStore.getInt(SAVED_PARAGRAPH_DISTANCE, 4)
     }
 
 
@@ -138,19 +139,19 @@ Visit.*for more chapters"""
     }
 
     fun topMargin(): Preference<Int> {
-        return preferenceStore.getInt("reader_top_margin", 0)
+        return preferenceStore.getInt("reader_top_margin", 12)
     }
 
     fun leftMargin(): Preference<Int> {
-        return preferenceStore.getInt("reader_left_margin", 0)
+        return preferenceStore.getInt("reader_left_margin", 16)
     }
 
     fun rightMargin(): Preference<Int> {
-        return preferenceStore.getInt("reader_right_margin", 0)
+        return preferenceStore.getInt("reader_right_margin", 16)
     }
 
     fun bottomMargin(): Preference<Int> {
-        return preferenceStore.getInt("reader_bottom_margin", 0)
+        return preferenceStore.getInt("reader_bottom_margin", 12)
     }
 
     fun topContentPadding(): Preference<Int> {
@@ -220,21 +221,28 @@ Visit.*for more chapters"""
         return preferenceStore.getBoolean(TEXT_READER_AUTO_NEXT, false)
     }
 
+    fun autoNextChapter(): Preference<Boolean> {
+        return preferenceStore.getBoolean(TEXT_READER_AUTO_NEXT, false)
+    }
+
     fun speechPitch(): Preference<Float> {
         return preferenceStore.getFloat(TEXT_READER_SPEECH_PITCH, .8f)
     }
 
-
+    fun speechVoice(): Preference<String> {
+        return preferenceStore.getString(TEXT_READER_SPEECH_VOICE, "")
+    }
 
     fun speechLanguage(): Preference<String> {
         return preferenceStore.getString(TEXT_READER_SPEECH_LANGUAGE, "")
     }
 
+
     fun showChapterNumberPreferences(): Preference<ChapterDisplayMode> {
         return preferenceStore.getEnum("chapter_layout_mode", ChapterDisplayMode.Default)
     }
     fun translatorEngine(): Preference<Long> {
-        return preferenceStore.getLong("translatorEngine", -1)
+        return preferenceStore.getLong("translatorEngine", 11L)
     }
     
     // Plugin-based translation engine ID (if using a plugin)
@@ -258,14 +266,53 @@ Visit.*for more chapters"""
     fun translatorPreserveStyle(): Preference<Boolean> {
         return preferenceStore.getBoolean("translator_preserve_style", true)
     }
+    fun translationContextSize(): Preference<Int> {
+        return preferenceStore.getInt("translation_context_size", 0)
+    }
+    fun engineContextSize(engineId: Long): Preference<Int> {
+        return preferenceStore.getInt("translator_context_size_$engineId", 0)
+    }
+    fun getEffectiveContextSize(engineId: Long, defaultSize: Int): Int {
+        val engineSpecific = engineContextSize(engineId).get()
+        if (engineSpecific > 0) return engineSpecific
+        val global = translationContextSize().get()
+        if (global > 0) return global
+        return defaultSize
+    }
+    fun translationParagraphChunkSize(): Preference<Int> {
+        return preferenceStore.getInt("translation_paragraph_chunk_size", 0)
+    }
+    fun engineParagraphChunkSize(engineId: Long): Preference<Int> {
+        return preferenceStore.getInt("translator_paragraph_chunk_size_$engineId", 0)
+    }
+    fun getEffectiveParagraphChunkSize(engineId: Long, defaultSize: Int = 12): Int {
+        val engineSpecific = engineParagraphChunkSize(engineId).get()
+        if (engineSpecific > 0) return engineSpecific
+        val global = translationParagraphChunkSize().get()
+        if (global > 0) return global
+        return defaultSize
+    }
     fun openAIApiKey(): Preference<String> {
         return preferenceStore.getString("openai_api_key", "")
+    }
+    fun openAIBaseUrl(): Preference<String> {
+        return preferenceStore.getString("openai_base_url", "https://api.openai.com/v1")
+    }
+    fun openAIModel(): Preference<String> {
+        return preferenceStore.getString("openai_model", "gpt-3.5-turbo")
     }
     fun deepSeekApiKey(): Preference<String> {
         return preferenceStore.getString("deepseek_api_key", "")
     }
     fun geminiApiKey(): Preference<String> {
         return preferenceStore.getString("gemini_api_key", "")
+    }
+    
+    fun claudeApiKey(): Preference<String> {
+        return preferenceStore.getString("claude_api_key", "")
+    }
+    fun claudeModel(): Preference<String> {
+        return preferenceStore.getString("claude_model", "claude-3-5-sonnet-20241022")
     }
     
     fun pollinationsApiKey(): Preference<String> {
@@ -366,6 +413,10 @@ Visit.*for more chapters"""
         return preferenceStore.getBoolean("volume_key_navigation", false)
     }
 
+    fun volumeKeyInverted(): Preference<Boolean> {
+        return preferenceStore.getBoolean("reader_volume_keys_inverted", false)
+    }
+
     // Paragraph translation menu
     fun paragraphTranslationEnabled(): Preference<Boolean> {
         return preferenceStore.getBoolean("paragraph_translation_enabled", false)
@@ -383,7 +434,7 @@ Visit.*for more chapters"""
     
     // Default reading mode for new books
     fun defaultReadingMode(): Preference<ReadingMode> {
-        return preferenceStore.getEnum("default_reading_mode", ReadingMode.Page)
+        return preferenceStore.getEnum("default_reading_mode", ReadingMode.Continues)
     }
     
     // Reading break reminder preferences
@@ -434,6 +485,10 @@ Visit.*for more chapters"""
         return preferenceStore.getBoolean("pref_show_page_number_key", true)
     }
 
+    fun showCurrentTime(): Preference<Boolean> {
+        return preferenceStore.getBoolean(SHOW_CURRENT_TIME, false)
+    }
+
     fun showReadingMode(): Preference<Boolean> {
         return preferenceStore.getBoolean("pref_show_reading_mode", true)
     }
@@ -452,7 +507,7 @@ Visit.*for more chapters"""
 
     // Viewer modes and orientation
     fun defaultReaderMode(): Preference<Int> {
-        return preferenceStore.getInt("pref_default_reading_mode_key", ReaderMode.RIGHT_TO_LEFT.flagValue)
+        return preferenceStore.getInt("pref_default_reading_mode_key", ReaderMode.VERTICAL.flagValue)
     }
 
     fun defaultOrientationType(): Preference<Int> {
@@ -577,13 +632,8 @@ Visit.*for more chapters"""
         return preferenceStore.getBoolean("reader_long_tap", true)
     }
 
-    fun readWithVolumeKeys(): Preference<Boolean> {
-        return preferenceStore.getBoolean("reader_volume_keys", false)
-    }
-
-    fun readWithVolumeKeysInverted(): Preference<Boolean> {
-        return preferenceStore.getBoolean("reader_volume_keys_inverted", false)
-    }
+    fun readWithVolumeKeys(): Preference<Boolean> = volumeKeyNavigation()
+    fun readWithVolumeKeysInverted(): Preference<Boolean> = volumeKeyInverted()
 
     fun navigationModePager(): Preference<Int> {
         return preferenceStore.getInt("reader_navigation_mode_pager", 0)
@@ -801,15 +851,12 @@ Visit.*for more chapters"""
 
 enum class ReadingMode {
     Page,
-    Continues;
+    Continues,
+    InfiniteScroll;
 
     companion object {
         fun valueOf(index: Int): ReadingMode {
-            return when (index) {
-                Page.ordinal -> Page
-                Continues.ordinal -> Continues
-                else -> throw IllegalArgumentException()
-            }
+            return entries.getOrElse(index) { Page }
         }
     }
 }

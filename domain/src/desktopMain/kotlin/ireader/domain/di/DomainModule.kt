@@ -125,6 +125,9 @@ actual val DomainModule: Module = module {
     single<FileSaver> {
        DesktopFileSaver()
     }
+    single<ireader.domain.usecases.backup.v2.BackupArchiveStreamer> {
+        ireader.domain.usecases.backup.v2.DesktopBackupArchiveStreamer()
+    }
     single<ImportEpub> { ImportEpub(get(), get(), get(), get(), get()) }
     single<ImportPdf> { ImportPdf(get(), get(), get(), get()) }
     
@@ -143,6 +146,9 @@ actual val DomainModule: Module = module {
 
     single<GetSimpleStorage> {
         DesktopGetSimpleStorage()
+    }
+    single<ireader.domain.usecases.backup.BackupRetentionStorage> {
+        ireader.domain.usecases.backup.DesktopBackupRetentionStorage(get())
     }
     single<PlatformUiPreferences> {
         DesktopUiPreferences(get())
@@ -303,7 +309,12 @@ actual val DomainModule: Module = module {
     single { ireader.domain.usecases.fonts.GoogleFontsDownloader(get()) }
     
     single<ireader.domain.usecases.backup.ScheduleAutomaticBackup> {
-        ireader.domain.usecases.backup.ScheduleAutomaticBackupImpl()
+        ireader.domain.usecases.backup.ScheduleAutomaticBackupImpl(
+            get<ireader.domain.usecases.backup.v2.BackupOrchestrator>(),
+            get(),
+            get(),
+            get<ireader.domain.usecases.backup.BackupRetentionStorage>()
+        )
     }
     
     // Local Library Source
@@ -351,6 +362,17 @@ actual val DomainModule: Module = module {
             saveConfigs = { json -> appPrefs.gradioTTSConfigs().set(json) },
             loadConfigs = { appPrefs.gradioTTSConfigs().get().ifEmpty { null } },
             pluginManager = getOrNull()  // Load TTS configs from installed GRADIO_TTS plugins
+        )
+    }
+
+    // Local TTS Manager for local or remote TTS servers (e.g. Chatterbox Persian TTS)
+    single<ireader.domain.services.tts_service.local.LocalTTSManager> {
+        val appPrefs: ireader.domain.preferences.prefs.AppPreferences = get()
+        ireader.domain.services.tts_service.local.LocalTTSManager(
+            httpClient = get<HttpClients>().default,
+            audioPlayerFactory = { ireader.domain.services.tts_service.DesktopGradioAudioPlayer() },
+            saveConfig = { json -> appPrefs.localTTSConfig().set(json) },
+            loadConfig = { appPrefs.localTTSConfig().get().ifEmpty { null } }
         )
     }
 }

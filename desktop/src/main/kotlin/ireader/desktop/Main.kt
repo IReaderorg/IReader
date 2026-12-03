@@ -12,6 +12,7 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.LocalPlatformContext
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.request.crossfade
 import ireader.core.http.HttpClients
 import ireader.core.http.okhttp
@@ -75,21 +76,6 @@ fun main() {
             cacheDir.mkdirs()
         }
 
-        // Verify critical resources exist to avoid runtime errors (silent check)
-        val criticalResources = listOf(
-            "drawable/ic_eternity_light.xml",
-            "drawable/ic_eternity_dark.xml",
-            "drawable/ic_eternity.xml"
-        )
-        
-        for (resource in criticalResources) {
-            try {
-                Thread.currentThread().contextClassLoader.getResource(resource)
-            } catch (_: Exception) {
-                // Silently ignore missing resources
-            }
-        }
-        
         val koinApp = startKoin {
             modules(
                 localModule,
@@ -117,6 +103,17 @@ fun main() {
         
         // Mark modules as fully initialized (desktop loads all modules synchronously)
         ireader.domain.di.ModuleInitializationState.markFullyInitialized()
+
+        // Restore automatic backup scheduling on startup
+        try {
+            val uiPreferences = koinApp.koin.get<ireader.domain.preferences.prefs.UiPreferences>()
+            val frequency = uiPreferences.automaticBackupTime().get()
+            if (frequency != ireader.domain.models.prefs.PreferenceValues.AutomaticBackup.Off) {
+                koinApp.koin.get<ireader.domain.usecases.backup.ScheduleAutomaticBackup>().schedule(frequency)
+            }
+        } catch (_: Exception) {
+            // Backup scheduling is best-effort; the settings screen can reschedule later.
+        }
         
         // Initialize system fonts
         try {
@@ -128,6 +125,14 @@ fun main() {
             // Silently ignore font initialization errors
         }
         
+        // Initialize database preloader in background
+        try {
+            val databasePreloader = koinApp.koin.getOrNull<ireader.data.core.DatabasePreloader>()
+            databasePreloader?.preloadAsync()
+        } catch (_: Exception) {
+            // Silently ignore preloader errors
+        }
+
         // Start auto-sync service if available
         try {
             val autoSyncService = koinApp.koin.getOrNull<AutoSyncService>()
@@ -187,100 +192,7 @@ fun main() {
             }
         }
     } catch (e: Exception) {
-        // Handle critical errors silently with automatic repair attempts
-        when {
-            e.message?.contains("table history_new already exists") == true -> {
-                // Try to fix the issue by directly executing SQL to clean up
-                try {
-                    val dbDir = File(System.getProperty("user.home"), "AppData\\Local\\IReader\\cache")
-                    val dbFile = dbDir.listFiles { file -> file.name.endsWith(".db") }?.firstOrNull()
-                    
-                    if (dbFile != null) {
-                        val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss").format(java.util.Date())
-                        val backupFile = File(dbFile.parentFile, "${dbFile.nameWithoutExtension}_backup_$timestamp.db")
-                        dbFile.copyTo(backupFile, overwrite = true)
-                        
-                        try {
-                            Class.forName("org.sqlite.JDBC")
-                            val connection = java.sql.DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}")
-                            connection.use { conn ->
-                                conn.createStatement().use { stmt ->
-                                    stmt.execute("DROP TABLE IF EXISTS history_new;")
-                                }
-                            }
-                        } catch (_: Exception) { }
-                    }
-                } catch (_: Exception) { }
-            }
-            e.message?.contains("no such table: main.history") == true || 
-            e.message?.contains("historyView") == true -> {
-                // Try to fix the issue by directly creating the history table
-                try {
-                    val dbDir = File(System.getProperty("user.home"), "AppData\\Local\\IReader\\cache")
-                    val dbFile = dbDir.listFiles { file -> file.name.endsWith(".db") }?.firstOrNull()
-                    
-                    if (dbFile != null) {
-                        val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss").format(java.util.Date())
-                        val backupFile = File(dbFile.parentFile, "${dbFile.nameWithoutExtension}_backup_$timestamp.db")
-                        dbFile.copyTo(backupFile, overwrite = true)
-                        
-                        try {
-                            Class.forName("org.sqlite.JDBC")
-                            val connection = java.sql.DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}")
-                            connection.use { conn ->
-                                conn.createStatement().use { stmt ->
-                                    stmt.execute("DROP VIEW IF EXISTS historyView;")
-                                    val rs = stmt.executeQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='history'")
-                                    val historyExists = rs.next()
-                                    rs.close()
-                                    
-                                    if (!historyExists) {
-                                        val createHistorySql = """
-                                            CREATE TABLE IF NOT EXISTS history(
-                                                _id INTEGER NOT NULL PRIMARY KEY,
-                                                chapter_id INTEGER NOT NULL UNIQUE,
-                                                last_read INTEGER,
-                                                time_read INTEGER NOT NULL,
-                                                progress REAL DEFAULT 0.0,
-                                                FOREIGN KEY(chapter_id) REFERENCES chapter (_id)
-                                                ON DELETE CASCADE
-                                            );
-                                        """.trimIndent()
-                                        stmt.execute(createHistorySql)
-                                        stmt.execute("CREATE INDEX IF NOT EXISTS history_history_chapter_id_index ON history(chapter_id);")
-                                        stmt.execute("CREATE INDEX IF NOT EXISTS idx_history_last_read ON history(last_read);")
-                                        stmt.execute("CREATE INDEX IF NOT EXISTS idx_history_progress ON history(progress);")
-                                    }
-                                }
-                            }
-                        } catch (_: Exception) { }
-                    }
-                } catch (_: Exception) { }
-            }
-            e.message?.contains("SQLite") == true -> {
-                // Try to launch in safe mode with minimal features
-                try {
-                    val dbDir = File(System.getProperty("user.home"), "AppData\\Local\\IReader\\cache")
-                    if (dbDir.exists()) {
-                        val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss").format(java.util.Date())
-                        val backupDir = File(dbDir.parentFile, "backups/backup_$timestamp")
-                        backupDir.mkdirs()
-                        
-                        dbDir.listFiles()?.forEach { file ->
-                            try {
-                                if (file.name.endsWith(".db")) {
-                                    val backupFile = File(backupDir, file.name)
-                                    file.copyTo(backupFile, overwrite = true)
-                                    file.delete()
-                                }
-                            } catch (_: Exception) { }
-                        }
-                    }
-                } catch (_: Exception) { }
-            }
-            else -> { }
-        }
-        System.err.println("Application error: ${e.message}")
+        ireader.core.log.Log.error(e, "Fatal desktop application error: ${e.message}")
         exitProcess(1)
     }
 }
@@ -304,8 +216,15 @@ fun newImageLoader(context: PlatformContext, simpleStorage: GetSimpleStorage, cl
                 )
             )
         }
+        memoryCache {
+            MemoryCache.Builder()
+                .maxSizePercent(context, 0.25)
+                .strongReferencesEnabled(true)
+                .weakReferencesEnabled(true)
+                .build()
+        }
         diskCache(diskCacheInit)
-        crossfade((300).toInt())
+        crossfade(150)
 
     }.build()
 }

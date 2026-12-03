@@ -93,6 +93,29 @@ val DomainServices = module {
         )
     }
     
+    // ── V2 Backup System (new, coexists with old during migration) ──────
+    factory { ireader.domain.usecases.backup.v2.BackupSerializer() }
+    factory { ireader.domain.usecases.backup.v2.LegacyMigrator() }
+    factory {
+        ireader.domain.usecases.backup.v2.BackupOrchestrator(
+            serializer = get(),
+            legacyMigrator = get(),
+            fileSaver = get(),
+            libraryRepository = get(),
+            bookRepository = get(),
+            chapterRepository = get(),
+            categoryRepository = get(),
+            bookCategoryRepository = get(),
+            historyRepository = get(),
+            trackingRepository = get(),
+            readerThemeRepository = get(),
+            uiPreferences = get(),
+            readerPreferences = get(),
+            transactions = get(),
+            archiveStreamer = getOrNull(),
+        )
+    }
+
     // Cloud Backup Providers - lazy loaded when user accesses backup
     factory<CloudStorageProvider> { createGoogleDriveProvider() }
     
@@ -141,7 +164,7 @@ val DomainServices = module {
     factory  { ireader.domain.usecases.local.FindBookByKey(get()) }
     factory  { ireader.domain.usecases.local.book_usecases.BookMarkChapterUseCase(get()) }
     factory  { ireader.domain.usecases.local.book_usecases.FindAllInLibraryBooks(get()) }
-    factory  { ireader.domain.usecases.local.book_usecases.GetLibraryCategory(get(), get(), get()) }
+    factory  { ireader.domain.usecases.local.book_usecases.GetLibraryCategory(get(), get(), get(), get()) }
     factory  {
         ireader.domain.usecases.local.book_usecases.MarkBookAsReadOrNotUseCase(
             get(),
@@ -250,7 +273,7 @@ val DomainServices = module {
     factory  { ireader.domain.usecases.updates.DeleteAllUpdates(get()) }
 
     // Sync Use Cases
-    factory  { ireader.domain.usecases.sync.SyncBooksUseCase(get()) }
+    factory  { ireader.domain.usecases.sync.SyncBooksUseCase(get(), getOrNull()) }
     factory  { ireader.domain.usecases.sync.GetSyncedDataUseCase(get()) }
     factory  { ireader.domain.usecases.sync.FetchAndMergeSyncedBooksUseCase(get(), get(), get()) }
     factory  { ireader.domain.usecases.sync.RefreshLibraryFromRemoteUseCase(get(), get()) }
@@ -417,8 +440,7 @@ val DomainServices = module {
     // Requirements: 6.1, 6.2, 6.3, 6.4
     includes(libraryModule)
     
-    // Extension Module - ExtensionController as singleton
-    // Requirements: 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1
+    // Extension Module (placeholder for future extension singletons)
     includes(extensionModule)
     
     // BookDetail Module - BookDetailController as factory (each screen gets its own instance)

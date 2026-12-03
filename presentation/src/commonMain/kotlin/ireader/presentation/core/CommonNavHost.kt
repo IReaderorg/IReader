@@ -2,6 +2,8 @@ package ireader.presentation.core
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -12,12 +14,9 @@ import androidx.navigation.navArgument
 import androidx.savedstate.read
 import ireader.domain.catalogs.CatalogStore
 import ireader.presentation.core.ui.AboutSettingSpec
-import ireader.presentation.core.ui.AdminBadgeVerificationScreenSpec
 import ireader.presentation.core.ui.AdvanceSettingSpec
 import ireader.presentation.core.ui.AppearanceScreenSpec
 import ireader.presentation.core.ui.BackupAndRestoreScreenSpec
-import ireader.presentation.core.ui.BadgeManagementScreenSpec
-import ireader.presentation.core.ui.BadgeStoreScreenSpec
 import ireader.presentation.core.ui.BookDetailScreenSpec
 import ireader.presentation.core.ui.BrowseSettingsScreenSpec
 import ireader.presentation.core.ui.CategoryScreenSpec
@@ -32,9 +31,6 @@ import ireader.presentation.core.ui.FontScreenSpec
 import ireader.presentation.core.ui.GeneralScreenSpec
 import ireader.presentation.core.ui.GlobalSearchScreenSpec
 import ireader.presentation.core.ui.GoogleDriveBackupScreenSpec
-import ireader.presentation.core.ui.LocalNavigationViewModelStore
-import ireader.presentation.core.ui.NFTBadgeScreenSpec
-import ireader.presentation.core.ui.NavigationViewModelStore
 import ireader.presentation.core.ui.ReaderScreenSpec
 import ireader.presentation.core.ui.ReaderSettingSpec
 import ireader.presentation.core.ui.RepositoryAddScreenSpec
@@ -45,6 +41,7 @@ import ireader.presentation.core.ui.SourceMigrationScreenSpec
 import ireader.presentation.core.ui.SyncScreenSpec
 import ireader.presentation.core.ui.TTSEngineManagerScreenSpec
 import ireader.presentation.core.ui.TTSV2ScreenSpec
+import ireader.presentation.core.theme.CoverThemeScope
 import ireader.presentation.core.ui.TrackingSettingsScreenSpec
 import ireader.presentation.core.ui.TranslationScreenSpec
 import ireader.presentation.core.ui.WebViewScreenSpec
@@ -80,8 +77,6 @@ fun CommonNavHost(
     startDestination: String = "main",
     additionalRoutes: (NavGraphBuilder.() -> Unit)? = null
 ) {
-    val viewModelStore = remember { NavigationViewModelStore() }
-    
     // Get FeaturePluginIntegration at composable level for plugin screen registration
     // Use getKoin().getOrNull() instead of try-catch around koinInject (composable)
     val koin = org.koin.compose.getKoin()
@@ -89,14 +84,11 @@ fun CommonNavHost(
         koin.getOrNull<FeaturePluginIntegration>()
     }
     
-    androidx.compose.runtime.CompositionLocalProvider(
-        LocalNavigationViewModelStore provides viewModelStore
+    AnimatedNavHost(
+        navController = navController,
+        startDestination = startDestination,
+        backgroundColor = androidx.compose.material3.MaterialTheme.colorScheme.background
     ) {
-        AnimatedNavHost(
-            navController = navController,
-            startDestination = startDestination,
-            backgroundColor = androidx.compose.material3.MaterialTheme.colorScheme.background
-        ) {
         // Main screen
         composable("main") {
             MainStarterScreen()
@@ -127,31 +119,19 @@ fun CommonNavHost(
         composable(NavigationRoutes.supabaseConfig) {
             ireader.presentation.ui.settings.sync.SupabaseConfigScreen().Content()
         }
-        
-        // Badge routes
-        composable(NavigationRoutes.badgeStore) {
-            BadgeStoreScreenSpec().Content()
-        }
-        composable(NavigationRoutes.nftBadge) {
-            NFTBadgeScreenSpec().Content()
-        }
-        composable(NavigationRoutes.badgeManagement) {
-            BadgeManagementScreenSpec().Content()
-        }
-        composable(NavigationRoutes.adminBadgeVerification) {
-            AdminBadgeVerificationScreenSpec().Content()
-        }
-        
+
         composable(NavigationRoutes.leaderboard) {
             ireader.presentation.core.ui.LeaderboardScreenSpec().Content()
         }
-        
-        composable(NavigationRoutes.popularBooks) {
-            ireader.presentation.core.ui.PopularBooksScreenSpec().Content()
-        }
-        
-        composable(NavigationRoutes.allReviews) {
-            ireader.presentation.core.ui.AllReviewsScreenSpec().Content()
+
+        composable(
+            route = NavigationRoutes.userProfile,
+            arguments = listOf(navArgument("userId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val userId = remember(backStackEntry) {
+                backStackEntry.getStringArg("userId")
+            } ?: return@composable
+            ireader.presentation.core.ui.UserProfileScreenSpec().Content(userId = userId)
         }
         
         // Reading Hub - unified statistics, buddy, and quotes screen
@@ -159,17 +139,28 @@ fun CommonNavHost(
             ireader.presentation.core.ui.ReadingHubScreenSpec().Content()
         }
         
-        // My Quotes Screen - View and manage saved quotes (replaces old quotes/submit screens)
-        composable(NavigationRoutes.myQuotes) {
-            val vm: ireader.presentation.ui.quote.MyQuotesViewModel = getIViewModel()
+        // Spirit Stone Shop - spend stones on titles and badges
+        composable(NavigationRoutes.spiritStones) {
+            val vm: ireader.presentation.ui.spiritstone.SpiritStoneShopViewModel = getIViewModel()
             val navController = requireNotNull(LocalNavigator.current)
             
-            ireader.presentation.ui.community.QuotesScreen(
+            ireader.presentation.ui.spiritstone.SpiritStoneShopScreen(
                 vm = vm,
                 onBack = { navController.popBackStack() }
             )
         }
         
+        // My Quotes Screen - View and manage saved quotes
+        composable(NavigationRoutes.myQuotes) {
+            val vm: ireader.presentation.ui.quote.MyQuotesViewModel = getIViewModel()
+            val navController = requireNotNull(LocalNavigator.current)
+
+            ireader.presentation.ui.community.QuotesScreen(
+                vm = vm,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         // Community Hub - parent screen for all community features
         composable(NavigationRoutes.communityHub) {
             ireader.presentation.core.ui.CommunityHubScreenSpec().Content()
@@ -298,17 +289,6 @@ fun CommonNavHost(
             )
         }
         
-        // My Quotes Screen - View and manage saved quotes
-        composable(NavigationRoutes.myQuotes) {
-            val vm: ireader.presentation.ui.quote.MyQuotesViewModel = getIViewModel()
-            val navController = requireNotNull(LocalNavigator.current)
-            
-            ireader.presentation.ui.community.QuotesScreen(
-                vm = vm,
-                onBack = { navController.popBackStack() }
-            )
-        }
-        
         // Community Source Config - Configure community translation sharing
         composable(NavigationRoutes.communitySourceConfig) {
             ireader.presentation.ui.settings.community.CommunitySourceConfigScreen().Content()
@@ -416,6 +396,13 @@ fun CommonNavHost(
         composable(NavigationRoutes.advanceSettings) {
             AdvanceSettingSpec().Content()
         }
+        composable(NavigationRoutes.networkSettings) {
+            val viewModel: ireader.presentation.ui.settings.network.NetworkSettingsViewModel = getIViewModel()
+            ireader.presentation.ui.settings.network.NetworkSettingsScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() }
+            )
+        }
         composable(NavigationRoutes.jsPluginSettings) {
             ireader.presentation.core.ui.JSPluginSettingsScreenSpec().Content()
         }
@@ -436,9 +423,49 @@ fun CommonNavHost(
             ireader.presentation.ui.settings.textreplacement.TextReplacementScreen(vm = viewModel)
         }
         
-        // WiFi Sync Settings
+        // WiFi Sync Settings (P2P Device Discovery, Server Mode, Pairing PIN, Device Settings)
         composable(NavigationRoutes.wifiSync) {
             SyncScreenSpec().Content()
+        }
+        
+        // Unified Sync & Cloud Backup Hub (Google Drive, Supabase, Local Wi-Fi, Auto-sync)
+        composable(NavigationRoutes.unifiedSync) {
+            val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
+            val viewModel: ireader.presentation.ui.settings.sync.UnifiedSyncViewModel = getIViewModel()
+            val state by viewModel.state.collectAsState()
+
+            ireader.presentation.ui.settings.sync.UnifiedSyncScreen(
+                state = state,
+                onNavigateUp = {
+                    navController.safePopBackStack()
+                },
+                onSelectProvider = { viewModel.setProvider(it) },
+                onSyncNow = { viewModel.syncNow() },
+                onCancelSync = { viewModel.cancelSync() },
+                onToggleAutoSyncOnLaunch = { viewModel.toggleAutoSyncOnLaunch(it) },
+                onToggleAutoSyncOnChapterFinish = { viewModel.toggleAutoSyncOnChapterFinish(it) },
+                onToggleSyncOnWifiOnly = { viewModel.toggleSyncOnWifiOnly(it) },
+                onConnectGoogleDrive = { viewModel.connectGoogleDrive() },
+                onDisconnectGoogleDrive = { viewModel.disconnectGoogleDrive() },
+                onConfigureGoogleDrive = { viewModel.toggleGoogleDriveCredentialsDialog(true) },
+                onSaveGoogleDriveCredentials = { id, secret -> viewModel.setGoogleDriveCredentials(id, secret) },
+                onDismissGoogleDriveCredentials = { viewModel.toggleGoogleDriveCredentialsDialog(false) },
+                onClearGoogleDriveError = { viewModel.clearGoogleDriveError() },
+                onOpenSupabaseAuth = { navController.navigate(NavigationRoutes.supabaseConfig) },
+                onSignOutSupabase = { viewModel.signOutSupabase() },
+                onOpenWifiSync = { navController.navigate(NavigationRoutes.wifiSync) },
+                onConnectCustomCloud = { viewModel.toggleCustomCloudDialog(true) },
+                onDisconnectCustomCloud = { viewModel.disconnectCustomCloud() },
+                onConfigureCustomCloud = { viewModel.toggleCustomCloudDialog(true) },
+                onSaveCustomCloudCredentials = { url, user, pass, type, path ->
+                    viewModel.saveCustomCloudCredentials(url, user, pass, type, path)
+                },
+                onDismissCustomCloudDialog = { viewModel.toggleCustomCloudDialog(false) },
+                onToggleSyncBooks = { viewModel.toggleSyncBooks(it) },
+                onToggleSyncChapters = { viewModel.toggleSyncChapters(it) },
+                onToggleSyncChapterContent = { viewModel.toggleSyncChapterContent(it) },
+                onToggleSyncProgress = { viewModel.toggleSyncProgress(it) }
+            )
         }
         
         // Cloudflare Bypass Settings
@@ -449,8 +476,8 @@ fun CommonNavHost(
         // Routes with parameters
         composable(
             route = "bookDetail/{bookId}",
-            arguments = listOf(navArgument("bookId") { 
-                type = NavType.StringType 
+            arguments = listOf(navArgument("bookId") {
+                type = NavType.StringType
             })
         ) { backStackEntry ->
             // Use arguments from NavBackStackEntry directly - more reliable than savedStateHandle
@@ -458,10 +485,34 @@ fun CommonNavHost(
                 backStackEntry.getStringArg("bookId")?.toLongOrNull()
             }
             if (bookId != null) {
-                BookDetailScreenSpec(bookId).Content()
+                // Cover-based theme is scoped to detail/reader only — library,
+                // explore, history etc. keep the user's chosen theme.
+                CoverThemeScope {
+                    BookDetailScreenSpec(bookId).Content()
+                }
             }
         }
-        
+
+        // Similar-titles settings entry (linked from Settings screen)
+        composable(NavigationRoutes.similarTitlesSettings) {
+            ireader.presentation.core.ui.SimilarTitlesScreenSpec().Content()
+        }
+
+        composable(
+            route = "recommendationsList/{bookId}",
+            arguments = listOf(navArgument("bookId") {
+                type = NavType.StringType
+            })
+        ) { backStackEntry ->
+            val bookId = remember(backStackEntry) {
+                backStackEntry.getStringArg("bookId")?.toLongOrNull()
+            }
+            if (bookId != null) {
+                ireader.presentation.core.ui.RecommendationsListScreenSpec(bookId).Content()
+            }
+        }
+
+
         composable(
             route = "reader/{bookId}/{chapterId}",
             arguments = listOf(
@@ -480,7 +531,9 @@ fun CommonNavHost(
                 ireader.presentation.core.ui.ModuleLoadingGuard(
                     loadingMessage = "Preparing reader..."
                 ) {
-                    ReaderScreenSpec(bookId, chapterId).Content()
+                    CoverThemeScope {
+                        ReaderScreenSpec(bookId, chapterId).Content()
+                    }
                 }
             }
         }
@@ -495,7 +548,7 @@ fun CommonNavHost(
                 backStackEntry.getStringArg("sourceId")?.toLongOrNull()
             }
             if (sourceId != null) {
-                    ExploreScreenSpec(sourceId, null).Content()
+                ExploreScreenSpec(sourceId, null).Content()
             }
         }
         
@@ -642,19 +695,7 @@ fun CommonNavHost(
         composable("deepSeekLogin") {
             DeepSeekLoginScreenSpec().Content()
         }
-        composable(NavigationRoutes.badgeStore) {
-            BadgeStoreScreenSpec().Content()
-        }
-        composable(NavigationRoutes.badgeManagement) {
-            BadgeManagementScreenSpec().Content()
-        }
-        composable(NavigationRoutes.adminBadgeVerification) {
-            AdminBadgeVerificationScreenSpec().Content()
-        }
-        composable(NavigationRoutes.nftBadge) {
-            NFTBadgeScreenSpec().Content()
-        }
-        
+
         composable(
             route = "sourceDetail/{sourceId}",
             arguments = listOf(
@@ -700,7 +741,6 @@ fun CommonNavHost(
             }
         }
         }
-    }
 }
 
 /**

@@ -5,12 +5,16 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.readBytes
 import ireader.core.log.Log
+import ireader.core.source.model.ImageBase64
+import ireader.core.source.model.ImageUrl
+import ireader.core.source.model.Page
 import ireader.core.source.model.Text
 import ireader.core.util.IO
 import ireader.core.util.randomUUID
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
 import ireader.domain.models.epub.EpubChapter
+import ireader.domain.models.epub.EmbeddedImage
 import ireader.domain.models.epub.EpubMetadata
 import ireader.domain.models.epub.ExportOptions
 import ireader.domain.usecases.epub.HtmlContentCleaner
@@ -24,6 +28,7 @@ import okio.Path
 import okio.Path.Companion.toPath
 import okio.SYSTEM
 import okio.buffer
+import okio.ByteString.Companion.decodeBase64
 import okio.use
 
 /**
@@ -64,22 +69,43 @@ class EpubBuilder(
             createMimetypeFile(tempDir)
             createContainerXml(tempDir)
             
-            // Process chapters (with optional translated content)
+            // Process chapters (with optional translated content) - includes image download
             val epubChapters = processChapters(chapters, options, translationsMap)
+            
+            // Download cover image first to determine actual format
+            var coverExtension = "jpg"
+            var coverMediaType = "image/jpeg"
+            var coverEmbedded = false
+            if (options.includeCover && book.cover.isNotEmpty()) {
+                val coverResult = downloadAndEmbedCover(tempDir, book.cover)
+                if (coverResult != null) {
+                    coverExtension = coverResult.first
+                    coverMediaType = coverResult.second
+                    coverEmbedded = true
+                    // Write a dedicated cover XHTML page so readers such as
+                    // Google Play Books and Kindle render the cover from the
+                    // front of the reading order, not just the manifest property.
+                    createCoverPage(tempDir, coverExtension)
+                }
+            }
+            
+            // Save embedded chapter images
+            epubChapters.forEach { chapter ->
+                chapter.images.forEach { image ->
+                    val imageFile = tempDir / "OEBPS" / "Images" / image.fileName
+                    fileSystem.sink(imageFile).buffer().use { it.write(image.data) }
+                }
+            }
             
             // Generate metadata
             val metadata = createMetadata(book)
             
             // Create EPUB files
-            createContentOpf(tempDir, book, metadata, epubChapters, options)
+            createSynopsisPage(tempDir, book)
+            createContentOpf(tempDir, book, metadata, epubChapters, options, coverExtension, coverMediaType, coverEmbedded)
             createTocNcx(tempDir, metadata, epubChapters)
             createNavDocument(tempDir, epubChapters)
             createChapterFiles(tempDir, epubChapters, options)
-            
-            // Download and embed cover image if requested
-            if (options.includeCover && book.cover.isNotEmpty()) {
-                downloadAndEmbedCover(tempDir, book.cover)
-            }
             
             // Package as ZIP
             val epubFile = packageAsEpub(tempDir, outputUri)
@@ -136,7 +162,7 @@ class EpubBuilder(
         )
     }
     
-    private fun processChapters(
+    private suspend fun processChapters(
         chapters: List<Chapter>, 
         options: ExportOptions,
         translationsMap: Map<Long, ireader.domain.models.entities.TranslatedChapter> = emptyMap()
@@ -147,29 +173,72 @@ class EpubBuilder(
             chapters.filter { it.id in options.selectedChapters }
         }
         
-        return selectedChapters.mapIndexed { index, chapter ->
+        val result = mutableListOf<EpubChapter>()
+        
+        for ((index, chapter) in selectedChapters.withIndex()) {
             // Use translated content if available and requested
-            val contentPages = if (options.useTranslatedContent && translationsMap.containsKey(chapter.id)) {
-                translationsMap[chapter.id]?.translatedContent ?: chapter.content
-            } else {
-                chapter.content
+            val contentPages = withoutRepeatedTitle(
+                if (options.useTranslatedContent && translationsMap.containsKey(chapter.id)) {
+                    translationsMap[chapter.id]?.translatedContent ?: chapter.content
+                } else {
+                    chapter.content
+                },
+                chapter.name
+            )
+
+            val images = mutableListOf<EmbeddedImage>()
+            var imageCounter = 0
+            
+            val contentParts = mutableListOf<String>()
+            for (page in contentPages) {
+                when (page) {
+                    is Text -> contentParts.add(page.text)
+                    is ImageUrl -> {
+                        if (options.includeImages) {
+                            imageCounter++
+                            val fileName = "chapter${index}_img${imageCounter}"
+                            try {
+                                val response = httpClient.get(page.url)
+                                val imageBytes = response.readBytes()
+                                val (extension, mediaType) = detectImageFormat(imageBytes)
+                                val actualFileName = "$fileName.$extension"
+                                images.add(EmbeddedImage(actualFileName, mediaType, imageBytes))
+                                contentParts.add("""<img src="../Images/$actualFileName" alt="Image"/>""")
+                            } catch (e: Exception) {
+                                Log.warn { "Failed to download image from ${page.url}: ${e.message}" }
+                            }
+                        }
+                    }
+                    is ImageBase64 -> {
+                        if (options.includeImages) {
+                            imageCounter++
+                            val fileName = "chapter${index}_img${imageCounter}"
+                            try {
+                                val imageBytes = page.data.decodeBase64()?.toByteArray() ?: ByteArray(0)
+                                val (extension, mediaType) = detectImageFormat(imageBytes)
+                                val actualFileName = "$fileName.$extension"
+                                images.add(EmbeddedImage(actualFileName, mediaType, imageBytes))
+                                contentParts.add("""<img src="../Images/$actualFileName" alt="Image"/>""")
+                            } catch (e: Exception) {
+                                Log.warn { "Failed to decode base64 image: ${e.message}" }
+                            }
+                        }
+                    }
+                    else -> {}
+                }
             }
             
-            val content = contentPages.mapNotNull {
-                when (it) {
-                    is Text -> it.text
-                    else -> null
-                }
-            }.joinToString("\n\n")
-            
-            EpubChapter(
+            result.add(EpubChapter(
                 id = "chapter${index}",
                 title = chapter.name,
-                content = content,
+                content = contentParts.joinToString("\n\n"),
                 order = index,
-                fileName = "Text/chapter${index}.xhtml"
-            )
+                fileName = "Text/chapter${index}.xhtml",
+                images = images
+            ))
         }
+        
+        return result
     }
     
     private fun createContentOpf(
@@ -177,7 +246,10 @@ class EpubBuilder(
         book: Book,
         metadata: EpubMetadata,
         chapters: List<EpubChapter>,
-        options: ExportOptions
+        options: ExportOptions,
+        coverExtension: String = "jpg",
+        coverMediaType: String = "image/jpeg",
+        coverEmbedded: Boolean = false
     ) {
         val currentDate = currentTimeToLong().formatIsoDateTime()
         
@@ -212,8 +284,10 @@ class EpubBuilder(
             // Modified date (required for EPUB 3.0)
             appendLine("    <meta property=\"dcterms:modified\">$currentDate</meta>")
             
-            // Cover meta tag for EPUB 2.0 compatibility (required by Google Books)
-            if (options.includeCover && book.cover.isNotEmpty()) {
+            // Cover meta tag for EPUB 2.0 compatibility (required by Google Books).
+            // Only emit when the cover image was actually embedded so the
+            // referenced manifest item always exists.
+            if (coverEmbedded) {
                 appendLine("    <meta name=\"cover\" content=\"cover-image\"/>")
             }
             
@@ -224,25 +298,29 @@ class EpubBuilder(
             appendLine("    <item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>")
             appendLine("    <item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>")
             appendLine("    <item id=\"style\" href=\"Styles/style.css\" media-type=\"text/css\"/>")
+            appendLine("    <item id=\"synopsis-page\" href=\"Text/synopsis.xhtml\" media-type=\"application/xhtml+xml\"/>")
             chapters.forEach { chapter ->
                 appendLine("    <item id=\"${chapter.id}\" href=\"${chapter.fileName}\" media-type=\"application/xhtml+xml\"/>")
             }
-            if (options.includeCover && book.cover.isNotEmpty()) {
-                // Determine media type from cover URL
-                val (extension, mediaType) = when {
-                    book.cover.contains(".png", ignoreCase = true) -> "png" to "image/png"
-                    book.cover.contains(".jpeg", ignoreCase = true) -> "jpeg" to "image/jpeg"
-                    book.cover.contains(".jpg", ignoreCase = true) -> "jpg" to "image/jpeg"
-                    book.cover.contains(".gif", ignoreCase = true) -> "gif" to "image/gif"
-                    book.cover.contains(".webp", ignoreCase = true) -> "webp" to "image/webp"
-                    else -> "jpg" to "image/jpeg"
-                }
-                appendLine("    <item id=\"cover-image\" href=\"Images/cover.$extension\" media-type=\"$mediaType\" properties=\"cover-image\"/>")
+            if (coverEmbedded) {
+                appendLine("    <item id=\"cover-image\" href=\"Images/cover.$coverExtension\" media-type=\"$coverMediaType\" properties=\"cover-image\"/>")
+                appendLine("    <item id=\"cover-page\" href=\"Text/cover.xhtml\" media-type=\"application/xhtml+xml\"/>")
+            }
+            // Embed chapter images in manifest
+            val allImages = chapters.flatMap { it.images }
+            allImages.forEach { image ->
+                appendLine("    <item id=\"${image.fileName}\" href=\"Images/${image.fileName}\" media-type=\"${image.mediaType}\"/>")
             }
             appendLine("  </manifest>")
             
             // Spine section
             appendLine("  <spine toc=\"ncx\">")
+            // Cover page must open the reading order so Google Books / Kindle
+            // display it as the book cover.
+            if (coverEmbedded) {
+                appendLine("    <itemref idref=\"cover-page\" linear=\"yes\"/>")
+            }
+            appendLine("    <itemref idref=\"synopsis-page\" linear=\"yes\"/>")
             appendLine("    <itemref idref=\"nav\"/>")
             chapters.forEach { chapter ->
                 appendLine("    <itemref idref=\"${chapter.id}\"/>")
@@ -270,9 +348,15 @@ class EpubBuilder(
             appendLine("    <text>${metadata.title.escapeXml()}</text>")
             appendLine("  </docTitle>")
             appendLine("  <navMap>")
+            appendLine("    <navPoint id=\"navPoint-synopsis\" playOrder=\"1\">")
+            appendLine("      <navLabel>")
+            appendLine("        <text>Synopsis</text>")
+            appendLine("      </navLabel>")
+            appendLine("      <content src=\"Text/synopsis.xhtml\"/>")
+            appendLine("    </navPoint>")
             
             chapters.forEachIndexed { index, chapter ->
-                appendLine("    <navPoint id=\"navPoint-${index + 1}\" playOrder=\"${index + 1}\">")
+                appendLine("    <navPoint id=\"navPoint-${index + 2}\" playOrder=\"${index + 2}\">")
                 appendLine("      <navLabel>")
                 appendLine("        <text>${chapter.title.escapeXml()}</text>")
                 appendLine("      </navLabel>")
@@ -301,6 +385,7 @@ class EpubBuilder(
             appendLine("  <nav epub:type=\"toc\" id=\"toc\">")
             appendLine("    <h1>Table of Contents</h1>")
             appendLine("    <ol>")
+            appendLine("      <li><a href=\"Text/synopsis.xhtml\">Synopsis</a></li>")
             
             chapters.forEach { chapter ->
                 appendLine("      <li><a href=\"${chapter.fileName}\">${chapter.title.escapeXml()}</a></li>")
@@ -315,6 +400,97 @@ class EpubBuilder(
         fileSystem.sink(baseDir / "OEBPS" / "nav.xhtml").buffer().use { it.writeUtf8(navXhtml) }
     }
     
+    /**
+     * Writes a dedicated cover page (OEBPS/Text/cover.xhtml) that references the
+     * embedded cover image. Many readers (Google Play Books, several Kindle
+     * ingestion paths) derive the displayed cover from a cover page at the front
+     * of the reading order rather than from the `cover-image` manifest property
+     * alone, so this page is wired in as the first spine entry.
+     *
+     * Must only be called after the cover image was successfully embedded so the
+     * referenced image always exists.
+     */
+    private fun createCoverPage(baseDir: Path, coverExtension: String) {
+        val coverXhtml = buildString {
+            appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
+            appendLine("""<!DOCTYPE html>""")
+            appendLine("""<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">""")
+            appendLine("<head>")
+            appendLine("  <meta charset=\"UTF-8\"/>")
+            appendLine("  <title>Cover</title>")
+            appendLine("  <link rel=\"stylesheet\" type=\"text/css\" href=\"../Styles/style.css\"/>")
+            appendLine("</head>")
+            appendLine("<body>")
+            appendLine("  <section epub:type=\"cover\" id=\"cover\">")
+            appendLine("    <img src=\"../Images/cover.$coverExtension\" alt=\"Cover\"/>")
+            appendLine("  </section>")
+            appendLine("</body>")
+            appendLine("</html>")
+        }
+
+        fileSystem.sink(baseDir / "OEBPS" / "Text" / "cover.xhtml").buffer().use { it.writeUtf8(coverXhtml) }
+    }
+
+    /**
+     * Writes a dedicated synopsis & book info page (OEBPS/Text/synopsis.xhtml)
+     * containing title, author, status, genres, and full description.
+     */
+    private fun createSynopsisPage(baseDir: Path, book: Book) {
+        val synopsisXhtml = buildString {
+            appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
+            appendLine("""<!DOCTYPE html>""")
+            appendLine("""<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">""")
+            appendLine("<head>")
+            appendLine("  <meta charset=\"UTF-8\"/>")
+            appendLine("  <title>${book.title.escapeXml()}</title>")
+            appendLine("  <link rel=\"stylesheet\" type=\"text/css\" href=\"../Styles/style.css\"/>")
+            appendLine("</head>")
+            appendLine("<body>")
+            appendLine("  <section epub:type=\"frontmatter\" id=\"synopsis\">")
+            appendLine("    <h1 class=\"book-title\">${book.title.escapeXml()}</h1>")
+            appendLine("    <div class=\"book-info\">")
+            appendLine("      <p class=\"book-author\"><strong>Author:</strong> ${book.author.ifEmpty { "Unknown" }.escapeXml()}</p>")
+            val statusStr = when (book.status) {
+                1L -> "Ongoing"
+                2L -> "Completed"
+                3L -> "Licensed"
+                4L -> "Publishing Finished"
+                5L -> "Cancelled"
+                6L -> "On Hiatus"
+                else -> null
+            }
+            if (statusStr != null) {
+                appendLine("      <p class=\"book-status\"><strong>Status:</strong> $statusStr</p>")
+            }
+            if (book.genres.isNotEmpty()) {
+                val genresStr = book.genres.joinToString(", ") { it.escapeXml() }
+                appendLine("      <p class=\"book-genres\"><strong>Genres:</strong> $genresStr</p>")
+            }
+            appendLine("    </div>")
+            appendLine("    <hr class=\"divider\"/>")
+            appendLine("    <h2>Synopsis</h2>")
+            appendLine("    <div class=\"book-description\">")
+            val desc = book.description.ifBlank { "No description available." }
+            val cleanedDesc = if (HtmlContentCleaner.isHtml(desc)) {
+                HtmlContentCleaner.extractPlainText(desc)
+            } else {
+                desc
+            }
+            cleanedDesc.split("\n\n", "\n")
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .forEach { paragraph ->
+                    appendLine("      <p>${paragraph.escapeXml()}</p>")
+                }
+            appendLine("    </div>")
+            appendLine("  </section>")
+            appendLine("</body>")
+            appendLine("</html>")
+        }
+
+        fileSystem.sink(baseDir / "OEBPS" / "Text" / "synopsis.xhtml").buffer().use { it.writeUtf8(synopsisXhtml) }
+    }
+
     private fun createChapterFiles(
         baseDir: Path,
         chapters: List<EpubChapter>,
@@ -368,6 +544,13 @@ h1 {
     text-align: center;
 }
 
+h2 {
+    font-size: ${options.fontSize * 1.3}px;
+    font-weight: bold;
+    margin-top: 1em;
+    margin-bottom: 0.5em;
+}
+
 p {
     margin-bottom: ${options.paragraphSpacing}em;
     text-indent: 1.5em;
@@ -377,6 +560,30 @@ p:first-of-type {
     text-indent: 0;
 }
 
+.book-title {
+    text-align: center;
+    margin-bottom: 0.5em;
+}
+
+.book-info {
+    margin: 1em 0;
+}
+
+.book-info p {
+    margin-bottom: 0.3em;
+    text-indent: 0;
+}
+
+.divider {
+    border: none;
+    border-top: 1px solid #ccc;
+    margin: 1.5em 0;
+}
+
+.book-description p {
+    margin-bottom: 0.8em;
+}
+
 section {
     page-break-after: always;
 }
@@ -384,6 +591,8 @@ section {
 img {
     max-width: 100%;
     height: auto;
+    display: block;
+    margin: 1em auto;
 }
 """.trimIndent()
         
@@ -391,25 +600,14 @@ img {
     }
     
     private fun processChapterContent(content: String, options: ExportOptions): String {
-        // Clean HTML content if needed
+        // Clean HTML content if needed, but preserve <img> tags
         val cleanedContent = if (HtmlContentCleaner.isHtml(content)) {
-            HtmlContentCleaner.extractPlainText(content)
+            HtmlContentCleaner.clean(content)
         } else {
             content
         }
         
-        // Split into paragraphs and wrap in <p> tags
-        return cleanedContent
-            .split("\n\n")
-            .filter { it.isNotBlank() }
-            .joinToString("\n") { paragraph ->
-                val trimmed = paragraph.trim()
-                if (trimmed.isNotBlank()) {
-                    "    <p>${trimmed.escapeXml()}</p>"
-                } else {
-                    ""
-                }
-            }
+        return paragraphsToXhtml(cleanedContent)
     }
     
     private fun packageAsEpub(sourceDir: Path, outputUri: String): String {
@@ -484,14 +682,18 @@ img {
         val compressed: Boolean = true
     )
     
-    private suspend fun downloadAndEmbedCover(baseDir: Path, coverUrl: String) {
+    /**
+     * Downloads and embeds the cover image.
+     * @return Pair of (extension, mediaType) if successful, null otherwise
+     */
+    private suspend fun downloadAndEmbedCover(baseDir: Path, coverUrl: String): Pair<String, String>? {
         try {
             Log.info { "Downloading cover image from: $coverUrl" }
             
             // Validate URL
             if (coverUrl.isBlank() || !coverUrl.startsWith("http", ignoreCase = true)) {
                 Log.warn { "Invalid cover URL: $coverUrl" }
-                return
+                return null
             }
             
             // Download the cover image with timeout
@@ -501,7 +703,7 @@ img {
             // Validate image size (max 10MB for compatibility)
             if (imageBytes.size > 10 * 1024 * 1024) {
                 Log.warn { "Cover image too large: ${imageBytes.size} bytes, skipping" }
-                return
+                return null
             }
             
             // Validate minimum size (at least 1KB)
@@ -509,28 +711,20 @@ img {
                 Log.warn { "Cover image too small: ${imageBytes.size} bytes, might be invalid" }
             }
             
-            // Determine file extension from URL or content type
-            val extension = when {
-                coverUrl.contains(".png", ignoreCase = true) -> "png"
-                coverUrl.contains(".jpeg", ignoreCase = true) -> "jpeg"
-                coverUrl.contains(".jpg", ignoreCase = true) -> "jpg"
-                coverUrl.contains(".gif", ignoreCase = true) -> "gif"
-                coverUrl.contains(".webp", ignoreCase = true) -> "webp"
-                // Check magic bytes for image type
-                imageBytes.size >= 4 && imageBytes[0] == 0xFF.toByte() && imageBytes[1] == 0xD8.toByte() -> "jpg"
-                imageBytes.size >= 4 && imageBytes[0] == 0x89.toByte() && imageBytes[1] == 0x50.toByte() -> "png"
-                else -> "jpg"
-            }
+            // Determine file extension from actual image bytes (magic bytes)
+            val (extension, mediaType) = detectImageFormat(imageBytes)
             
             // Save the cover image
             val coverFile = baseDir / "OEBPS" / "Images" / "cover.$extension"
             fileSystem.sink(coverFile).buffer().use { it.write(imageBytes) }
             
             Log.info { "Cover image downloaded successfully: ${imageBytes.size} bytes as $extension" }
+            return extension to mediaType
         } catch (e: Exception) {
             Log.warn { "Failed to download cover image from $coverUrl: ${e.message}" }
             // Don't fail the entire export if cover download fails
             // This ensures export works even with broken cover URLs
+            return null
         }
     }
     
@@ -538,13 +732,100 @@ img {
         fileSystem.deleteRecursively(tempDir)
     }
     
-    private fun String.escapeXml(): String {
-        return this
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&apos;")
+    /**
+     * Detect image format from byte array magic bytes.
+     * Returns (extension, mimeType) tuple.
+     */
+    private fun detectImageFormat(data: ByteArray): Pair<String, String> {
+        if (data.size < 4) return "jpg" to "image/jpeg"
+        
+        // JPEG: FF D8 FF
+        if (data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte() && data[2] == 0xFF.toByte()) {
+            return "jpg" to "image/jpeg"
+        }
+        
+        // PNG: 89 50 4E 47
+        if (data[0] == 0x89.toByte() && data[1] == 0x50.toByte() && 
+            data[2] == 0x4E.toByte() && data[3] == 0x47.toByte()) {
+            return "png" to "image/png"
+        }
+        
+        // GIF: 47 49 46 38
+        if (data[0] == 0x47.toByte() && data[1] == 0x49.toByte() && 
+            data[2] == 0x46.toByte() && data[3] == 0x38.toByte()) {
+            return "gif" to "image/gif"
+        }
+        
+        // WebP: RIFF....WEBP
+        if (data.size >= 12 && 
+            data[0] == 0x52.toByte() && data[1] == 0x49.toByte() && 
+            data[2] == 0x46.toByte() && data[3] == 0x46.toByte() &&
+            data[8] == 0x57.toByte() && data[9] == 0x45.toByte() &&
+            data[10] == 0x42.toByte() && data[11] == 0x50.toByte()) {
+            return "webp" to "image/webp"
+        }
+        
+        // Default to JPEG
+        return "jpg" to "image/jpeg"
+    }
+    
+    companion object {
+        private val NOT_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]")
+        private val BLANK_LINE = Regex("\n\\s*\n")
+
+        /**
+         * Sources and EPUB imports usually start the text with the chapter title, which the
+         * exporter already writes as the <h1>; drop that first text page so it isn't shown twice.
+         */
+        internal fun withoutRepeatedTitle(pages: List<Page>, title: String): List<Page> {
+            val first = pages.indexOfFirst { it is Text && it.text.isNotBlank() }
+            if (first < 0) return pages
+            val key = title.replace(NOT_ALPHANUMERIC, "").lowercase()
+            val firstKey = (pages[first] as Text).text.replace(NOT_ALPHANUMERIC, "").lowercase()
+            return if (key.isNotEmpty() && firstKey == key) pages.filterIndexed { i, _ -> i != first } else pages
+        }
+
+        /**
+         * Pages are joined with a blank line, so each block between blank lines is a paragraph.
+         * Inside a plain-text block, single newlines are line breaks (poems, letters, system
+         * windows) and stay in one <p>; HTML lines (<p>, <img>) are still emitted one per line.
+         */
+        internal fun paragraphsToXhtml(content: String): String {
+            return content.split(BLANK_LINE).flatMap { block ->
+                val lines = block.split("\n").map { it.trim() }.filter { it.isNotBlank() }
+                when {
+                    lines.isEmpty() -> emptyList()
+                    lines.any { it.startsWith("<img", true) || it.startsWith("<p", true) } -> lines.map(::lineToXhtml)
+                    else -> listOf("    <p>${lines.joinToString("<br/>") { it.escapeXml() }}</p>")
+                }
+            }.joinToString("\n")
+        }
+
+        private fun lineToXhtml(paragraph: String): String =
+            if (paragraph.startsWith("<img", ignoreCase = true)) {
+                val safeImg = if (paragraph.endsWith("/>")) paragraph else paragraph.removeSuffix(">") + "/>"
+                "    $safeImg"
+            } else if (paragraph.startsWith("<p", ignoreCase = true) && paragraph.endsWith("</p>", ignoreCase = true)) {
+                val inner = paragraph.substringAfter(">").substringBeforeLast("</p>").trim()
+                "    <p>${inner.escapeXml()}</p>"
+            } else {
+                "    <p>${paragraph.escapeXml()}</p>"
+            }
+
+        private fun String.escapeXml(): String {
+            return this
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
+                .replace("&#39;", "'")
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&apos;")
+        }
     }
 }
 

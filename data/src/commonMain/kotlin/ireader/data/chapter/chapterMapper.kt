@@ -2,6 +2,7 @@ package ireader.data.chapter
 
 import ireader.domain.models.entities.Chapter
 import ireader.core.source.model.Page
+import ireader.core.source.model.Text
 
 val chapterMapper = {_id: Long,
                      book_id: Long,
@@ -78,17 +79,8 @@ val chapterMapperLight = {_id: Long,
 const val DOWNLOADED_CHAPTER_PLACEHOLDER = "[DOWNLOADED_CONTENT_PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER]"
 
 /**
- * Return [emptyList] if [content] consists solely of the [DOWNLOADED_CHAPTER_PLACEHOLDER]
- * marker that chapterMapperLight uses to signal "this chapter is downloaded". Otherwise
- * return the content as-is. Callers use this to guard against writing the placeholder
- * marker into the real `content` column — the upsert SQL already preserves existing
- * content when the incoming value is empty, so stripping the placeholder here keeps
- * the real content intact instead of corrupting it with the marker string.
+ * Strip the light query's downloaded marker so the upsert retains the stored pages.
  */
-fun List<ireader.core.source.model.Page>.stripDownloadedPlaceholder(): List<ireader.core.source.model.Page> {
-    if (isEmpty()) return this
-    val onlyPlaceholder = all { page ->
-        page is ireader.core.source.model.Text && page.text.contains("PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER")
-    }
-    return if (onlyPlaceholder) emptyList() else this
+internal fun List<Page>.stripDownloadedPlaceholder(): List<Page> {
+    return if (all { it is Text && it.text == DOWNLOADED_CHAPTER_PLACEHOLDER }) emptyList() else this
 }

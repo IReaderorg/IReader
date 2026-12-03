@@ -8,14 +8,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.Help
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.outlined.Favorite
+
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,6 +63,7 @@ fun MoreScreen(
     onWeb3Profile: () -> Unit = {},
     onCommunityHub: () -> Unit = {},
     onReadingBuddy: () -> Unit = {},
+    onSpiritStoneShop: () -> Unit = {},
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
 
@@ -204,7 +209,7 @@ fun MoreScreen(
         item {
             SettingsItem(
                 title = localizeHelper.localize(Res.string.profile_sync),
-                description = "Manage your account and sync reading progress",
+                description = localizeHelper.localize(Res.string.profile_sync_description),
                 icon = Icons.Outlined.AccountCircle,
                 onClick = onWeb3Profile
             )
@@ -222,13 +227,13 @@ fun MoreScreen(
             item {
                 SettingsItem(
                     title = localizeHelper.localize(Res.string.community),
-                    description = "Leaderboards, reviews, badges, and more",
+                    description = localizeHelper.localize(Res.string.community_description),
                     icon = Icons.Filled.People,
                     onClick = onCommunityHub
                 )
             }
         }
-        
+
         // Reading Hub Section
         item {
             SettingsSectionHeader(
@@ -240,24 +245,36 @@ fun MoreScreen(
         item {
             SettingsItem(
                 title = localizeHelper.localize(Res.string.reading_hub),
-                description = "Statistics, achievements, quotes & your reading buddy",
+                description = localizeHelper.localize(Res.string.reading_hub_description),
                 icon = Icons.Filled.Pets,
                 onClick = onReadingBuddy
             )
+        }
+        
+        // Spirit Stone Shop
+        if (vm.supabaseEnabled.value) {
+            item {
+                SettingsItem(
+                    title = localizeHelper.localize(Res.string.spirit_stone_shop),
+                    description = localizeHelper.localize(Res.string.spirit_stone_shop_description),
+                    icon = Icons.Filled.Star,
+                    onClick = onSpiritStoneShop
+                )
+            }
         }
         
         // Library Management Section
         item {
             SettingsSectionHeader(
                 title = localizeHelper.localize(Res.string.library_management),
-                icon = Icons.Filled.MenuBook
+                icon = Icons.AutoMirrored.Filled.MenuBook
             )
         }
         
         item {
             SettingsItem(
                 title = localizeHelper.localize(Res.string.download),
-                description = "Manage downloaded content",
+                description = localizeHelper.localize(Res.string.download_description),
                 icon = Icons.Outlined.Download,
                 onClick = onDownloadScreen
             )
@@ -266,7 +283,7 @@ fun MoreScreen(
         item {
             SettingsItem(
                 title = localizeHelper.localize(Res.string.backup_and_restore),
-                description = "Backup and restore your library",
+                description = localizeHelper.localize(Res.string.backup_and_restore_description),
                 icon = Icons.Outlined.SettingsBackupRestore,
                 onClick = onBackupScreen
             )
@@ -275,8 +292,8 @@ fun MoreScreen(
         item {
             SettingsItem(
                 title = localizeHelper.localize(Res.string.category),
-                description = "Organize books with categories",
-                icon = Icons.Outlined.Label,
+                description = localizeHelper.localize(Res.string.category_description),
+                icon = Icons.AutoMirrored.Outlined.Label,
                 onClick = onCategory
             )
         }
@@ -292,7 +309,7 @@ fun MoreScreen(
         item {
             SettingsItem(
                 title = localizeHelper.localize(Res.string.settings),
-                description = "Configure app preferences",
+                description = localizeHelper.localize(Res.string.settings_description),
                 icon = Icons.Outlined.Settings,
                 onClick = onSettings
             )
@@ -309,7 +326,7 @@ fun MoreScreen(
         item {
             SettingsItem(
                 title = localizeHelper.localize(Res.string.about),
-                description = "App info and credits",
+                description = localizeHelper.localize(Res.string.about_description),
                 icon = Icons.Outlined.Info,
                 onClick = onAbout
             )
@@ -318,16 +335,17 @@ fun MoreScreen(
         item {
             SettingsItem(
                 title = localizeHelper.localize(Res.string.help),
-                description = "Get help with the app",
-                icon = Icons.Outlined.Help,
+                description = localizeHelper.localize(Res.string.help_description),
+                icon = Icons.AutoMirrored.Outlined.Help,
                 onClick = onHelp
             )
         }
+
         
         item {
             SettingsItem(
                 title = localizeHelper.localize(Res.string.support_development),
-                description = "Help keep IReader free and ad-free",
+                description = localizeHelper.localize(Res.string.support_development_description),
                 icon = Icons.Outlined.Favorite,
                 onClick = onDonation
             )

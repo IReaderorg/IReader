@@ -91,13 +91,12 @@ class Downloader(
         onComplete: () -> Unit,
         onError: (Download, String) -> Unit
     ) {
-        if (_isRunning.value) {
+        if (!_isRunning.compareAndSet(expect = false, update = true)) {
             Log.debug { "Downloader: Already running, ignoring start request" }
             return
         }
         
         scope = CoroutineScope(SupervisorJob() + ioDispatcher)
-        _isRunning.value = true
         _isPaused.value = false
         _isPausedDueToNetwork.value = false
         _isPausedDueToDiskSpace.value = false
@@ -139,6 +138,7 @@ class Downloader(
         lastDownloadTime = 0
         Log.debug { "Downloader: Stopped" }
     }
+
 
     
     /**
@@ -232,15 +232,22 @@ class Downloader(
      */
     @OptIn(ExperimentalTime::class)
     private suspend fun waitForRateLimit(delayMs: Long) {
-        if (lastDownloadTime == 0L) return
+        if (lastDownloadTime == 0L || delayMs <= 0L) return
         
         val now = Clock.System.now().toEpochMilliseconds()
         val elapsed = now - lastDownloadTime
         
         if (elapsed < delayMs) {
-            val waitTime = delayMs - elapsed
+            var waitTime = delayMs - elapsed
             Log.debug { "Downloader: Rate limiting - waiting ${waitTime}ms" }
-            delay(waitTime)
+            while (waitTime > 0L && isActive()) {
+                val step = minOf(waitTime, 200L)
+                delay(step)
+                waitTime -= step
+                while (_isPaused.value && _isRunning.value && isActive()) {
+                    delay(500L)
+                }
+            }
         }
     }
     

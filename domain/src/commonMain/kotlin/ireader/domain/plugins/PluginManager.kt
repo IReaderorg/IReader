@@ -4,6 +4,7 @@ import ireader.core.io.FileSystem
 import ireader.core.io.VirtualFile
 import ireader.core.prefs.PreferenceStore
 import ireader.core.util.createICoroutineScope
+import ireader.core.util.synchronized
 import ireader.plugin.api.PluginMonetization as ApiPluginMonetization
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +67,7 @@ class PluginManager(
     private val loadLock = kotlinx.coroutines.sync.Mutex()
     
     // Cache of plugin preferences stores to ensure same instance is reused
+    private val storeLock = Any()
     private val pluginPreferencesStores = mutableMapOf<String, PluginPreferencesStore>()
     
     /**
@@ -504,8 +506,10 @@ class PluginManager(
      * Caches stores per plugin to ensure same instance is reused
      */
     private fun createPluginPreferencesStore(pluginId: String): PluginPreferencesStore {
-        return pluginPreferencesStores.getOrPut(pluginId) {
-            PersistentPluginPreferencesStore(preferenceStore, pluginId)
+        return synchronized(storeLock) {
+            pluginPreferencesStores.getOrPut(pluginId) {
+                PersistentPluginPreferencesStore(preferenceStore, pluginId)
+            }
         }
     }
     
@@ -574,6 +578,18 @@ class PluginManager(
             val pluginsDir = getPluginsDirectory()
             val fileName = "${pluginInfo.id}-${pluginInfo.manifest.version}.iplugin"
             val destination = pluginsDir.resolve(fileName)
+            
+            // Delete old .iplugin files for this plugin to prevent version conflicts
+            try {
+                val oldFiles = fileSystem.getFile(pluginsDir.toString()).listFiles()
+                    .filter { it.name.startsWith(pluginInfo.id) && it.extension == "iplugin" && it.name != fileName }
+                for (oldFile in oldFiles) {
+                    println("[PluginManager] Removing old version: ${oldFile.name}")
+                    oldFile.delete()
+                }
+            } catch (e: Exception) {
+                println("[PluginManager] Warning: Could not clean old versions: ${e.message}")
+            }
             
             println("[PluginManager] Destination: $destination")
             
@@ -666,6 +682,18 @@ class PluginManager(
             val pluginsDir = getPluginsDirectory()
             val fileName = "${pluginInfo.id}-${pluginInfo.manifest.version}.iplugin"
             val destination = pluginsDir.resolve(fileName)
+            
+            // Delete old .iplugin files for this plugin to prevent version conflicts
+            try {
+                val oldFiles = fileSystem.getFile(pluginsDir.toString()).listFiles()
+                    .filter { it.name.startsWith(pluginId) && it.extension == "iplugin" && it.name != fileName }
+                for (oldFile in oldFiles) {
+                    println("[PluginManager] Removing old version: ${oldFile.name}")
+                    oldFile.delete()
+                }
+            } catch (e: Exception) {
+                println("[PluginManager] Warning: Could not clean old versions: ${e.message}")
+            }
             
             // Update to downloading stage
             onProgress(PluginInstallProgress(
@@ -857,70 +885,103 @@ private class PersistentPluginPreferencesStore(
  * Used as fallback when persistent storage is not available
  */
 private class InMemoryPluginPreferencesStore : PluginPreferencesStore {
+    private val lock = Any()
     private val data = mutableMapOf<String, Any>()
     
     override fun getString(key: String, defaultValue: String): String {
-        return data[key] as? String ?: defaultValue
+        return synchronized(lock) {
+            data[key] as? String ?: defaultValue
+        }
     }
     
     override fun putString(key: String, value: String) {
-        data[key] = value
+        synchronized(lock) {
+            data[key] = value
+        }
     }
     
     override fun getInt(key: String, defaultValue: Int): Int {
-        return data[key] as? Int ?: defaultValue
+        return synchronized(lock) {
+            data[key] as? Int ?: defaultValue
+        }
     }
     
     override fun putInt(key: String, value: Int) {
-        data[key] = value
+        synchronized(lock) {
+            data[key] = value
+        }
     }
     
     override fun getBoolean(key: String, defaultValue: Boolean): Boolean {
-        return data[key] as? Boolean ?: defaultValue
+        return synchronized(lock) {
+            data[key] as? Boolean ?: defaultValue
+        }
     }
     
     override fun putBoolean(key: String, value: Boolean) {
-        data[key] = value
+        synchronized(lock) {
+            data[key] = value
+        }
     }
     
     override fun getLong(key: String, defaultValue: Long): Long {
-        return data[key] as? Long ?: defaultValue
+        return synchronized(lock) {
+            data[key] as? Long ?: defaultValue
+        }
     }
     
     override fun putLong(key: String, value: Long) {
-        data[key] = value
+        synchronized(lock) {
+            data[key] = value
+        }
     }
     
     override fun getFloat(key: String, defaultValue: Float): Float {
-        return data[key] as? Float ?: defaultValue
+        return synchronized(lock) {
+            data[key] as? Float ?: defaultValue
+        }
     }
     
     override fun putFloat(key: String, value: Float) {
-        data[key] = value
+        synchronized(lock) {
+            data[key] = value
+        }
     }
     
     @Suppress("UNCHECKED_CAST")
     override fun getStringSet(key: String, defaultValue: Set<String>): Set<String> {
-        return data[key] as? Set<String> ?: defaultValue
+        return synchronized(lock) {
+            data[key] as? Set<String> ?: defaultValue
+        }
     }
     
     override fun putStringSet(key: String, value: Set<String>) {
-        data[key] = value
+        synchronized(lock) {
+            data[key] = value
+        }
     }
     
     override fun remove(key: String) {
-        data.remove(key)
+        synchronized(lock) {
+            data.remove(key)
+        }
     }
     
     override fun clear() {
-        data.clear()
+        synchronized(lock) {
+            data.clear()
+        }
     }
     
     override fun contains(key: String): Boolean {
-        return data.containsKey(key)
+        return synchronized(lock) {
+            data.containsKey(key)
+        }
     }
     
     override fun getAllKeys(): Set<String> {
-        return data.keys.toSet()
+        return synchronized(lock) {
+            data.keys.toSet()
+        }
     }
 }

@@ -38,6 +38,8 @@ class TranslationSettingsViewModel(
 
     val translatorEngine = readerPreferences.translatorEngine().asState()
     val openAIApiKey = readerPreferences.openAIApiKey().asState()
+    val openAIBaseUrl = readerPreferences.openAIBaseUrl().asState()
+    val openAIModel = readerPreferences.openAIModel().asState()
     val deepSeekApiKey = readerPreferences.deepSeekApiKey().asState()
     val geminiApiKey = readerPreferences.geminiApiKey().asState()
     val geminiModel = readerPreferences.geminiModel().asState()
@@ -51,6 +53,29 @@ class TranslationSettingsViewModel(
     val ollamaUrl = readerPreferences.ollamaServerUrl().asState()
     val ollamaModel = readerPreferences.ollamaModel().asState()
     val translationCustomPrompt = readerPreferences.translationCustomPrompt().asState()
+    val translationContextSize = readerPreferences.translationContextSize().asState()
+    
+    fun updateTranslationContextSize(size: Int) {
+        readerPreferences.translationContextSize().set(size)
+    }
+
+    fun getEngineContextSize(engineId: Long) = readerPreferences.engineContextSize(engineId).asState()
+
+    fun updateEngineContextSize(engineId: Long, size: Int) {
+        readerPreferences.engineContextSize(engineId).set(size)
+    }
+
+    val translationParagraphChunkSize = readerPreferences.translationParagraphChunkSize().asState()
+
+    fun updateTranslationParagraphChunkSize(size: Int) {
+        readerPreferences.translationParagraphChunkSize().set(size)
+    }
+
+    fun getEngineParagraphChunkSize(engineId: Long) = readerPreferences.engineParagraphChunkSize(engineId).asState()
+
+    fun updateEngineParagraphChunkSize(engineId: Long, size: Int) {
+        readerPreferences.engineParagraphChunkSize(engineId).set(size)
+    }
     
     // Community sharing preferences
     val autoShareTranslations = communityPreferences?.autoShareTranslations()?.asState() 
@@ -105,6 +130,14 @@ class TranslationSettingsViewModel(
     
     fun updateOpenAIApiKey(value: String) {
         openAIApiKey.value = value
+    }
+
+    fun updateOpenAIBaseUrl(value: String) {
+        openAIBaseUrl.value = value
+    }
+
+    fun updateOpenAIModel(value: String) {
+        openAIModel.value = value
     }
     
     fun updateDeepSeekApiKey(value: String) {
@@ -172,7 +205,11 @@ class TranslationSettingsViewModel(
                 // Validate API key is set if required
                 if (engine.requiresApiKey) {
                     val apiKey = when (engine.id) {
-                        2L -> openAIApiKey.value // OpenAI
+                        2L -> {
+                            val baseUrl = openAIBaseUrl.value.trim()
+                            val isOfficial = baseUrl.isBlank() || baseUrl.contains("api.openai.com", ignoreCase = true)
+                            if (openAIApiKey.value.isBlank() && !isOfficial) "dummy-key" else openAIApiKey.value.trim()
+                        }
                         3L -> deepSeekApiKey.value // DeepSeek
                         8L -> geminiApiKey.value // Gemini
                         9L -> openRouterApiKey.value // OpenRouter

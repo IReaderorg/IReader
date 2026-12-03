@@ -42,7 +42,6 @@ import org.koin.compose.koinInject
 /**
  * Stable key generator for book items to ensure efficient list updates
  */
-@Stable
 private fun stableBookKey(book: BookItem): Any = book.id
 
 /**
@@ -157,29 +156,30 @@ internal fun LibraryPager(
                 }
             }
             
-            // Save scroll position when it changes - debounced to avoid excessive saves
+            // Save scroll position when it changes - debounced with distinctUntilChanged to avoid excessive saves
             LaunchedEffect(gridState, categoryId) {
                 snapshotFlow { 
                     gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset 
-                }.collect { (index, offset) ->
+                }
+                .distinctUntilChanged()
+                .collect { (index, offset) ->
                     onSaveScrollPosition(categoryId, index, offset)
                 }
             }
             
-            // PAGINATION: Detect when user scrolls near the end and load more
+            // PAGINATION: Detect when user scrolls near the end and load more proactively
             LaunchedEffect(gridState, categoryId, books.size, paginationState) {
                 snapshotFlow {
                     val layoutInfo = gridState.layoutInfo
                     val totalItems = layoutInfo.totalItemsCount
                     val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                    Triple(lastVisibleItem, totalItems, gridState.isScrollInProgress)
+                    Pair(lastVisibleItem, totalItems)
                 }
                 .distinctUntilChanged()
-                .collect { (lastVisibleItem, totalItems, isScrolling) ->
-                    // Load more when within 10 items of the end
-                    val threshold = 10
-                    if (!isScrolling && 
-                        totalItems > 0 && 
+                .collect { (lastVisibleItem, totalItems) ->
+                    // Load more proactively when within 24 items of the end (EVEN while scrolling!)
+                    val threshold = 24
+                    if (totalItems > 0 && 
                         lastVisibleItem >= totalItems - threshold &&
                         paginationState.canLoadMore) {
                         onLoadMore(categoryId)
@@ -193,13 +193,12 @@ internal fun LibraryPager(
                     val layoutInfo = lazyListState.layoutInfo
                     val totalItems = layoutInfo.totalItemsCount
                     val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                    Triple(lastVisibleItem, totalItems, lazyListState.isScrollInProgress)
+                    Pair(lastVisibleItem, totalItems)
                 }
                 .distinctUntilChanged()
-                .collect { (lastVisibleItem, totalItems, isScrolling) ->
-                    val threshold = 10
-                    if (!isScrolling && 
-                        totalItems > 0 && 
+                .collect { (lastVisibleItem, totalItems) ->
+                    val threshold = 24
+                    if (totalItems > 0 && 
                         lastVisibleItem >= totalItems - threshold &&
                         paginationState.canLoadMore) {
                         onLoadMore(categoryId)
@@ -208,11 +207,12 @@ internal fun LibraryPager(
             }
             
             // Separate effect for prefetching - only when scroll settles
-            LaunchedEffect(gridState, books, bookPrefetchService, page, currentPage) {
-                if (bookPrefetchService != null && books.isNotEmpty() && page == currentPage) {
+            LaunchedEffect(gridState, page, currentPage) {
+                if (bookPrefetchService != null && page == currentPage) {
                     snapshotFlow { gridState.isScrollInProgress }
+                        .distinctUntilChanged()
                         .collect { isScrolling ->
-                            if (!isScrolling) {
+                            if (!isScrolling && books.isNotEmpty()) {
                                 // Prefetch visible and upcoming books when scroll settles
                                 val index = gridState.firstVisibleItemIndex
                                 val visibleRange = index until minOf(index + 6, books.size)
@@ -228,7 +228,9 @@ internal fun LibraryPager(
             LaunchedEffect(lazyListState, categoryId) {
                 snapshotFlow { 
                     lazyListState.firstVisibleItemIndex to lazyListState.firstVisibleItemScrollOffset 
-                }.collect { (index, offset) ->
+                }
+                .distinctUntilChanged()
+                .collect { (index, offset) ->
                     onSaveScrollPosition(categoryId, index, offset)
                 }
             }
@@ -248,40 +250,39 @@ internal fun LibraryPager(
             ILazyColumnScrollbar(
                 listState = lazyListState,
             ) {
-                // No Crossfade animation - instant display for better navigation experience
-                LayoutComposable(
-                    books = books,
-                    layout = displayMode,
-                    isLocal = true,
-                    gridState = gridState,
-                    scrollState = lazyListState,
-                    selection = selection,
-                    goToLatestChapter = goToLatestChapter,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    showGoToLastChapterBadge = showGoToLastChapterBadge,
-                    showReadBadge = showReadBadge,
-                    showUnreadBadge = showUnreadBadge,
-                    showDownloadedChaptersBadge = showDownloadedChaptersBadge,
-                    showUnreadChaptersBadge = showUnreadChaptersBadge,
-                    showLocalMangaBadge = showLocalMangaBadge,
-                    showLanguageBadge = showLanguageBadge,
-                    columns = columns,
-                    keys = stableKeyFunction,
-                    // Pagination footer - only show when actively loading more items
-                    footer = if (paginationState.isLoadingMore) {
-                        {
-                            PaginationFooter(
-                                isLoading = paginationState.isLoadingMore,
-                                hasMore = paginationState.hasMoreItems,
-                                loadedCount = books.size,
-                                totalCount = paginationState.totalItems
-                            )
-                        }
-                    } else null
-                )
+                    LayoutComposable(
+                        books = books,
+                        layout = displayMode,
+                        isLocal = true,
+                        gridState = gridState,
+                        scrollState = lazyListState,
+                        selection = selection,
+                        goToLatestChapter = goToLatestChapter,
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                        showGoToLastChapterBadge = showGoToLastChapterBadge,
+                        showReadBadge = showReadBadge,
+                        showUnreadBadge = showUnreadBadge,
+                        showDownloadedChaptersBadge = showDownloadedChaptersBadge,
+                        showUnreadChaptersBadge = showUnreadChaptersBadge,
+                        showLocalMangaBadge = showLocalMangaBadge,
+                        showLanguageBadge = showLanguageBadge,
+                        columns = columns,
+                        keys = stableKeyFunction,
+                        // Pagination footer - only show when actively loading more items
+                        footer = if (paginationState.isLoadingMore) {
+                            {
+                                PaginationFooter(
+                                    isLoading = paginationState.isLoadingMore,
+                                    hasMore = paginationState.hasMoreItems,
+                                    loadedCount = books.size,
+                                    totalCount = paginationState.totalItems
+                                )
+                            }
+                        } else null
+                    )
+                }
             }
-        }
     )
 }
 

@@ -20,6 +20,29 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
         return preferenceStore.getBoolean("dynamic_color_mode", false)
     }
     
+    fun showSimilarTitles(): Preference<Boolean> {
+        return preferenceStore.getBoolean("show_similar_titles", false)
+    }
+    
+    fun similarTitlesSource(): Preference<PreferenceValues.SimilarTitlesSource> {
+        return preferenceStore.getEnum("similar_titles_source", PreferenceValues.SimilarTitlesSource.SameSource)
+    }
+    
+    fun similarTitlesMatchMode(): Preference<PreferenceValues.SimilarTitlesMatchMode> {
+        return preferenceStore.getEnum("similar_titles_match_mode", PreferenceValues.SimilarTitlesMatchMode.ByName)
+    }
+    
+    fun similarTitlesMaxCount(): Preference<Int> {
+        return preferenceStore.getInt("similar_titles_max_count", 10)
+    }
+
+    fun onlyShowSimilarTitlesInExplore(): Preference<Boolean> {
+        return preferenceStore.getBoolean("only_show_similar_titles_in_explore", true)
+    }
+    
+    fun coverBasedThemeEnabled(): Preference<Boolean> {
+        return preferenceStore.getBoolean("cover_based_theme_enabled", false)
+    }
     fun useTrueBlack(): Preference<Boolean> {
         return preferenceStore.getBoolean("use_true_black", false)
     }
@@ -29,7 +52,7 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
     }
     
         fun installerMode(): Preference<PreferenceValues.Installer> {
-        return preferenceStore.getEnum("installer_mode", ireader.domain.models.prefs.PreferenceValues.Installer.HybridInstaller)
+        return preferenceStore.getEnum("installer_mode", ireader.domain.models.prefs.PreferenceValues.Installer.PackageInstaller)
     }
     fun showSystemWideCatalogs(): Preference<Boolean> {
         return preferenceStore.getBoolean("show_system_catalogs", true)
@@ -51,6 +74,14 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
     }
     fun maxAutomaticBackupFiles(): Preference<Int> {
         return preferenceStore.getInt("max_automatic_backup_size", 5)
+    }
+    /** Maximum age of a backup in days. 0 disables age-based rotation. */
+    fun maxAutomaticBackupAgeDays(): Preference<Int> {
+        return preferenceStore.getInt("max_automatic_backup_age_days", 0)
+    }
+    /** Maximum total size of the backup directory in MB. 0 disables size-based rotation. */
+    fun maxAutomaticBackupSizeMb(): Preference<Int> {
+        return preferenceStore.getInt("max_automatic_backup_size_mb", 0)
     }
 
     fun colorTheme(): Preference<Long> {
@@ -517,5 +548,13 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
     
     fun preferredQuoteStyle(): Preference<String> {
         return preferenceStore.getString("preferred_quote_style", "GRADIENT_SUNSET")
+    }
+    
+    fun lastCheckinDate(): Preference<String> {
+        return preferenceStore.getString("last_daily_checkin_date", "")
+    }
+    
+    fun localSpiritStones(): Preference<Long> {
+        return preferenceStore.getLong("local_spirit_stones", 0L)
     }
 }

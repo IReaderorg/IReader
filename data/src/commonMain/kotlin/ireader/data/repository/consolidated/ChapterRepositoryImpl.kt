@@ -1,6 +1,8 @@
 package ireader.data.repository.consolidated
 
+import ir.kazemcodes.infinityreader.Database
 import ireader.core.log.IReaderLog
+
 import ireader.data.chapter.chapterMapper
 import ireader.data.chapter.stripDownloadedPlaceholder
 import ireader.data.core.DatabaseHandler
@@ -14,7 +16,7 @@ import kotlinx.coroutines.flow.catch
 
 /**
  * ChapterRepository implementation following Mihon's DatabaseHandler pattern.
- * 
+ *
  * This implementation supports both suspend functions and Flow-based reactive queries
  * following Mihon's subscribeToOne and subscribeToList patterns.
  */
@@ -24,8 +26,8 @@ class ChapterRepositoryImpl(
 
     override suspend fun getChapterById(id: Long): Chapter? {
         return try {
-            handler.awaitOneOrNull { 
-                chapterQueries.getChapterById(id, chapterMapper) 
+            handler.awaitOneOrNull {
+                chapterQueries.getChapterById(id, chapterMapper)
             }
         } catch (e: Exception) {
             IReaderLog.error("Failed to get chapter by id: $id", e, "ChapterRepository")
@@ -34,8 +36,8 @@ class ChapterRepositoryImpl(
     }
 
     override fun getChapterByIdAsFlow(id: Long): Flow<Chapter?> {
-        return handler.subscribeToOneOrNull { 
-            chapterQueries.getChapterById(id, chapterMapper) 
+        return handler.subscribeToOneOrNull {
+            chapterQueries.getChapterById(id, chapterMapper)
         }.catch { e ->
             IReaderLog.error("Failed to subscribe to chapter: $id", e, "ChapterRepository")
             emit(null)
@@ -44,8 +46,8 @@ class ChapterRepositoryImpl(
 
     override suspend fun getChaptersByBookId(bookId: Long): List<Chapter> {
         return try {
-            handler.awaitList { 
-                chapterQueries.getChaptersByMangaId(bookId, chapterMapper) 
+            handler.awaitList {
+                chapterQueries.getChaptersByMangaId(bookId, chapterMapper)
             }
         } catch (e: Exception) {
             IReaderLog.error("Failed to get chapters for book: $bookId", e, "ChapterRepository")
@@ -54,8 +56,8 @@ class ChapterRepositoryImpl(
     }
 
     override fun getChaptersByBookIdAsFlow(bookId: Long): Flow<List<Chapter>> {
-        return handler.subscribeToList { 
-            chapterQueries.getChaptersByMangaId(bookId, chapterMapper) 
+        return handler.subscribeToList {
+            chapterQueries.getChaptersByMangaId(bookId, chapterMapper)
         }.catch { e ->
             IReaderLog.error("Failed to subscribe to chapters for book: $bookId", e, "ChapterRepository")
             emit(emptyList())
@@ -64,8 +66,8 @@ class ChapterRepositoryImpl(
 
     override suspend fun getLastReadChapter(bookId: Long): Chapter? {
         return try {
-            handler.awaitOneOrNull { 
-                chapterQueries.getLastChapter(bookId, chapterMapper) 
+            handler.awaitOneOrNull {
+                chapterQueries.getLastChapter(bookId, chapterMapper)
             }
         } catch (e: Exception) {
             IReaderLog.error("Failed to get last read chapter for book: $bookId", e, "ChapterRepository")
@@ -74,8 +76,8 @@ class ChapterRepositoryImpl(
     }
 
     override fun getLastReadChapterAsFlow(bookId: Long): Flow<Chapter?> {
-        return handler.subscribeToOneOrNull { 
-            chapterQueries.getLastChapter(bookId, chapterMapper) 
+        return handler.subscribeToOneOrNull {
+            chapterQueries.getLastChapter(bookId, chapterMapper)
         }.catch { e ->
             IReaderLog.error("Failed to subscribe to last read chapter for book: $bookId", e, "ChapterRepository")
             emit(null)
@@ -86,24 +88,43 @@ class ChapterRepositoryImpl(
         return try {
             handler.awaitListAsync(inTransaction = true) {
                 chapters.forEach { chapter ->
-                    chapterQueries.upsert(
-                        id = chapter.id.toDB(),
-                        bookId = chapter.bookId,
-                        key = chapter.key,
-                        name = chapter.name,
-                        read = chapter.read,
-                        bookmark = chapter.bookmark,
-                        last_page_read = chapter.lastPageRead,
-                        chapter_number = chapter.number,
-                        source_order = chapter.sourceOrder,
-                        date_fetch = chapter.dateFetch,
-                        date_upload = chapter.dateUpload,
-                        translator = chapter.translator,
-                        type = chapter.type,
-                        // See ChapterRepositoryImpl (data/chapter) for rationale: strip the
-                        // light-mapper placeholder so the upsert's COALESCE preserves real content.
-                        content = chapter.content.stripDownloadedPlaceholder()
-                    )
+                    val content = chapter.content.stripDownloadedPlaceholder()
+                    if (chapter.id != 0L) {
+                        chapterQueries.removeConflictingChapterUrls(chapter.bookId, chapter.key, chapter.id)
+                        chapterQueries.upsertById(
+                            id = chapter.id,
+                            bookId = chapter.bookId,
+                            key = chapter.key,
+                            name = chapter.name,
+                            read = chapter.read,
+                            bookmark = chapter.bookmark,
+                            last_page_read = chapter.lastPageRead,
+                            chapter_number = chapter.number,
+                            source_order = chapter.sourceOrder,
+                            date_fetch = chapter.dateFetch,
+                            date_upload = chapter.dateUpload,
+                            translator = chapter.translator,
+                            type = chapter.type,
+                            content = content
+                        )
+                    } else {
+                        chapterQueries.upsert(
+                            id = chapter.id.toDB(),
+                            bookId = chapter.bookId,
+                            key = chapter.key,
+                            name = chapter.name,
+                            read = chapter.read,
+                            bookmark = chapter.bookmark,
+                            last_page_read = chapter.lastPageRead,
+                            chapter_number = chapter.number,
+                            source_order = chapter.sourceOrder,
+                            date_fetch = chapter.dateFetch,
+                            date_upload = chapter.dateUpload,
+                            translator = chapter.translator,
+                            type = chapter.type,
+                            content = content
+                        )
+                    }
                 }
                 chapterQueries.selectLastInsertedRowId()
             }
@@ -117,7 +138,9 @@ class ChapterRepositoryImpl(
 
     override suspend fun update(update: ChapterUpdate): Boolean {
         return try {
-            partialUpdate(update)
+            handler.await {
+                applyPartialUpdate(update)
+            }
             IReaderLog.debug("Successfully updated chapter: ${update.id}", "ChapterRepository")
             true
         } catch (e: Exception) {
@@ -130,7 +153,7 @@ class ChapterRepositoryImpl(
         return try {
             handler.await(inTransaction = true) {
                 updates.forEach { update ->
-                    partialUpdate(update)
+                    applyPartialUpdate(update)
                 }
             }
             IReaderLog.debug("Successfully updated ${updates.size} chapters", "ChapterRepository")
@@ -158,8 +181,8 @@ class ChapterRepositoryImpl(
 
     override suspend fun removeChaptersByBookId(bookId: Long): Boolean {
         return try {
-            handler.await { 
-                chapterQueries.deleteChaptersByBookId(bookId) 
+            handler.await {
+                chapterQueries.deleteChaptersByBookId(bookId)
             }
             IReaderLog.debug("Successfully removed chapters for book: $bookId", "ChapterRepository")
             true
@@ -169,25 +192,21 @@ class ChapterRepositoryImpl(
         }
     }
 
-    private suspend fun partialUpdate(update: ChapterUpdate) {
-        // Get existing chapter and merge updates
-        val existing = getChapterById(update.id) ?: return
-        
-        handler.await {
-            chapterQueries.update(
-                chapterId = update.id,
-                mangaId = update.bookId ?: existing.bookId,
-                url = update.key ?: existing.key,
-                name = update.name ?: existing.name,
-                scanlator = update.translator ?: existing.translator,
-                read = update.read ?: existing.read,
-                bookmark = update.bookmark ?: existing.bookmark,
-                lastPageRead = update.lastPageRead ?: existing.lastPageRead,
-                chapterNumber = (update.number ?: existing.number).toDouble(),
-                sourceOrder = update.sourceOrder ?: existing.sourceOrder,
-                dateFetch = update.dateFetch ?: existing.dateFetch,
-                dateUpload = update.dateUpload ?: existing.dateUpload
-            )
-        }
+    private fun Database.applyPartialUpdate(update: ChapterUpdate) {
+        val existing = chapterQueries.getChapterById(update.id, chapterMapper).executeAsOneOrNull() ?: return
+        chapterQueries.update(
+            chapterId = update.id,
+            mangaId = update.bookId ?: existing.bookId,
+            url = update.key ?: existing.key,
+            name = update.name ?: existing.name,
+            scanlator = update.translator ?: existing.translator,
+            read = update.read ?: existing.read,
+            bookmark = update.bookmark ?: existing.bookmark,
+            lastPageRead = update.lastPageRead ?: existing.lastPageRead,
+            chapterNumber = update.number ?: existing.number,
+            sourceOrder = update.sourceOrder ?: existing.sourceOrder,
+            dateFetch = update.dateFetch ?: existing.dateFetch,
+            dateUpload = update.dateUpload ?: existing.dateUpload
+        )
     }
-}
+}

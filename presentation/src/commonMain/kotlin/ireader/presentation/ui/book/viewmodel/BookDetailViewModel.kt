@@ -18,8 +18,13 @@ import ireader.domain.catalogs.interactor.GetLocalCatalog
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.CatalogLocal
 import ireader.domain.models.entities.Chapter
+import ireader.domain.models.entities.Recommendation
 import ireader.domain.models.entities.isObsolete
+import ireader.domain.models.entities.hasStaleSourceOrder
+import ireader.domain.models.entities.isSameChapter
+import ireader.domain.models.prefs.PreferenceValues
 import ireader.domain.preferences.prefs.ReaderPreferences
+import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.services.book.BookCommand
 import ireader.domain.services.book.BookController
 import ireader.domain.services.bookdetail.BookDetailController
@@ -55,7 +60,7 @@ import ireader.i18n.asString
 import ireader.presentation.ui.book.components.ExportOptions
 import ireader.presentation.ui.book.components.EpubExportProgress
 import ireader.presentation.ui.book.helpers.PlatformHelper
-import ireader.presentation.ui.core.utils.formatDecimal
+import ireader.domain.utils.formatDecimal
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -99,6 +104,7 @@ class BookDetailViewModel(
     private val applicationScope: CoroutineScope,
     val createEpub: EpubCreator,
     val readerPreferences: ReaderPreferences,
+    private val uiPreferences: UiPreferences,
     private val param: Param,
     private val checkSourceAvailabilityUseCase: CheckSourceAvailabilityUseCase,
     private val migrateToSourceUseCase: MigrateToSourceUseCase,
@@ -147,6 +153,7 @@ class BookDetailViewModel(
     private var getBookDetailJob: Job? = null
     private var getChapterDetailJob: Job? = null
     private var subscriptionJob: Job? = null
+    private var getRecommendationsJob: Job? = null
     
     // ==================== Mass Translation State ====================
     var showTranslationOptionsDialog by mutableStateOf(false)
@@ -402,6 +409,9 @@ class BookDetailViewModel(
                     is ControllerEvent.ShowSnackbar -> {
                         emitEvent(BookDetailEvent.ShowSnackbar(event.message))
                     }
+                    else -> {
+                        Log.warn { "Unhandled BookDetailController event: $event" }
+                    }
                 }
             }
             .launchIn(scope)
@@ -450,7 +460,7 @@ class BookDetailViewModel(
                     val supportsPagination = source?.supportsPaginatedChapters() ?: false
                     
                     // Determine if remote fetch will be needed
-                    val needsRemoteFetch = (book.lastUpdate < 1L || chapters.isEmpty()) && catalogSource?.source != null
+                    val needsRemoteFetch = (book.lastUpdate < 1L || chapters.isEmpty() || chapters.hasStaleSourceOrder()) && catalogSource?.source != null
                     
                     // Set initial state immediately from prefetch cache
                     // Keep refreshing indicators if remote fetch will be triggered
@@ -495,6 +505,12 @@ class BookDetailViewModel(
                     scope.launch(ioDispatcher) {
                         checkSourceAvailability(bookId)
                     }
+                    
+                    // Load source recommendations in background
+                    scope.launch(ioDispatcher) {
+                        loadSourceRecommendations(book, catalogSource)
+                    }
+                    
                     return@launch
                 }
                 
@@ -564,9 +580,10 @@ class BookDetailViewModel(
                     // Trigger initial fetch if book needs updating (AFTER subscribing)
                     // Fetch remote data if:
                     // 1. Book has never been updated (lastUpdate < 1L), OR
-                    // 2. Book has no chapters yet
+                    // 2. Book has no chapters yet, OR
+                    // 3. Stored chapters tie on sourceOrder (legacy downloaded rows)
                     // This runs in background and won't block UI
-                    val needsRemoteFetch = (book.lastUpdate < 1L || chapters.isEmpty()) && catalogSource?.source != null
+                    val needsRemoteFetch = (book.lastUpdate < 1L || chapters.isEmpty() || chapters.hasStaleSourceOrder()) && catalogSource?.source != null
                     
                     // Set initial state immediately - this triggers UI update
                     // Keep refreshing indicators if remote fetch will be triggered
@@ -619,6 +636,13 @@ class BookDetailViewModel(
                     checkSourceAvailability(bookId)
                 }
                 
+                // Load source recommendations in background
+                if (book != null) {
+                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        loadSourceRecommendations(book, catalogSourceDeferred?.await())
+                    }
+                }
+                
             } catch (e: Exception) {
                 Log.error("Error initializing book", e)
                 _state.value = BookDetailState.Error(e.message ?: "Failed to load book")
@@ -630,7 +654,7 @@ class BookDetailViewModel(
     private suspend fun getRemoteBookDetailSilent(book: Book, catalog: CatalogLocal?) {
         updateSuccessState { it.copy(isRefreshingBook = true) }
         getBookDetailJob?.cancel()
-        getBookDetailJob = scope.launch {
+        val job = scope.launch {
             remoteUseCases.getBookDetail(
                 book = book,
                 catalog = catalog,
@@ -650,6 +674,8 @@ class BookDetailViewModel(
                 }
             )
         }
+        getBookDetailJob = job
+        job.join()
     }
     
     private suspend fun getRemoteChapterDetailSilent(book: Book, catalog: CatalogLocal?) {
@@ -677,6 +703,81 @@ class BookDetailViewModel(
                 oldChapters = chapters
             )
         }
+    }
+    
+    private fun loadSourceRecommendations(book: Book, catalog: CatalogLocal?) {
+        if (!uiPreferences.showSimilarTitles().get()) return
+        if (catalog == null) return
+        
+        getRecommendationsJob?.cancel()
+        updateSuccessState { it.copy(isLoadingRecommendations = true) }
+        getRecommendationsJob = scope.launch(ioDispatcher) {
+            val sourceFilter = uiPreferences.similarTitlesSource().get()
+            val matchMode = uiPreferences.similarTitlesMatchMode().get()
+            val maxCount = uiPreferences.similarTitlesMaxCount().get()
+            
+            when (matchMode) {
+                PreferenceValues.SimilarTitlesMatchMode.ByName -> {
+                    searchSimilarByName(book, catalog, sourceFilter, maxCount)
+                }
+                // ponytail: no installed source overrides getRecommendations yet, so
+                // ByGenre/ByCategory always return empty — fall back to name search
+                // until sources ship native recommendation support.
+                PreferenceValues.SimilarTitlesMatchMode.ByGenre,
+                PreferenceValues.SimilarTitlesMatchMode.ByCategory -> {
+                    remoteUseCases.getSourceRecommendations(
+                        book = book,
+                        catalog = catalog,
+                        onError = { message ->
+                            Log.error { "Failed to load similar titles: ${message?.toString() ?: "unknown"}" }
+                            updateSuccessState { it.copy(isLoadingRecommendations = false) }
+                        },
+                        onSuccess = { recommendations ->
+                            if (recommendations.isNotEmpty()) {
+                                applyRecommendationLimit(recommendations)
+                            } else {
+                                Log.debug { "Source returned no native recommendations; falling back to title search" }
+                                searchSimilarByName(book, catalog, sourceFilter, maxCount)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+    
+    private suspend fun searchSimilarByName(
+        book: Book,
+        catalog: CatalogLocal?,
+        sourceFilter: PreferenceValues.SimilarTitlesSource,
+        maxCount: Int
+    ) {
+        remoteUseCases.getSimilarBooksByTitle(
+            book = book,
+            onError = { message ->
+                Log.error { "Failed to load similar books by name: ${message?.toString() ?: "unknown"}" }
+                updateSuccessState { it.copy(isLoadingRecommendations = false) }
+            },
+            onSuccess = { recommendations ->
+                applyRecommendationLimit(recommendations)
+            },
+            maxResults = maxCount,
+            sourceFilter = sourceFilter
+        )
+    }
+
+    private fun applyRecommendationLimit(recommendations: List<Recommendation>) {
+        val maxCount = uiPreferences.similarTitlesMaxCount().get()
+        val limited = if (maxCount <= 0) {
+            recommendations.toImmutableList()
+        } else {
+            if (recommendations.size > maxCount) {
+                recommendations.take(maxCount).toImmutableList()
+            } else {
+                recommendations.toImmutableList()
+            }
+        }
+        updateSuccessState { it.copy(sourceRecommendations = limited, isLoadingRecommendations = false) }
     }
     
     private fun subscribeToBookAndChapters(bookId: Long, initialCatalog: CatalogLocal?) {
@@ -729,6 +830,7 @@ class BookDetailViewModel(
                     lastReadChapterId = history?.chapterId,
                     commands = commands,
                     modifiedCommands = currentState?.modifiedCommands ?: commands,
+                    sourceRecommendations = currentState?.sourceRecommendations ?: persistentListOf(),
                     // Preserve UI state
                     isRefreshingBook = currentState?.isRefreshingBook ?: false,
                     isRefreshingChapters = currentState?.isRefreshingChapters ?: false,
@@ -909,6 +1011,48 @@ class BookDetailViewModel(
     fun toggleSummaryExpansion() {
         expandedSummaryState = !expandedSummaryState
         updateSuccessState { it.copy(isSummaryExpanded = expandedSummaryState) }
+    }
+
+    fun openRecommendation(recommendation: Recommendation) {
+        val catalog = getLocalCatalog.get(recommendation.sourceId)
+        if (catalog == null) {
+            scope.launch { _events.emit(BookDetailEvent.ShowSnackbar("Source not available")) }
+            return
+        }
+        
+        val tempBook = Book(
+            key = recommendation.key,
+            title = recommendation.title,
+            cover = recommendation.cover,
+            sourceId = recommendation.sourceId
+        )
+        
+        scope.launch {
+            try {
+                val existingBook = getBookUseCases.findBookByKey(recommendation.key)
+                val isNewBook = existingBook == null
+                val savedBookId = existingBook?.id ?: localInsertUseCases.insertBook(tempBook)
+                val savedBook = getBookUseCases.findBookById(savedBookId) ?: tempBook
+
+                remoteUseCases.getBookDetail(
+                    book = savedBook,
+                    catalog = catalog,
+                    onError = { message ->
+                        // Remove the stub row only if it was newly created — the detail screen only makes sense
+                        // with real source data behind it.
+                        if (isNewBook && savedBookId > 0) {
+                            scope.launch { deleteUseCase.deleteBookById(savedBookId) }
+                        }
+                        _events.emit(BookDetailEvent.ShowSnackbar(message?.asString(localizeHelper) ?: "Failed to load book"))
+                    },
+                    onSuccess = { book ->
+                        _events.emit(BookDetailEvent.NavigateToBookDetail(book.id))
+                    }
+                )
+            } catch (e: Exception) {
+                _events.emit(BookDetailEvent.ShowSnackbar("Failed to open recommendation: ${e.message}"))
+            }
+        }
     }
 
 
@@ -1125,6 +1269,33 @@ class BookDetailViewModel(
     // ==================== Chapter Pagination ====================
     
     /**
+     * Reuse the stored row when a source returns a chapter under a new key on a
+     * later page. Inserting a fresh row in that case creates a duplicate chapter
+     * and pushes it to the end of the list.
+     */
+    private fun Chapter.mergeWithStoredChapter(): Chapter {
+        val stored = chapters.firstOrNull { it.isSameChapter(this) } ?: return this
+        return stored.copy(
+            key = key,
+            name = name,
+            number = number,
+            dateUpload = dateUpload,
+            sourceOrder = sourceOrder,
+            translator = translator,
+            type = type,
+        )
+    }
+
+    private fun List<Chapter>.mergedWithStoredChapters(): List<Chapter> {
+        val merged = mutableListOf<Chapter>()
+        for (chapter in this) {
+            val candidate = chapter.mergeWithStoredChapter()
+            if (merged.none { it.isSameChapter(candidate) }) merged.add(candidate)
+        }
+        return merged
+    }
+
+    /**
      * Check if the current source supports paginated chapter loading
      * and initialize pagination state if it does.
      * If pagination is supported and no chapters are loaded, automatically loads page 1.
@@ -1210,13 +1381,12 @@ class BookDetailViewModel(
             
             when (result) {
                 is ireader.domain.usecases.remote.ChapterPageResult.Success -> {
-                    // Filter out chapters that already exist in the database (by key/URL)
-                    val existingKeys = chapters.map { it.key }.toSet()
-                    val newChapters = result.chapters.filter { it.key !in existingKeys }
-                    
-                    if (newChapters.isNotEmpty()) {
-                        // Save new chapters to database - UI will update via subscription
-                        localInsertUseCases.insertChapters(newChapters)
+                    val chaptersToSave = result.chapters.mergedWithStoredChapters()
+
+                    if (chaptersToSave.isNotEmpty()) {
+                        // Save chapters to database - UI will update via subscription.
+                        // Stored rows are included so their source order is refreshed.
+                        localInsertUseCases.insertChapters(chaptersToSave)
                     }
                     
                     // Save current page to database for persistence
@@ -1276,9 +1446,8 @@ class BookDetailViewModel(
         
         scope.launch {
             try {
-                val allNewChapters = mutableListOf<Chapter>()
+                val chaptersToSave = mutableListOf<Chapter>()
                 val totalPages = currentState.chapterTotalPages
-                val existingKeys = chapters.map { it.key }.toSet()
                 
                 // Fetch all pages sequentially
                 for (page in 1..totalPages) {
@@ -1292,9 +1461,11 @@ class BookDetailViewModel(
                     
                     when (result) {
                         is ireader.domain.usecases.remote.ChapterPageResult.Success -> {
-                            // Filter out chapters that already exist
-                            val newChapters = result.chapters.filter { it.key !in existingKeys }
-                            allNewChapters.addAll(newChapters)
+                            for (chapter in result.chapters.mergedWithStoredChapters()) {
+                                if (chaptersToSave.none { it.isSameChapter(chapter) }) {
+                                    chaptersToSave.add(chapter)
+                                }
+                            }
                         }
                         is ireader.domain.usecases.remote.ChapterPageResult.Error -> {
                             Log.warn { "Failed to load page $page: ${result.error}" }
@@ -1302,9 +1473,9 @@ class BookDetailViewModel(
                     }
                 }
                 
-                // Save all new chapters to database - UI will update via subscription
-                if (allNewChapters.isNotEmpty()) {
-                    localInsertUseCases.insertChapters(allNewChapters)
+                // Save chapters to database - UI will update via subscription
+                if (chaptersToSave.isNotEmpty()) {
+                    localInsertUseCases.insertChapters(chaptersToSave)
                 }
                 
                 updateSuccessState { state ->
@@ -2390,6 +2561,14 @@ class BookDetailViewModel(
     var myNovelListScore by mutableStateOf<Float?>(null)
     private var myNovelListTrack: ireader.domain.models.entities.Track? = null
     
+    // MangaBaka tracking state (public API — no login required)
+    var isMangaBakaLoggedIn by mutableStateOf(true)
+    var isMangaBakaTracked by mutableStateOf(false)
+    var mangaBakaStatus by mutableStateOf<String?>(null)
+    var mangaBakaProgress by mutableStateOf<Int?>(null)
+    var mangaBakaScore by mutableStateOf<Float?>(null)
+    private var mangaBakaTrack: ireader.domain.models.entities.Track? = null
+    
     // Legacy compatibility properties
     var isTracked: Boolean
         get() = isAniListTracked || isMalTracked || isKitsuTracked || isMangaUpdatesTracked || isMyNovelListTracked
@@ -2430,6 +2609,7 @@ class BookDetailViewModel(
                 isKitsuLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.KITSU)
                 isMangaUpdatesLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MANGAUPDATES)
                 isMyNovelListLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MYNOVELLIST)
+                isMangaBakaLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MANGABAKA)
                 
                 // Load existing tracks for this book
                 val tracks = trackingRepository.getTracksByBook(bookId)
@@ -2478,6 +2658,15 @@ class BookDetailViewModel(
                     myNovelListProgress = track.lastRead.toInt()
                     myNovelListScore = track.score
                 }
+                
+                // MangaBaka track
+                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.MANGABAKA }?.let { track ->
+                    mangaBakaTrack = track
+                    isMangaBakaTracked = true
+                    mangaBakaStatus = track.status.name
+                    mangaBakaProgress = track.lastRead.toInt()
+                    mangaBakaScore = track.score
+                }
             } catch (e: Exception) {
                 Log.error(e, "Failed to load tracking status")
             }
@@ -2515,6 +2704,7 @@ class BookDetailViewModel(
                 isKitsuLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.KITSU)
                 isMangaUpdatesLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MANGAUPDATES)
                 isMyNovelListLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MYNOVELLIST)
+                isMangaBakaLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MANGABAKA)
                 
                 // Sync and reload tracks
                 val tracks = trackingRepository.getTracksByBook(bookId)
@@ -2577,6 +2767,18 @@ class BookDetailViewModel(
                     myNovelListStatus = track.status.name
                     myNovelListProgress = track.lastRead.toInt()
                     myNovelListScore = track.score
+                }
+                
+                // MangaBaka
+                if (isMangaBakaTracked && mangaBakaTrack != null) {
+                    trackingRepository.syncTrack(bookId, ireader.domain.models.entities.TrackerService.MANGABAKA)
+                }
+                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.MANGABAKA }?.let { track ->
+                    mangaBakaTrack = track
+                    isMangaBakaTracked = true
+                    mangaBakaStatus = track.status.name
+                    mangaBakaProgress = track.lastRead.toInt()
+                    mangaBakaScore = track.score
                 }
             } catch (e: Exception) {
                 Log.error(e, "Failed to load tracking status")
@@ -2675,6 +2877,13 @@ class BookDetailViewModel(
                                 myNovelListProgress = track.lastRead.toInt()
                                 myNovelListScore = track.score
                             }
+                            ireader.domain.models.entities.TrackerService.MANGABAKA -> {
+                                mangaBakaTrack = track
+                                isMangaBakaTracked = true
+                                mangaBakaStatus = track.status.name
+                                mangaBakaProgress = track.lastRead.toInt()
+                                mangaBakaScore = track.score
+                            }
                         }
                     }
                     
@@ -2746,6 +2955,13 @@ class BookDetailViewModel(
                             myNovelListProgress = null
                             myNovelListScore = null
                         }
+                        ireader.domain.models.entities.TrackerService.MANGABAKA -> {
+                            mangaBakaTrack = null
+                            isMangaBakaTracked = false
+                            mangaBakaStatus = null
+                            mangaBakaProgress = null
+                            mangaBakaScore = null
+                        }
                     }
                     emitEvent(BookDetailEvent.ShowSnackbar("Tracking removed"))
                 } else {
@@ -2799,6 +3015,7 @@ class BookDetailViewModel(
                             ireader.domain.models.entities.TrackerService.KITSU -> kitsuStatus = status
                             ireader.domain.models.entities.TrackerService.MANGAUPDATES -> mangaUpdatesStatus = status
                             ireader.domain.models.entities.TrackerService.MYNOVELLIST -> myNovelListStatus = status
+                            ireader.domain.models.entities.TrackerService.MANGABAKA -> mangaBakaStatus = status
                         }
                         emitEvent(BookDetailEvent.ShowSnackbar("Status updated to $status"))
                     } else {
@@ -2838,6 +3055,7 @@ class BookDetailViewModel(
                             ireader.domain.models.entities.TrackerService.KITSU -> kitsuProgress = progress
                             ireader.domain.models.entities.TrackerService.MANGAUPDATES -> mangaUpdatesProgress = progress
                             ireader.domain.models.entities.TrackerService.MYNOVELLIST -> myNovelListProgress = progress
+                            ireader.domain.models.entities.TrackerService.MANGABAKA -> mangaBakaProgress = progress
                         }
                         emitEvent(BookDetailEvent.ShowSnackbar("Progress updated to $progress"))
                     } else {
@@ -2877,6 +3095,7 @@ class BookDetailViewModel(
                             ireader.domain.models.entities.TrackerService.KITSU -> kitsuScore = score
                             ireader.domain.models.entities.TrackerService.MANGAUPDATES -> mangaUpdatesScore = score
                             ireader.domain.models.entities.TrackerService.MYNOVELLIST -> myNovelListScore = score
+                            ireader.domain.models.entities.TrackerService.MANGABAKA -> mangaBakaScore = score
                         }
                         emitEvent(BookDetailEvent.ShowSnackbar("Score updated to ${score.formatDecimal(1)}"))
                     } else {
@@ -2896,6 +3115,7 @@ class BookDetailViewModel(
         ireader.domain.models.entities.TrackerService.KITSU -> "Kitsu"
         ireader.domain.models.entities.TrackerService.MANGAUPDATES -> "MangaUpdates"
         ireader.domain.models.entities.TrackerService.MYNOVELLIST -> "MyNovelList"
+        ireader.domain.models.entities.TrackerService.MANGABAKA -> "MangaBaka"
         else -> "Unknown"
     }
     
@@ -2945,6 +3165,7 @@ class BookDetailViewModel(
         getBookDetailJob?.cancel()
         getChapterDetailJob?.cancel()
         subscriptionJob?.cancel()
+        getRecommendationsJob?.cancel()
         
         // Cleanup ChapterController state for this book (Requirements: 9.4, 9.5)
         chapterController.dispatch(ChapterCommand.Cleanup)

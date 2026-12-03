@@ -1,4 +1,4 @@
-﻿package ireader.domain.catalogs
+package ireader.domain.catalogs
 
 import ireader.core.log.Log
 import ireader.core.source.LocalCatalogSource
@@ -16,13 +16,17 @@ import ireader.domain.models.entities.CatalogInstalled
 import ireader.domain.models.entities.CatalogLocal
 import ireader.domain.models.entities.CatalogRemote
 import ireader.domain.utils.extensions.currentTimeToLong
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -61,17 +65,22 @@ class CatalogStore(
         private const val FLOW_DEBOUNCE_MS = 100L
     }
 
-    private val scope = createICoroutineScope()
+    // A broken plugin must not take the app down: without a handler, any throwable escaping
+    // an install/uninstall job reached the thread's uncaught-exception handler and crashed
+    private val scope = createICoroutineScope() + CoroutineExceptionHandler { _, e ->
+        Log.error("CatalogStore: background catalog job failed", e)
+    }
     
     // Thread-safe tracking sets using KMP SynchronizedSet
     private val stubSourceIds: MutableSet<Long> = synchronizedSetOf()
     private val loadingSourceIds: MutableSet<Long> = synchronizedSetOf()
     
-    // Efficient lookup map for catalogs by source ID
-    private val catalogsBySourceMap: SynchronizedMap<Long, CatalogLocal> = synchronizedMapOf()
+    // Lock-free atomic map references for O(1) lookup without race conditions
+    @kotlin.concurrent.Volatile
+    private var catalogsBySourceMap: Map<Long, CatalogLocal> = emptyMap()
     
-    // Efficient lookup map for catalogs by package name
-    private val catalogsByPkgName: SynchronizedMap<String, CatalogLocal> = synchronizedMapOf()
+    @kotlin.concurrent.Volatile
+    private var catalogsByPkgName: Map<String, CatalogLocal> = emptyMap()
     
     // Semaphore to limit concurrent plugin loading
     private val loadingSemaphore = Semaphore(MAX_CONCURRENT_LOADS)
@@ -102,10 +111,9 @@ class CatalogStore(
 
     private var remoteCatalogs = emptyList<CatalogRemote>()
     
-    // Lazy-initialized remote catalog lookup map
-    private val remoteCatalogsByPkgName: SynchronizedMap<String, CatalogRemote> by lazy {
-        synchronizedMapOf()
-    }
+    // Atomic remote catalog lookup map
+    @kotlin.concurrent.Volatile
+    private var remoteCatalogsByPkgName: Map<String, CatalogRemote> = emptyMap()
 
     // Deprecated: Use catalogsBySourceMap instead
     private var catalogsBySource = emptyMap<Long, CatalogLocal>()
@@ -123,14 +131,42 @@ class CatalogStore(
     private var initializationStarted = false
     
     init {
-        // Only start batch update processor - everything else is deferred
+        // Start batch update processor and persistent listeners once
         startBatchUpdateProcessor()
+        
+        scope.launch {
+            // Listen for installation changes
+            launch {
+                installationChanges.flow.collect { change ->
+                    handleInstallationChange(change)
+                }
+            }
+            
+            // Listen for remote catalog updates with debouncing
+            launch {
+                catalogRemoteRepository.getRemoteCatalogsFlow()
+                    .debounce(FLOW_DEBOUNCE_MS)
+                    .distinctUntilChanged()
+                    .collect { remotes ->
+                        updateRemoteCatalogs(remotes)
+                    }
+            }
+        }
     }
     
     /**
      * Retry loading JS plugins.
      * Call this after the J2V8 plugin becomes available.
      */
+    /**
+     * Last load error per JS plugin id, so the UI can explain why a source is
+     * missing/pending instead of showing it as silently broken.
+     */
+    fun getJSPluginLoadErrors(): Map<String, String> {
+        val asyncLoader = loader as? ireader.domain.catalogs.service.AsyncPluginLoader ?: return emptyMap()
+        return asyncLoader.getJSPluginLoadErrors()
+    }
+
     fun retryJSPluginLoading() {
         val asyncLoader = loader as? ireader.domain.catalogs.service.AsyncPluginLoader ?: return
         
@@ -150,7 +186,7 @@ class CatalogStore(
                     scope.launch {
                         val isPinned = catalog.sourceId.toString() in cachedPinnedIds
                         val updated = catalog.copy(isPinned = isPinned)
-                        catalogUpdateChannel.trySend(CatalogUpdate.Add(updated))
+                        catalogUpdateChannel.send(CatalogUpdate.Add(updated))
                     }
                 }
                 
@@ -170,42 +206,25 @@ class CatalogStore(
     /**
      * Trigger lazy initialization - call this when catalogs are first needed.
      * This is safe to call multiple times - only the first call will initialize.
-     * Uses double-checked locking pattern with coroutine mutex.
      */
     fun ensureInitialized() {
-        if (initializationStarted) return
+        if (_isInitialized.value || initializationStarted) return
         
-        // Use scope.launch to handle the mutex-based initialization
         scope.launch {
             lock.withLock {
                 if (initializationStarted) return@withLock
                 initializationStarted = true
                 
-                // Load catalogs with optimized initialization
-                launch {
-                    initializeCatalogs()
-                }
-                
-                // Listen for installation changes
-                launch {
-                    installationChanges.flow.collect { change ->
-                        handleInstallationChange(change)
-                    }
-                }
-                
-                // Listen for remote catalog updates with debouncing
-                launch {
-                    catalogRemoteRepository.getRemoteCatalogsFlow()
-                        .debounce(FLOW_DEBOUNCE_MS)
-                        .distinctUntilChanged()
-                        .collect { remotes ->
-                            updateRemoteCatalogs(remotes)
-                        }
-                }
-                
-                // Cache pinned IDs
-                launch {
+                try {
+                    // Cache pinned IDs
                     cachedPinnedIds = pinnedCatalogsPreference.get()
+                    initializeCatalogs()
+                } catch (e: CancellationException) {
+                    initializationStarted = false
+                    throw e
+                } catch (e: Throwable) {
+                    Log.error("CatalogStore: Initialization failed", e)
+                    if (!_isInitialized.value) initializationStarted = false
                 }
             }
         }
@@ -228,13 +247,7 @@ class CatalogStore(
             
             // STEP 1: Load all catalogs INCLUDING stub sources IMMEDIATELY
             // This shows sources in UI right away (stubs are not clickable but visible)
-            val loadedCatalogs = loader.loadAll()
-                .distinctBy { it.sourceId }
-            
-            // Process catalogs efficiently
-            val processedCatalogs = loadedCatalogs.map { catalog ->
-                processCatalog(catalog)
-            }.toMutableList()
+            val processedCatalogs = processLoadedCatalogs(loader.loadAll()).toMutableList()
             
             // Load user-defined sources
             try {
@@ -272,9 +285,20 @@ class CatalogStore(
         }
     }
     
-    /**
-     * Process a single catalog - track stubs and apply pinned state.
-     */
+    private fun processLoadedCatalogs(loaded: List<CatalogLocal>): List<CatalogLocal> {
+        val seenIds = mutableSetOf<Long>()
+        return loaded.mapNotNull { catalog ->
+            try {
+                val id = catalog.sourceId
+                if (id in seenIds) null else processCatalog(catalog).also { seenIds.add(id) }
+            } catch (e: Error) {
+                Log.error("CatalogStore: Skipping incompatible catalog", e)
+                null
+            }
+        }
+    }
+
+    /** Process a single catalog, tracking stubs and applying pinned state. */
     private fun processCatalog(catalog: CatalogLocal): CatalogLocal {
         // Track stub sources
         if (catalog is ireader.domain.models.entities.JSPluginCatalog &&
@@ -291,27 +315,27 @@ class CatalogStore(
     }
     
     /**
-     * Update lookup maps efficiently.
+     * Update lookup maps efficiently with atomic reference swap.
      */
     private fun updateLookupMaps(catalogList: List<CatalogLocal>) {
-        // Clear and rebuild maps
-        catalogsBySourceMap.clear()
-        catalogsByPkgName.clear()
+        val bySource = HashMap<Long, CatalogLocal>(catalogList.size)
+        val byPkg = HashMap<String, CatalogLocal>(catalogList.size)
         
         catalogList.forEach { catalog ->
-            catalogsBySourceMap[catalog.sourceId] = catalog
+            bySource[catalog.sourceId] = catalog
             
-            // Add to package name map if applicable
             when (catalog) {
-                is CatalogInstalled -> catalogsByPkgName[catalog.pkgName] = catalog
+                is CatalogInstalled -> byPkg[catalog.pkgName] = catalog
                 is ireader.domain.models.entities.JSPluginCatalog -> 
-                    catalogsByPkgName[catalog.pkgName] = catalog
+                    byPkg[catalog.pkgName] = catalog
                 else -> {}
             }
         }
         
-        // Update legacy map for compatibility
-        catalogsBySource = catalogsBySourceMap.toMap()
+        // Single atomic reference swap - readers never see empty or partial maps
+        catalogsBySourceMap = bySource
+        catalogsByPkgName = byPkg
+        catalogsBySource = bySource
     }
     
     /**
@@ -324,7 +348,6 @@ class CatalogStore(
             for (update in catalogUpdateChannel) {
                 pendingUpdates.add(update)
                 
-                // Process batch when size threshold reached or channel is empty
                 if (pendingUpdates.size >= BATCH_UPDATE_SIZE || catalogUpdateChannel.isEmpty) {
                     processBatchUpdates(pendingUpdates.toList())
                     pendingUpdates.clear()
@@ -459,20 +482,19 @@ class CatalogStore(
         }
     }
 
+    private val installJobs = synchronizedMapOf<String, Job>()
+    
     private fun onInstalled(pkgName: String, isLocalInstall: Boolean) {
-        scope.launch(Dispatchers.Default) {
-            // Use semaphore to limit concurrent loads
+        // Cancel any previous pending install for the same package
+        installJobs[pkgName]?.cancel()
+        
+        // Debounce: wait a bit for all install events to arrive
+        installJobs[pkgName] = scope.launch(Dispatchers.Default) {
+            kotlinx.coroutines.delay(500)
+            
             loadingSemaphore.withPermit {
                 lock.withLock {
-                    val previousCatalog = catalogsByPkgName[pkgName]
-
-                    // Don't replace system catalogs with local catalogs
-                    if (!isLocalInstall && previousCatalog is CatalogInstalled.Locally) {
-                        return@launch
-                    }
-
                     // Clear the DEX cache before loading to ensure fresh code is used
-                    // This is critical for reinstallation scenarios where the source code changed
                     loader.clearCatalogCache(pkgName)
 
                     val catalog = if (isLocalInstall) {
@@ -490,40 +512,66 @@ class CatalogStore(
                     }
 
                     if (catalog == null) {
-                        // Try loading as JS plugin
-                        loadJSPluginAsync(pkgName)
+                        val previous = catalogsByPkgName[pkgName]
+                        val sameInstallType = (isLocalInstall && previous is CatalogInstalled.Locally) ||
+                            (!isLocalInstall && previous is CatalogInstalled.SystemWide)
+                        if (sameInstallType && previous != null) {
+                            catalogUpdateChannel.send(CatalogUpdate.Remove(previous.sourceId))
+                        } else if (isLocalInstall) {
+                            loadSingleJSPlugin(pkgName)
+                        }
                         return@launch
                     }
 
-                    // Use batch update channel
-                    catalogUpdateChannel.trySend(CatalogUpdate.Add(catalog))
+                    catalogUpdateChannel.send(CatalogUpdate.Add(catalog))
                 }
             }
         }
     }
     
     /**
-     * Load a JS plugin asynchronously.
+     * Load a single JS plugin by package name.
+     * This is much more efficient than loading ALL plugins for each installation event.
+     *
+     * If the JS engine is unavailable (e.g. J2V8 can't load on Android 15+ due to 16KB page
+     * size), the loader returns a *pending* catalog built from the plugin's metadata so the
+     * source still appears in the list instead of leaving a stub source spinning forever.
      */
-    private fun loadJSPluginAsync(pkgName: String) {
-        val asyncLoader = loader as? ireader.domain.catalogs.service.AsyncPluginLoader ?: return
-        
-        scope.launch {
-            loadingSemaphore.withPermit {
-                try {
-                    asyncLoader.loadJSPluginsAsync { newCatalog ->
-                        if (newCatalog.pkgName == pkgName) {
-                            scope.launch {
-                                val isPinned = newCatalog.sourceId.toString() in cachedPinnedIds
-                                val updated = newCatalog.copy(isPinned = isPinned)
-                                catalogUpdateChannel.trySend(CatalogUpdate.Add(updated))
-                                stubSourceIds.remove(newCatalog.sourceId)
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.error("CatalogStore: Failed to load JS plugin $pkgName", e)
+    private suspend fun loadSingleJSPlugin(pkgName: String) {
+        try {
+            val asyncLoader = loader as? ireader.domain.catalogs.service.AsyncPluginLoader ?: run {
+                Log.warn { "CatalogStore: Cannot load single JS plugin - loader not an AsyncPluginLoader" }
+                return
+            }
+
+            val catalog = asyncLoader.loadSingleJSPlugin(pkgName)
+            if (catalog != null) {
+                val isPinned = catalog.sourceId.toString() in cachedPinnedIds
+                val hasUpdate = checkHasUpdate(catalog)
+                val updated = catalog.copy(isPinned = isPinned, hasUpdate = hasUpdate)
+                catalogUpdateChannel.send(CatalogUpdate.Add(updated))
+                stubSourceIds.remove(catalog.sourceId)
+                loadingSourceIds.remove(catalog.sourceId)
+                loadingSourcesFlow.value = loadingSourceIds.toSet()
+                Log.info("CatalogStore: Loaded single JS plugin $pkgName")
+            } else {
+                // Plugin file not found or metadata couldn't be extracted.
+                // Remove any stale stub/loading entry for this package so the UI doesn't spin.
+                val stale = catalogsByPkgName[pkgName]
+                if (stale != null) {
+                    stubSourceIds.remove(stale.sourceId)
+                    loadingSourceIds.remove(stale.sourceId)
+                    loadingSourcesFlow.value = loadingSourceIds.toSet()
                 }
+                Log.warn { "CatalogStore: JS plugin $pkgName returned null from loader" }
+            }
+        } catch (e: Exception) {
+            Log.error("CatalogStore: Failed to load single JS plugin $pkgName", e)
+            // On failure, make sure we don't leave a perpetual loading indicator.
+            val stale = catalogsByPkgName[pkgName]
+            if (stale != null) {
+                loadingSourceIds.remove(stale.sourceId)
+                loadingSourcesFlow.value = loadingSourceIds.toSet()
             }
         }
     }
@@ -542,7 +590,7 @@ class CatalogStore(
                 }
 
                 if (shouldRemove) {
-                    catalogUpdateChannel.trySend(CatalogUpdate.Remove(installedCatalog.sourceId))
+                    catalogUpdateChannel.send(CatalogUpdate.Remove(installedCatalog.sourceId))
                 }
             }
         }
@@ -554,9 +602,10 @@ class CatalogStore(
     private suspend fun updateRemoteCatalogs(remotes: List<CatalogRemote>) {
         remoteCatalogs = remotes
         
-        // Update lookup map
-        remoteCatalogsByPkgName.clear()
-        remotes.forEach { remoteCatalogsByPkgName[it.pkgName] = it }
+        // Update lookup map atomically
+        val byPkg = HashMap<String, CatalogRemote>(remotes.size)
+        remotes.forEach { byPkg[it.pkgName] = it }
+        remoteCatalogsByPkgName = byPkg
         
         // Check for updates in parallel
         lock.withLock {
@@ -618,7 +667,7 @@ class CatalogStore(
                 } else false
 
                 val updatedCatalog = catalog.copy(isPinned = isPinned, hasUpdate = hasUpdate)
-                catalogUpdateChannel.trySend(CatalogUpdate.Replace(updatedCatalog))
+                catalogUpdateChannel.send(CatalogUpdate.Replace(updatedCatalog))
                 stubSourceIds.remove(catalog.sourceId)
             }
         }
@@ -656,7 +705,7 @@ class CatalogStore(
                 if (catalog != null) {
                     // Process and update the catalog
                     val processed = processCatalog(catalog)
-                    catalogUpdateChannel.trySend(CatalogUpdate.Add(processed))
+                    catalogUpdateChannel.send(CatalogUpdate.Add(processed))
                     Log.info("CatalogStore: Catalog $pkgName reloaded successfully")
                     processed
                 } else {
@@ -682,9 +731,7 @@ class CatalogStore(
                     loader.clearCatalogCache(catalog.pkgName)
                 }
                 
-                val loadedCatalogs = loader.loadAll()
-                    .distinctBy { it.sourceId }
-                    .map { processCatalog(it) }
+                val loadedCatalogs = processLoadedCatalogs(loader.loadAll())
 
                 catalogs = loadedCatalogs
                 startBackgroundPluginLoading()
@@ -720,7 +767,7 @@ class CatalogStore(
                         scope.launch {
                             val isPinned = catalog.sourceId.toString() in cachedPinnedIds
                             val updated = catalog.copy(isPinned = isPinned)
-                            catalogUpdateChannel.trySend(CatalogUpdate.Add(updated))
+                            catalogUpdateChannel.send(CatalogUpdate.Add(updated))
                         }
                     }
                 }
@@ -731,9 +778,37 @@ class CatalogStore(
                 
                 if (_jsEngineMissing.value && _pendingJSPluginsCount.value > 0) {
                     Log.info("CatalogStore: ${_pendingJSPluginsCount.value} JS plugins require JS engine installation")
+                    autoRetryJSPluginLoading()
                 }
             } catch (e: Exception) {
                 Log.error("CatalogStore: Failed to load plugins in background", e)
+            }
+        }
+    }
+
+    // Guard so only one auto-retry loop runs at a time
+    @kotlin.concurrent.Volatile
+    private var autoRetryRunning = false
+
+    /**
+     * Auto-retry loading JS plugins while the engine plugin is still starting up.
+     * Fixes the startup race where JS sources load before the engine plugin's
+     * classloader is registered, leaving all sources stuck as "pending".
+     * ponytail: fixed 5x3s backoff; upgrade to event-driven via PluginManager.pluginsFlow if needed.
+     */
+    private fun autoRetryJSPluginLoading() {
+        if (autoRetryRunning) return
+        autoRetryRunning = true
+        scope.launch {
+            try {
+                repeat(5) { attempt ->
+                    kotlinx.coroutines.delay(3000)
+                    if (!_jsEngineMissing.value || _pendingJSPluginsCount.value == 0) return@launch
+                    Log.info("CatalogStore: Auto-retrying JS plugin loading (attempt ${attempt + 1})")
+                    retryJSPluginLoading()
+                }
+            } finally {
+                autoRetryRunning = false
             }
         }
     }
