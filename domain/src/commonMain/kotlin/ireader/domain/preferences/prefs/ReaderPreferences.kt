@@ -251,6 +251,20 @@ Visit.*for more chapters"""
     fun showChapterNumberPreferences(): Preference<ChapterDisplayMode> {
         return preferenceStore.getEnum("chapter_layout_mode", ChapterDisplayMode.Default)
     }
+
+    /**
+     * Chapter list display mode for a single book.
+     *
+     * Defaults to the global chapter display mode so existing books keep their
+     * current look until the reader changes it for that book.
+     */
+    fun showChapterNumberPreferences(bookId: Long): Preference<ChapterDisplayMode> {
+        if (bookId <= 0L) return showChapterNumberPreferences()
+        return preferenceStore.getEnum(
+            perBookChapterKey("chapter_layout_mode", bookId),
+            showChapterNumberPreferences().get(),
+        )
+    }
     fun translatorEngine(): Preference<Long> {
         return preferenceStore.getLong("translatorEngine", 11L)
     }
@@ -394,6 +408,42 @@ Visit.*for more chapters"""
     fun chapterSortAscending(): Preference<Boolean> {
         return preferenceStore.getBoolean("chapter_sort_ascending", true)
     }
+
+    /**
+     * Chapter sort type for a single book.
+     *
+     * Each book can keep its own chapter order; until a book is given an
+     * override it follows the global default.
+     */
+    fun chapterSortType(bookId: Long): Preference<String> {
+        if (bookId <= 0L) return chapterSortType()
+        return preferenceStore.getString(
+            perBookChapterKey("chapter_sort_type", bookId),
+            chapterSortType().get(),
+        )
+    }
+
+    /**
+     * Chapter sort direction for a single book.
+     */
+    fun chapterSortAscending(bookId: Long): Preference<Boolean> {
+        if (bookId <= 0L) return chapterSortAscending()
+        return preferenceStore.getBoolean(
+            perBookChapterKey("chapter_sort_ascending", bookId),
+            chapterSortAscending().get(),
+        )
+    }
+
+    /**
+     * Serialized chapter filters for a single book.
+     *
+     * Empty means no filters are active for that book.
+     */
+    fun chapterFilters(bookId: Long): Preference<String> {
+        return preferenceStore.getString(perBookChapterKey("chapter_filters", bookId), "")
+    }
+
+    private fun perBookChapterKey(base: String, bookId: Long): String = "${base}_$bookId"
     
     // Translation mode preferences
     fun showTranslatedContent(): Preference<Boolean> {

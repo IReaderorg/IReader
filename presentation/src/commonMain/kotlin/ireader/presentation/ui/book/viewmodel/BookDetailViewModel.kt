@@ -141,6 +141,9 @@ class BookDetailViewModel(
 
     data class Param(val bookId: Long?)
 
+    /** Book whose chapter list settings are being edited. 0 falls back to global prefs. */
+    private val bookId: Long get() = param.bookId ?: 0L
+
     // ==================== State Management ====================
     
     private val _state = MutableStateFlow<BookDetailState>(BookDetailState.Loading)
@@ -167,9 +170,16 @@ class BookDetailViewModel(
     var translationTargetLanguage by mutableStateOf("en")
     
     // Preferences - exposed for UI compatibility
-    var filters = mutableStateOf<List<ChaptersFilters>>(ChaptersFilters.getDefault(true))
+    // Chapter filters, sort and display mode are stored per book so one novel's
+    // settings never change another novel's chapter list.
+    var filters = mutableStateOf<List<ChaptersFilters>>(
+        ChaptersFilters.deserializeList(
+            readerPreferences.chapterFilters(bookId).get(),
+            includeAll = true,
+        )
+    )
     var sorting = mutableStateOf<ChapterSort>(loadSortingPreference())
-    var layout by readerPreferences.showChapterNumberPreferences().asState()
+    var layout by readerPreferences.showChapterNumberPreferences(bookId).asState()
     
     // Selection state - using SnapshotStateList for compatibility with existing UI
     var selection: SnapshotStateList<Long> = mutableStateListOf()
@@ -960,8 +970,8 @@ class BookDetailViewModel(
     // ==================== Preferences ====================
     
     private fun loadSortingPreference(): ChapterSort {
-        val sortTypeName = readerPreferences.chapterSortType().get()
-        val isAscending = readerPreferences.chapterSortAscending().get()
+        val sortTypeName = readerPreferences.chapterSortType(bookId).get()
+        val isAscending = readerPreferences.chapterSortAscending(bookId).get()
         return try {
             val type = ChapterSort.Type.valueOf(sortTypeName)
             ChapterSort(type, isAscending)
@@ -971,8 +981,8 @@ class BookDetailViewModel(
     }
 
     private fun saveSortingPreference(sort: ChapterSort) {
-        readerPreferences.chapterSortType().set(sort.type.name)
-        readerPreferences.chapterSortAscending().set(sort.isAscending)
+        readerPreferences.chapterSortType(bookId).set(sort.type.name)
+        readerPreferences.chapterSortAscending(bookId).set(sort.isAscending)
     }
 
     fun toggleFilter(type: ChaptersFilters.Type) {
@@ -991,6 +1001,7 @@ class BookDetailViewModel(
             }
         }
         this.filters.value = newFilters
+        readerPreferences.chapterFilters(bookId).set(newFilters.serialize())
     }
 
     fun toggleSort(type: ChapterSort.Type) {
