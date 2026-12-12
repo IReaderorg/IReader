@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
@@ -390,6 +392,15 @@ fun SwitchPreference(
 //    }
 // }
 
+internal fun parseSliderPreferenceValue(
+        input: String,
+        valueRange: ClosedFloatingPointRange<Float>,
+): Float? {
+    val value = input.trim().toFloatOrNull() ?: return null
+    if (!value.isFinite()) return null
+    return value.coerceIn(valueRange.start, valueRange.endInclusive)
+}
+
 @Composable
 fun SliderPreference(
         preferenceAsFloat: PreferenceMutableState<Float>? = null,
@@ -414,6 +425,8 @@ fun SliderPreference(
     
     // Track if slider is being actively dragged for enhanced visual feedback
     var isInteracting by remember { mutableStateOf(false) }
+    var showValueEditor by remember { mutableStateOf(false) }
+    var valueEditorText by remember { mutableStateOf("") }
     
     // Get current value for real-time display
     val currentValue = preferenceAsFloat?.lazyValue ?: preferenceAsInt?.lazyValue?.toFloat()
@@ -507,9 +520,20 @@ fun SliderPreference(
                 }
             }
             
-            // Value display with enhanced styling and real-time updates
+            // Value display with enhanced styling and real-time updates; tap to type an exact value
             Surface(
-                modifier = Modifier.padding(start = 12.dp),
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .clickable(enabled = isEnable, onClickLabel = "Edit value") {
+                        valueEditorText = when {
+                            preferenceAsFloat != null -> preferenceAsFloat.lazyValue.toString()
+                            preferenceAsInt != null -> preferenceAsInt.lazyValue.toString()
+                            preferenceAsLong != null -> preferenceAsLong.lazyValue.toString()
+                            mutablePreferences != null -> mutablePreferences.value.toString()
+                            else -> currentValue.toString()
+                        }
+                        showValueEditor = true
+                    },
                 color = if (isInteracting && isEnable) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -584,6 +608,67 @@ fun SliderPreference(
                 disabledInactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
             )
         )
+
+        if (showValueEditor) {
+            val parsedValueEditorText = parseSliderPreferenceValue(valueEditorText, valueRange)
+
+            AlertDialog(
+                onDismissRequest = { showValueEditor = false },
+                title = { Text(title) },
+                text = {
+                    OutlinedTextField(
+                        value = valueEditorText,
+                        onValueChange = { valueEditorText = it },
+                        label = { Text("Value") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = valueEditorText.isNotBlank() && parsedValueEditorText == null,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = parsedValueEditorText != null,
+                        onClick = {
+                            val parsedValue = parseSliderPreferenceValue(valueEditorText, valueRange)
+                            if (parsedValue != null) {
+                                val newValue = when {
+                                    preferenceAsInt != null -> parsedValue.toInt().toFloat()
+                                    preferenceAsLong != null -> parsedValue.toLong().toFloat()
+                                    else -> parsedValue
+                                }
+
+                                preferenceAsFloat?.lazyValue = newValue
+                                preferenceAsInt?.lazyValue = newValue.toInt()
+                                preferenceAsLong?.lazyValue = newValue.toLong()
+                                mutablePreferences?.value = newValue
+                                onValueChange(newValue)
+
+                                preferenceAsFloat?.commitLazyValue()
+                                preferenceAsInt?.commitLazyValue()
+                                preferenceAsLong?.commitLazyValue()
+
+                                onValueChangeFinished?.invoke(
+                                    preferenceAsFloat?.lazyValue
+                                        ?: preferenceAsInt?.lazyValue?.toFloat()
+                                        ?: preferenceAsLong?.lazyValue?.toFloat()
+                                        ?: mutablePreferences?.value
+                                        ?: newValue
+                                )
+                                showValueEditor = false
+                            }
+                        }
+                    ) {
+                        Text("OK")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showValueEditor = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
     }
 }
 
