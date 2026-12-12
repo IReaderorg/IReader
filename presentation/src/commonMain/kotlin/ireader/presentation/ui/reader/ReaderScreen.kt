@@ -673,7 +673,8 @@ private fun ReadingScreenContent(
 
                         // Reader controls bottom bar (non-modal) with fast animation
                         AnimatedVisibility(
-                            visible = !vm.isReaderModeEnable,
+                            // Keep the parent menu from covering or blocking quick settings.
+                            visible = !vm.isReaderModeEnable && !vm.showSettingsBottomSheet,
                             enter = slideInVertically(
                                 initialOffsetY = { fullHeight -> fullHeight },
                                 animationSpec = tween(
