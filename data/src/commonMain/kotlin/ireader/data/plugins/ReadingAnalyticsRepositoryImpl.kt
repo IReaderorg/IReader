@@ -87,12 +87,9 @@ class ReadingAnalyticsRepositoryImpl(
     }
     
     override suspend fun getOverallStats(): OverallReadingStats {
-        val totalTimeResult = queries.getTotalReadingTime().executeAsOneOrNull()
-        val totalTime = (totalTimeResult as? Long) ?: (totalTimeResult as? Number)?.toLong() ?: 0L
-        val totalSessionsResult = queries.getTotalSessions().executeAsOneOrNull()
-        val totalSessions = (totalSessionsResult as? Long)?.toInt() ?: (totalSessionsResult as? Number)?.toInt() ?: 0
-        val totalWordsResult = queries.getTotalWordsRead().executeAsOneOrNull()
-        val totalWords = (totalWordsResult as? Long) ?: (totalWordsResult as? Number)?.toLong() ?: 0L
+        val totalTime = queries.getTotalReadingTime().executeAsOneOrNull()?.SUM?.toLong() ?: 0L
+        val totalSessions = queries.getTotalSessions().executeAsOneOrNull()?.toInt() ?: 0
+        val totalWords = queries.getTotalWordsRead().executeAsOneOrNull()?.SUM ?: 0L
         
         return OverallReadingStats(
             totalReadingTimeMs = totalTime,

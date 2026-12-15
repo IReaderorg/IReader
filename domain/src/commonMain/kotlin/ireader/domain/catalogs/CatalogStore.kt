@@ -650,6 +650,7 @@ class CatalogStore(
             is CatalogInstalled.SystemWide -> copy(isPinned = isPinned, hasUpdate = hasUpdate)
             is ireader.domain.models.entities.JSPluginCatalog -> copy(isPinned = isPinned, hasUpdate = hasUpdate)
             is ireader.domain.models.entities.UserSourceCatalog -> copy(isPinned = isPinned)
+            else -> this
         }
     }
 

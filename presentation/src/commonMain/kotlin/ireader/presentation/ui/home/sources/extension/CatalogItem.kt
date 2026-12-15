@@ -62,6 +62,7 @@ fun CatalogItem(
         is CatalogInstalled -> catalog.source?.lang
         is CatalogRemote -> catalog.lang
         is ireader.domain.models.entities.UserSourceCatalog -> catalog.source?.lang
+        else -> null
     }?.let { Language(it) }
 
     @OptIn(ExperimentalFoundationApi::class)

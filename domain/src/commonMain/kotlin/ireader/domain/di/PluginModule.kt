@@ -121,6 +121,3 @@ val PluginModule = module {
     // Note: PaymentProcessor, PurchaseRepository, TrialRepository, PluginDatabase, 
     // PluginClassLoader, MemoryTracker, and pluginsDir are provided by platform-specific modules
 }
-
-// Helper function to get current platform - uses expect/actual pattern
-internal expect fun getPlatform(): Platform

@@ -40,6 +40,8 @@ kotlin {
                 api(libs.kotlinx.collections.immutable)
                 api(libs.coil.core)
                 api(libs.coil.compose)
+                api(libs.navigation.compose)
+                api(libs.bundles.filekit)
             }
         }
 
@@ -47,6 +49,26 @@ kotlin {
             dependencies {
                 implementation(androidx.core)
                 api(composeLib.compose.activity)
+                api(composeLib.compose.googlFonts)
+                implementation(composeLib.compose.ui.util)
+                implementation(composeLib.compose.constraintlayout)
+                api(libs.compose.ui.tooling.preview)
+            }
+        }
+
+        getByName("desktopMain") {
+            dependencies {
+                val lwjglVersion = "3.3.1"
+                listOf("lwjgl", "lwjgl-nfd").forEach { lwjglDep ->
+                    implementation("org.lwjgl:${lwjglDep}:${lwjglVersion}")
+                    listOf(
+                        "natives-windows", "natives-windows-x86", "natives-windows-arm64",
+                        "natives-macos", "natives-macos-arm64",
+                        "natives-linux", "natives-linux-arm64", "natives-linux-arm32"
+                    ).forEach { native ->
+                        runtimeOnly("org.lwjgl:${lwjglDep}:${lwjglVersion}:${native}")
+                    }
+                }
             }
         }
 

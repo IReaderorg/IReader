@@ -1,7 +1,6 @@
 package ireader.domain.di
 
 import android.app.Service
-import androidx.compose.ui.text.ExperimentalTextApi
 import ireader.core.http.HttpClients
 import ireader.core.http.cloudflare.cloudflareBypassModule
 import okio.Path.Companion.toPath
@@ -53,7 +52,6 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import java.io.File
 
-@OptIn(ExperimentalTextApi::class)
 actual val DomainModule = module {
     // Module Organization Note:
     // This module uses the includes() pattern for sub-modules (syncDomainModule, ServiceModule, etc.)
@@ -203,7 +201,7 @@ actual val DomainModule = module {
     single<ImportEpub> { ImportEpub(get(), get(), get(), get(), get(), get(), get()) }
     single<ImportPdf> { ImportPdf(get(), get(), get(), get(), get(), get()) }
     single<PlatformUiPreferences> {
-        AndroidUiPreferences(get(), get())
+        AndroidUiPreferences(get())
     }
     factory<EpubCreator> { EpubCreator(get(), get(), get(), get<HttpClients>().default) }
     single<ServiceUseCases> {

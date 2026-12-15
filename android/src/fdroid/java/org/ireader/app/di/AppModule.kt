@@ -40,8 +40,7 @@ import java.io.File
     }
     single<AndroidUiPreferences> {
         AndroidUiPreferences(
-            preferenceStore = get(),
-            provider = get()
+            preferenceStore = get()
         )
     }
     factory<CatalogStoreInitializer>  { CatalogStoreInitializer(get(), get(), get(), get()) }

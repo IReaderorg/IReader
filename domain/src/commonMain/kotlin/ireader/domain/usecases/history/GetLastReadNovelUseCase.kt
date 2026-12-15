@@ -21,7 +21,7 @@ class GetLastReadNovelUseCase(
     suspend operator fun invoke(): LastReadInfo? {
         // Get all histories sorted by readAt descending
         val histories = historyRepository.findHistories()
-            .filter { it.readAt != null && it.readAt > 0 }
+            .filter { (it.readAt ?: 0L) > 0L }
             .sortedByDescending { it.readAt }
         
         if (histories.isEmpty()) {

@@ -1,10 +1,5 @@
 package ireader.domain.preferences.models.prefs
 
-import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
 import ireader.core.prefs.Preference
 import ireader.domain.preferences.models.FontType
 import ireader.domain.preferences.models.getDefaultFont
@@ -15,9 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-class FontPreferences @OptIn(ExperimentalTextApi::class) constructor(
+class FontPreferences(
     private val preference: Preference<String>,
-    private val provider: GoogleFont.Provider
 ) : Preference<FontType> {
 
     override fun key(): String {
@@ -36,7 +30,6 @@ class FontPreferences @OptIn(ExperimentalTextApi::class) constructor(
         FontType("Cooper Arabic", ireader.domain.models.common.FontFamilyModel.Custom("Cooper Arabic", "cooper_arabic"))
     )
 
-    @OptIn(ExperimentalTextApi::class)
     fun getFont(): FontType {
         val fontName = preference.get()
         
@@ -88,7 +81,6 @@ class FontPreferences @OptIn(ExperimentalTextApi::class) constructor(
     }
 }
 
-@OptIn(ExperimentalTextApi::class)
-fun Preference<String>.asFont(provider: GoogleFont.Provider): FontPreferences {
-    return FontPreferences(this, provider)
+fun Preference<String>.asFont(): FontPreferences {
+    return FontPreferences(this)
 }

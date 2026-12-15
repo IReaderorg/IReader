@@ -33,6 +33,8 @@ if (includeAndroidApps) {
 }
 include(":android-compat")
 include(":data")
+include(":domain-models")
+include(":domain-plugins")
 include(":domain")
 include(":presentation")
 include(":core-utils")
@@ -47,6 +49,8 @@ include(":feature:plugins")
 include(":feature:leaderboard")
 include(":feature:characterart")
 include(":feature:readinghub")
+include(":feature:reader")
+include(":feature:settings")
 include(":i18n")
 if (includeDesktopApp) {
     include(":desktop")

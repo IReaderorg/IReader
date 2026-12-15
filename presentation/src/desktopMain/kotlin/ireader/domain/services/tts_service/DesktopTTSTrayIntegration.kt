@@ -3,6 +3,7 @@ package ireader.domain.services.tts_service
 import androidx.compose.runtime.*
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.MenuScope
+import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.TrayState
 import ireader.core.log.Log
 
@@ -50,7 +51,9 @@ fun MenuScope.TTSTrayMenu(
     
     // Set tray state for notifications
     LaunchedEffect(trayState) {
-        ttsNotification.setTrayState(trayState)
+        ttsNotification.setNotificationSender { title, message ->
+            trayState.sendNotification(Notification(title = title, message = message, type = Notification.Type.Info))
+        }
     }
     
     // Observe notification state
@@ -150,7 +153,9 @@ fun TTSNotificationEffect(
     notification: DesktopTTSNotificationImpl
 ) {
     LaunchedEffect(trayState, notification) {
-        notification.setTrayState(trayState)
+        notification.setNotificationSender { title, message ->
+            trayState.sendNotification(Notification(title = title, message = message, type = Notification.Type.Info))
+        }
     }
 }
 

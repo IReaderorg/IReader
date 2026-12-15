@@ -103,6 +103,8 @@ kotlin {
             kotlin.srcDir(generateBackupSettings)
             dependencies {
                 implementation(project(Modules.commonResources))
+                api(project(Modules.domainModels))
+                api(project(Modules.domainPlugins))
                 implementation(project(Modules.coreApi))
                 implementation(project(Modules.sourceApi))
                 api(project(Modules.pluginApi))
@@ -148,15 +150,10 @@ kotlin {
                 implementation(androidx.biometric)
                 implementation(androidx.security.crypto)
                 implementation(androidx.lifecycle.viewmodelktx)
-                // Removed duplicate lifecycle.viewmodelktx
-                implementation(composeLib.compose.googlFonts)
-                implementation(libs.compose.ui)
                 implementation(androidx.media)
 
-                // ML Kit - provided at runtime by app module for standard/dev flavors only
-                // Using implementation instead of compileOnly to avoid Kotlin/Native warnings
-                // The actual ML Kit dependency is only included in non-F-Droid builds via app module
-                implementation(libs.googleTranslator)
+                // ML Kit is loaded via reflection in GoogleTranslateML and supplied only by :android
+                // for standard/dev flavors (keeps fdroid flavor free of proprietary ML Kit .so libs)
 
                 // REMOVED: gson - not used, using kotlinx.serialization
                 // implementation(libs.gson)
@@ -197,8 +194,6 @@ kotlin {
             dependencies {
                 // Platform-specific Ktor engine
                 implementation(libs.ktor.okhttp)
-                // Only for DesktopTTSNotificationFactory TrayState/Notification (no Compose compiler plugin)
-                implementation(libs.compose.ui)
 
                 // PDF parsing for desktop
                 implementation(libs.pdfbox)

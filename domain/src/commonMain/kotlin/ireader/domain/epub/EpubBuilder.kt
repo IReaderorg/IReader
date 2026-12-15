@@ -271,8 +271,9 @@ class EpubBuilder(
             appendLine("    <dc:date>${metadata.date}</dc:date>")
             
             // Description (important for Google Books)
-            if (metadata.description != null && metadata.description.isNotBlank()) {
-                appendLine("    <dc:description>${metadata.description.escapeXml()}</dc:description>")
+            val description = metadata.description
+            if (!description.isNullOrBlank()) {
+                appendLine("    <dc:description>${description.escapeXml()}</dc:description>")
             } else {
                 // Provide default description if none exists
                 appendLine("    <dc:description>Exported from IReader</dc:description>")

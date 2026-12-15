@@ -14,14 +14,13 @@ import ireader.core.log.Log
 class DesktopNotificationManager : PlatformNotificationManager {
     
     private val activeNotifications = mutableMapOf<Int, NotificationData>()
-    private var trayState: androidx.compose.ui.window.TrayState? = null
+    private var notificationSender: ((title: String, message: String, priority: NotificationPriority) -> Unit)? = null
     
     /**
-     * Set the TrayState for Compose Desktop notifications
-     * This should be called from the main application
+     * Register a desktop notification sender (wired from Compose Desktop TrayState in presentation/desktop).
      */
-    fun setTrayState(state: androidx.compose.ui.window.TrayState) {
-        this.trayState = state
+    fun setNotificationSender(sender: (title: String, message: String, priority: NotificationPriority) -> Unit) {
+        this.notificationSender = sender
     }
     
     override fun show(notification: NotificationData) {
@@ -80,20 +79,8 @@ class DesktopNotificationManager : PlatformNotificationManager {
      */
     private fun showComposeNotification(notification: NotificationData): Boolean {
         return try {
-            val state = trayState ?: return false
-            
-            state.sendNotification(
-                androidx.compose.ui.window.Notification(
-                    title = notification.title,
-                    message = notification.content,
-                    type = when (notification.priority) {
-                        NotificationPriority.HIGH -> androidx.compose.ui.window.Notification.Type.Warning
-                        NotificationPriority.LOW -> androidx.compose.ui.window.Notification.Type.Info
-                        else -> androidx.compose.ui.window.Notification.Type.Info
-                    }
-                )
-            )
-            
+            val sender = notificationSender ?: return false
+            sender(notification.title, notification.content, notification.priority)
             Log.info { "Compose Desktop notification shown: ${notification.title}" }
             true
         } catch (e: Exception) {

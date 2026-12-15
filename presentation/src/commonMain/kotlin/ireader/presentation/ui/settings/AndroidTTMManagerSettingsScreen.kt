@@ -290,9 +290,10 @@ fun AndroidTTSMManagerSettingsScreen(
     }
     
     // Edit dialog for Gradio config
-    if (gradioViewModel != null && gradioState != null && gradioState.isEditDialogOpen && gradioState.editingConfig != null) {
+    val editingConfig = gradioState?.editingConfig
+    if (gradioViewModel != null && gradioState != null && gradioState.isEditDialogOpen && editingConfig != null) {
         GradioConfigEditDialog(
-            config = gradioState.editingConfig,
+            config = editingConfig,
             onDismiss = { gradioViewModel.closeEditDialog() },
             onSave = { gradioViewModel.saveEditingConfig(it) }
         )

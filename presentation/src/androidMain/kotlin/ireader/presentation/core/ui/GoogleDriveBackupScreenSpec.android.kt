@@ -73,22 +73,11 @@ private object GoogleDriveSignInHandler : KoinComponent {
 }
 
 /**
- * Android implementation of GoogleDriveOAuthLauncher
- */
-actual object GoogleDriveOAuthLauncher {
-    actual fun launchOAuthFlow(
-        onSuccess: (email: String) -> Unit,
-        onError: (errorMessage: String) -> Unit
-    ) {
-        GoogleDriveSignInHandler.startSignIn(onSuccess, onError)
-    }
-}
-
-/**
  * Set the current activity for Google Sign-In flow
  * Call this from MainActivity's onResume/onPause
  */
 fun setGoogleDriveOAuthActivity(activity: Activity?) {
+    GoogleDriveOAuthLauncher.handler = GoogleDriveSignInHandler::startSignIn
     GoogleDriveSignInHandler.setActivity(activity)
 }
 

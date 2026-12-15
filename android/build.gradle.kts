@@ -73,6 +73,9 @@ fun getConfigProperty(envVar: String, propertyKey: String): String {
 
 // Build the independently installable E-Ink edition with :android:assembleFdroidDebug -Peink=true.
 val eInkEdition = providers.gradleProperty("eink").orNull.toBoolean()
+// Optional single-ABI filter for local debug builds: e.g. -PdevAbi=arm64-v8a or -PdevAbi=x86_64
+val devAbi = providers.gradleProperty("devAbi").orNull?.trim().orEmpty()
+val enableAbiSplits = isReleaseBuild || providers.gradleProperty("enableAbiSplits").orNull.equals("true", ignoreCase = true)
 
 android {
     namespace = "org.ireader.app"
@@ -92,8 +95,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
         // Native multidex is enabled automatically when minSdk >= 21 (minSdk = 26)
-        // Note: ndk.abiFilters removed to avoid conflict with splits.abi
-        // ABI filtering is handled by splits configuration below
+        // Only apply ndk.abiFilters when splits.abi is disabled (local debug builds with -PdevAbi=arm64-v8a)
+        if (!enableAbiSplits && devAbi.isNotEmpty()) {
+            ndk {
+                abiFilters += devAbi.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            }
+        }
     }
     packaging {
         resources.excludes.addAll(
@@ -141,7 +148,7 @@ android {
         abi {
             // Only split APKs for release/preview builds (or when -PenableAbiSplits=true)
             // Avoids building 4 separate APKs on every local debug build
-            isEnable = isReleaseBuild || providers.gradleProperty("enableAbiSplits").orNull.equals("true", ignoreCase = true)
+            isEnable = enableAbiSplits
             reset()
             include(*SUPPORTED_ABIS.toTypedArray())
             // Set to false to reduce universal APK size

@@ -56,6 +56,7 @@ class CatalogInstalledFetcher(
                 // This uses Coil's built-in caching instead of manual file management
                 null
             }
+            else -> null
         }
     }
 

@@ -1,8 +1,6 @@
 package ireader.domain.services.tts_service
 
 import androidx.compose.runtime.*
-import androidx.compose.ui.window.Notification
-import androidx.compose.ui.window.TrayState
 import ireader.core.log.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +31,7 @@ class DesktopTTSNotificationImpl(
 ) : TTSNotification {
     
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private var trayState: TrayState? = null
+    private var notificationSender: ((title: String, message: String) -> Unit)? = null
     private var currentData: TTSNotificationData? = null
     private var isVisible = false
     
@@ -42,11 +40,10 @@ class DesktopTTSNotificationImpl(
     val notificationState: State<TTSNotificationData?> = _notificationState
     
     /**
-     * Set the TrayState for system tray integration
-     * This should be called from the main Compose Desktop application
+     * Register a desktop notification sender (wired from the Compose Desktop TrayState in presentation).
      */
-    fun setTrayState(state: TrayState) {
-        this.trayState = state
+    fun setNotificationSender(sender: (title: String, message: String) -> Unit) {
+        this.notificationSender = sender
     }
     
     override fun show(data: TTSNotificationData) {
@@ -107,14 +104,13 @@ class DesktopTTSNotificationImpl(
                     }
                 }
                 
-                // Use Compose Desktop's notification system
-                trayState?.sendNotification(
-                    Notification(
-                        title = title,
-                        message = message,
-                        type = Notification.Type.Info
-                    )
-                )
+                // Dispatch via registered desktop notification sender (e.g. Compose TrayState)
+                val sender = notificationSender
+                if (sender != null) {
+                    sender(title, message)
+                } else {
+                    showAWTNotification(data)
+                }
                 
                 Log.info { "Desktop notification shown: $title" }
             } catch (e: Exception) {

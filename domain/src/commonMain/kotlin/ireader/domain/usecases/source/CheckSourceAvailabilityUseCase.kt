@@ -35,7 +35,8 @@ class CheckSourceAvailabilityUseCase(
             val cached = sourceComparisonRepository.getSourceComparisonByBookId(bookId)
             if (cached != null && !isCacheExpired(cached.cachedAt)) {
                 // Check if dismissal period is still active
-                if (cached.dismissedUntil != null && currentTimeToLong() < cached.dismissedUntil) {
+                val dismissedUntil = cached.dismissedUntil
+                if (dismissedUntil != null && currentTimeToLong() < dismissedUntil) {
                     return Result.success(null) // Don't show banner during dismissal period
                 }
                 return Result.success(cached)

@@ -40,6 +40,8 @@ kotlin {
                 api(project(Modules.featureLeaderboard))
                 api(project(Modules.featureCharacterArt))
                 api(project(Modules.featureReadingHub))
+                api(project(Modules.featureReader))
+                api(project(Modules.featureSettings))
                 implementation(project(Modules.sourceApi))
                 api(project(Modules.commonResources))
 
@@ -90,7 +92,6 @@ kotlin {
                 api(composeLib.material3.windowsizeclass)
 
                 implementation(composeLib.compose.ui.util)
-                implementation(composeLib.compose.constraintlayout)
                 api(libs.permissions)
                 api(androidx.appCompat)
                 api(androidx.activity)
@@ -99,12 +100,8 @@ kotlin {
                 api(androidx.emoji)
                 implementation(androidx.work.runtime)
                 
-                // Guava ListenableFuture for WorkManager
-                implementation(libs.guava.android)
-                
                 // Preview only available on Android/Desktop
                 api(libs.compose.ui.tooling.preview)
-                implementation(libs.compose.ui.test)
             }
         }
         getByName("desktopMain") {
@@ -114,18 +111,6 @@ kotlin {
                 api(libs.kotlinx.coroutines.swing)
                 // Preview only available on Android/Desktop
                 api(libs.compose.ui.tooling.preview)
-
-                val lwjglVersion = "3.3.1"
-                listOf("lwjgl", "lwjgl-nfd").forEach { lwjglDep ->
-                    implementation("org.lwjgl:${lwjglDep}:${lwjglVersion}")
-                    listOf(
-                        "natives-windows", "natives-windows-x86", "natives-windows-arm64",
-                        "natives-macos", "natives-macos-arm64",
-                        "natives-linux", "natives-linux-arm64", "natives-linux-arm32"
-                    ).forEach { native ->
-                        runtimeOnly("org.lwjgl:${lwjglDep}:${lwjglVersion}:${native}")
-                    }
-                }
             }
         }
         
