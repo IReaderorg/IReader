@@ -14,6 +14,7 @@ import ireader.domain.data.repository.LeaderboardRepository
 import ireader.domain.data.repository.ReadingStatisticsRepository
 import ireader.domain.data.repository.SocialRepository
 import ireader.domain.models.entities.ReaderLevel
+import ireader.domain.models.entities.ReadingStatisticsType1
 import ireader.domain.models.gamification.AchievementView
 import ireader.domain.models.gamification.OwnedTitle
 import ireader.domain.models.gamification.ProfileComment
@@ -21,9 +22,12 @@ import ireader.domain.models.gamification.ReadingActivityItem
 import ireader.domain.models.gamification.ReadingStatsSnapshot
 import ireader.domain.models.gamification.UnlockedAchievement
 import ireader.domain.preferences.prefs.UiPreferences
+import ireader.domain.usecases.leaderboard.mergeLeaderboardEntry
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.domain.utils.extensions.formatIsoDate
 import ireader.presentation.ui.core.viewmodel.StateViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -42,12 +46,11 @@ class ProfileViewModel(
 ) : StateViewModel<ProfileState>(ProfileState()) {
 
     init {
-        loadCurrentUser()
+        val userLoad = loadCurrentUser()
         observeConnectionStatus()
         loadFeaturedBadges()
         loadAchievementBadges()
-        loadReadingStatistics()
-        loadGamification()
+        loadGamification(userLoad)
         loadDiscordPresence()
         loadFavoriteBooks()
     }
@@ -71,20 +74,17 @@ class ProfileViewModel(
         }
     }
     
-    private fun loadCurrentUser() {
-        scope.launch {
-            updateState { it.copy(isLoading = true) }
-            
-            remoteUseCases?.getCurrentUser?.invoke()?.fold(
-                onSuccess = { user ->
-                    updateState { it.copy(currentUser = user, isLoading = false) }
-                },
-                onFailure = { error ->
-                    updateState { it.copy(error = error.message, isLoading = false) }
-                }
-            ) ?: run {
-                updateState { it.copy(isLoading = false) }
+    private fun loadCurrentUser() = scope.launch {
+        updateState { it.copy(isLoading = true) }
+        remoteUseCases?.getCurrentUser?.invoke()?.fold(
+            onSuccess = { user ->
+                updateState { it.copy(currentUser = user, isLoading = false) }
+            },
+            onFailure = { error ->
+                updateState { it.copy(error = error.message, isLoading = false) }
             }
+        ) ?: run {
+            updateState { it.copy(isLoading = false) }
         }
     }
     
@@ -304,44 +304,38 @@ class ProfileViewModel(
         }
     }
     
-    private fun loadReadingStatistics() {
-        scope.launch {
-            updateState { it.copy(isStatsLoading = true) }
-            
-            try {
-                val stats = readingStatisticsRepository?.getStatistics()
-                if (stats != null) {
-                    updateState { 
-                        it.copy(
-                            chaptersRead = stats.totalChaptersRead,
-                            booksCompleted = stats.booksCompleted,
-                            reviewsWritten = 0, // Reviews are tracked separately
-                            readingStreak = stats.readingStreak,
-                            isStatsLoading = false
-                        ) 
-                    }
-                } else {
-                    updateState { 
-                        it.copy(
-                            chaptersRead = 0,
-                            booksCompleted = 0,
-                            reviewsWritten = 0,
-                            readingStreak = 0,
-                            isStatsLoading = false
-                        ) 
-                    }
-                }
-            } catch (e: Exception) {
-                updateState { 
-                    it.copy(
-                        chaptersRead = 0,
-                        booksCompleted = 0,
-                        reviewsWritten = 0,
-                        readingStreak = 0,
-                        isStatsLoading = false
-                    ) 
-                }
-            }
+    private fun showReadingStatistics(stats: ReadingStatisticsType1) {
+        val level = ReaderLevel.fromMinutes(stats.totalReadingTimeMinutes)
+        updateState {
+            it.copy(
+                chaptersRead = stats.totalChaptersRead,
+                booksCompleted = stats.booksCompleted,
+                readingStreak = stats.readingStreak,
+                longestStreak = stats.longestStreak,
+                readingTimeMinutes = stats.totalReadingTimeMinutes,
+                genresExplored = stats.favoriteGenres.size,
+                level = level.level,
+                xp = level.currentXp,
+                levelTitle = level.title,
+                levelProgress = level.progress,
+            )
+        }
+    }
+
+    private suspend fun restoreReadingStatistics(userId: String): ReadingStatisticsType1? {
+        val stats = readingStatisticsRepository ?: return null
+        val leaderboard = leaderboardRepository ?: return null
+        return try {
+            // Only a successful lookup with no row means this is a new reader.
+            val entry = leaderboard.getUserLeaderboardEntry(userId).getOrThrow()
+            if (currentState.currentUser?.id != userId) return null
+            if (entry != null) stats.mergeLeaderboardEntry(entry)
+            stats.getStatistics()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Keep local totals and skip uploading on any read or merge failure.
+            null
         }
     }
     
@@ -352,35 +346,29 @@ class ProfileViewModel(
 
     // ---- Gamification (local-first; cloud when signed in) ----
 
-    private fun loadGamification() {
+    private fun loadGamification(userLoad: Job) {
         scope.launch {
-            // Local-first: derive level/XP from local reading time so signed-out users see progress.
-            val stats = runCatching { readingStatisticsRepository?.getStatistics() }.getOrNull()
-            val minutes = stats?.totalReadingTimeMinutes ?: 0L
-            val rl = ReaderLevel.fromMinutes(minutes)
+            updateState { it.copy(isStatsLoading = true) }
+            runCatching { readingStatisticsRepository?.getStatistics() }.getOrNull()?.let(::showReadingStatistics)
             val todayStr = currentTimeToLong().formatIsoDate()
             val localCheckedInToday = uiPreferences?.lastCheckinDate()?.get() == todayStr
             val localStones = uiPreferences?.localSpiritStones()?.get() ?: 0L
             updateState {
                 it.copy(
-                    level = rl.level,
-                    xp = rl.currentXp,
-                    levelTitle = rl.title,
-                    levelProgress = if (rl.xpToNextLevel <= 0) 1f
-                    else (rl.currentXp.toFloat() / (rl.currentXp + rl.xpToNextLevel).toFloat()).coerceIn(0f, 1f),
-                    genresExplored = stats?.favoriteGenres?.size ?: 0,
-                    longestStreak = stats?.longestStreak ?: 0,
-                    readingTimeMinutes = stats?.totalReadingTimeMinutes ?: 0L,
+                    isStatsLoading = false,
                     spiritStones = localStones,
                     hasCheckedInToday = localCheckedInToday,
                 )
             }
 
+            userLoad.join()
             val userId = currentState.currentUser?.id ?: return@launch
-            val repo = gamificationRepository ?: return@launch
+            val restored = restoreReadingStatistics(userId)
+            if (currentState.currentUser?.id != userId) return@launch
+            restored?.let(::showReadingStatistics)
 
-            // Push local stats up; server is canonical once signed in.
-            stats?.let { s ->
+            val repo = gamificationRepository ?: return@launch
+            restored?.let { s ->
                 repo.syncReadingStats(
                     ReadingStatsSnapshot(
                         minutes = s.totalReadingTimeMinutes,
@@ -395,6 +383,7 @@ class ProfileViewModel(
             }
 
             repo.getProfile(userId).onSuccess { p ->
+                val rl = ReaderLevel.fromMinutes(currentState.readingTimeMinutes)
                 val checkedInToday = (p.lastCheckinDate?.startsWith(todayStr) == true) ||
                         (uiPreferences?.lastCheckinDate()?.get() == todayStr)
                 val effectiveLevel = maxOf(rl.level, p.level)

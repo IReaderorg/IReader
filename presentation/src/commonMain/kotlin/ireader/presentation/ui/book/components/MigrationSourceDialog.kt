@@ -21,6 +21,7 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.home.sources.migration.distinctMigrationSources
 
 /**
  * Enhanced migration dialog with source selection and migration options
@@ -34,6 +35,7 @@ fun MigrationSourceDialog(
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var selectedSource by remember { mutableStateOf<CatalogLocal?>(null) }
+    val availableSources = remember(sources) { sources.distinctMigrationSources() }
     var showOptions by remember { mutableStateOf(false) }
     var migrationFlags by remember { mutableStateOf(MigrationFlags()) }
     
@@ -96,7 +98,7 @@ fun MigrationSourceDialog(
                             modifier = Modifier.padding(16.dp)
                         )
                         
-                        if (sources.isEmpty()) {
+                        if (availableSources.isEmpty()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -126,7 +128,7 @@ fun MigrationSourceDialog(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                items(sources, key = { it.sourceId }) { source ->
+                                items(availableSources, key = { it.sourceId }) { source ->
                                     MigrationSourceCard(
                                         source = source,
                                         isSelected = selectedSource == source,

@@ -18,7 +18,6 @@ plugins {
     alias(libs.plugins.jetbrainCompose) apply false
     alias(kotlinx.plugins.compose.compiler) apply false
     alias(kotlinx.plugins.dokka) apply false
-    alias(kotlinx.plugins.ksp) apply false
     alias(libs.plugins.sqldelight) apply false
     alias(libs.plugins.buildkonfig) apply false
     alias(libs.plugins.detekt)
@@ -26,8 +25,13 @@ plugins {
     id("com.gradleup.nmcp") version "1.6.2" apply false
 }
 
-// Skip detekt tasks when SKIP_DETEKT=true (for faster dev builds)
-val skipDetekt = System.getenv("SKIP_DETEKT")?.toBoolean() == true
+// Skip detekt tasks when SKIP_DETEKT=true (env var or gradle property), unless explicitly requested
+val requestedTaskNames = gradle.startParameter.taskNames
+val explicitlyRunningDetekt = requestedTaskNames.any { it.contains("detekt", ignoreCase = true) }
+val skipDetekt = !explicitlyRunningDetekt && (
+    providers.environmentVariable("SKIP_DETEKT").orNull
+        ?: providers.gradleProperty("SKIP_DETEKT").orNull
+    )?.equals("true", ignoreCase = true) == true
 if (skipDetekt) {
     allprojects {
         tasks.matching { it.name.contains("detekt", ignoreCase = true) }.configureEach {
@@ -36,8 +40,12 @@ if (skipDetekt) {
     }
 }
 
-// Skip tests when SKIP_TESTS=true (for faster dev builds)
-val skipTests = System.getenv("SKIP_TESTS")?.toBoolean() == true
+// Skip tests when SKIP_TESTS=true (env var or gradle property), unless explicitly requested
+val explicitlyRunningTests = requestedTaskNames.any { it.contains("test", ignoreCase = true) }
+val skipTests = !explicitlyRunningTests && (
+    providers.environmentVariable("SKIP_TESTS").orNull
+        ?: providers.gradleProperty("SKIP_TESTS").orNull
+    )?.equals("true", ignoreCase = true) == true
 if (skipTests) {
     allprojects {
         tasks.matching { it.name.startsWith("test") && !it.name.contains("compile", ignoreCase = true) }.configureEach {
@@ -87,7 +95,7 @@ subprojects {
     }
 }
 
-// Detekt configuration (always configured, but tasks disabled via SKIP_DETEKT env var)
+// Detekt configuration (always configured, but tasks disabled via SKIP_DETEKT env var / property)
 detekt {
     buildUponDefaultConfig = true
     allRules = false

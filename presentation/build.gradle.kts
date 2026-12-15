@@ -51,16 +51,19 @@ kotlin {
         }
     }
     
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "presentation"
-            isStatic = true
+    // iOS targets (auto-enabled on macOS / publish, or pass -PenableIos=true)
+    if (BuildTargets.isIosEnabled(project)) {
+        listOf(
+            iosArm64(),
+            iosSimulatorArm64()
+        ).forEach { iosTarget ->
+            iosTarget.binaries.framework {
+                baseName = "presentation"
+                isStatic = true
 
-            // Note: We don't export data module to avoid SQLDelight cinterop issues
-            // The Main.kt entry point is self-contained for now
+                // Note: We don't export data module to avoid SQLDelight cinterop issues
+                // The Main.kt entry point is self-contained for now
+            }
         }
     }
 
@@ -77,8 +80,8 @@ kotlin {
                 api(compose.foundation)
                 api(compose.runtime)
                 api(compose.animation)
-                api(compose.animationGraphics)
-                api(compose.materialIconsExtended)
+                implementation(compose.animationGraphics)
+                implementation(compose.materialIconsExtended)
                 api(compose.ui)
                 api(compose.components.resources)
                 api(libs.compose.material3)
@@ -93,13 +96,13 @@ kotlin {
 
                 api(libs.coil.core)
                 api(libs.coil.compose)
-                api(libs.coil.network.ktor)
+                implementation(libs.coil.network.ktor)
 
                 // Logging (was in presentation-core)
                 implementation(libs.kermit)
                 
                 // FileKit - Modern KMP file picker
-                api(libs.bundles.filekit)
+                implementation(libs.bundles.filekit)
             }
         }
         
@@ -113,26 +116,26 @@ kotlin {
         androidMain {
             dependencies {
                 api(libs.koin.android)
-                api(androidx.biometric)
+                implementation(androidx.biometric)
                 api(libs.core.splashscreen)
                 api(composeLib.compose.googlFonts)
                 api(composeLib.compose.activity)
-                api(libs.ktor.core.android)
+                implementation(libs.ktor.core.android)
 
                 api(composeLib.material3.windowsizeclass)
 
-                api(composeLib.compose.ui.util)
-                api(composeLib.compose.constraintlayout)
+                implementation(composeLib.compose.ui.util)
+                implementation(composeLib.compose.constraintlayout)
                 api(libs.permissions)
                 api(androidx.appCompat)
                 api(androidx.activity)
-                api(androidx.webkit)
+                implementation(androidx.webkit)
                 api(androidx.media)
                 api(androidx.emoji)
-                api(androidx.work.runtime)
+                implementation(androidx.work.runtime)
                 
                 // Guava ListenableFuture for WorkManager
-                api("com.google.guava:guava:33.8.0-android")
+                implementation("com.google.guava:guava:33.8.0-android")
                 
                 // Preview only available on Android/Desktop
                 api(compose.preview)
@@ -162,14 +165,16 @@ kotlin {
             }
         }
         
-        val iosArm64Main by getting
-        val iosSimulatorArm64Main by getting
-        val iosMain by creating {
-            dependsOn(commonMain.get())
-            iosArm64Main.dependsOn(this)
-            iosSimulatorArm64Main.dependsOn(this)
-            dependencies {
-                // iOS-specific dependencies if needed
+        if (BuildTargets.isIosEnabled(project)) {
+            val iosArm64Main = getByName("iosArm64Main")
+            val iosSimulatorArm64Main = getByName("iosSimulatorArm64Main")
+            create("iosMain") {
+                dependsOn(commonMain.get())
+                iosArm64Main.dependsOn(this)
+                iosSimulatorArm64Main.dependsOn(this)
+                dependencies {
+                    // iOS-specific dependencies if needed
+                }
             }
         }
     }

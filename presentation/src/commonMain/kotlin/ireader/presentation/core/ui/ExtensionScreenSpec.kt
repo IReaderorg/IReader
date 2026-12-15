@@ -60,6 +60,7 @@ import ireader.presentation.ui.home.sources.extension.ExtensionViewModel
 import ireader.presentation.ui.home.sources.extension.SourceDetailScreen
 import ireader.presentation.ui.home.sources.extension.UnifiedSourceScreen
 import ireader.presentation.ui.home.sources.extension.UnifiedSourceTopAppBar
+import ireader.presentation.ui.home.sources.migration.distinctMigrationSources
 
 /**
  * Extension screen specification - provides tab metadata and content
@@ -91,7 +92,7 @@ object ExtensionScreenSpec {
         // Migration source selection dialog
         if (showMigrationSourceDialog) {
             MigrationSourceSelectionDialog(
-                sources = state.pinnedCatalogs + state.unpinnedCatalogs,
+                sources = (state.pinnedCatalogs + state.unpinnedCatalogs).distinctMigrationSources(),
                 onSourceSelected = { sourceId ->
                     showMigrationSourceDialog = false
                     navController.navigateTo(SourceMigrationScreenSpec(sourceId))

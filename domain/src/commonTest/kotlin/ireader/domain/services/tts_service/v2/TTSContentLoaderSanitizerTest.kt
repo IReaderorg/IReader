@@ -2,6 +2,7 @@ package ireader.domain.services.tts_service.v2
 
 import ireader.core.source.model.Page
 import ireader.core.source.model.Text
+import ireader.domain.usecases.reader.splitChapterParagraphs
 import ireader.domain.usecases.tts.TTSTextSanitizer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -205,6 +206,12 @@ class TTSContentLoaderSanitizerTest {
     }
 
     @Test
+    fun `split only HTML paragraphs and keep prompts starting with p`() {
+        val text = """<P class="story">A <Player></P><p><Power: 10><br/>[Level up]</p>"""
+        assertEquals(listOf("A <Player>", "<Power: 10>", "[Level up]"), splitChapterParagraphs(text))
+    }
+
+    @Test
     fun `parseContent should keep angle bracket text and strip only real html tags`() {
         val pages = listOf(
             Text("<Skill: Fireball> activated"),
@@ -228,32 +235,9 @@ class TTSContentLoaderSanitizerTest {
             return emptyList()
         }
         
-        val paragraphs = textContent.flatMap { text ->
-            cleanAndSplitText(text)
-        }
+        val paragraphs = textContent.flatMap(::splitChapterParagraphs)
         
         // Sanitize for TTS
         return sanitizer.sanitizeList(paragraphs)
-    }
-    
-    /**
-     * Helper method that simulates HTML cleaning and splitting
-     */
-    private fun cleanAndSplitText(text: String): List<String> {
-        val cleanContent = text
-            .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
-            .replace(Regex("<p[^>]*>", RegexOption.IGNORE_CASE), "\n")
-            .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
-            .replace(TTSContentLoaderImpl.HTML_TAG, "")
-            .replace("&nbsp;", " ")
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-        
-        return cleanContent
-            .split(Regex("\n+"))
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
     }
 }

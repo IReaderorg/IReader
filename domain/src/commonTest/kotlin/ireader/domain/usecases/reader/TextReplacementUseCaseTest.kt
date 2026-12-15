@@ -550,6 +550,20 @@ class TextReplacementUseCaseTest {
     }
 
     @Test
+    fun `an unrelated replacement preserves standalone status messages`() = runTest {
+        val repository = FakeTextReplacementRepository()
+        repository.enabledGlobalReplacements = listOf(
+            TextReplacement(id = 1, name = "Names", findText = "Alice", replaceText = "Ally",
+                enabled = true, createdAt = 0L, updatedAt = 0L)
+        )
+        val useCase = TextReplacementUseCase(readerPreferences, repository)
+        val lines = listOf("[Level up]", "<Status Window>", "<p><Power: 10></p>", "<Skill: Fireball>")
+        assertEquals(lines, useCase.applyReplacementsToStrings(lines))
+        val pages = lines.map { ireader.core.source.model.Text(it) }
+        assertEquals(lines, useCase.applyReplacementsToPages(pages).map { (it as ireader.core.source.model.Text).text })
+    }
+
+    @Test
     fun `applyReplacementsToPages should drop page when text becomes effectively blank with leftover HTML tags`() = runTest {
         val repository = FakeTextReplacementRepository()
         repository.enabledGlobalReplacements = listOf(

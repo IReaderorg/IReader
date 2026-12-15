@@ -19,7 +19,7 @@ Choose the appropriate package for your platform:
 - **Windows** - `.msi` installer for Windows 10/11
 - **Linux (Debian/Ubuntu)** - `.deb` package
 - **Linux (Fedora/RHEL)** - `.rpm` package
-- **Universal JAR** - Cross-platform Java application
+- **Desktop JAR** - Choose the JAR for your operating system and architecture. Requires Java 21+.
 
 ### 🔗 Links
 

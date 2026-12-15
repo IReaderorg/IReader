@@ -59,69 +59,33 @@ class StatisticsSyncService(
             
             val username = multiProvider.getCurrentUsername() ?: "User_${userId.take(8)}"
             
-            // Get local statistics
-            val localStats = statisticsRepository.getStatistics()
-            
-            // Fetch remote statistics from leaderboard
-            val remoteStats = fetchRemoteStatistics(userId)
-            
-            // Merge statistics (take maximum values to prevent data loss)
-            val totalMinutes = if (remoteStats != null) {
-                maxOf(localStats.totalReadingTimeMinutes, remoteStats.total_reading_time_minutes)
-            } else {
-                localStats.totalReadingTimeMinutes
+            val remote = fetchRemoteStatistics(userId)
+            if (remote != null) {
+                statisticsRepository.mergeRemoteStatistics(
+                    minutes = remote.total_reading_time_minutes,
+                    chapters = remote.total_chapters_read,
+                    books = remote.books_completed,
+                    streak = remote.reading_streak
+                )
             }
-            val readerLevel = ReaderLevel.fromMinutes(totalMinutes)
-
-            val mergedStats = if (remoteStats != null) {
+            val stats = statisticsRepository.getStatistics()
+            val readerLevel = ReaderLevel.fromMinutes(stats.totalReadingTimeMinutes)
+            upsertToLeaderboard(
                 LeaderboardEntry(
                     user_id = userId,
                     username = username,
-                    total_reading_time_minutes = totalMinutes,
-                    total_chapters_read = maxOf(
-                        localStats.totalChaptersRead,
-                        remoteStats.total_chapters_read
-                    ),
-                    books_completed = maxOf(
-                        localStats.booksCompleted,
-                        remoteStats.books_completed
-                    ),
-                    reading_streak = maxOf(
-                        localStats.readingStreak,
-                        remoteStats.reading_streak
-                    ),
-                    has_badge = remoteStats.has_badge, // Preserve badge status
-                    badge_type = remoteStats.badge_type,
+                    total_reading_time_minutes = stats.totalReadingTimeMinutes,
+                    total_chapters_read = stats.totalChaptersRead,
+                    books_completed = stats.booksCompleted,
+                    reading_streak = stats.readingStreak,
+                    has_badge = remote?.has_badge ?: false,
+                    badge_type = remote?.badge_type,
                     level = readerLevel.level,
                     level_title = readerLevel.title,
                     xp = readerLevel.currentXp,
                     xp_to_next_level = readerLevel.xpToNextLevel
                 )
-            } else {
-                // No remote data, use local data
-                LeaderboardEntry(
-                    user_id = userId,
-                    username = username,
-                    total_reading_time_minutes = totalMinutes,
-                    total_chapters_read = localStats.totalChaptersRead,
-                    books_completed = localStats.booksCompleted,
-                    reading_streak = localStats.readingStreak,
-                    has_badge = false,
-                    badge_type = null,
-                    level = readerLevel.level,
-                    level_title = readerLevel.title,
-                    xp = readerLevel.currentXp,
-                    xp_to_next_level = readerLevel.xpToNextLevel
-                )
-            }
-            
-            // Upsert to Supabase (insert or update)
-            upsertToLeaderboard(mergedStats)
-            
-            // Update local statistics if remote had higher values
-            if (remoteStats != null) {
-                updateLocalStatisticsIfNeeded(localStats, remoteStats)
-            }
+            )
             
             _syncState.value = SyncState.Success(currentTimeToLong())
             Log.info("Statistics synced successfully for user $userId")
@@ -137,21 +101,14 @@ class StatisticsSyncService(
      * Fetch remote statistics from Supabase leaderboard
      */
     private suspend fun fetchRemoteStatistics(userId: String): LeaderboardEntry? {
-        return try {
-            val result = multiProvider.analyticsClient
-                .from("leaderboard")
-                .select(columns = Columns.ALL) {
-                    filter {
-                        eq("user_id", userId)
-                    }
+        return multiProvider.analyticsClient
+            .from("leaderboard")
+            .select(columns = Columns.ALL) {
+                filter {
+                    eq("user_id", userId)
                 }
-                .decodeSingleOrNull<LeaderboardEntry>()
-            
-            result
-        } catch (e: Exception) {
-            Log.error(e, "Failed to fetch remote statistics")
-            null
-        }
+            }
+            .decodeSingleOrNull<LeaderboardEntry>()
     }
     
     /**
@@ -163,43 +120,6 @@ class StatisticsSyncService(
             .upsert(entry) {
                 onConflict = "user_id"
             }
-    }
-    
-    /**
-     * Update local statistics if remote has higher values
-     * This ensures data is never lost when syncing from another device
-     */
-    private suspend fun updateLocalStatisticsIfNeeded(
-        local: ireader.domain.models.entities.ReadingStatisticsType1,
-        remote: LeaderboardEntry
-    ) {
-        // Update reading time if remote is higher
-        if (remote.total_reading_time_minutes > local.totalReadingTimeMinutes) {
-            val diff = remote.total_reading_time_minutes - local.totalReadingTimeMinutes
-            statisticsRepository.addReadingTime(diff)
-        }
-        
-        // Update chapters read if remote is higher
-        if (remote.total_chapters_read > local.totalChaptersRead) {
-            val diff = remote.total_chapters_read - local.totalChaptersRead
-            repeat(diff) {
-                statisticsRepository.incrementChaptersRead()
-            }
-        }
-        
-        // Update books completed if remote is higher
-        if (remote.books_completed > local.booksCompleted) {
-            val diff = remote.books_completed - local.booksCompleted
-            repeat(diff) {
-                statisticsRepository.incrementBooksCompleted()
-            }
-        }
-        
-        // Update streak if remote is higher
-        if (remote.reading_streak > local.readingStreak) {
-            val lastReadDate = statisticsRepository.getLastReadDate() ?: currentTimeToLong()
-            statisticsRepository.updateStreak(remote.reading_streak, lastReadDate)
-        }
     }
     
     /**

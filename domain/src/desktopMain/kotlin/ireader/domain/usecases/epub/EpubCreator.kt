@@ -1,6 +1,5 @@
 package ireader.domain.usecases.epub
 
-import androidx.compose.runtime.Composable
 import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.epub.EpubBuilder
 import ireader.domain.models.common.Uri

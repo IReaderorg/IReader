@@ -26,21 +26,21 @@ jobs:
             arch: x64
             os: ubuntu-latest
             shell: bash
-            build: :desktop:packageDeb :desktop:packageRpm :desktop:createDistributable
+            build: :desktop:packageDeb :desktop:packageRpm :desktop:createDistributable :desktop:packageUberJarForCurrentOS
             setupCl: ./.github/scripts/SetupClUnix.sh
 
           - runtime: win-x64
             arch: x64
             os: windows-latest
             shell: powershell
-            build: :desktop:packageMsi :desktop:packageExe
+            build: :desktop:packageMsi :desktop:packageExe :desktop:packageUberJarForCurrentOS
             setupCl: ./.github/scripts/SetupClWindows.ps1
 
           - runtime: macos-x64
             arch: x64
             os: macos-latest
             shell: bash
-            build: :desktop:packageDmg
+            build: :desktop:packageDmg :desktop:packageUberJarForCurrentOS
             setupCl: ./.github/scripts/SetupClUnix.sh
 
           - runtime: android
@@ -57,13 +57,13 @@ jobs:
         shell: ${{ matrix.shell }}
     steps:
       - name: Clone Repository (Latest)
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           repository: 'ireaderorg/ireader'
           fetch-depth: 0
         if: github.event.inputs.git-ref == ''
       - name: Clone Repository (Custom Ref)
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         if: github.event.inputs.git-ref != ''
         with:
           repository: 'ireaderorg/ireader'
@@ -75,14 +75,6 @@ jobs:
         with:
           java-version: 21
           distribution: temurin
-
-      - name: Get previous release
-        id: last_release
-        uses: InsonusK/get-latest-release@v1.0.1
-        with:
-          myToken: ${{ github.token }}
-          exclude_types: "draft|prerelease"
-          view_top: 1
 
       - uses: actions/setup-java@v4
         with:
@@ -139,6 +131,14 @@ jobs:
         with:
           arguments: >
             ${{ matrix.build }}
+
+      - name: Verify desktop JAR entry point
+        if: matrix.runtime != 'android'
+        shell: bash
+        run: |
+          for jar in desktop/build/compose/jars/*.jar; do
+            java --dry-run -jar "$jar"
+          done
 
       - name: Create Tarball from Portable Distribution
         if: ${{ matrix.runtime == 'linux-x64' }}
@@ -224,8 +224,9 @@ jobs:
     needs: [ BuildBinaries ]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.inputs.git-ref }}
           fetch-depth: 0
 
       - name: Download Build Artifacts
@@ -234,48 +235,18 @@ jobs:
       - name: Fix deb java dependency
         run: ./.github/scripts/DebDependencyFix.sh
 
-      - name: Prepare build
-        run: |
-          set -e
-          commit_count=$(git rev-list --count HEAD)
-          echo "COMMIT_COUNT=$commit_count" >> $GITHUB_ENV
-          current_sha=$(git rev-parse --short HEAD)
-          echo "CURRENT_SHA=$current_sha" >> $GITHUB_ENV
-          echo last_tag=${{ steps.last_release.outputs.tag_name }}
-          prev_commit_count=$(echo "${last_tag}" | sed -e "s/^r//")
-          commit_count_diff=$(($commit_count - $prev_commit_count))
-          prev_release_sha=$(git rev-parse --short HEAD~$commit_count_diff)
-          echo "PREV_RELEASE_SHA=$prev_release_sha" >> $GITHUB_ENV
-          echo "COMMIT_LOGS<<{delimiter}
-          $(curl -H "Accept: application/vnd.github.v3+json" \
-            "https://api.github.com/repos/ireaderorg/ireader/compare/$prev_release_sha...$current_sha" \
-            | jq '[.commits[]|{message:(.commit.message | split("\n")), username:.author.login}]' \
-            | jq -r '.[]|"- \(.message | first) (@\(.username))"')
-          {delimiter}" >> $GITHUB_ENV
-          mkdir -p ~/.android/ && echo "${{ secrets.DEBUG_KEYSTORE }}" | base64 --decode > ~/.android/debug.keystore
-
       - name: Generate Release Notes
-        id: release_notes
+        shell: bash
         run: |
-          # Read the release template
-          TEMPLATE=$(cat .github/RELEASE_TEMPLATE.md)
-
-          # Replace placeholders
-          TEMPLATE="${TEMPLATE//PREV_SHA/${{ env.PREV_RELEASE_SHA }}}"
-          TEMPLATE="${TEMPLATE//CURRENT_SHA/${{ env.CURRENT_SHA }}}"
-
-          # Insert commit logs after "What's New" section
-          RELEASE_BODY=$(echo "$TEMPLATE" | sed "/<!-- Auto-generated commit logs will be inserted here -->/a\\
-          \\
-          ${{ env.COMMIT_LOGS }}")
-
-          # Save to file for use in release
-          echo "$RELEASE_BODY" > release_notes.md
-
-          # Set output for use in next steps
-          echo "RELEASE_BODY<<EOF" >> $GITHUB_OUTPUT
-          echo "$RELEASE_BODY" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          echo "COMMIT_COUNT=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          current_sha=$(git rev-parse --short HEAD)
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)
+          prev_sha=$(git rev-parse --short "$previous")
+          git log --format='- %s (%an)' "$prev_sha..$current_sha" > commit_logs.md
+          sed -e "s/PREV_SHA/$prev_sha/g" -e "s/CURRENT_SHA/$current_sha/g" \
+              -e '/<!-- Auto-generated commit logs will be inserted here -->/r commit_logs.md' \
+              .github/RELEASE_TEMPLATE.md > release_notes.md
 
       # Commented out - Preview releases now go to main repo only
       # - name: Create Preview Release

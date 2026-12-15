@@ -1,13 +1,24 @@
+@file:JvmName("AndroidDatabaseDriverFactoryKt")
+
 package ireader.data.core
 
 import android.app.Application
+import android.os.Build
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import io.requery.android.database.sqlite.RequerySQLiteOpenHelperFactory
 import ir.kazemcodes.infinityreader.Database
 
+// Chapter UPSERTs require SQLite 3.24. Android 10 and earlier ship older engines.
+internal fun sqliteOpenHelperFactory(): SupportSQLiteOpenHelper.Factory {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        return RequerySQLiteOpenHelperFactory()
+    }
+    return FrameworkSQLiteOpenHelperFactory()
+}
 
 actual class DatabaseDriverFactory constructor(
   private val app: Application
@@ -15,20 +26,18 @@ actual class DatabaseDriverFactory constructor(
 
   actual fun create(): SqlDriver {
     val schema = Database.Schema
-    val factory: SupportSQLiteOpenHelper.Factory = FrameworkSQLiteOpenHelperFactory()
-
     val configuration = SupportSQLiteOpenHelper.Configuration.builder(app)
       .name("ireader.db")
       .callback(object : AndroidSqliteDriver.Callback(schema) {
         override fun onConfigure(db: SupportSQLiteDatabase) {
           super.onConfigure(db)
           db.enableWriteAheadLogging()
+          db.setForeignKeyConstraintsEnabled(true)
           try {
             db.execSQL("PRAGMA synchronous = NORMAL")
             db.execSQL("PRAGMA temp_store = MEMORY")
             db.execSQL("PRAGMA cache_size = -64000")
             db.execSQL("PRAGMA mmap_size = 268435456")
-            db.execSQL("PRAGMA foreign_keys = ON")
           } catch (_: Exception) {
             // Ignore PRAGMA errors on older SQLite engines
           }
@@ -41,7 +50,7 @@ actual class DatabaseDriverFactory constructor(
       })
       .build()
 
-    val openHelper: SupportSQLiteOpenHelper = factory.create(configuration)
+    val openHelper = sqliteOpenHelperFactory().create(configuration)
     return AndroidSqliteDriver(openHelper)
   }
 

@@ -40,23 +40,25 @@ kotlin {
         }
     }
 
-    // iOS targets
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "i18n"
-            isStatic = true
+    // iOS targets (auto-enabled on macOS / publish, or pass -PenableIos=true)
+    if (BuildTargets.isIosEnabled(project)) {
+        listOf(
+            iosArm64(),
+            iosSimulatorArm64()
+        ).forEach { iosTarget ->
+            iosTarget.binaries.framework {
+                baseName = "i18n"
+                isStatic = true
+            }
         }
     }
 
     sourceSets {
         commonMain {
             dependencies {
-                implementation(compose.runtime)
-                implementation(compose.ui)
-                implementation(compose.components.resources)
+                implementation(libs.compose.runtime)
+                implementation(libs.compose.ui)
+                api(libs.compose.components.resources)
             }
         }
         androidMain {
@@ -66,16 +68,18 @@ kotlin {
         }
         val desktopMain by getting {
             dependencies {
-                implementation(compose.components.resources)
+                api(libs.compose.components.resources)
             }
         }
 
-        val iosArm64Main by getting
-        val iosSimulatorArm64Main by getting
-        val iosMain by creating {
-            dependsOn(commonMain.get())
-            iosArm64Main.dependsOn(this)
-            iosSimulatorArm64Main.dependsOn(this)
+        if (BuildTargets.isIosEnabled(project)) {
+            val iosArm64Main = getByName("iosArm64Main")
+            val iosSimulatorArm64Main = getByName("iosSimulatorArm64Main")
+            create("iosMain") {
+                dependsOn(commonMain.get())
+                iosArm64Main.dependsOn(this)
+                iosSimulatorArm64Main.dependsOn(this)
+            }
         }
     }
 

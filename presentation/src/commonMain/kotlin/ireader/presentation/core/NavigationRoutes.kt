@@ -16,7 +16,6 @@ object NavigationRoutes {
     const val profile = "profile"
     const val auth = "auth"
     const val supabaseConfig = "supabaseConfig"
-    const val badgeStore = "badgeStore"
     const val badgeManagement = "badgeManagement"
     const val adminBadgeVerification = "adminBadgeVerification"
     const val leaderboard = "leaderboard"

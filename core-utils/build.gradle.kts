@@ -5,8 +5,6 @@ plugins {
     id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.dokka")
     kotlin("plugin.serialization")
-    alias(libs.plugins.jetbrainCompose)
-    alias(kotlinx.plugins.compose.compiler)
 }
 
 kotlin {
@@ -34,14 +32,16 @@ kotlin {
         }
     }
     
-    // iOS targets
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "core"
-            isStatic = true
+    // iOS targets (auto-enabled on macOS / publish, or pass -PenableIos=true)
+    if (BuildTargets.isIosEnabled(project)) {
+        listOf(
+            iosArm64(),
+            iosSimulatorArm64()
+        ).forEach { iosTarget ->
+            iosTarget.binaries.framework {
+                baseName = "core"
+                isStatic = true
+            }
         }
     }
 
@@ -56,12 +56,8 @@ kotlin {
                 api(kotlinx.serialization.json)
                 api(libs.ktor.core)
                 api(libs.ktor.contentNegotiation)
-                // Needed for Compose Resources StringResource type
-                implementation(compose.runtime)
-                implementation(compose.components.resources)
                 api(libs.ktor.contentNegotiation.kotlinx)
                 api(libs.okio)
-                api(libs.navigation.compose)
                 api(libs.koin.core)
                 api(libs.androidx.datastore.core)
                 api(libs.androidx.datastore.preferences.core)
@@ -87,6 +83,7 @@ kotlin {
                 // JVM-only Ktor serialization
                 implementation(libs.ktor.contentNegotiation.gson)
                 
+                api(androidx.activity) // PlatformFilePicker.setActivity takes a ComponentActivity.
                 implementation(androidx.core)
                 implementation(androidx.dataStore)
 //                implementation(libs.quickjs.android)
@@ -111,24 +108,26 @@ kotlin {
             }
         }
         
-        val iosArm64Main by getting
-        val iosSimulatorArm64Main by getting
-        val iosMain by creating {
-            dependsOn(commonMain.get())
-            iosArm64Main.dependsOn(this)
-            iosSimulatorArm64Main.dependsOn(this)
-            dependencies {
-                implementation(libs.ktor.core)
-                implementation(libs.ktor.client.darwin.v333)
+        if (BuildTargets.isIosEnabled(project)) {
+            val iosArm64Main = getByName("iosArm64Main")
+            val iosSimulatorArm64Main = getByName("iosSimulatorArm64Main")
+            create("iosMain") {
+                dependsOn(commonMain.get())
+                iosArm64Main.dependsOn(this)
+                iosSimulatorArm64Main.dependsOn(this)
+                dependencies {
+                    implementation(libs.ktor.core)
+                    implementation(libs.ktor.client.darwin.v333)
+                }
             }
-        }
 
-        val iosArm64Test by getting
-        val iosSimulatorArm64Test by getting
-        val iosTest by creating {
-            dependsOn(commonTest.get())
-            iosArm64Test.dependsOn(this)
-            iosSimulatorArm64Test.dependsOn(this)
+            val iosArm64Test = getByName("iosArm64Test")
+            val iosSimulatorArm64Test = getByName("iosSimulatorArm64Test")
+            create("iosTest") {
+                dependsOn(commonTest.get())
+                iosArm64Test.dependsOn(this)
+                iosSimulatorArm64Test.dependsOn(this)
+            }
         }
     }
 }

@@ -24,6 +24,18 @@ VALUES (1, 0, 0, 0, 0, 0, 0, 0, 1, 0, '', 0);
 getStatistics:
 SELECT * FROM reading_statistics WHERE _id = 1;
 
+mergeRemoteStatistics:
+UPDATE reading_statistics SET
+    total_reading_time_minutes = MAX(total_reading_time_minutes, :minutes),
+    total_chapters_read = MAX(total_chapters_read, :chapters),
+    books_completed = MAX(books_completed, :books),
+    reading_streak = MAX(reading_streak, :streak),
+    longest_streak = MAX(longest_streak, :streak)
+WHERE _id = 1 AND (
+    total_reading_time_minutes < :minutes OR total_chapters_read < :chapters OR
+    books_completed < :books OR reading_streak < :streak OR longest_streak < :streak
+);
+
 updateStatistics:
 UPDATE reading_statistics SET
     total_chapters_read = :totalChaptersRead,

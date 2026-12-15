@@ -11,6 +11,26 @@ class SourceImporterTest {
     private val importer = SourceImporter()
 
     @Test
+    fun nullFieldsUseFallbacksAndDoNotBecomeLiteralRules() {
+        val result = importer.importFromJson(
+            """
+            [
+              {"bookSourceName":"Missing URL","bookSourceUrl":null},
+              {"bookSourceName":"Valid","bookSourceUrl":null,"url":"https://example.com",
+               "header":null,"ruleSearch":{"name":null,"author":"null"}}
+            ]
+            """.trimIndent()
+        )
+
+        assertTrue(result is SourceImporter.ImportResult.Success)
+        val source = result.sources.single()
+        assertEquals("https://example.com", source.sourceUrl)
+        assertEquals("", source.header)
+        assertEquals("", source.ruleSearch.name)
+        assertEquals("null", source.ruleSearch.author)
+    }
+
+    @Test
     fun testImportStandardJsonArray() {
         val json = """
             [

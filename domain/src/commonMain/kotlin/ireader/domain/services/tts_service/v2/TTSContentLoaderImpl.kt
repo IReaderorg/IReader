@@ -11,6 +11,7 @@ import ireader.domain.models.entities.Chapter
 import ireader.domain.usecases.local.LocalGetChapterUseCase
 import ireader.domain.usecases.reader.ContentFilterUseCase
 import ireader.domain.usecases.reader.TextReplacementUseCase
+import ireader.domain.usecases.reader.splitChapterParagraphs
 import ireader.domain.usecases.remote.RemoteUseCases
 import ireader.domain.usecases.tts.TTSTextSanitizer
 import ireader.domain.utils.extensions.ioDispatcher
@@ -42,13 +43,6 @@ class TTSContentLoaderImpl(
     
     companion object {
         private const val TAG = "TTSContentLoader"
-
-        // Only real tags: known name, then nothing, "/", or name="value" attributes (issue #276)
-        internal val HTML_TAG = Regex(
-            """</?(?:a|b|i|u|s|p|em|strong|span|div|font|sup|sub|small|big|mark|del|ins|strike|code|pre|br|hr|img|h[1-6]|ul|ol|li|blockquote|center|section|article|table|tr|td|th|tbody|thead)""" +
-                """(?:\s+[\w:-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))*\s*/?>""",
-            RegexOption.IGNORE_CASE
-        )
     }
     
     override suspend fun loadChapter(bookId: Long, chapterId: Long): TTSContentLoader.ChapterContent {
@@ -155,9 +149,7 @@ class TTSContentLoaderImpl(
         
         // If we have text pages, process them
         if (textContent.isNotEmpty()) {
-            val paragraphs = textContent.flatMap { text ->
-                cleanAndSplitText(text)
-            }
+            val paragraphs = textContent.flatMap(::splitChapterParagraphs)
             
             // Step 1: Apply text replacements first (with bookId support)
             val replaced = textReplacementUseCase?.applyReplacementsToStrings(paragraphs, bookId) ?: paragraphs
@@ -170,30 +162,7 @@ class TTSContentLoaderImpl(
         
         return emptyList()
     }
-    
-    /**
-     * Clean HTML and split text into paragraphs
-     */
-    private fun cleanAndSplitText(text: String): List<String> {
-        // Basic HTML tag removal (if present)
-        val cleanContent = text
-            .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
-            .replace(Regex("<p[^>]*>", RegexOption.IGNORE_CASE), "\n")
-            .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
-            .replace(HTML_TAG, "") // Remove remaining HTML tags, keep novel text like <Skill: Fireball>
-            .replace("&nbsp;", " ")
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-        
-        // Split into paragraphs and filter empty ones
-        return cleanContent
-            .split(Regex("\n+"))
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-    }
-    
+
     /**
      * Get the next chapter ID for a book
      */

@@ -80,6 +80,13 @@ class ReadingStatisticsRepositoryImpl(
         )
     }
 
+    override suspend fun mergeRemoteStatistics(minutes: Long, chapters: Int, books: Int, streak: Int) {
+        handler.await(inTransaction = true) {
+            readingStatisticsQueries.initializeIfNeeded()
+            readingStatisticsQueries.mergeRemoteStatistics(minutes, chapters.toLong(), books.toLong(), streak.toLong())
+        }
+    }
+
     override suspend fun getLastReadDate(): Long? {
         ensureInitialized()
         

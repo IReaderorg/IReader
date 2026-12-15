@@ -244,7 +244,7 @@ data class ExploreScreenSpec(
                             vm.stateListing = listing
                         },
                         onNavigateToBadgeStore = {
-                            navController.navigate(NavigationRoutes.badgeStore)
+                            navController.navigate(NavigationRoutes.spiritStones)
                         },
                         onNavigateToDonation = {
                             navController.navigate(NavigationRoutes.donation)

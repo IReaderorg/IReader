@@ -33,10 +33,10 @@ fun getGitOutput(vararg command: String): Provider<String> {
 val gitCommitCount: Provider<String> = getGitOutput("git", "rev-list", "--count", "HEAD")
 val gitCommitSha: Provider<String> = getGitOutput("git", "rev-parse", "--short", "HEAD")
 
-// Detect if this is a release build
+// Detect if this is a release or preview build
 val isReleaseBuild: Boolean = gradle.startParameter.taskNames.any { taskName ->
-    taskName.contains("release", ignoreCase = true) || 
-    taskName.contains("Release")
+    taskName.contains("release", ignoreCase = true) ||
+    taskName.contains("preview", ignoreCase = true)
 }
 
 // Only compute build time for release builds to avoid cache invalidation on every debug build
@@ -135,7 +135,9 @@ android {
     }
     splits {
         abi {
-            isEnable = true
+            // Only split APKs for release/preview builds (or when -PenableAbiSplits=true)
+            // Avoids building 4 separate APKs on every local debug build
+            isEnable = isReleaseBuild || providers.gradleProperty("enableAbiSplits").orNull.equals("true", ignoreCase = true)
             reset()
             include(*SUPPORTED_ABIS.toTypedArray())
             // Set to false to reduce universal APK size
@@ -231,7 +233,8 @@ android {
 
     buildTypes {
         named("debug") {
-            versionNameSuffix = "-${gitCommitCount.get()}"
+            // Keep static suffix for debug builds to preserve Gradle build & configuration cache
+            versionNameSuffix = if (isReleaseBuild) "-${gitCommitCount.get()}" else "-dev"
             applicationIdSuffix = ".debug"
             extra["enableCrashlytics"] = false
             extra["alwaysUpdateBuildId"] = false
@@ -307,11 +310,7 @@ android {
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
             freeCompilerArgs.addAll(
-                "-Xexpect-actual-classes",
-                "-P",
-                "plugin:androidx.compose.compiler.plugins.kotlin:liveLiterals=true",
-                "-P",
-                "plugin:androidx.compose.compiler.plugins.kotlin:liveLiteralsEnabled=true"
+                "-Xexpect-actual-classes"
             )
         }
     }
@@ -342,6 +341,7 @@ dependencies {
     implementation(libs.core.splashscreen)
     implementation(libs.profileinstaller)
     implementation(composeLib.material3)
+    implementation(compose.materialIconsExtended)
 
     implementation(libs.coil.core)
     implementation(composeLib.compose.googlFonts)

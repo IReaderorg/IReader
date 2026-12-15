@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.Flow
 interface ReadingStatisticsRepository {
     fun getStatisticsFlow(): Flow<ReadingStatisticsType1>
     suspend fun getStatistics(): ReadingStatisticsType1
+    /** Merge cumulative totals atomically without recording a new reading session. */
+    suspend fun mergeRemoteStatistics(minutes: Long, chapters: Int, books: Int, streak: Int)
     suspend fun getLastReadDate(): Long?
     suspend fun getCurrentStreak(): Int
     suspend fun getLongestStreak(): Int

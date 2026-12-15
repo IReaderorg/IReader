@@ -3,7 +3,6 @@ package ireader.domain.usecases.epub
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.runtime.Composable
 import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.epub.EpubBuilder
 import ireader.domain.image.CoverCache
@@ -133,8 +132,7 @@ actual class EpubCreator(
             .trim()
     }
 
-    @Composable
-    fun onEpubCreateRequested(book: Book, onStart: @Composable ((Any) -> Unit)) {
+    fun onEpubCreateRequested(book: Book, onStart: (Any) -> Unit) {
         val mimeTypes = arrayOf("application/epub+zip")
         val filename = "${sanitizeFilename(book.title)}.epub"
         android.util.Log.d("EpubCreator", "Creating file picker intent for: $filename")

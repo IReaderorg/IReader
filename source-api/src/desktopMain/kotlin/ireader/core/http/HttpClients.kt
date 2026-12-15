@@ -58,6 +58,7 @@ actual class HttpClients(
 
   actual override val default = HttpClient(OkHttp) {
     BrowserUserAgent()
+    install(FormPostRedirect)
     engine {
       preconfigured = this@HttpClients.basicClient
         .apply { if (config.enableCaching) cache(cache) }
@@ -83,6 +84,7 @@ actual class HttpClients(
   
   actual override val cloudflareClient = HttpClient(OkHttp) {
     BrowserUserAgent()
+    install(FormPostRedirect)
     engine {
       preconfigured = this@HttpClients.basicClient.build()
     }

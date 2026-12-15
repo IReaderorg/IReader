@@ -3,8 +3,6 @@ plugins {
     id("com.android.kotlin.multiplatform.library")
     kotlin("plugin.serialization")
     id(libs.plugins.sqldelight.get().pluginId)
-    alias(libs.plugins.jetbrainCompose)
-    alias(kotlinx.plugins.compose.compiler)
     id(libs.plugins.buildkonfig.get().pluginId)
 }
 
@@ -50,14 +48,16 @@ kotlin {
         }
     }
     
-    // iOS targets
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "data"
-            isStatic = true
+    // iOS targets (auto-enabled on macOS / publish, or pass -PenableIos=true)
+    if (BuildTargets.isIosEnabled(project)) {
+        listOf(
+            iosArm64(),
+            iosSimulatorArm64()
+        ).forEach { iosTarget ->
+            iosTarget.binaries.framework {
+                baseName = "data"
+                isStatic = true
+            }
         }
     }
 
@@ -71,8 +71,8 @@ kotlin {
                 implementation(kotlinx.serialization.json)
                 implementation(libs.sqldelight.runtime)
                 implementation(libs.sqldelight.coroutines)
-                implementation(compose.runtime)
-                implementation(compose.components.resources)
+                // Needed only for androidx.compose.ui.graphics.Color exposed by domain QuoteCardStyleColors (no Compose compiler plugin)
+                implementation(libs.compose.ui)
 
                 api(libs.koin.core)
                 api(libs.ksoup)
@@ -153,10 +153,8 @@ kotlin {
                 implementation("org.bouncycastle:bcprov-jdk18on:1.86")
                 implementation("org.bouncycastle:bcpkix-jdk18on:1.86")
                 
-                // android-compat for KoinInjektBridge code compilation
-                compileOnly(project(":android-compat"))
-                
-                // Injekt (required by Tsundoku extensions)
+                // Tsundoku extensions rely on the host to supply the JSON/Okio bridge.
+                runtimeOnly(kotlinx.serialization.okio)
                 implementation("com.github.mihonapp:injekt:91edab2317")
             }
         }
@@ -167,7 +165,8 @@ kotlin {
                 // android-compat provides: Android stubs, source-api, Injekt bridge, OkHttp, Jsoup, RxJava
                 implementation(project(":android-compat"))
                 
-                // Injekt (required by Tsundoku desktop loader)
+                // Same runtime contract as the Android extension loader.
+                runtimeOnly(kotlinx.serialization.okio)
                 implementation("com.github.mihonapp:injekt:91edab2317")
                 
                 // Platform-specific Ktor engine
@@ -201,26 +200,28 @@ kotlin {
             }
         }
         
-        val iosArm64Main by getting
-        val iosSimulatorArm64Main by getting
-        val iosMain by creating {
-            dependsOn(commonMain.get())
-            iosArm64Main.dependsOn(this)
-            iosSimulatorArm64Main.dependsOn(this)
-            dependencies {
-                // Platform-specific Ktor engine
-                implementation(libs.ktor.client.darwin.v333)
+        if (BuildTargets.isIosEnabled(project)) {
+            val iosArm64Main = getByName("iosArm64Main")
+            val iosSimulatorArm64Main = getByName("iosSimulatorArm64Main")
+            create("iosMain") {
+                dependsOn(commonMain.get())
+                iosArm64Main.dependsOn(this)
+                iosSimulatorArm64Main.dependsOn(this)
+                dependencies {
+                    // Platform-specific Ktor engine
+                    implementation(libs.ktor.client.darwin.v333)
 
-                implementation(libs.sqldelight.native)
+                    implementation(libs.sqldelight.native)
+                }
             }
-        }
 
-        val iosArm64Test by getting
-        val iosSimulatorArm64Test by getting
-        val iosTest by creating {
-            dependsOn(commonTest.get())
-            iosArm64Test.dependsOn(this)
-            iosSimulatorArm64Test.dependsOn(this)
+            val iosArm64Test = getByName("iosArm64Test")
+            val iosSimulatorArm64Test = getByName("iosSimulatorArm64Test")
+            create("iosTest") {
+                dependsOn(commonTest.get())
+                iosArm64Test.dependsOn(this)
+                iosSimulatorArm64Test.dependsOn(this)
+            }
         }
 
     }

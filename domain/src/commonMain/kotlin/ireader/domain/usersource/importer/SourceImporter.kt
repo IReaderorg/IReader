@@ -5,6 +5,7 @@ import ireader.domain.usersource.parser.UrlParser
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * Imports sources from various formats including Legado JSON.
@@ -148,7 +149,7 @@ class SourceImporter {
         val enabled = obj.getBoolean("enabled", true)
         val comment = obj.getString("bookSourceComment").ifBlank { obj.getString("comment") }.ifBlank { obj.getString("note") }
         val lastUpdateTime = obj.getLong("lastUpdateTime", 0L)
-        val header = obj.getStringOrObject("header")
+        val header = obj.getString("header")
         val searchUrl = obj.getString("searchUrl")
         val exploreUrl = obj.getString("exploreUrl")
         
@@ -283,7 +284,7 @@ class SourceImporter {
     private fun kotlinx.serialization.json.JsonObject.getString(key: String, default: String = ""): String {
         val el = this[key] ?: return default
         return when (el) {
-            is kotlinx.serialization.json.JsonPrimitive -> el.content
+            is kotlinx.serialization.json.JsonPrimitive -> el.contentOrNull ?: default
             else -> el.toString()
         }
     }
@@ -319,14 +320,6 @@ class SourceImporter {
                 }
             }
             else -> default
-        }
-    }
-
-    private fun kotlinx.serialization.json.JsonObject.getStringOrObject(key: String): String {
-        val el = this[key] ?: return ""
-        return when (el) {
-            is kotlinx.serialization.json.JsonPrimitive -> el.content
-            else -> el.toString()
         }
     }
 }

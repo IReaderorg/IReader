@@ -28,21 +28,21 @@ jobs:
             arch: x64
             os: ubuntu-latest
             shell: bash
-            build: :desktop:packageDeb :desktop:packageRpm :desktop:createDistributable
+            build: :desktop:packageDeb :desktop:packageRpm :desktop:createDistributable :desktop:packageUberJarForCurrentOS
             setupCl: ./.github/scripts/SetupClUnix.sh
 
           - runtime: win-x64
             arch: x64
             os: windows-latest
             shell: powershell
-            build: :desktop:packageMsi :desktop:packageExe
+            build: :desktop:packageMsi :desktop:packageExe :desktop:packageUberJarForCurrentOS
             setupCl: ./.github/scripts/SetupClWindows.ps1
 
           - runtime: macos-x64
             arch: x64
             os: macos-latest
             shell: bash
-            build: :desktop:packageDmg
+            build: :desktop:packageDmg :desktop:packageUberJarForCurrentOS
             setupCl: ./.github/scripts/SetupClUnix.sh
 
           - runtime: android
@@ -58,7 +58,7 @@ jobs:
       run:
         shell: ${{ matrix.shell }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
@@ -111,6 +111,14 @@ jobs:
         with:
           arguments: >
             ${{ matrix.build }}
+
+      - name: Verify desktop JAR entry point
+        if: matrix.runtime != 'android'
+        shell: bash
+        run: |
+          for jar in desktop/build/compose/jars/*.jar; do
+            java --dry-run -jar "$jar"
+          done
 
       - name: Create Tarball from Portable Distribution
         if: ${{ matrix.runtime == 'linux-x64' }}
@@ -196,7 +204,7 @@ jobs:
     needs: [ BuildBinaries ]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
@@ -304,7 +312,7 @@ jobs:
           | \`.deb\` | Debian/Ubuntu Linux | |
           | \`.rpm\` | Fedora/RHEL Linux | |
           | \`.tar.gz\` | Universal Linux (any distro) | Extract and run |
-          | \`.jar\` | Cross-platform (requires Java 21+) | |
+          | \`.jar\` | Windows, macOS, Linux | Choose the JAR for your OS and architecture. Requires Java 21+ |
 
           ### 🔗 Links
 

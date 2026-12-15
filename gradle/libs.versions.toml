@@ -55,6 +55,9 @@ firebase-bom = "35.3.0"
 
 [libraries]
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeGradle" }
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeGradle" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeGradle" }
+compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeGradle" }
 apk-parser = { module = "net.dongliu:apk-parser", version.ref = "apkParser" }
 core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 j2v8 = { module = "com.eclipsesource.j2v8:j2v8", version.ref = "j2v8" }

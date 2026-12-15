@@ -1,20 +1,13 @@
 package ireader.domain.usecases.translate
 
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.isSuccess
 import ireader.core.http.HttpClients
 import ireader.domain.data.engines.TranslateEngine
 import ireader.i18n.UiText
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -31,14 +24,8 @@ actual class GoogleTranslateFree actual constructor() : TranslateEngine(), KoinC
     override val requiresInitialization: Boolean = false
     override val requiresApiKey: Boolean = false
     
-    private val json = Json { 
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
-    
     companion object {
         private const val MAX_CONCURRENT_HTTP = 4
-        private const val MAX_RETRIES = 3
     }
     
     override val supportedLanguages: List<Pair<String, String>> = listOf(
@@ -135,10 +122,9 @@ actual class GoogleTranslateFree actual constructor() : TranslateEngine(), KoinC
                             val done = completedCount.incrementAndGet()
                             onProgress((done * 100) / total)
                         } else {
-                            val translated = semaphore.withPermit {
+                            results[index] = semaphore.withPermit {
                                 translateSingleWithRetry(text, source, target)
                             }
-                            results[index] = translated ?: text
                             val done = completedCount.incrementAndGet()
                             onProgress((done * 100) / total)
                         }
@@ -150,6 +136,8 @@ actual class GoogleTranslateFree actual constructor() : TranslateEngine(), KoinC
             onProgress(100)
             onSuccess(results.toList())
             
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             println("[GoogleTranslateFree] Translation error: ${e.message}")
             e.printStackTrace()
@@ -166,68 +154,7 @@ actual class GoogleTranslateFree actual constructor() : TranslateEngine(), KoinC
             onError(UiText.DynamicString(errorMessage))
         }
     }
-    
-    /**
-     * Translate a single text using Google Translate free API with automatic backoff retry
-     */
-    internal suspend fun translateSingleWithRetry(text: String, source: String, target: String): String? {
 
-        if (text.isBlank()) return text
-        
-        var attempt = 0
-        while (attempt <= MAX_RETRIES) {
-            try {
-                val encodedText = URLEncoder.encode(text, "UTF-8")
-                val url = "https://translate.googleapis.com/translate_a/single" +
-                        "?client=gtx" +
-                        "&sl=$source" +
-                        "&tl=$target" +
-                        "&dt=t" +
-                        "&q=$encodedText"
-                
-                val response = httpClients.default.get(url)
-                
-                if (response.status.value == 429) {
-                    println("[GoogleTranslateFree] Rate limit exceeded, backing off...")
-                    attempt++
-                    if (attempt <= MAX_RETRIES) {
-                        delay(600L * attempt)
-                        continue
-                    }
-                    return null
-                }
-                
-                if (!response.status.isSuccess()) {
-                    attempt++
-                    if (attempt <= MAX_RETRIES) {
-                        delay(300L * attempt)
-                        continue
-                    }
-                    return null
-                }
-                
-                val responseText = response.bodyAsText()
-                val jsonArray = json.parseToJsonElement(responseText).jsonArray
-                
-                val translations = StringBuilder()
-                jsonArray.firstOrNull()?.jsonArray?.forEach { item ->
-                    item.jsonArray.firstOrNull()?.jsonPrimitive?.content?.let {
-                        translations.append(it)
-                    }
-                }
-                
-                val result = translations.toString()
-                if (result.isNotBlank()) {
-                    return result
-                }
-                
-            } catch (e: Exception) {
-                attempt++
-                if (attempt <= MAX_RETRIES) {
-                    delay(300L * attempt)
-                }
-            }
-        }
-        return null
-    }
+    internal suspend fun translateSingleWithRetry(text: String, source: String, target: String): String =
+        translateGoogleParagraph(httpClients.default, text, source, target)
 }

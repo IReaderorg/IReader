@@ -104,8 +104,7 @@ class TextReplacementUseCase(
         fun isEffectivelyBlank(text: String): Boolean {
             if (text.isBlank()) return true
             if (text.contains('<') && text.contains('>')) {
-                val stripped = text.replace(Regex("<[^>]+>"), "").trim()
-                if (stripped.isBlank()) return true
+                return text.replace(CHAPTER_HTML_TAG, "").isBlank()
             }
             return false
         }

@@ -261,6 +261,7 @@ object AndroidDatabaseOptimizations {
             schema = schema,
             context = context,
             name = name,
+            factory = sqliteOpenHelperFactory(),
             callback = object : AndroidSqliteDriver.Callback(schema) {
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     super.onOpen(db)
@@ -270,7 +271,7 @@ object AndroidDatabaseOptimizations {
                 override fun onConfigure(db: SupportSQLiteDatabase) {
                     super.onConfigure(db)
                     // Enable foreign keys before any operations
-                    db.execSQL("PRAGMA foreign_keys = ON")
+                    db.setForeignKeyConstraintsEnabled(true)
                 }
             }
         )

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * No-op implementation of LeaderboardRepository for when Supabase is not configured.
- * Returns empty results and success for all operations.
+ * Browsing shows empty results. Sync must distinguish unavailability from a missing row.
  * 
  * Implemented as a singleton object since it is stateless.
  * @see Requirements 2.1, 2.2, 2.3, 2.4
@@ -34,5 +34,5 @@ object NoOpLeaderboardRepository : NoOpRepositoryBase(), LeaderboardRepository {
         emptyListResult()
 
     override suspend fun getUserLeaderboardEntry(userId: String): Result<UserLeaderboardStats?> =
-        emptyResult()
+        unavailableResult("Reading statistics sync")
 }

@@ -15,18 +15,28 @@ plugins {
 
 enableFeaturePreview("STABLE_CONFIGURATION_CACHE")
 rootProject.name = "Infinity"
-include(":android")
+
+// Optional local dev filter: set `-PdevTarget=desktop` or `-PdevTarget=android` (e.g. in gradle.properties.local)
+// to skip configuring the unused app entry modules during focused development.
+val devTarget = providers.gradleProperty("devTarget").orNull?.lowercase() ?: "all"
+val includeAndroidApps = devTarget == "all" || devTarget == "android"
+val includeDesktopApp = devTarget == "all" || devTarget == "desktop"
+
+if (includeAndroidApps) {
+    include(":android")
+    include(":benchmark")
+}
 include(":android-compat")
-include(":benchmark")
 include(":data")
 include(":domain")
 include(":presentation")
 include(":core-utils")
 include(":i18n")
-include(":desktop")
+if (includeDesktopApp) {
+    include(":desktop")
+}
 include(":source-api")
 include(":plugin-api")
-include(":backup-ksp")
 
 dependencyResolutionManagement {
     // Use PREFER_SETTINGS to allow Kotlin/JS Node.js repository while preferring settings repos

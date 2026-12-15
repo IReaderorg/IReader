@@ -63,6 +63,7 @@ dependencies {
     implementation(project(Modules.presentation))
     implementation(project(Modules.commonResources))
     implementation(compose.desktop.currentOs)
+    implementation(libs.navigation.compose)
     // Removed duplicate compose dependencies - already provided by presentation module
     // Only keeping desktop-specific dependencies
     implementation(libs.kermit)
@@ -327,17 +328,13 @@ tasks.whenTaskAdded {
     }
 }
 
-// Enable ZIP64 for uber JAR to support more than 65535 entries
-tasks.withType<Jar>().configureEach {
-    isZip64 = true
+// Compose registers org.gradle.jvm.tasks.Jar directly for the platform JARs.
+tasks.withType<org.gradle.jvm.tasks.Jar>().configureEach {
+    if (name.endsWith("UberJarForCurrentOS")) {
+        // The merged JAR has a new manifest, so individual dependency signatures are invalid.
+        exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/*.EC")
+    }
 }
-
-// Note: flattenJars is AbstractJarsFlattenTask (not Jar), so isZip64 can't be set on it.
-// The AppImage build requires packageUberJarForCurrentOS which depends on flattenJars.
-// Since the uber JAR has >65535 entries and the plugin doesn't support zip64,
-// we use .tar.gz distribution for universal Linux instead (see packageDistributionForCurrentOS).
-// The AppImage workflow step in Release.yaml handles this via the linux-appimage matrix entry.
-
 
 // ============================================================================
 // AppImage Delta Updates Support
