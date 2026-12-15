@@ -80,8 +80,11 @@ ksp {
     )
 }
 
-// Generated commonMain sources must exist before any compilation reads the source set.
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
+// Platform KSP tasks and Kotlin compilation both read the generated commonMain sources.
+tasks.matching {
+    it is org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*> ||
+        it is com.google.devtools.ksp.gradle.KspAATask
+}.configureEach {
     if (name != "kspCommonMainKotlinMetadata") {
         dependsOn("kspCommonMainKotlinMetadata")
     }
@@ -98,7 +101,11 @@ tasks.matching { it.name == "kspCommonMainKotlinMetadata" }.configureEach {
 kotlin {
     androidLibrary {
         namespace = "ireader.domain"
-        compileSdk = ProjectConfig.compileSdk
+        compileSdk {
+            version = release(ProjectConfig.compileSdk) {
+                minorApiLevel = ProjectConfig.compileSdkMinor
+            }
+        }
         minSdk = ProjectConfig.minSdk
         
         compilerOptions {

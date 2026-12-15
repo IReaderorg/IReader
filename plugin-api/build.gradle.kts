@@ -11,7 +11,11 @@ plugins {
 kotlin {
     androidLibrary {
         namespace = "ireader.plugin.api"
-        compileSdk = ProjectConfig.compileSdk
+        compileSdk {
+            version = release(ProjectConfig.compileSdk) {
+                minorApiLevel = ProjectConfig.compileSdkMinor
+            }
+        }
         minSdk = ProjectConfig.minSdk
         
         compilerOptions {

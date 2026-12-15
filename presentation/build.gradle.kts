@@ -27,7 +27,11 @@ composeCompiler {
 kotlin {
     androidLibrary {
         namespace = "ireader.presentation"
-        compileSdk = ProjectConfig.compileSdk
+        compileSdk {
+            version = release(ProjectConfig.compileSdk) {
+                minorApiLevel = ProjectConfig.compileSdkMinor
+            }
+        }
         minSdk = ProjectConfig.minSdk
         
         compilerOptions {
@@ -77,8 +81,7 @@ kotlin {
                 api(compose.materialIconsExtended)
                 api(compose.ui)
                 api(compose.components.resources)
-                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-                api(compose.material3)
+                api(libs.compose.material3)
 
                 implementation(libs.navigation.compose)
                 api(libs.koin.core)
@@ -129,7 +132,7 @@ kotlin {
                 api(androidx.work.runtime)
                 
                 // Guava ListenableFuture for WorkManager
-                api("com.google.guava:guava:33.7.2-android")
+                api("com.google.guava:guava:33.8.0-android")
                 
                 // Preview only available on Android/Desktop
                 api(compose.preview)

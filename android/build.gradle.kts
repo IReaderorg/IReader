@@ -72,7 +72,11 @@ fun getConfigProperty(envVar: String, propertyKey: String): String {
 
 android {
     namespace = "org.ireader.app"
-    compileSdk = ProjectConfig.compileSdk
+    compileSdk {
+        version = release(ProjectConfig.compileSdk) {
+            minorApiLevel = ProjectConfig.compileSdkMinor
+        }
+    }
     defaultConfig {
         applicationId = ProjectConfig.applicationId
         minSdk = ProjectConfig.minSdk

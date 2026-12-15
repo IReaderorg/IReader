@@ -97,7 +97,7 @@ dependencies {
     implementation("io.reactivex:rxjava:1.3.8")
 
     // KotlinLogging
-    implementation("io.github.oshai:kotlin-logging-jvm:7.0.0")
+    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
 
     // dex2jar (APK to JAR conversion)
     implementation(libs.dex2jar.translator)
@@ -107,8 +107,8 @@ dependencies {
     implementation("com.russhwolf:multiplatform-settings:1.3.0")
 
     // typesafe-config + config4k (Configuration system)
-    implementation("com.typesafe:config:1.4.3")
-    implementation("io.github.config4k:config4k:0.5.0")
+    implementation("com.typesafe:config:1.4.10")
+    implementation("io.github.config4k:config4k:0.7.0")
 
     // kotlin-reflect (used by KcefWebViewProvider)
     implementation(kotlin("reflect"))

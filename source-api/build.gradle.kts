@@ -18,7 +18,11 @@ configurations.configureEach {
 kotlin {
     androidLibrary {
         namespace = "ireader.source.api"
-        compileSdk = ProjectConfig.compileSdk
+        compileSdk {
+            version = release(ProjectConfig.compileSdk) {
+                minorApiLevel = ProjectConfig.compileSdkMinor
+            }
+        }
         minSdk = ProjectConfig.minSdk
         
         compilerOptions {
@@ -95,7 +99,7 @@ kotlin {
                 // Tsundoku extension support
                 implementation("io.reactivex:rxjava:1.3.8")
                 implementation("com.github.mihonapp:injekt:91edab2317")
-                implementation("org.jsoup:jsoup:1.22.1")
+                implementation(libs.jsoup)
             }
         }
         
@@ -114,7 +118,7 @@ kotlin {
                 // Tsundoku extension support
                 implementation("io.reactivex:rxjava:1.3.8")
                 implementation("com.github.mihonapp:injekt:91edab2317")
-                implementation("org.jsoup:jsoup:1.22.1")
+                implementation(libs.jsoup)
             }
         }
         

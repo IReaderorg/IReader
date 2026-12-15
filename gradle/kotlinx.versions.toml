@@ -1,10 +1,10 @@
 [versions]
-kotlin = "2.3.10"
-dokka = "2.2.0"
+kotlin = "2.5.0"
+dokka = "2.3.1"
 coroutines = "1.11.0"
-serialization = "1.11.0"
+serialization = "1.13.0"
 datetime = "0.8.0"
-ksp = "2.3.2"
+ksp = "2.3.15"
 [libraries]
 stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib-common", version.ref = "kotlin" }
 reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }

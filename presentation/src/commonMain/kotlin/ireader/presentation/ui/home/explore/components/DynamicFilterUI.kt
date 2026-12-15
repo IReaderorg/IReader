@@ -143,7 +143,7 @@ private fun PickerFilter(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor()
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
             )
             
             PerformanceExposedDropdownMenu(

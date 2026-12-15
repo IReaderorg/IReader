@@ -11,7 +11,11 @@ plugins {
 kotlin {
     androidLibrary {
         namespace = "ireader.data"
-        compileSdk = ProjectConfig.compileSdk
+        compileSdk {
+            version = release(ProjectConfig.compileSdk) {
+                minorApiLevel = ProjectConfig.compileSdkMinor
+            }
+        }
         minSdk = ProjectConfig.minSdk
         
         compilerOptions {
@@ -134,14 +138,14 @@ kotlin {
                 implementation("androidx.biometric:biometric:1.1.0")
                 
                 // Encrypted SharedPreferences for secure token storage
-                implementation("androidx.security:security-crypto:1.1.0-alpha06")
+                implementation(androidx.security.crypto)
                 
                 // Google Sign-In for Google Drive OAuth
-                implementation("com.google.android.gms:play-services-auth:21.0.0")
-                implementation("com.google.api-client:google-api-client-android:2.2.0") {
+                implementation("com.google.android.gms:play-services-auth:21.6.0")
+                implementation("com.google.api-client:google-api-client-android:2.9.4") {
                     exclude(group = "org.apache.httpcomponents")
                 }
-                implementation("com.google.apis:google-api-services-drive:v3-rev20231128-2.0.0") {
+                implementation("com.google.apis:google-api-services-drive:v3-rev20261206-2.9.4") {
                     exclude(group = "org.apache.httpcomponents")
                 }
                 
@@ -182,7 +186,7 @@ kotlin {
                 implementation(libs.dex2jar.tools)
                 
                 // JmDNS for mDNS service discovery on Desktop
-                implementation("org.jmdns:jmdns:3.6.4")
+                implementation("org.jmdns:jmdns:3.6.5")
                 
                 // BouncyCastle for X.509 certificate generation (Task 9.2.2) - Desktop
                 implementation("org.bouncycastle:bcprov-jdk18on:1.86")

@@ -4,7 +4,11 @@ plugins {
 
 android {
     namespace = "org.ireader.benchmark"
-    compileSdk = ProjectConfig.compileSdk
+    compileSdk {
+        version = release(ProjectConfig.compileSdk) {
+            minorApiLevel = ProjectConfig.compileSdkMinor
+        }
+    }
 
     defaultConfig {
         minSdk = 28 // Macrobenchmark requires API 28+

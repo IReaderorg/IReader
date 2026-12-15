@@ -17,7 +17,11 @@ plugins {
 kotlin {
     androidLibrary {
         namespace = "ireader.i18n"
-        compileSdk = ProjectConfig.compileSdk
+        compileSdk {
+            version = release(ProjectConfig.compileSdk) {
+                minorApiLevel = ProjectConfig.compileSdkMinor
+            }
+        }
         minSdk = ProjectConfig.minSdk
         androidResources.enable = true
 

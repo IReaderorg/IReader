@@ -1,6 +1,6 @@
 [versions]
-material3 = "1.4.0"
-ui = "1.12.1"
+material3 = "1.5.0"
+ui = "1.13.1"
 
 [libraries]
 compose-activity = { module = "androidx.activity:activity-compose", version = "1.13.0" }

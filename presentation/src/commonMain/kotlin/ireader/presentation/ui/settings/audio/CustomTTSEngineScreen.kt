@@ -736,7 +736,7 @@ fun CustomTTSEngineScreen(
                                     readOnly = true,
                                     label = { Text("Gradio Endpoint Type") },
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = apiTypeExpanded) },
-                                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                                     shape = RoundedCornerShape(10.dp)
                                 )
                                 PerformanceExposedDropdownMenu(
@@ -889,7 +889,7 @@ private fun ParameterEditorCard(
                         readOnly = true,
                         label = { Text("Type") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(),
+                        modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                         shape = RoundedCornerShape(8.dp)
                     )
                     PerformanceExposedDropdownMenu(

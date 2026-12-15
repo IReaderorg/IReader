@@ -181,7 +181,7 @@ class JSEngineProvider(
      * Dispose of an engine instance.
      */
     suspend fun disposeEngine(sourcePluginId: String, engine: JSEngineInstance) = mutex.withLock {
-        val pool = enginePool[sourcePluginId] ?: return
+        val pool = enginePool[sourcePluginId] ?: return@withLock
         pool.remove(engine)
         engine.dispose()
     }
