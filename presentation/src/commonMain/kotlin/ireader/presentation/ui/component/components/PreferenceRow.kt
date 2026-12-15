@@ -25,6 +25,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.edit
+import ireader.i18n.resources.ok
 import ireader.presentation.ui.component.reusable_composable.CaptionTextComposable
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.core.modifier.supportDesktopHorizontalLazyListScroll
@@ -392,11 +397,16 @@ fun SwitchPreference(
 //    }
 // }
 
+internal fun formatSliderValue(value: Float, unit: String? = null): String {
+    val number = value.toString().removeSuffix(".0")
+    return if (unit == null) number else "$number $unit"
+}
+
 internal fun parseSliderPreferenceValue(
         input: String,
         valueRange: ClosedFloatingPointRange<Float>,
 ): Float? {
-    val value = input.trim().toFloatOrNull() ?: return null
+    val value = input.trim().replace(',', '.').toFloatOrNull() ?: return null
     if (!value.isFinite()) return null
     return value.coerceIn(valueRange.start, valueRange.endInclusive)
 }
@@ -418,7 +428,8 @@ fun SliderPreference(
         steps: Int = 0,
         style: TextStyle = MaterialTheme.typography.labelMedium,
         color: Color = MaterialTheme.colorScheme.primary,
-        isEnable: Boolean = true
+        isEnable: Boolean = true,
+        valueUnit: String? = null,
 ) {
     // Calculate minimum height based on subtitle presence (ensure 48dp minimum for accessibility)
     val minHeight = if (subtitle != null) 96.dp else 80.dp
@@ -433,11 +444,11 @@ fun SliderPreference(
         ?: preferenceAsLong?.lazyValue?.toFloat() ?: mutablePreferences?.value ?: 0F
     
     // Calculate trailing text with real-time updates
-    val displayTrailing = remember(currentValue, trailing, trailingFormatter) {
+    val displayTrailing = remember(currentValue, trailing, trailingFormatter, valueUnit) {
         when {
             trailingFormatter != null -> trailingFormatter(currentValue)
             trailing != null -> trailing
-            else -> currentValue.toInt().toString()
+            else -> formatSliderValue(currentValue, valueUnit)
         }
     }
     
@@ -524,7 +535,7 @@ fun SliderPreference(
             Surface(
                 modifier = Modifier
                     .padding(start = 12.dp)
-                    .clickable(enabled = isEnable, onClickLabel = "Edit value") {
+                    .clickable(enabled = isEnable, onClickLabel = localize(Res.string.edit)) {
                         valueEditorText = when {
                             preferenceAsFloat != null -> preferenceAsFloat.lazyValue.toString()
                             preferenceAsInt != null -> preferenceAsInt.lazyValue.toString()
@@ -610,16 +621,18 @@ fun SliderPreference(
         )
 
         if (showValueEditor) {
+            val initialEditorText = remember { valueEditorText }
             val parsedValueEditorText = parseSliderPreferenceValue(valueEditorText, valueRange)
 
             AlertDialog(
                 onDismissRequest = { showValueEditor = false },
-                title = { Text(title) },
+                title = { Text(localize(Res.string.edit)) },
                 text = {
                     OutlinedTextField(
                         value = valueEditorText,
                         onValueChange = { valueEditorText = it },
-                        label = { Text("Value") },
+                        label = { Text(title) },
+                        suffix = valueUnit?.let { unit -> { Text(unit) } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         isError = valueEditorText.isNotBlank() && parsedValueEditorText == null,
                         singleLine = true,
@@ -628,14 +641,14 @@ fun SliderPreference(
                 },
                 confirmButton = {
                     TextButton(
-                        enabled = parsedValueEditorText != null,
+                        enabled = isEnable && parsedValueEditorText != null,
                         onClick = {
-                            val parsedValue = parseSliderPreferenceValue(valueEditorText, valueRange)
-                            if (parsedValue != null) {
+                            // An untouched value may come from an older, wider preference range.
+                            if (valueEditorText != initialEditorText && parsedValueEditorText != null) {
                                 val newValue = when {
-                                    preferenceAsInt != null -> parsedValue.toInt().toFloat()
-                                    preferenceAsLong != null -> parsedValue.toLong().toFloat()
-                                    else -> parsedValue
+                                    preferenceAsInt != null -> parsedValueEditorText.toInt().toFloat()
+                                    preferenceAsLong != null -> parsedValueEditorText.toLong().toFloat()
+                                    else -> parsedValueEditorText
                                 }
 
                                 preferenceAsFloat?.lazyValue = newValue
@@ -655,16 +668,16 @@ fun SliderPreference(
                                         ?: mutablePreferences?.value
                                         ?: newValue
                                 )
-                                showValueEditor = false
                             }
+                            showValueEditor = false
                         }
                     ) {
-                        Text("OK")
+                        Text(localize(Res.string.ok))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showValueEditor = false }) {
-                        Text("Cancel")
+                        Text(localize(Res.string.cancel))
                     }
                 }
             )

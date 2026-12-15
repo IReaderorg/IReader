@@ -160,6 +160,16 @@ import ireader.presentation.core.NavigationRoutes
 import kotlinx.coroutines.launch
 
 import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
+
+// The settings screen and the reader edit the same stored values.
+internal object ReaderSliderRanges {
+    val fontSize = 8f..180f
+    val paragraphIndent = 0f..100f
+    val paragraphDistance = 0f..10f
+    val lineHeight = 22f..100f
+    val autoScrollOffset = 1f..20f
+}
+
 /**
  * The footer clock is only offered where it is most useful: page mode hides the
  * scrolling layout, and immersive mode hides the system status-bar clock.
@@ -394,7 +404,7 @@ fun ReaderScreenTab(
                 preferenceAsInt = vm.fontSize,
                 title = localizeHelper.localize(Res.string.font_size),
                 trailingFormatter = { value -> "${value.toInt()} sp" },
-                valueRange = 8.0F..180.0F,
+                valueRange = ReaderSliderRanges.fontSize,
                 onValueChange = {
                     // Real-time update - no need to make transparent
                     // The change is immediately reflected in the reader
@@ -422,7 +432,7 @@ fun ReaderScreenTab(
                 preferenceAsInt = vm.paragraphsIndent,
                 title = localizeHelper.localize(Res.string.paragraph_indent),
                 trailingFormatter = { value -> value.toInt().toString() },
-                valueRange = 0.0F..100.0F,
+                valueRange = ReaderSliderRanges.paragraphIndent,
                 onValueChange = {
                     // Real-time update
                 }
@@ -433,7 +443,7 @@ fun ReaderScreenTab(
                 preferenceAsInt = vm.distanceBetweenParagraphs,
                 title = localizeHelper.localize(Res.string.paragraph_distance),
                 trailingFormatter = { value -> value.toInt().toString() },
-                valueRange = 0.0F..10.0F,
+                valueRange = ReaderSliderRanges.paragraphDistance,
                 onValueChange = {
                     // Real-time update
                 }
@@ -449,7 +459,7 @@ fun ReaderScreenTab(
                 preferenceAsInt = vm.lineHeight,
                 title = localizeHelper.localize(Res.string.line_height),
                 trailingFormatter = { value -> "${value.toInt()} sp" },
-                valueRange = 22.0F..100.0F,
+                valueRange = ReaderSliderRanges.lineHeight,
                 onValueChange = {
                     // Real-time update with smooth transition
                 }
@@ -464,7 +474,7 @@ fun ReaderScreenTab(
             Components.Slider(
                 preferenceAsLong = vm.autoScrollInterval,
                 title = localizeHelper.localize(Res.string.interval),
-                trailing = (vm.autoScrollInterval.lazyValue / 1000).toInt().toString(),
+                valueUnit = "ms",
                 valueRange = 500.0F..10000.0F
             ).Build()
         }
@@ -472,9 +482,7 @@ fun ReaderScreenTab(
             Components.Slider(
                 preferenceAsInt = vm.autoScrollOffset,
                 title = localizeHelper.localize(Res.string.offset),
-                trailing = (vm.autoScrollOffset.lazyValue / 100).toString(),
-                valueRange = 1.0F..8F
-
+                valueRange = ReaderSliderRanges.autoScrollOffset
             ).Build()
         }
         item {
