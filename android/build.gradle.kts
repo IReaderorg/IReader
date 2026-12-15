@@ -77,6 +77,8 @@ val eInkEdition = providers.gradleProperty("eink").orNull.toBoolean()
 val devAbi = providers.gradleProperty("devAbi").orNull?.trim().orEmpty()
 val enableAbiSplits = isReleaseBuild || providers.gradleProperty("enableAbiSplits").orNull.equals("true", ignoreCase = true)
 
+val googleFlavors = listOf("standard", "dev")
+
 android {
     namespace = "org.ireader.app"
     compileSdk {
@@ -314,6 +316,9 @@ android {
     }
     sourceSets {
         getByName("preview").res.directories.add("src/debug/res")
+        for (flavor in googleFlavors) {
+            getByName(flavor).kotlin.directories.add("src/google/kotlin")
+        }
     }
 
     compileOptions {
@@ -383,6 +388,17 @@ dependencies {
     /** Google ML Kit - Excluded from F-Droid builds (fdroid flavor) **/
     "standardImplementation"(libs.googleTranslator)
     "devImplementation"(libs.googleTranslator)
+
+    // Keep Google Drive sign-in and its Play Services dependencies out of F-Droid.
+    for (flavor in googleFlavors) {
+        "${flavor}Implementation"(libs.play.services.auth)
+        "${flavor}Implementation"(libs.google.api.client.android.get().toString()) {
+            exclude(group = "org.apache.httpcomponents")
+        }
+        "${flavor}Implementation"(libs.google.api.services.drive.get().toString()) {
+            exclude(group = "org.apache.httpcomponents")
+        }
+    }
     
     /** Coroutine **/
     implementation(kotlinx.coroutines.core)

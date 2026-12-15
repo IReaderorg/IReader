@@ -61,7 +61,7 @@ jobs:
             os: ubuntu-latest
             shell: bash
             setup: ./.github/scripts/SetupClUnix.sh
-            build: ./gradlew :desktop:packageDeb
+            build: ./gradlew checkArchitecture :desktop:packageDeb
             artifact: desktop/build/compose/binaries/main/deb/*.deb
           - runtime: win-x64
             os: windows-latest

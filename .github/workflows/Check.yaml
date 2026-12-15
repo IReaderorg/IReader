@@ -138,7 +138,7 @@ jobs:
             arch: x64
             os: ubuntu-latest
             shell: bash
-            build: :desktop:packageDeb
+            build: checkArchitecture :desktop:packageDeb
             setupCl: ./.github/scripts/SetupClUnix.sh
 
           - runtime: linux-fedora-x64

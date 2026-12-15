@@ -35,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.ireader.app.backup.googleDriveModule
 import org.ireader.app.crash.CrashHandler
 import org.ireader.app.di.AppModule
 import org.koin.android.ext.android.inject
@@ -180,6 +181,7 @@ class MyApplication : Application(), SingletonImageLoader.Factory, KoinComponent
             PresentationModules,          // ViewModels (all factory)
             presentationPlatformModule,   // Platform UI
             AppModule,                    // App-specific
+            googleDriveModule,
             reviewModule,
             platformServiceModule,
             ireader.domain.di.ServiceModule,

@@ -30,7 +30,9 @@ private object GoogleDriveSignInHandler : KoinComponent {
         onError: (String) -> Unit
     ) {
         val activity = currentActivity
-        if (activity != null && authenticator.isInitialized()) {
+        if (!authenticator.isInitialized()) {
+            onError("Google Drive sign-in is unavailable in this build.")
+        } else if (activity != null) {
             pendingSuccessCallback = onSuccess
             pendingErrorCallback = onError
             authenticator.startSignIn(activity, AndroidGoogleDriveSignInBridge.REQUEST_CODE_SIGN_IN)
