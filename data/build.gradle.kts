@@ -56,7 +56,6 @@ kotlin {
                 api(kotlinx.datetime)
                 // Common Ktor dependencies (platform-agnostic)
                 api(libs.ktor.core)
-                api(libs.ktor.core.cio)
                 api(libs.ktor.contentNegotiation)
                 api(libs.ktor.contentNegotiation.kotlinx)
                 
@@ -67,9 +66,6 @@ kotlin {
                 // Ktor compression for network optimization (Phase 10.2.1)
                 implementation("io.ktor:ktor-client-encoding:${libs.versions.ktor.get()}")
                 // Note: ktor-server-* dependencies moved to platform-specific source sets (JVM-only)
-                
-                // Kotlin Reflection - Required for Supabase inline reified functions
-                implementation(kotlinx.reflect)
                 
                 // Supabase
                 implementation(libs.bundles.supabase)
@@ -92,9 +88,8 @@ kotlin {
         
         androidMain {
             dependencies {
-                // Platform-specific Ktor engines
+                // Platform-specific Ktor engine (OkHttp)
                 implementation(libs.ktor.okhttp)
-                implementation(libs.ktor.core.android)
                 
                 // SQLDelight Android-specific dependencies
                 implementation(libs.sqldelight.android.paging)

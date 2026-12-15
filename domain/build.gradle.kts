@@ -9,7 +9,7 @@ plugins {
 
 // Load local.properties for local development
 val localProperties = Properties().apply {
-    val localPropertiesFile = rootProject.file("local.properties")
+    val localPropertiesFile = isolated.rootProject.projectDirectory.file("local.properties").asFile
     if (localPropertiesFile.exists()) {
         localPropertiesFile.inputStream().use { stream -> load(stream) }
     }
@@ -17,7 +17,7 @@ val localProperties = Properties().apply {
 
 // Load config.properties as fallback
 val configProperties = Properties().apply {
-    val configPropertiesFile = rootProject.file("config.properties")
+    val configPropertiesFile = isolated.rootProject.projectDirectory.file("config.properties").asFile
     if (configPropertiesFile.exists()) {
         configPropertiesFile.inputStream().use { stream -> load(stream) }
     }
@@ -63,7 +63,7 @@ val generateBackupSettings = tasks.register<GenerateBackupSettingsTask>("generat
     val scanRoots = listOf("domain", "data", "presentation")
         .flatMap { module ->
             listOf("commonMain", "desktopMain", "androidMain", "iosMain").map { sourceSet ->
-                rootProject.file("$module/src/$sourceSet/kotlin")
+                isolated.rootProject.projectDirectory.file("$module/src/$sourceSet/kotlin").asFile
             }
         }
         .filter { it.exists() }
@@ -106,10 +106,9 @@ kotlin {
                 implementation(project(Modules.coreApi))
                 implementation(project(Modules.sourceApi))
                 api(project(Modules.pluginApi))
-                // Compose compiler removed from domain - keeping only lightweight runtime/ui/resource library types
+                // Domain commonMain has zero Compose UI types (only @Immutable/@Stable annotations + i18n StringResource)
                 api(libs.compose.components.resources)
                 implementation(libs.compose.runtime)
-                implementation(libs.compose.ui)
                 api(kotlinx.coroutines.core)
                 implementation(libs.ktor.core)
                 implementation(libs.ktor.contentNegotiation)
@@ -139,9 +138,8 @@ kotlin {
 
         androidMain {
             dependencies {
-                // Platform-specific Ktor engines
+                // Platform-specific Ktor engine (OkHttp)
                 implementation(libs.ktor.okhttp)
-                implementation(libs.ktor.core.android)
 
                 // REMOVED: slf4j-android - not used
                 // implementation("org.slf4j:slf4j-android:1.7.25")
@@ -152,6 +150,7 @@ kotlin {
                 implementation(androidx.lifecycle.viewmodelktx)
                 // Removed duplicate lifecycle.viewmodelktx
                 implementation(composeLib.compose.googlFonts)
+                implementation(libs.compose.ui)
                 implementation(androidx.media)
 
                 // ML Kit - provided at runtime by app module for standard/dev flavors only
@@ -175,7 +174,6 @@ kotlin {
                 implementation(androidx.webkit)
                 implementation(androidx.browser)
                 implementation(kotlinx.serialization.json)
-                implementation(kotlinx.reflect)
                 implementation(libs.coil.core)
                 // REMOVED: coil-gif - not used (no GIF support needed)
                 // implementation(libs.coil.gif)
@@ -199,6 +197,8 @@ kotlin {
             dependencies {
                 // Platform-specific Ktor engine
                 implementation(libs.ktor.okhttp)
+                // Only for DesktopTTSNotificationFactory TrayState/Notification (no Compose compiler plugin)
+                implementation(libs.compose.ui)
 
                 // PDF parsing for desktop
                 implementation(libs.pdfbox)

@@ -1,7 +1,3 @@
-@file:OptIn(ExperimentalComposeLibrary::class)
-
-import org.jetbrains.compose.ExperimentalComposeLibrary
-
 plugins {
     id("ireader.kmp.compose")
     id("kotlinx-serialization")
@@ -40,16 +36,20 @@ kotlin {
                 api(project(Modules.featureDeveloperPortal))
                 api(project(Modules.featurePluginRepository))
                 api(project(Modules.featureReadingBuddy))
+                api(project(Modules.featurePlugins))
+                api(project(Modules.featureLeaderboard))
+                api(project(Modules.featureCharacterArt))
+                api(project(Modules.featureReadingHub))
                 implementation(project(Modules.sourceApi))
                 api(project(Modules.commonResources))
 
 
-                api(compose.foundation)
-                api(compose.runtime)
-                api(compose.animation)
-                implementation(compose.animationGraphics)
-                api(compose.ui)
-                api(compose.components.resources)
+                api(libs.compose.foundation)
+                api(libs.compose.runtime)
+                api(libs.compose.animation)
+                implementation(libs.compose.animation.graphics)
+                api(libs.compose.ui)
+                api(libs.compose.components.resources)
                 api(libs.compose.material3)
 
                 implementation(libs.navigation.compose)
@@ -86,7 +86,6 @@ kotlin {
                 api(libs.core.splashscreen)
                 api(composeLib.compose.googlFonts)
                 api(composeLib.compose.activity)
-                implementation(libs.ktor.core.android)
 
                 api(composeLib.material3.windowsizeclass)
 
@@ -104,9 +103,8 @@ kotlin {
                 implementation(libs.guava.android)
                 
                 // Preview only available on Android/Desktop
-                api(compose.preview)
-                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-                implementation(compose.uiTest)
+                api(libs.compose.ui.tooling.preview)
+                implementation(libs.compose.ui.test)
             }
         }
         getByName("desktopMain") {
@@ -115,7 +113,7 @@ kotlin {
                 api(compose.desktop.currentOs)
                 api(libs.kotlinx.coroutines.swing)
                 // Preview only available on Android/Desktop
-                api(compose.preview)
+                api(libs.compose.ui.tooling.preview)
 
                 val lwjglVersion = "3.3.1"
                 listOf("lwjgl", "lwjgl-nfd").forEach { lwjglDep ->

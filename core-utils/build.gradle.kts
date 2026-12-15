@@ -59,13 +59,9 @@ kotlin {
          androidMain {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
-                // JVM-only Ktor serialization
-                implementation(libs.ktor.contentNegotiation.gson)
-                
                 api(androidx.activity) // PlatformFilePicker.setActivity takes a ComponentActivity.
                 implementation(androidx.core)
                 implementation(androidx.dataStore)
-//                implementation(libs.quickjs.android)
                 api(libs.ktor.okhttp)
             }
         }
@@ -73,10 +69,6 @@ kotlin {
         getByName("desktopMain") {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
-                // JVM-only Ktor serialization
-                implementation(libs.ktor.contentNegotiation.gson)
-                
-//                implementation(libs.quickjs.jvm)
                 api(libs.ktor.okhttp)
             }
         }

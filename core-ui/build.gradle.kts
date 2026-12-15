@@ -30,20 +30,23 @@ kotlin {
                 api(libs.compose.runtime)
                 api(libs.compose.ui)
                 api(libs.compose.material3)
-                api(compose.foundation)
-                api(compose.animation)
+                api(libs.compose.foundation)
+                api(libs.compose.animation)
                 api(libs.compose.components.resources)
 
                 api(libs.koin.core)
                 api(libs.koin.compose)
                 api(libs.koin.compose.viewmodel)
                 api(libs.kotlinx.collections.immutable)
+                api(libs.coil.core)
+                api(libs.coil.compose)
             }
         }
 
         androidMain {
             dependencies {
                 implementation(androidx.core)
+                api(composeLib.compose.activity)
             }
         }
 

@@ -220,7 +220,7 @@ jobs:
 
       - name: Build
         if: ${{ matrix.runtime != 'linux-fedora-x64' }}
-        uses: gradle/gradle-build-action@v2
+        uses: gradle/actions/setup-gradle@v4
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx5120m -XX:+UseG1GC -XX:MaxMetaspaceSize=768m"
           # 7-Project Supabase Configuration

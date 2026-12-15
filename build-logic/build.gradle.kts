@@ -25,5 +25,9 @@ gradlePlugin {
             id = "ireader.kmp.compose"
             implementationClass = "IReaderKmpComposeConventionPlugin"
         }
+        register("ireaderDesktopPackaging") {
+            id = "ireader.desktop.packaging"
+            implementationClass = "IReaderDesktopPackagingConventionPlugin"
+        }
     }
 }

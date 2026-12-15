@@ -53,7 +53,7 @@ val currentBuildTime: String by lazy {
 
 // Load local.properties for local development
 val localProperties = Properties().apply {
-    val localPropertiesFile = rootProject.file("local.properties")
+    val localPropertiesFile = isolated.rootProject.projectDirectory.file("local.properties").asFile
     if (localPropertiesFile.exists()) {
         localPropertiesFile.inputStream().use { load(it) }
     }
@@ -224,7 +224,7 @@ android {
                 keyPassword = keyPass
             } else if (keystorePath.isNotEmpty()) {
                 // Try relative to project root
-                val relativeFile = rootProject.file(keystorePath)
+                val relativeFile = isolated.rootProject.projectDirectory.file(keystorePath).asFile
                 if (relativeFile.exists()) {
                     storeFile = relativeFile
                     storePassword = keystorePass
@@ -380,9 +380,6 @@ dependencies {
     // SimpleStorage and DocumentFile removed - using Okio for file operations
     implementation(libs.permissions)
 
-    /** Kotlin Reflection - Required for Supabase **/
-    implementation(kotlinx.reflect)
-
     /** Coroutine **/
     implementation(kotlinx.coroutines.core)
     implementation(kotlinx.coroutines.android)
@@ -408,7 +405,7 @@ dependencies {
 }
 composeCompiler {
     // Use stability configuration file for marking external classes as stable
-    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability_config.conf"))
+    stabilityConfigurationFiles.add(isolated.rootProject.projectDirectory.file("compose_stability_config.conf"))
     
     // Generate reports only when explicitly requested
     if (project.findProperty("composeCompilerReports") == "true") {

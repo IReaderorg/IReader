@@ -57,6 +57,11 @@ firebase-bom = "35.3.0"
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeGradle" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeGradle" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeGradle" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeGradle" }
+compose-animation = { module = "org.jetbrains.compose.animation:animation", version.ref = "composeGradle" }
+compose-animation-graphics = { module = "org.jetbrains.compose.animation:animation-graphics", version.ref = "composeGradle" }
+compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeGradle" }
+compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "composeGradle" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeGradle" }
 apk-parser = { module = "net.dongliu:apk-parser", version.ref = "apkParser" }
 core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }

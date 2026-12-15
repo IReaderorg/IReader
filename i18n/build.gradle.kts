@@ -50,7 +50,7 @@ kotlin {
         }
         androidMain {
             dependencies {
-                implementation(compose.animationGraphics)
+                implementation(libs.compose.animation.graphics)
             }
         }
         getByName("desktopMain") {

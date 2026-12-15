@@ -33,7 +33,7 @@ kotlin {
 
     // JS target for iOS JavaScriptCore runtime (auto-enabled in CI / publish, or pass -PenableJs=true)
     if (BuildTargets.isJsEnabled(project)) {
-        js(IR) {
+        js {
             browser {
                 webpackTask {
                     mainOutputFileName = "source-api.js"
@@ -67,9 +67,8 @@ kotlin {
         }
          androidMain {
             dependencies {
-                // Platform-specific Ktor engines and JVM-only serialization
+                // Platform-specific Ktor engine and JVM-only serialization
                 api(libs.ktor.okhttp)
-                api(libs.ktor.core.android)
                 api(libs.okhttp.brotli)
                 api(libs.okhttp.zstd)
                 implementation(libs.ktor.contentNegotiation.gson)

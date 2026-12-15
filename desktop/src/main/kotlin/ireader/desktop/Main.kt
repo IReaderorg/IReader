@@ -47,7 +47,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
-import org.koin.compose.KoinContext
 import org.koin.compose.koinInject
 import org.koin.core.context.startKoin
 import java.io.File
@@ -151,8 +150,7 @@ fun main() {
                 state = state,
                 icon = painterResource("icon.png")
             ) {
-                KoinContext {
-                    val context = LocalPlatformContext.current
+                val context = LocalPlatformContext.current
                     val catalogStore: CatalogStore = koinInject()
                     val getSimpleStorage: GetSimpleStorage = koinInject()
                     val coverCache: CoverCache = CoverCache(context)
@@ -188,7 +186,6 @@ fun main() {
                             }
                         }
                     }
-                }
             }
         }
     } catch (e: Exception) {

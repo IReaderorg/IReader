@@ -73,7 +73,6 @@ import org.ireader.app.initiators.AppInitializers
 import org.ireader.app.initiators.GetPermissions
 import org.ireader.app.initiators.SecureActivityDelegateImpl
 import org.koin.android.ext.android.inject
-import org.koin.compose.KoinContext
 import kotlin.time.Duration.Companion.seconds
 
 class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivityDelegateImpl() {
@@ -162,13 +161,12 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
             val context = LocalContext.current
             
             SetDefaultTheme()
-            KoinContext {
-                setSingletonImageLoaderFactory { context ->
-                    (this@MainActivity.application as SingletonImageLoader.Factory).newImageLoader(
-                        context = context
-                    )
-                }
-                AppTheme(this.lifecycleScope, eInk = BuildConfig.E_INK) {
+            setSingletonImageLoaderFactory { context ->
+                (this@MainActivity.application as SingletonImageLoader.Factory).newImageLoader(
+                    context = context
+                )
+            }
+            AppTheme(this.lifecycleScope, eInk = BuildConfig.E_INK) {
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
                             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -238,7 +236,6 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
                         }
                     }
                 }
-            }
         }
     }
 

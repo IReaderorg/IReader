@@ -72,7 +72,7 @@ jobs:
         run: ${{ matrix.setupCl }}
 
       - name: Build
-        uses: gradle/gradle-build-action@v2
+        uses: gradle/actions/setup-gradle@v4
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx5120m -XX:+UseG1GC -XX:MaxMetaspaceSize=768m"
           # 7-Project Supabase Configuration
