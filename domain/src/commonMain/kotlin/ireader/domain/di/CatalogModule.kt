@@ -10,9 +10,6 @@ import ireader.domain.catalogs.interactor.GetRemoteCatalogs
 import ireader.domain.catalogs.interactor.TogglePinnedCatalog
 import ireader.domain.catalogs.interactor.UpdateCatalog
 import ireader.domain.community.CommunityPreferences
-import ireader.domain.community.CommunityRepository
-import ireader.domain.community.CommunityRepositoryImpl
-import ireader.domain.community.cloudflare.communityTranslationModule
 import ireader.domain.preferences.prefs.ReaderPreferences
 import ireader.domain.services.extensions_insstaller_service.GetDefaultRepo
 import ireader.domain.usecases.services.LoadJSPluginsInBackgroundUseCase
@@ -20,13 +17,7 @@ import org.koin.dsl.module
 
 val CatalogModule = module {
     // Preferences - lightweight, can be singleton
-    // Must be registered BEFORE communityTranslationModule which depends on it
     single<CommunityPreferences> { CommunityPreferences(get()) }
-    
-    // Include Cloudflare-based community translation module
-    // This depends on CommunityPreferences, so it must come after
-    includes(communityTranslationModule)
-    single<CommunityRepository> { CommunityRepositoryImpl(get(), get(),get()) }
     single<CatalogPreferences> { CatalogPreferences(get()) }
 
     // CatalogStore - now lazy-initialized internally, safe as singleton

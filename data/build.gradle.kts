@@ -73,6 +73,7 @@ kotlin {
                 implementation(libs.coroutines.test)
                 implementation(libs.test.truth)
                 implementation(libs.mock)
+                implementation(libs.ktor.client.mock)
                 implementation(project(Modules.coreApi))
             }
         }

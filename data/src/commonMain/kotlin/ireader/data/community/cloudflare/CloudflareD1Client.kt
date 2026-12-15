@@ -1,7 +1,6 @@
-package ireader.domain.community.cloudflare
+package ireader.data.community.cloudflare
 
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -12,6 +11,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import ireader.core.log.Log
+import ireader.domain.community.cloudflare.CloudflareConfig
+import ireader.domain.community.cloudflare.TranslationMetadata
 import ireader.domain.utils.extensions.currentTimeToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
@@ -29,7 +30,8 @@ import kotlinx.serialization.json.put
 
 /**
  * Client for Cloudflare D1 database operations.
- * Handles translation metadata storage and queries.
+ * Handles translation metadata storage and queries via the Cloudflare Worker proxy
+ * (preferred) or legacy direct D1 REST API.
  */
 class CloudflareD1Client(
     private val httpClient: HttpClient,
@@ -39,7 +41,7 @@ class CloudflareD1Client(
         ignoreUnknownKeys = true
         isLenient = true
     }
-    
+
     /**
      * Initialize the D1 database schema.
      * Should be called once during setup.
@@ -78,10 +80,10 @@ class CloudflareD1Client(
             CREATE INDEX IF NOT EXISTS idx_translations_rating ON translations(rating DESC);
             CREATE INDEX IF NOT EXISTS idx_translations_downloads ON translations(download_count DESC);
         """.trimIndent()
-        
+
         return executeQuery(sql)
     }
-    
+
     /**
      * Check if a translation already exists by content hash.
      */
@@ -114,11 +116,11 @@ class CloudflareD1Client(
             ORDER BY rating DESC, download_count DESC
             LIMIT 1
         """.trimIndent()
-        
+
         val result = executeQueryWithParams(sql, listOf(contentHash, targetLanguage, engineId))
         return result.getOrNull()?.firstOrNull()
     }
-    
+
     /**
      * Find translations for a book chapter.
      */
@@ -136,11 +138,11 @@ class CloudflareD1Client(
             WHERE book_hash = ? AND chapter_number = ? AND target_language = ?
             ORDER BY rating DESC, download_count DESC
         """.trimIndent()
-        
+
         return executeQueryWithParams(sql, listOf(bookHash, chapterNumber.toString(), targetLanguage))
             .getOrNull() ?: emptyList()
     }
-    
+
     /**
      * Find all translations for a book.
      */
@@ -157,11 +159,11 @@ class CloudflareD1Client(
         } else {
             "SELECT * FROM translations WHERE book_hash = ? ORDER BY chapter_number ASC"
         }
-        
+
         val params = if (targetLanguage != null) listOf(bookHash, targetLanguage) else listOf(bookHash)
         return executeQueryWithParams(sql, params).getOrNull() ?: emptyList()
     }
-    
+
     /**
      * Insert a new translation metadata record.
      */
@@ -215,7 +217,7 @@ class CloudflareD1Client(
                 rating, rating_count, download_count, created_at, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """.trimIndent()
-        
+
         val params = listOf(
             metadata.id,
             metadata.contentHash,
@@ -240,10 +242,10 @@ class CloudflareD1Client(
             metadata.createdAt.toString(),
             metadata.updatedAt.toString()
         )
-        
+
         return executeQueryWithParams(sql, params).map { }
     }
-    
+
     /**
      * Increment download count for a translation.
      */
@@ -286,20 +288,23 @@ class CloudflareD1Client(
             emptyList()
         }
     }
-    
+
     /**
      * Update rating for a translation.
      */
     suspend fun updateRating(translationId: String, newRating: Float, newCount: Int): Result<Unit> {
         val sql = "UPDATE translations SET rating = ?, rating_count = ?, updated_at = ? WHERE id = ?"
-        return executeQueryWithParams(sql, listOf(
-            newRating.toString(),
-            newCount.toString(),
-            currentTimeToLong().toString(),
-            translationId
-        )).map { }
+        return executeQueryWithParams(
+            sql,
+            listOf(
+                newRating.toString(),
+                newCount.toString(),
+                currentTimeToLong().toString(),
+                translationId
+            )
+        ).map { }
     }
-    
+
     /**
      * Get popular translations (most downloaded).
      */
@@ -313,11 +318,11 @@ class CloudflareD1Client(
             ORDER BY download_count DESC, rating DESC
             LIMIT ?
         """.trimIndent()
-        
+
         return executeQueryWithParams(sql, listOf(targetLanguage, limit.toString()))
             .getOrNull() ?: emptyList()
     }
-    
+
     /**
      * Search translations by book title.
      */
@@ -343,28 +348,27 @@ class CloudflareD1Client(
                 LIMIT ?
             """.trimIndent()
         }
-        
+
         val searchPattern = "%$query%"
         val params = if (targetLanguage != null) {
             listOf(searchPattern, targetLanguage, limit.toString())
         } else {
             listOf(searchPattern, limit.toString())
         }
-        
+
         return executeQueryWithParams(sql, params).getOrNull() ?: emptyList()
     }
-    
-    // Execute raw SQL query
+
     private suspend fun executeQuery(sql: String): Result<Unit> {
         val url = "${config.d1ApiUrl}/query"
-        
+
         return try {
             val response = httpClient.post(url) {
                 header("Authorization", "Bearer ${config.apiToken}")
                 contentType(ContentType.Application.Json)
                 setBody(D1QueryRequest(sql = sql))
             }
-            
+
             if (response.status.isSuccess()) {
                 Result.success(Unit)
             } else {
@@ -372,50 +376,53 @@ class CloudflareD1Client(
                 Log.error { "D1 query failed: ${response.status} - $responseBody" }
                 Result.failure(Exception("D1 query failed: ${response.status}"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("D1 query exception", e)
             Result.failure(e)
         }
     }
-    
-    // Execute parameterized query
+
     private suspend fun executeQueryWithParams(
         sql: String,
         params: List<String>
     ): Result<List<TranslationMetadata>> {
         val url = "${config.d1ApiUrl}/query"
-        
+
         return try {
             val requestBody = json.encodeToString(
                 D1QueryRequest.serializer(),
                 D1QueryRequest(sql = sql, params = params)
             )
-            
+
             val response = httpClient.post(url) {
                 header("Authorization", "Bearer ${config.apiToken}")
                 contentType(ContentType.Application.Json)
                 setBody(requestBody)
             }
-            
+
             val responseBody = response.bodyAsText()
-            
+
             if (response.status.isSuccess()) {
                 val d1Response = json.decodeFromString<D1QueryResponse>(responseBody)
-                
+
                 if (d1Response.errors?.isNotEmpty() == true) {
                     val errorMsg = d1Response.errors.joinToString { "${it.code}: ${it.message}" }
                     return Result.failure(Exception("D1 errors: $errorMsg"))
                 }
-                
+
                 val results = d1Response.result?.firstOrNull()?.results?.map { row ->
                     row.toTranslationMetadata()
                 } ?: emptyList()
-                
+
                 Result.success(results)
             } else {
                 Log.error { "D1 query failed: ${response.status}" }
                 Result.failure(Exception("D1 query failed: ${response.status}"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("D1 query exception", e)
             Result.failure(e)
@@ -438,7 +445,7 @@ private data class D1QueryResponse(
 
 @Serializable
 private data class D1ResultSet(
-    val results: List<kotlinx.serialization.json.JsonObject>? = null,
+    val results: List<JsonObject>? = null,
     val success: Boolean = false
 )
 
@@ -448,13 +455,12 @@ private data class D1Error(
     val message: String = ""
 )
 
-// Extension function to parse JsonObject to TranslationMetadata
 private fun JsonObject.toTranslationMetadata(): TranslationMetadata {
     fun getString(key: String): String = (this[key] as? JsonPrimitive)?.contentOrNull ?: ""
     fun getFloat(key: String): Float = (this[key] as? JsonPrimitive)?.floatOrNull ?: 0f
     fun getInt(key: String): Int = (this[key] as? JsonPrimitive)?.intOrNull ?: 0
     fun getLong(key: String): Long = (this[key] as? JsonPrimitive)?.longOrNull ?: 0L
-    
+
     return TranslationMetadata(
         id = getString("id"),
         contentHash = getString("content_hash"),

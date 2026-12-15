@@ -1,7 +1,6 @@
-package ireader.domain.community
+package ireader.data.community
 
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -14,29 +13,34 @@ import io.ktor.http.isSuccess
 import ireader.core.source.model.ChapterInfo
 import ireader.core.source.model.MangaInfo
 import ireader.core.source.model.MangasPageInfo
+import ireader.domain.community.CommunityBook
+import ireader.domain.community.CommunityChapter
+import ireader.domain.community.CommunityPreferences
+import ireader.domain.community.CommunityRepository
 import ireader.domain.preferences.prefs.SupabasePreferences
 import ireader.domain.utils.extensions.currentTimeToLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * Implementation of CommunityRepository that connects to Supabase.
+ * Data-layer implementation of [CommunityRepository] that connects to Supabase.
  */
 class CommunityRepositoryImpl(
     private val httpClient: HttpClient,
     private val supabasePreferences: SupabasePreferences,
     private val communityPreferences: CommunityPreferences
 ) : CommunityRepository {
-    
+
     companion object {
         private const val PAGE_SIZE = 20
     }
-    
+
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
     }
-    
+
     private fun getBaseUrl(): String {
         val customUrl = communityPreferences.communitySourceUrl().get()
         if (customUrl.isNotBlank()) {
@@ -52,7 +56,7 @@ class CommunityRepositoryImpl(
             ""
         }
     }
-    
+
     private fun getApiKey(): String {
         val customKey = communityPreferences.communitySourceApiKey().get()
         if (customKey.isNotBlank()) {
@@ -68,7 +72,7 @@ class CommunityRepositoryImpl(
             ""
         }
     }
-    
+
     override suspend fun getLatestBooks(page: Int): MangasPageInfo {
         return fetchBooks(
             endpoint = "/rest/v1/community_books",
@@ -76,7 +80,7 @@ class CommunityRepositoryImpl(
             page = page
         )
     }
-    
+
     override suspend fun getPopularBooks(page: Int): MangasPageInfo {
         return fetchBooks(
             endpoint = "/rest/v1/community_books",
@@ -84,7 +88,7 @@ class CommunityRepositoryImpl(
             page = page
         )
     }
-    
+
     override suspend fun getRecentlyTranslatedBooks(page: Int): MangasPageInfo {
         return fetchBooks(
             endpoint = "/rest/v1/community_books",
@@ -92,7 +96,7 @@ class CommunityRepositoryImpl(
             page = page
         )
     }
-    
+
     override suspend fun searchBooks(
         query: String,
         language: String?,
@@ -102,19 +106,18 @@ class CommunityRepositoryImpl(
     ): MangasPageInfo {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return MangasPageInfo.empty()
         }
-        
+
         try {
             val offset = (page - 1) * PAGE_SIZE
-            
+
             val response = httpClient.get("$baseUrl/rest/v1/community_books") {
                 header("apikey", apiKey)
                 header("Authorization", "Bearer $apiKey")
-                
-                // Build filter query
+
                 val filters = mutableListOf<String>()
                 if (query.isNotBlank()) {
                     filters.add("or=(title.ilike.*$query*,author.ilike.*$query*)")
@@ -122,38 +125,40 @@ class CommunityRepositoryImpl(
                 language?.let { filters.add("available_languages.cs.{$it}") }
                 genre?.let { filters.add("genres.cs.{$it}") }
                 status?.let { filters.add("status.eq.$it") }
-                
+
                 if (filters.isNotEmpty()) {
                     parameter("and", "(${filters.joinToString(",")})")
                 }
-                
+
                 parameter("order", "view_count.desc")
                 parameter("offset", offset)
                 parameter("limit", PAGE_SIZE)
             }
-            
+
             if (!response.status.isSuccess()) {
                 return MangasPageInfo.empty()
             }
-            
+
             val books = json.decodeFromString<List<CommunityBookDto>>(response.bodyAsText())
             return MangasPageInfo(
                 mangas = books.map { it.toMangaInfo() },
                 hasNextPage = books.size >= PAGE_SIZE
             )
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             return MangasPageInfo.empty()
         }
     }
-    
+
     override suspend fun getBookDetails(bookKey: String): MangaInfo {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return MangaInfo(key = bookKey, title = "Unknown")
         }
-        
+
         try {
             val response = httpClient.get("$baseUrl/rest/v1/community_books") {
                 header("apikey", apiKey)
@@ -161,26 +166,28 @@ class CommunityRepositoryImpl(
                 parameter("id", "eq.$bookKey")
                 parameter("select", "*")
             }
-            
+
             if (!response.status.isSuccess()) {
                 return MangaInfo(key = bookKey, title = "Unknown")
             }
-            
+
             val books = json.decodeFromString<List<CommunityBookDto>>(response.bodyAsText())
             return books.firstOrNull()?.toMangaInfo() ?: MangaInfo(key = bookKey, title = "Unknown")
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             return MangaInfo(key = bookKey, title = "Unknown")
         }
     }
-    
+
     override suspend fun getChapters(bookKey: String, language: String?): List<ChapterInfo> {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return emptyList()
         }
-        
+
         try {
             val response = httpClient.get("$baseUrl/rest/v1/community_chapters") {
                 header("apikey", apiKey)
@@ -190,26 +197,28 @@ class CommunityRepositoryImpl(
                 parameter("order", "number.asc")
                 parameter("select", "id,book_id,name,number,language,translator_name,rating,created_at")
             }
-            
+
             if (!response.status.isSuccess()) {
                 return emptyList()
             }
-            
+
             val chapters = json.decodeFromString<List<CommunityChapterDto>>(response.bodyAsText())
             return chapters.map { it.toChapterInfo() }
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             return emptyList()
         }
     }
-    
+
     override suspend fun getChapterContent(chapterKey: String): String {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return "Community Source not configured. Please configure the Community Source URL in settings."
         }
-        
+
         try {
             val response = httpClient.get("$baseUrl/rest/v1/community_chapters") {
                 header("apikey", apiKey)
@@ -217,26 +226,28 @@ class CommunityRepositoryImpl(
                 parameter("id", "eq.$chapterKey")
                 parameter("select", "content")
             }
-            
+
             if (!response.status.isSuccess()) {
                 return "Failed to load chapter content."
             }
-            
+
             val chapters = json.decodeFromString<List<ChapterContentDto>>(response.bodyAsText())
             return chapters.firstOrNull()?.content ?: "Chapter content not found."
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             return "Error loading chapter: ${e.message}"
         }
     }
-    
+
     override suspend fun submitBook(book: CommunityBook): Result<String> {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return Result.failure(Exception("Community Source not configured"))
         }
-        
+
         return try {
             val dto = CommunityBookDto(
                 id = book.id.ifBlank { null },
@@ -255,7 +266,7 @@ class CommunityRepositoryImpl(
                 lastUpdated = currentTimeToLong(),
                 createdAt = book.createdAt.takeIf { it > 0 } ?: currentTimeToLong()
             )
-            
+
             val response = httpClient.post("$baseUrl/rest/v1/community_books") {
                 header("apikey", apiKey)
                 header("Authorization", "Bearer $apiKey")
@@ -263,26 +274,28 @@ class CommunityRepositoryImpl(
                 contentType(ContentType.Application.Json)
                 setBody(json.encodeToString(CommunityBookDto.serializer(), dto))
             }
-            
+
             if (response.status.isSuccess()) {
                 val result = json.decodeFromString<List<CommunityBookDto>>(response.bodyAsText())
                 Result.success(result.firstOrNull()?.id ?: "")
             } else {
                 Result.failure(Exception("Failed to submit book: ${response.status}"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-    
+
     override suspend fun submitChapter(chapter: CommunityChapter): Result<String> {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return Result.failure(Exception("Community Source not configured"))
         }
-        
+
         return try {
             val dto = CommunityChapterDto(
                 id = chapter.id.ifBlank { null },
@@ -300,7 +313,7 @@ class CommunityRepositoryImpl(
                 createdAt = chapter.createdAt.takeIf { it > 0 } ?: currentTimeToLong(),
                 updatedAt = currentTimeToLong()
             )
-            
+
             val response = httpClient.post("$baseUrl/rest/v1/community_chapters") {
                 header("apikey", apiKey)
                 header("Authorization", "Bearer $apiKey")
@@ -308,26 +321,28 @@ class CommunityRepositoryImpl(
                 contentType(ContentType.Application.Json)
                 setBody(json.encodeToString(CommunityChapterDto.serializer(), dto))
             }
-            
+
             if (response.status.isSuccess()) {
                 val result = json.decodeFromString<List<CommunityChapterDto>>(response.bodyAsText())
                 Result.success(result.firstOrNull()?.id ?: "")
             } else {
                 Result.failure(Exception("Failed to submit chapter: ${response.status}"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getAvailableLanguages(bookKey: String): List<String> {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return emptyList()
         }
-        
+
         try {
             val response = httpClient.get("$baseUrl/rest/v1/community_books") {
                 header("apikey", apiKey)
@@ -335,26 +350,28 @@ class CommunityRepositoryImpl(
                 parameter("id", "eq.$bookKey")
                 parameter("select", "available_languages")
             }
-            
+
             if (!response.status.isSuccess()) {
                 return emptyList()
             }
-            
+
             val books = json.decodeFromString<List<LanguagesDto>>(response.bodyAsText())
             return books.firstOrNull()?.availableLanguages ?: emptyList()
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             return emptyList()
         }
     }
-    
+
     override suspend fun reportChapter(chapterKey: String, reason: String): Result<Unit> {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return Result.failure(Exception("Community Source not configured"))
         }
-        
+
         return try {
             val response = httpClient.post("$baseUrl/rest/v1/chapter_reports") {
                 header("apikey", apiKey)
@@ -362,25 +379,27 @@ class CommunityRepositoryImpl(
                 contentType(ContentType.Application.Json)
                 setBody("""{"chapter_id": "$chapterKey", "reason": "$reason", "created_at": ${currentTimeToLong()}}""")
             }
-            
+
             if (response.status.isSuccess()) {
                 Result.success(Unit)
             } else {
                 Result.failure(Exception("Failed to report chapter"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getUserContributions(userId: String): List<CommunityBook> {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return emptyList()
         }
-        
+
         try {
             val response = httpClient.get("$baseUrl/rest/v1/community_books") {
                 header("apikey", apiKey)
@@ -388,45 +407,48 @@ class CommunityRepositoryImpl(
                 parameter("contributor_id", "eq.$userId")
                 parameter("order", "created_at.desc")
             }
-            
+
             if (!response.status.isSuccess()) {
                 return emptyList()
             }
-            
+
             val books = json.decodeFromString<List<CommunityBookDto>>(response.bodyAsText())
             return books.map { it.toCommunityBook() }
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             return emptyList()
         }
     }
-    
+
     override suspend fun rateTranslation(chapterKey: String, rating: Int): Result<Unit> {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return Result.failure(Exception("Community Source not configured"))
         }
-        
+
         return try {
-            // Call RPC function to update rating
             val response = httpClient.post("$baseUrl/rest/v1/rpc/rate_chapter") {
                 header("apikey", apiKey)
                 header("Authorization", "Bearer $apiKey")
                 contentType(ContentType.Application.Json)
                 setBody("""{"p_chapter_id": "$chapterKey", "p_rating": $rating}""")
             }
-            
+
             if (response.status.isSuccess()) {
                 Result.success(Unit)
             } else {
                 Result.failure(Exception("Failed to rate translation"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-    
+
     private suspend fun fetchBooks(
         endpoint: String,
         orderBy: String,
@@ -434,14 +456,14 @@ class CommunityRepositoryImpl(
     ): MangasPageInfo {
         val baseUrl = getBaseUrl()
         val apiKey = getApiKey()
-        
+
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return MangasPageInfo.empty()
         }
-        
+
         try {
             val offset = (page - 1) * PAGE_SIZE
-            
+
             val response = httpClient.get("$baseUrl$endpoint") {
                 header("apikey", apiKey)
                 header("Authorization", "Bearer $apiKey")
@@ -450,23 +472,24 @@ class CommunityRepositoryImpl(
                 parameter("limit", PAGE_SIZE)
                 parameter("select", "id,title,author,description,cover,genres,status,available_languages,view_count,chapter_count")
             }
-            
+
             if (!response.status.isSuccess()) {
                 return MangasPageInfo.empty()
             }
-            
+
             val books = json.decodeFromString<List<CommunityBookDto>>(response.bodyAsText())
             return MangasPageInfo(
                 mangas = books.map { it.toMangaInfo() },
                 hasNextPage = books.size >= PAGE_SIZE
             )
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             return MangasPageInfo.empty()
         }
     }
 }
 
-// DTOs for Supabase communication
 @Serializable
 private data class CommunityBookDto(
     val id: String? = null,
@@ -502,7 +525,7 @@ private data class CommunityBookDto(
             }
         )
     }
-    
+
     private fun buildDescription(): String {
         val parts = mutableListOf<String>()
         if (description.isNotBlank()) parts.add(description)
@@ -517,7 +540,7 @@ private data class CommunityBookDto(
         }
         return parts.joinToString("\n")
     }
-    
+
     fun toCommunityBook(): CommunityBook {
         return CommunityBook(
             id = id ?: "",
@@ -559,7 +582,7 @@ private data class CommunityChapterDto(
     fun toChapterInfo(): ChapterInfo {
         val langSuffix = if (language.isNotBlank()) " [$language]" else ""
         val translatorSuffix = if (translatorName.isNotBlank()) " by $translatorName" else ""
-        
+
         return ChapterInfo(
             key = id ?: "",
             name = "$name$langSuffix",

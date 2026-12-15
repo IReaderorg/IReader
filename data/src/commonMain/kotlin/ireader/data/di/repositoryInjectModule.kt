@@ -44,8 +44,26 @@ val repositoryInjectModule = module {
     includes(pluginReviewModule)
     // Include backup module for Google Drive backup functionality
     includes(backupModule)
+    // Include Cloudflare-based community translation module
+    includes(ireader.data.community.cloudflare.communityTranslationModule)
     // Include platform-specific module for platform implementations
     includes(dataPlatformModule)
+
+    // Community source repository (Ktor/Supabase backed)
+    single<ireader.domain.community.CommunityRepository> {
+        ireader.data.community.CommunityRepositoryImpl(
+            httpClient = get<ireader.core.http.HttpClients>().default,
+            supabasePreferences = get(),
+            communityPreferences = get(),
+        )
+    }
+
+    // Piper TTS remote voice catalog fetcher (Ktor backed)
+    single {
+        ireader.data.catalog.PiperVoiceCatalogFetcher(
+            httpClient = get<ireader.core.http.HttpClients>().default
+        )
+    }
     
     // Unified Character Art Image Generator (bound to domain interface so presentation never depends on data)
     single<ireader.domain.services.characterart.CharacterArtImageGenerator> {

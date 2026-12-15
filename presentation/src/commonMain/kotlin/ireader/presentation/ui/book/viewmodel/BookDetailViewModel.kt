@@ -2527,638 +2527,170 @@ class BookDetailViewModel(
     // Cover preview dialog state
     var showCoverPreviewDialog by mutableStateOf(false)
     
-    // ==================== Tracking ====================
-    
-    // Tracking state - per service
-    var showTrackingBottomSheet by mutableStateOf(false)
-    
+    // ==================== Tracking (delegated to BookDetailTrackingDelegate) ====================
+
+    val trackingDelegate = BookDetailTrackingDelegate(
+        scope = scope,
+        bookIdProvider = { param.bookId },
+        trackingRepository = trackingRepository,
+        onMessage = { message -> emitEvent(BookDetailEvent.ShowSnackbar(message)) },
+    )
+
+    var showTrackingBottomSheet: Boolean
+        get() = trackingDelegate.showTrackingBottomSheet
+        set(value) { trackingDelegate.showTrackingBottomSheet = value }
+
     // AniList tracking state
-    var isAniListLoggedIn by mutableStateOf(false)
-    var isAniListTracked by mutableStateOf(false)
-    var aniListStatus by mutableStateOf<String?>(null)
-    var aniListProgress by mutableStateOf<Int?>(null)
-    var aniListScore by mutableStateOf<Float?>(null)
-    private var aniListTrack: ireader.domain.models.entities.Track? = null
-    
+    var isAniListLoggedIn: Boolean
+        get() = trackingDelegate.isAniListLoggedIn
+        set(value) { trackingDelegate.isAniListLoggedIn = value }
+    var isAniListTracked: Boolean
+        get() = trackingDelegate.isAniListTracked
+        set(value) { trackingDelegate.isAniListTracked = value }
+    var aniListStatus: String?
+        get() = trackingDelegate.aniListStatus
+        set(value) { trackingDelegate.aniListStatus = value }
+    var aniListProgress: Int?
+        get() = trackingDelegate.aniListProgress
+        set(value) { trackingDelegate.aniListProgress = value }
+    var aniListScore: Float?
+        get() = trackingDelegate.aniListScore
+        set(value) { trackingDelegate.aniListScore = value }
+
     // MAL tracking state
-    var isMalLoggedIn by mutableStateOf(false)
-    var isMalTracked by mutableStateOf(false)
-    var malStatus by mutableStateOf<String?>(null)
-    var malProgress by mutableStateOf<Int?>(null)
-    var malScore by mutableStateOf<Float?>(null)
-    private var malTrack: ireader.domain.models.entities.Track? = null
-    
+    var isMalLoggedIn: Boolean
+        get() = trackingDelegate.isMalLoggedIn
+        set(value) { trackingDelegate.isMalLoggedIn = value }
+    var isMalTracked: Boolean
+        get() = trackingDelegate.isMalTracked
+        set(value) { trackingDelegate.isMalTracked = value }
+    var malStatus: String?
+        get() = trackingDelegate.malStatus
+        set(value) { trackingDelegate.malStatus = value }
+    var malProgress: Int?
+        get() = trackingDelegate.malProgress
+        set(value) { trackingDelegate.malProgress = value }
+    var malScore: Float?
+        get() = trackingDelegate.malScore
+        set(value) { trackingDelegate.malScore = value }
+
     // Kitsu tracking state
-    var isKitsuLoggedIn by mutableStateOf(false)
-    var isKitsuTracked by mutableStateOf(false)
-    var kitsuStatus by mutableStateOf<String?>(null)
-    var kitsuProgress by mutableStateOf<Int?>(null)
-    var kitsuScore by mutableStateOf<Float?>(null)
-    private var kitsuTrack: ireader.domain.models.entities.Track? = null
-    
+    var isKitsuLoggedIn: Boolean
+        get() = trackingDelegate.isKitsuLoggedIn
+        set(value) { trackingDelegate.isKitsuLoggedIn = value }
+    var isKitsuTracked: Boolean
+        get() = trackingDelegate.isKitsuTracked
+        set(value) { trackingDelegate.isKitsuTracked = value }
+    var kitsuStatus: String?
+        get() = trackingDelegate.kitsuStatus
+        set(value) { trackingDelegate.kitsuStatus = value }
+    var kitsuProgress: Int?
+        get() = trackingDelegate.kitsuProgress
+        set(value) { trackingDelegate.kitsuProgress = value }
+    var kitsuScore: Float?
+        get() = trackingDelegate.kitsuScore
+        set(value) { trackingDelegate.kitsuScore = value }
+
     // MangaUpdates tracking state
-    var isMangaUpdatesLoggedIn by mutableStateOf(false)
-    var isMangaUpdatesTracked by mutableStateOf(false)
-    var mangaUpdatesStatus by mutableStateOf<String?>(null)
-    var mangaUpdatesProgress by mutableStateOf<Int?>(null)
-    var mangaUpdatesScore by mutableStateOf<Float?>(null)
-    private var mangaUpdatesTrack: ireader.domain.models.entities.Track? = null
-    
+    var isMangaUpdatesLoggedIn: Boolean
+        get() = trackingDelegate.isMangaUpdatesLoggedIn
+        set(value) { trackingDelegate.isMangaUpdatesLoggedIn = value }
+    var isMangaUpdatesTracked: Boolean
+        get() = trackingDelegate.isMangaUpdatesTracked
+        set(value) { trackingDelegate.isMangaUpdatesTracked = value }
+    var mangaUpdatesStatus: String?
+        get() = trackingDelegate.mangaUpdatesStatus
+        set(value) { trackingDelegate.mangaUpdatesStatus = value }
+    var mangaUpdatesProgress: Int?
+        get() = trackingDelegate.mangaUpdatesProgress
+        set(value) { trackingDelegate.mangaUpdatesProgress = value }
+    var mangaUpdatesScore: Float?
+        get() = trackingDelegate.mangaUpdatesScore
+        set(value) { trackingDelegate.mangaUpdatesScore = value }
+
     // MyNovelList tracking state
-    var isMyNovelListLoggedIn by mutableStateOf(false)
-    var isMyNovelListTracked by mutableStateOf(false)
-    var myNovelListStatus by mutableStateOf<String?>(null)
-    var myNovelListProgress by mutableStateOf<Int?>(null)
-    var myNovelListScore by mutableStateOf<Float?>(null)
-    private var myNovelListTrack: ireader.domain.models.entities.Track? = null
-    
+    var isMyNovelListLoggedIn: Boolean
+        get() = trackingDelegate.isMyNovelListLoggedIn
+        set(value) { trackingDelegate.isMyNovelListLoggedIn = value }
+    var isMyNovelListTracked: Boolean
+        get() = trackingDelegate.isMyNovelListTracked
+        set(value) { trackingDelegate.isMyNovelListTracked = value }
+    var myNovelListStatus: String?
+        get() = trackingDelegate.myNovelListStatus
+        set(value) { trackingDelegate.myNovelListStatus = value }
+    var myNovelListProgress: Int?
+        get() = trackingDelegate.myNovelListProgress
+        set(value) { trackingDelegate.myNovelListProgress = value }
+    var myNovelListScore: Float?
+        get() = trackingDelegate.myNovelListScore
+        set(value) { trackingDelegate.myNovelListScore = value }
+
     // MangaBaka tracking state (public API — no login required)
-    var isMangaBakaLoggedIn by mutableStateOf(true)
-    var isMangaBakaTracked by mutableStateOf(false)
-    var mangaBakaStatus by mutableStateOf<String?>(null)
-    var mangaBakaProgress by mutableStateOf<Int?>(null)
-    var mangaBakaScore by mutableStateOf<Float?>(null)
-    private var mangaBakaTrack: ireader.domain.models.entities.Track? = null
-    
+    var isMangaBakaLoggedIn: Boolean
+        get() = trackingDelegate.isMangaBakaLoggedIn
+        set(value) { trackingDelegate.isMangaBakaLoggedIn = value }
+    var isMangaBakaTracked: Boolean
+        get() = trackingDelegate.isMangaBakaTracked
+        set(value) { trackingDelegate.isMangaBakaTracked = value }
+    var mangaBakaStatus: String?
+        get() = trackingDelegate.mangaBakaStatus
+        set(value) { trackingDelegate.mangaBakaStatus = value }
+    var mangaBakaProgress: Int?
+        get() = trackingDelegate.mangaBakaProgress
+        set(value) { trackingDelegate.mangaBakaProgress = value }
+    var mangaBakaScore: Float?
+        get() = trackingDelegate.mangaBakaScore
+        set(value) { trackingDelegate.mangaBakaScore = value }
+
     // Legacy compatibility properties
     var isTracked: Boolean
-        get() = isAniListTracked || isMalTracked || isKitsuTracked || isMangaUpdatesTracked || isMyNovelListTracked
-        set(value) { isAniListTracked = value }
+        get() = trackingDelegate.isTracked
+        set(value) { trackingDelegate.isTracked = value }
     var trackingStatus: String?
-        get() = aniListStatus ?: malStatus ?: kitsuStatus ?: mangaUpdatesStatus ?: myNovelListStatus
-        set(value) { aniListStatus = value }
+        get() = trackingDelegate.trackingStatus
+        set(value) { trackingDelegate.trackingStatus = value }
     var trackingProgress: Int?
-        get() = aniListProgress ?: malProgress ?: kitsuProgress ?: mangaUpdatesProgress ?: myNovelListProgress
-        set(value) { aniListProgress = value }
+        get() = trackingDelegate.trackingProgress
+        set(value) { trackingDelegate.trackingProgress = value }
     var trackingScore: Float?
-        get() = aniListScore ?: malScore ?: kitsuScore ?: mangaUpdatesScore ?: myNovelListScore
-        set(value) { aniListScore = value }
-    
+        get() = trackingDelegate.trackingScore
+        set(value) { trackingDelegate.trackingScore = value }
+
     // Search state
-    var trackingSearchResults by mutableStateOf<List<ireader.domain.models.entities.TrackSearchResult>>(emptyList())
-    var showTrackingSearchDialog by mutableStateOf(false)
-    var isSearchingTracking by mutableStateOf(false)
-    var currentSearchServiceId by mutableStateOf(ireader.domain.models.entities.TrackerService.ANILIST)
-    
+    var trackingSearchResults: List<ireader.domain.models.entities.TrackSearchResult>
+        get() = trackingDelegate.trackingSearchResults
+        set(value) { trackingDelegate.trackingSearchResults = value }
+    var showTrackingSearchDialog: Boolean
+        get() = trackingDelegate.showTrackingSearchDialog
+        set(value) { trackingDelegate.showTrackingSearchDialog = value }
+    var isSearchingTracking: Boolean
+        get() = trackingDelegate.isSearchingTracking
+        set(value) { trackingDelegate.isSearchingTracking = value }
+    var currentSearchServiceId: Int
+        get() = trackingDelegate.currentSearchServiceId
+        set(value) { trackingDelegate.currentSearchServiceId = value }
+
     init {
-        // Load tracking status when ViewModel is created
-        loadInitialTrackingStatus()
+        trackingDelegate.loadInitialTrackingStatus()
     }
-    
-    /**
-     * Load initial tracking status for the current book
-     */
-    private fun loadInitialTrackingStatus() {
-        val bookId = param.bookId ?: return
-        if (trackingRepository == null) return
-        
-        scope.launch {
-            try {
-                // Check authentication status for all services
-                isAniListLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.ANILIST)
-                isMalLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MYANIMELIST)
-                isKitsuLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.KITSU)
-                isMangaUpdatesLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MANGAUPDATES)
-                isMyNovelListLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MYNOVELLIST)
-                isMangaBakaLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MANGABAKA)
-                
-                // Load existing tracks for this book
-                val tracks = trackingRepository.getTracksByBook(bookId)
-                
-                // AniList track
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.ANILIST }?.let { track ->
-                    aniListTrack = track
-                    isAniListTracked = true
-                    aniListStatus = track.status.name
-                    aniListProgress = track.lastRead.toInt()
-                    aniListScore = track.score
-                }
-                
-                // MAL track
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.MYANIMELIST }?.let { track ->
-                    malTrack = track
-                    isMalTracked = true
-                    malStatus = track.status.name
-                    malProgress = track.lastRead.toInt()
-                    malScore = track.score
-                }
-                
-                // Kitsu track
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.KITSU }?.let { track ->
-                    kitsuTrack = track
-                    isKitsuTracked = true
-                    kitsuStatus = track.status.name
-                    kitsuProgress = track.lastRead.toInt()
-                    kitsuScore = track.score
-                }
-                
-                // MangaUpdates track
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.MANGAUPDATES }?.let { track ->
-                    mangaUpdatesTrack = track
-                    isMangaUpdatesTracked = true
-                    mangaUpdatesStatus = track.status.name
-                    mangaUpdatesProgress = track.lastRead.toInt()
-                    mangaUpdatesScore = track.score
-                }
-                
-                // MyNovelList track
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.MYNOVELLIST }?.let { track ->
-                    myNovelListTrack = track
-                    isMyNovelListTracked = true
-                    myNovelListStatus = track.status.name
-                    myNovelListProgress = track.lastRead.toInt()
-                    myNovelListScore = track.score
-                }
-                
-                // MangaBaka track
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.MANGABAKA }?.let { track ->
-                    mangaBakaTrack = track
-                    isMangaBakaTracked = true
-                    mangaBakaStatus = track.status.name
-                    mangaBakaProgress = track.lastRead.toInt()
-                    mangaBakaScore = track.score
-                }
-            } catch (e: Exception) {
-                Log.error(e, "Failed to load tracking status")
-            }
-        }
-    }
-    
-    /**
-     * Show the tracking bottom sheet/dialog
-     */
-    fun showTrackingDialog() {
-        showTrackingBottomSheet = true
-        // Refresh tracking status when dialog opens
-        loadTrackingStatus()
-    }
-    
-    /**
-     * Hide the tracking bottom sheet/dialog
-     */
-    fun hideTrackingDialog() {
-        showTrackingBottomSheet = false
-    }
-    
-    /**
-     * Load/refresh tracking status for the current book from all services
-     */
-    private fun loadTrackingStatus() {
-        val bookId = param.bookId ?: return
-        if (trackingRepository == null) return
-        
-        scope.launch {
-            try {
-                // Check authentication status for all services
-                isAniListLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.ANILIST)
-                isMalLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MYANIMELIST)
-                isKitsuLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.KITSU)
-                isMangaUpdatesLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MANGAUPDATES)
-                isMyNovelListLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MYNOVELLIST)
-                isMangaBakaLoggedIn = trackingRepository.isAuthenticated(ireader.domain.models.entities.TrackerService.MANGABAKA)
-                
-                // Sync and reload tracks
-                val tracks = trackingRepository.getTracksByBook(bookId)
-                
-                // AniList
-                if (isAniListTracked && aniListTrack != null) {
-                    trackingRepository.syncTrack(bookId, ireader.domain.models.entities.TrackerService.ANILIST)
-                }
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.ANILIST }?.let { track ->
-                    aniListTrack = track
-                    isAniListTracked = true
-                    aniListStatus = track.status.name
-                    aniListProgress = track.lastRead.toInt()
-                    aniListScore = track.score
-                }
-                
-                // MAL
-                if (isMalTracked && malTrack != null) {
-                    trackingRepository.syncTrack(bookId, ireader.domain.models.entities.TrackerService.MYANIMELIST)
-                }
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.MYANIMELIST }?.let { track ->
-                    malTrack = track
-                    isMalTracked = true
-                    malStatus = track.status.name
-                    malProgress = track.lastRead.toInt()
-                    malScore = track.score
-                }
-                
-                // Kitsu
-                if (isKitsuTracked && kitsuTrack != null) {
-                    trackingRepository.syncTrack(bookId, ireader.domain.models.entities.TrackerService.KITSU)
-                }
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.KITSU }?.let { track ->
-                    kitsuTrack = track
-                    isKitsuTracked = true
-                    kitsuStatus = track.status.name
-                    kitsuProgress = track.lastRead.toInt()
-                    kitsuScore = track.score
-                }
-                
-                // MangaUpdates
-                if (isMangaUpdatesTracked && mangaUpdatesTrack != null) {
-                    trackingRepository.syncTrack(bookId, ireader.domain.models.entities.TrackerService.MANGAUPDATES)
-                }
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.MANGAUPDATES }?.let { track ->
-                    mangaUpdatesTrack = track
-                    isMangaUpdatesTracked = true
-                    mangaUpdatesStatus = track.status.name
-                    mangaUpdatesProgress = track.lastRead.toInt()
-                    mangaUpdatesScore = track.score
-                }
-                
-                // MyNovelList
-                if (isMyNovelListTracked && myNovelListTrack != null) {
-                    trackingRepository.syncTrack(bookId, ireader.domain.models.entities.TrackerService.MYNOVELLIST)
-                }
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.MYNOVELLIST }?.let { track ->
-                    myNovelListTrack = track
-                    isMyNovelListTracked = true
-                    myNovelListStatus = track.status.name
-                    myNovelListProgress = track.lastRead.toInt()
-                    myNovelListScore = track.score
-                }
-                
-                // MangaBaka
-                if (isMangaBakaTracked && mangaBakaTrack != null) {
-                    trackingRepository.syncTrack(bookId, ireader.domain.models.entities.TrackerService.MANGABAKA)
-                }
-                tracks.find { it.siteId == ireader.domain.models.entities.TrackerService.MANGABAKA }?.let { track ->
-                    mangaBakaTrack = track
-                    isMangaBakaTracked = true
-                    mangaBakaStatus = track.status.name
-                    mangaBakaProgress = track.lastRead.toInt()
-                    mangaBakaScore = track.score
-                }
-            } catch (e: Exception) {
-                Log.error(e, "Failed to load tracking status")
-            }
-        }
-    }
-    
-    /**
-     * Search for this book on a tracking service
-     */
-    fun searchOnService(serviceId: Int, query: String) {
-        if (trackingRepository == null) {
-            emitEvent(BookDetailEvent.ShowSnackbar("Tracking not available"))
-            return
-        }
-        
-        scope.launch {
-            try {
-                isSearchingTracking = true
-                showTrackingSearchDialog = true
-                currentSearchServiceId = serviceId
-                
-                val results = trackingRepository.searchTracker(serviceId, query)
-                
-                trackingSearchResults = results
-                isSearchingTracking = false
-                
-                if (results.isEmpty()) {
-                    emitEvent(BookDetailEvent.ShowSnackbar("No results found for '$query'"))
-                }
-            } catch (e: Exception) {
-                Log.error(e, "Failed to search on service $serviceId")
-                isSearchingTracking = false
-                emitEvent(BookDetailEvent.ShowSnackbar("Search failed: ${e.message}"))
-            }
-        }
-    }
-    
-    /**
-     * Search for this book on AniList (legacy compatibility)
-     */
-    fun searchOnAniList(query: String) {
-        searchOnService(ireader.domain.models.entities.TrackerService.ANILIST, query)
-    }
-    
-    /**
-     * Link book to a search result from a tracking service
-     */
-    fun linkToService(serviceId: Int, searchResult: ireader.domain.models.entities.TrackSearchResult) {
-        val bookId = param.bookId ?: return
-        if (trackingRepository == null) return
-        
-        scope.launch {
-            try {
-                val success = trackingRepository.linkBook(bookId, serviceId, searchResult)
-                
-                if (success) {
-                    // Reload tracking status
-                    val tracks = trackingRepository.getTracksByBook(bookId)
-                    val track = tracks.find { it.siteId == serviceId }
-                    
-                    if (track != null) {
-                        when (serviceId) {
-                            ireader.domain.models.entities.TrackerService.ANILIST -> {
-                                aniListTrack = track
-                                isAniListTracked = true
-                                aniListStatus = track.status.name
-                                aniListProgress = track.lastRead.toInt()
-                                aniListScore = track.score
-                            }
-                            ireader.domain.models.entities.TrackerService.MYANIMELIST -> {
-                                malTrack = track
-                                isMalTracked = true
-                                malStatus = track.status.name
-                                malProgress = track.lastRead.toInt()
-                                malScore = track.score
-                            }
-                            ireader.domain.models.entities.TrackerService.KITSU -> {
-                                kitsuTrack = track
-                                isKitsuTracked = true
-                                kitsuStatus = track.status.name
-                                kitsuProgress = track.lastRead.toInt()
-                                kitsuScore = track.score
-                            }
-                            ireader.domain.models.entities.TrackerService.MANGAUPDATES -> {
-                                mangaUpdatesTrack = track
-                                isMangaUpdatesTracked = true
-                                mangaUpdatesStatus = track.status.name
-                                mangaUpdatesProgress = track.lastRead.toInt()
-                                mangaUpdatesScore = track.score
-                            }
-                            ireader.domain.models.entities.TrackerService.MYNOVELLIST -> {
-                                myNovelListTrack = track
-                                isMyNovelListTracked = true
-                                myNovelListStatus = track.status.name
-                                myNovelListProgress = track.lastRead.toInt()
-                                myNovelListScore = track.score
-                            }
-                            ireader.domain.models.entities.TrackerService.MANGABAKA -> {
-                                mangaBakaTrack = track
-                                isMangaBakaTracked = true
-                                mangaBakaStatus = track.status.name
-                                mangaBakaProgress = track.lastRead.toInt()
-                                mangaBakaScore = track.score
-                            }
-                        }
-                    }
-                    
-                    showTrackingSearchDialog = false
-                    val serviceName = getServiceName(serviceId)
-                    emitEvent(BookDetailEvent.ShowSnackbar("Added to $serviceName: ${searchResult.title}"))
-                } else {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Failed to add tracking"))
-                }
-            } catch (e: Exception) {
-                Log.error(e, "Failed to link to service $serviceId")
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to add: ${e.message}"))
-            }
-        }
-    }
-    
-    /**
-     * Link book to a search result from AniList (legacy compatibility)
-     */
-    fun linkToAniList(searchResult: ireader.domain.models.entities.TrackSearchResult) {
-        linkToService(ireader.domain.models.entities.TrackerService.ANILIST, searchResult)
-    }
-    
-    /**
-     * Remove tracking for the current book from a specific service
-     */
-    fun removeTrackingFromService(serviceId: Int) {
-        val bookId = param.bookId ?: return
-        if (trackingRepository == null) return
-        
-        scope.launch {
-            try {
-                val success = trackingRepository.removeTrack(bookId, serviceId)
-                
-                if (success) {
-                    when (serviceId) {
-                        ireader.domain.models.entities.TrackerService.ANILIST -> {
-                            aniListTrack = null
-                            isAniListTracked = false
-                            aniListStatus = null
-                            aniListProgress = null
-                            aniListScore = null
-                        }
-                        ireader.domain.models.entities.TrackerService.MYANIMELIST -> {
-                            malTrack = null
-                            isMalTracked = false
-                            malStatus = null
-                            malProgress = null
-                            malScore = null
-                        }
-                        ireader.domain.models.entities.TrackerService.KITSU -> {
-                            kitsuTrack = null
-                            isKitsuTracked = false
-                            kitsuStatus = null
-                            kitsuProgress = null
-                            kitsuScore = null
-                        }
-                        ireader.domain.models.entities.TrackerService.MANGAUPDATES -> {
-                            mangaUpdatesTrack = null
-                            isMangaUpdatesTracked = false
-                            mangaUpdatesStatus = null
-                            mangaUpdatesProgress = null
-                            mangaUpdatesScore = null
-                        }
-                        ireader.domain.models.entities.TrackerService.MYNOVELLIST -> {
-                            myNovelListTrack = null
-                            isMyNovelListTracked = false
-                            myNovelListStatus = null
-                            myNovelListProgress = null
-                            myNovelListScore = null
-                        }
-                        ireader.domain.models.entities.TrackerService.MANGABAKA -> {
-                            mangaBakaTrack = null
-                            isMangaBakaTracked = false
-                            mangaBakaStatus = null
-                            mangaBakaProgress = null
-                            mangaBakaScore = null
-                        }
-                    }
-                    emitEvent(BookDetailEvent.ShowSnackbar("Tracking removed"))
-                } else {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Failed to remove tracking"))
-                }
-            } catch (e: Exception) {
-                Log.error(e, "Failed to remove tracking")
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to remove tracking: ${e.message}"))
-            }
-        }
-    }
-    
-    /**
-     * Remove tracking for the current book (legacy - removes AniList)
-     */
-    fun removeTracking() {
-        removeTrackingFromService(ireader.domain.models.entities.TrackerService.ANILIST)
-    }
-    
-    /**
-     * Update tracking status value for a specific service
-     */
-    fun updateServiceStatus(serviceId: Int, status: String) {
-        val bookId = param.bookId ?: return
-        if (trackingRepository == null) return
-        
-        val trackStatus = try {
-            ireader.domain.models.entities.TrackStatus.valueOf(status)
-        } catch (e: Exception) {
-            Log.error(e, "Invalid track status: $status")
-            return
-        }
-        
-        scope.launch {
-            try {
-                // Get the track for this service
-                val tracks = trackingRepository.getTracksByBook(bookId)
-                val track = tracks.find { it.siteId == serviceId }
-                
-                if (track != null) {
-                    val update = ireader.domain.models.entities.TrackUpdate(
-                        id = track.id,
-                        status = trackStatus
-                    )
-                    val success = trackingRepository.updateTrack(update)
-                    
-                    if (success) {
-                        when (serviceId) {
-                            ireader.domain.models.entities.TrackerService.ANILIST -> aniListStatus = status
-                            ireader.domain.models.entities.TrackerService.MYANIMELIST -> malStatus = status
-                            ireader.domain.models.entities.TrackerService.KITSU -> kitsuStatus = status
-                            ireader.domain.models.entities.TrackerService.MANGAUPDATES -> mangaUpdatesStatus = status
-                            ireader.domain.models.entities.TrackerService.MYNOVELLIST -> myNovelListStatus = status
-                            ireader.domain.models.entities.TrackerService.MANGABAKA -> mangaBakaStatus = status
-                        }
-                        emitEvent(BookDetailEvent.ShowSnackbar("Status updated to $status"))
-                    } else {
-                        emitEvent(BookDetailEvent.ShowSnackbar("Failed to update status"))
-                    }
-                }
-            } catch (e: Exception) {
-                Log.error(e, "Failed to update tracking status")
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to update status: ${e.message}"))
-            }
-        }
-    }
-    
-    /**
-     * Update tracking progress for a specific service
-     */
-    fun updateServiceProgress(serviceId: Int, progress: Int) {
-        val bookId = param.bookId ?: return
-        if (trackingRepository == null) return
-        
-        scope.launch {
-            try {
-                val tracks = trackingRepository.getTracksByBook(bookId)
-                val track = tracks.find { it.siteId == serviceId }
-                
-                if (track != null) {
-                    val update = ireader.domain.models.entities.TrackUpdate(
-                        id = track.id,
-                        lastRead = progress.toFloat()
-                    )
-                    val success = trackingRepository.updateTrack(update)
-                    
-                    if (success) {
-                        when (serviceId) {
-                            ireader.domain.models.entities.TrackerService.ANILIST -> aniListProgress = progress
-                            ireader.domain.models.entities.TrackerService.MYANIMELIST -> malProgress = progress
-                            ireader.domain.models.entities.TrackerService.KITSU -> kitsuProgress = progress
-                            ireader.domain.models.entities.TrackerService.MANGAUPDATES -> mangaUpdatesProgress = progress
-                            ireader.domain.models.entities.TrackerService.MYNOVELLIST -> myNovelListProgress = progress
-                            ireader.domain.models.entities.TrackerService.MANGABAKA -> mangaBakaProgress = progress
-                        }
-                        emitEvent(BookDetailEvent.ShowSnackbar("Progress updated to $progress"))
-                    } else {
-                        emitEvent(BookDetailEvent.ShowSnackbar("Failed to update progress"))
-                    }
-                }
-            } catch (e: Exception) {
-                Log.error(e, "Failed to update tracking progress")
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to update progress: ${e.message}"))
-            }
-        }
-    }
-    
-    /**
-     * Update tracking score for a specific service
-     */
-    fun updateServiceScore(serviceId: Int, score: Float) {
-        val bookId = param.bookId ?: return
-        if (trackingRepository == null) return
-        
-        scope.launch {
-            try {
-                val tracks = trackingRepository.getTracksByBook(bookId)
-                val track = tracks.find { it.siteId == serviceId }
-                
-                if (track != null) {
-                    val update = ireader.domain.models.entities.TrackUpdate(
-                        id = track.id,
-                        score = score
-                    )
-                    val success = trackingRepository.updateTrack(update)
-                    
-                    if (success) {
-                        when (serviceId) {
-                            ireader.domain.models.entities.TrackerService.ANILIST -> aniListScore = score
-                            ireader.domain.models.entities.TrackerService.MYANIMELIST -> malScore = score
-                            ireader.domain.models.entities.TrackerService.KITSU -> kitsuScore = score
-                            ireader.domain.models.entities.TrackerService.MANGAUPDATES -> mangaUpdatesScore = score
-                            ireader.domain.models.entities.TrackerService.MYNOVELLIST -> myNovelListScore = score
-                            ireader.domain.models.entities.TrackerService.MANGABAKA -> mangaBakaScore = score
-                        }
-                        emitEvent(BookDetailEvent.ShowSnackbar("Score updated to ${score.formatDecimal(1)}"))
-                    } else {
-                        emitEvent(BookDetailEvent.ShowSnackbar("Failed to update score"))
-                    }
-                }
-            } catch (e: Exception) {
-                Log.error(e, "Failed to update tracking score")
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to update score: ${e.message}"))
-            }
-        }
-    }
-    
-    private fun getServiceName(serviceId: Int): String = when (serviceId) {
-        ireader.domain.models.entities.TrackerService.ANILIST -> "AniList"
-        ireader.domain.models.entities.TrackerService.MYANIMELIST -> "MyAnimeList"
-        ireader.domain.models.entities.TrackerService.KITSU -> "Kitsu"
-        ireader.domain.models.entities.TrackerService.MANGAUPDATES -> "MangaUpdates"
-        ireader.domain.models.entities.TrackerService.MYNOVELLIST -> "MyNovelList"
-        ireader.domain.models.entities.TrackerService.MANGABAKA -> "MangaBaka"
-        else -> "Unknown"
-    }
-    
-    /**
-     * Update tracking status value (Reading, Completed, etc.) - legacy compatibility
-     */
-    fun updateTrackingStatusValue(status: String) {
-        updateServiceStatus(ireader.domain.models.entities.TrackerService.ANILIST, status)
-    }
-    
-    /**
-     * Update tracking progress (chapters read) - legacy compatibility
-     */
-    fun updateTrackingProgress(progress: Int) {
-        updateServiceProgress(ireader.domain.models.entities.TrackerService.ANILIST, progress)
-    }
-    
-    /**
-     * Update tracking score - legacy compatibility
-     */
-    fun updateTrackingScore(score: Float) {
-        updateServiceScore(ireader.domain.models.entities.TrackerService.ANILIST, score)
-    }
-    
-    /**
-     * Update tracking status for the current book.
-     * This will be called when tracking data is loaded from AniList or other services.
-     */
-    fun updateTrackingStatus(tracked: Boolean, status: String?) {
-        isTracked = tracked
-        trackingStatus = status
-    }
+
+    fun showTrackingDialog() = trackingDelegate.showTrackingDialog()
+    fun hideTrackingDialog() = trackingDelegate.hideTrackingDialog()
+    fun searchOnService(serviceId: Int, query: String) = trackingDelegate.searchOnService(serviceId, query)
+    fun searchOnAniList(query: String) = trackingDelegate.searchOnAniList(query)
+    fun linkToService(serviceId: Int, searchResult: ireader.domain.models.entities.TrackSearchResult) =
+        trackingDelegate.linkToService(serviceId, searchResult)
+    fun linkToAniList(searchResult: ireader.domain.models.entities.TrackSearchResult) =
+        trackingDelegate.linkToAniList(searchResult)
+    fun removeTrackingFromService(serviceId: Int) = trackingDelegate.removeTrackingFromService(serviceId)
+    fun removeTracking() = trackingDelegate.removeTracking()
+    fun updateServiceStatus(serviceId: Int, status: String) = trackingDelegate.updateServiceStatus(serviceId, status)
+    fun updateServiceProgress(serviceId: Int, progress: Int) = trackingDelegate.updateServiceProgress(serviceId, progress)
+    fun updateServiceScore(serviceId: Int, score: Float) = trackingDelegate.updateServiceScore(serviceId, score)
+    fun updateTrackingStatusValue(status: String) = trackingDelegate.updateTrackingStatusValue(status)
+    fun updateTrackingProgress(progress: Int) = trackingDelegate.updateTrackingProgress(progress)
+    fun updateTrackingScore(score: Float) = trackingDelegate.updateTrackingScore(score)
+    fun updateTrackingStatus(tracked: Boolean, status: String?) = trackingDelegate.updateTrackingStatus(tracked, status)
     
     /**
      * Share text using platform-specific sharing mechanism.

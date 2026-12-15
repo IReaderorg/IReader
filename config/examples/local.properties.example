@@ -91,30 +91,29 @@ supabase.analytics.key=your-anon-key-here
 # See SETUP_7PROJECT_GUIDE.md for details
 
 # ============================================
-# CLOUDFLARE D1 + R2 (Community Translations)
+# CLOUDFLARE WORKER COMMUNITY PROXY (Recommended)
 # ============================================
-# Optional: Pre-configure community translation storage
-# Users can override these in Settings → Community Source
+# Routes community translations (D1 + R2) and Discord quote/art webhooks through
+# cloudflare-worker/community-proxy so NO Cloudflare API tokens or Discord webhook
+# secrets are ever compiled into client binaries.
+# Deploy with: cd cloudflare-worker/community-proxy && npm i && npm run deploy
+# community.proxy.url=https://ireader-community-proxy.<your-subdomain>.workers.dev
+
+# ============================================
+# LEGACY DIRECT CLOUDFLARE D1 + R2 (Deprecated for client builds)
+# ============================================
+# Kept only for self-hosted/local testing when not using community.proxy.url.
+# Users can override these in Settings → Community Source.
 # See docs/CLOUDFLARE_COMMUNITY_TRANSLATIONS.md for setup guide
-
-# Cloudflare Account ID (from dashboard URL)
 # community.cloudflare.accountId=your-account-id
-
-# API Token with D1 and R2 permissions
 # community.cloudflare.apiToken=your-api-token
-
-# D1 Database ID for translation metadata
 # community.d1.databaseId=your-d1-database-id
-
-# R2 Bucket name for translation content
 # community.r2.bucketName=ireader-community-translations
-
-# R2 Public URL (optional, for CDN access)
 # community.r2.publicUrl=https://your-bucket.r2.dev
 
 # ============================================
-# Discord Webhooks Configuration
+# LEGACY DISCORD WEBHOOKS (Deprecated — configure as Worker secrets instead)
 # ============================================
-# Character Art Webhook - Posts generated art directly to Discord
-# Setup: Discord Server → Channel Settings → Integrations → Webhooks → Create Webhook
+# Set DISCORD_QUOTE_WEBHOOK_URL & DISCORD_CHARACTER_ART_WEBHOOK_URL via
+# `wrangler secret put` in cloudflare-worker/community-proxy instead of here.
 # DISCORD_CHARACTER_ART_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN
