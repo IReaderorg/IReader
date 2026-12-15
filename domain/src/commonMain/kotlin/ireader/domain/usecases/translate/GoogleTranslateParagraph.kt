@@ -6,12 +6,63 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
 private const val MAX_RETRIES = 3
+private const val MAX_BATCH_BYTES = 1100 // Leave room for percent encoding in the GET URL.
+
+internal suspend fun translateGoogleParagraphs(
+    client: HttpClient,
+    texts: List<String>,
+    source: String,
+    target: String,
+    onProgress: (Int) -> Unit,
+): List<String> = coroutineScope {
+    val groups = mutableListOf<MutableList<Int>>()
+    var bytes = 0
+    texts.forEachIndexed { index, text ->
+        if (text.isBlank()) return@forEachIndexed
+        val length = text.encodeToByteArray().size + 1
+        val multiLine = '\n' in text || '\r' in text
+        if (groups.isEmpty() || groups.last().size >= 8 || bytes + length > MAX_BATCH_BYTES || multiLine) {
+            groups.add(mutableListOf())
+            bytes = 0
+        }
+        groups.last().add(index)
+        bytes = if (multiLine) MAX_BATCH_BYTES else bytes + length
+    }
+
+    val limit = Semaphore(4)
+    val results = texts.toMutableList()
+    val requests = groups.map { indices ->
+        async {
+            limit.withPermit {
+                val joined = indices.joinToString("\n") { texts[it] }
+                val translated = translateGoogleParagraph(client, joined, source, target)
+                val lines = if (indices.size == 1) listOf(translated) else translated.lines()
+                // A translation service can collapse line breaks. Never guess which line belongs where.
+                if (lines.size == indices.size && lines.none { it.isBlank() }) lines
+                else indices.map { translateGoogleParagraph(client, texts[it], source, target) }
+            }
+        }
+    }
+    var done = texts.count { it.isBlank() }
+    requests.forEachIndexed { group, request ->
+        val lines = request.await()
+        groups[group].forEachIndexed { line, index -> results[index] = lines[line] }
+        done += lines.size
+        onProgress(done * 100 / texts.size)
+    }
+    if (groups.isEmpty()) onProgress(100)
+    results
+}
 
 internal suspend fun translateGoogleParagraph(
     client: HttpClient,

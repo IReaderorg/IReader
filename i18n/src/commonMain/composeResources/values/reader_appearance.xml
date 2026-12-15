@@ -1,0 +1,8 @@
+<resources>
+    <string name="reader_gallery_image">Background image</string>
+    <string name="reader_pick_gallery_image">Choose a photo from this device</string>
+    <string name="reader_replace_gallery_image">Choose a different photo</string>
+    <string name="reader_remove_gallery_image">Remove background image</string>
+    <string name="reader_gallery_error">Could not load this photo. Choose an image under 16 MB.</string>
+    <string name="reader_outline_text">Text shadow on all four sides</string>
+</resources>

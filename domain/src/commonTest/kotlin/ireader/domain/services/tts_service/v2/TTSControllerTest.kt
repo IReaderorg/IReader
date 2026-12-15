@@ -115,6 +115,10 @@ class TTSControllerTest {
             _events.emit(EngineEvent.Ready)
         }
 
+        suspend fun emitStarted(utteranceId: String) {
+            _events.emit(EngineEvent.Started(utteranceId))
+        }
+
         suspend fun failUtterance(utteranceId: String) {
             _events.emit(EngineEvent.Error(utteranceId, "synthesis failed"))
         }
@@ -320,6 +324,52 @@ class TTSControllerTest {
         controller.destroy()
     }
     
+    @Test
+    fun `pause during buffering survives a late start callback and still resumes`() = runTest(testDispatcher) {
+        val engine = MockEngine().apply { startOnSpeak = false }
+        val controller = TTSController(MockContentLoader(), { engine })
+        controller.dispatch(TTSCommand.Initialize)
+        controller.dispatch(TTSCommand.LoadChapter(1, 1, 0))
+        controller.dispatch(TTSCommand.Play)
+        testScheduler.advanceUntilIdle()
+        assertTrue(controller.state.value.isLoading)
+
+        controller.dispatch(TTSCommand.Pause)
+        testScheduler.advanceUntilIdle()
+        engine.emitStarted("p_0")
+        testScheduler.advanceUntilIdle()
+        assertTrue(controller.state.value.isPaused)
+
+        controller.dispatch(TTSCommand.Resume)
+        testScheduler.advanceUntilIdle()
+        assertTrue(engine.resumeCalled)
+        assertTrue(controller.state.value.isPlaying)
+        controller.destroy()
+    }
+
+    @Test
+    fun `notification resume after skipping while paused speaks the selected paragraph`() = runTest(testDispatcher) {
+        val engine = MockEngine()
+        val controller = TTSController(MockContentLoader(), { engine })
+        controller.dispatch(TTSCommand.Initialize)
+        controller.dispatch(TTSCommand.LoadChapter(1, 1, 0))
+        controller.dispatch(TTSCommand.Play)
+        testScheduler.advanceUntilIdle()
+        assertEquals("Paragraph 1", engine.lastText)
+
+        controller.dispatch(TTSCommand.Pause)
+        controller.dispatch(TTSCommand.NextParagraph)
+        testScheduler.advanceUntilIdle()
+        assertTrue(controller.state.value.isPaused)
+        assertTrue(engine.stopCalled)
+
+        controller.dispatch(TTSCommand.Resume)
+        testScheduler.advanceUntilIdle()
+        assertEquals("Paragraph 2", engine.lastText)
+        assertTrue(controller.state.value.isPlaying)
+        controller.destroy()
+    }
+
     @Test
     fun `stale utterance completion does not advance paragraph`() = runTest(testDispatcher) {
         val engine = MockEngine()

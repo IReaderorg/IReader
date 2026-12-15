@@ -28,7 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ireader.core.source.model.Page
 import ireader.domain.models.entities.Chapter
-import ireader.presentation.core.toComposeColor
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
 
 /**
@@ -209,8 +208,8 @@ fun InfiniteScrollReaderContent(
                     ChapterVoidSpace(
                         chapter = item.chapter,
                         isLast = item.chapter.id == loadedChapters.lastOrNull()?.first?.id && !hasMoreChapters,
-                        textColor = vm.textColorCompose.value,
-                        backgroundColor = vm.backgroundColor.value.toComposeColor(),
+                        textColor = vm.readerForeground,
+                        backgroundColor = vm.readerBackground,
                         onShowComments = { onShowComments(item.chapter) },
                         onNextChapter = onNext,
                         isLoading = isLoadingNextChapter,
@@ -246,8 +245,8 @@ fun InfiniteScrollReaderContent(
                 ) {
                     androidx.compose.material3.CircularProgressIndicator(
                         modifier = Modifier.size(40.dp),
-                        color = vm.textColorCompose.value,
-                        trackColor = vm.textColorCompose.value.copy(alpha = 0.15f),
+                        color = vm.readerForeground,
+                        trackColor = vm.readerForeground.copy(alpha = 0.15f),
                         strokeWidth = 3.dp,
                     )
                 }

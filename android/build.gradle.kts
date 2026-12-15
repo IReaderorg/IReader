@@ -70,6 +70,9 @@ fun getConfigProperty(envVar: String, propertyKey: String): String {
         ?: ""
 }
 
+// Build the independently installable E-Ink edition with :android:assembleFdroidDebug -Peink=true.
+val eInkEdition = providers.gradleProperty("eink").orNull.toBoolean()
+
 android {
     namespace = "org.ireader.app"
     compileSdk {
@@ -79,15 +82,15 @@ android {
     }
     defaultConfig {
         applicationId = ProjectConfig.applicationId
+        manifestPlaceholders["appLabel"] = "IReader"
+        buildConfigField("boolean", "E_INK", "false")
         minSdk = ProjectConfig.minSdk
         targetSdk = ProjectConfig.targetSdk
         versionCode = ProjectConfig.versionCode
         versionName = ProjectConfig.versionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
-        // Enable multidex for apps with 65K+ methods
-        multiDexEnabled = true
-        
+        // Native multidex is enabled automatically when minSdk >= 21 (minSdk = 26)
         // Note: ndk.abiFilters removed to avoid conflict with splits.abi
         // ABI filtering is handled by splits configuration below
     }
@@ -283,6 +286,11 @@ android {
         }
         create("fdroid") {
             buildConfigField("boolean", "INCLUDE_UPDATER", "false")
+            if (eInkEdition) {
+                applicationIdSuffix = ".eink"
+                manifestPlaceholders["appLabel"] = "IReader E-Ink"
+                buildConfigField("boolean", "E_INK", "true")
+            }
             dimension = "default"
             // Use default variant from library modules that don't have flavors
             matchingFallbacks += listOf("release")
@@ -319,7 +327,7 @@ android {
 
 // Force consistent androidx.test versions to avoid resolution conflicts
 // between runtime and androidTest classpaths (needed for API 35+ espresso fix)
-configurations.all {
+configurations.configureEach {
     resolutionStrategy {
         force("androidx.test:runner:1.7.0")
         force("androidx.test:core:1.7.0")
@@ -330,7 +338,6 @@ configurations.all {
 
 dependencies {
     implementation(libs.androidx.ui.text)
-    implementation(libs.androidx.work.testing)
     add("coreLibraryDesugaring", libs.desugarJdkLibs)
     implementation(androidx.emoji)
     implementation(androidx.appCompat)
@@ -394,6 +401,7 @@ dependencies {
     androidTestImplementation(libs.test.testRunner)
     androidTestImplementation(libs.uiautomator)
     androidTestImplementation(libs.test.truth)
+    androidTestImplementation(libs.androidx.work.testing)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:${composeLib.versions.ui.get()}")
     debugImplementation("androidx.compose.ui:ui-test-manifest:${composeLib.versions.ui.get()}")
 }

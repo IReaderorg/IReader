@@ -15,7 +15,7 @@ plugins {
     alias(kotlinx.plugins.compose.compiler)
 }
 kotlin {
-    androidLibrary {
+    android {
         namespace = "ireader.i18n"
         compileSdk {
             version = release(ProjectConfig.compileSdk) {
@@ -66,7 +66,7 @@ kotlin {
                 implementation(compose.animationGraphics)
             }
         }
-        val desktopMain by getting {
+        getByName("desktopMain") {
             dependencies {
                 api(libs.compose.components.resources)
             }

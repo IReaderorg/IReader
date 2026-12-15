@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.unit.LayoutDirection
 import ireader.i18n.LocalizeHelper
+import ireader.domain.models.theme.ExtraColors
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.presentation.ui.component.AnimationPolicy
 import ireader.presentation.ui.component.LocalPerformanceConfig
@@ -20,6 +21,7 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.utils.LocalIsRtl
 import ireader.presentation.ui.core.utils.getLayoutDirectionForLanguage
 import ireader.presentation.core.toComposeColor
+import ireader.presentation.core.toDomainColor
 import kotlinx.coroutines.CoroutineScope
 import org.koin.compose.koinInject
 
@@ -27,18 +29,28 @@ import org.koin.compose.koinInject
 @Composable
 fun AppTheme(
     scope: CoroutineScope,
+    eInk: Boolean = false,
     content: @Composable() () -> Unit,
 ) {
     val vm = koinInject<AppThemeViewModel>()
     val uiPreferences = koinInject<UiPreferences>()
-    val (materialColors, customColors) = vm.getColors()
+    val (materialColors, customColors) = if (eInk) {
+        remember {
+            eInkColorScheme to ExtraColors(
+                bars = Color.White.toDomainColor(),
+                onBars = Color.Black.toDomainColor(),
+            )
+        }
+    } else {
+        vm.getColors()
+    }
     val typography = vm.getTypography()
     val systemUiController = LocalISystemUIController.current
     systemUiController?.InitController()
     
     val transparentStatusBar = LocalTransparentStatusBar.current?.enabled ?: false
     val customStatusColor = LocalCustomSystemColor.current
-    val isCustomColorEnable = customStatusColor?.enabled ?: false
+    val isCustomColorEnable = !eInk && customStatusColor?.enabled == true
     val mainLocalizeHelper = koinInject<LocalizeHelper>()
     val localeHelper = koinInject<LocaleHelper>()
     
@@ -112,8 +124,9 @@ fun AppTheme(
 
     // Max performance mode must win over the device-detected config. Observing
     // changes here makes the setting take effect immediately on every platform.
-    val maxPerformanceMode by uiPreferences.maxPerformanceMode().changes()
+    val preferMaxPerformance by uiPreferences.maxPerformanceMode().changes()
         .collectAsState(initial = uiPreferences.maxPerformanceMode().get())
+    val maxPerformanceMode = eInk || preferMaxPerformance
     val platformConfig = rememberPlatformPerformanceConfig()
     val performanceConfig = remember(platformConfig, maxPerformanceMode) {
         resolvePerformanceConfig(platformConfig, maxPerformanceMode)
@@ -143,6 +156,7 @@ fun AppTheme(
                 LocalIsRtl provides isRtl,
                 LocalLocalizeHelper provides mainLocalizeHelper,
                 LocalGlobalCoroutineScope provides scope,
+                LocalEInkMode provides eInk,
                 LocalPerformanceConfig provides performanceConfig,
                 content = content
             )

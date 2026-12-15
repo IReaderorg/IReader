@@ -1,0 +1,13 @@
+<resources>
+    <string name="sync_cloud_guide">Choose the same private storage on both devices. Sync the original device first, then sync the second device. Signing in to IReader alone restores profile totals.</string>
+    <string name="sync_cloud_drive_description">Store the library and selected data in your IReader folder.</string>
+    <string name="sync_cloud_supabase_description">Use your personal database for the library, chapters and reading history.</string>
+    <string name="sync_cloud_progress">Reading progress and history</string>
+    <string name="sync_cloud_progress_description">Sync reading positions, dates and time spent on each chapter. Enable chapters to restore history on a new device.</string>
+    <string name="sync_cloud_tracking">Novel tracking</string>
+    <string name="sync_cloud_tracking_description">Sync service links, progress, scores and reading status. Sign in to tracking services separately on each device.</string>
+    <string name="sync_cloud_appearance">Reader settings</string>
+    <string name="sync_cloud_appearance_description">Sync font size, line height, paragraph spacing, indentation and immersive mode. The first sync uses existing cloud settings.</string>
+    <string name="sync_cloud_on_changes">Sync after changes</string>
+    <string name="sync_cloud_on_changes_description">Sync selected data after library, chapter, history or tracking changes while the app is open.</string>
+</resources>

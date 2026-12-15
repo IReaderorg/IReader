@@ -1019,6 +1019,10 @@ fun ColorScreenTab(
             }.Build()
         }
         
+        item {
+            ireader.presentation.ui.reader.ReaderBackdropSettings(vm)
+        }
+
         // Custom Background Color Picker
         item {
             Components.Dynamic {

@@ -14,6 +14,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -61,6 +64,13 @@ object LibraryScreenSpec {
             ScreenProfiler.mark("Library", "tab_content_composable_start")
         }
         val vm: LibraryViewModel = getIViewModel(key = "library")
+        var showOpds by rememberSaveable { mutableStateOf(false) }
+        if (showOpds) {
+            ireader.presentation.ui.home.library.components.OpdsDialog(
+                onImport = vm::importCatalogBook,
+                onDismiss = { showOpds = false }
+            )
+        }
         // Mark after VM is obtained
         LaunchedEffect(vm) {
             ScreenProfiler.mark("Library", "vm_obtained")
@@ -156,6 +166,7 @@ object LibraryScreenSpec {
                         onUpdateCategory = { vm.showUpdateCategoryDialog() },
                         onImportEpub = { vm.setShowImportEpubDialog(true) },
                         onImportPdf = { vm.setShowImportPdfDialog(true) },
+                        onBrowseOpds = { showOpds = true },
                         onOpenRandom = {
                             vm.openRandomEntry()?.let { bookId ->
                                 navController.navigateTo(BookDetailScreenSpec(bookId = bookId))

@@ -89,12 +89,7 @@ class WebDavSyncProvider(
                 }
                 response.status.isSuccess() -> {
                     val body = response.bodyAsText()
-                    if (body.isBlank()) {
-                        Result.success(null)
-                    } else {
-                        val manifest = json.decodeFromString<UnifiedSyncManifest>(body)
-                        Result.success(manifest)
-                    }
+                    Result.success(json.decodeFromString<UnifiedSyncManifest>(body))
                 }
                 else -> {
                     val errorMsg = "HTTP ${response.status.value}: ${response.status.description}"

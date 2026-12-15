@@ -52,11 +52,15 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.auto_next_chapter_1
 import ireader.i18n.resources.color_theme
 import ireader.i18n.resources.current_engine
+import ireader.i18n.resources.immersive_mode
 import ireader.i18n.resources.playback
 import ireader.i18n.resources.read_translated_text
 import ireader.i18n.resources.select_voice
 import ireader.i18n.resources.text_alignment
 import ireader.i18n.resources.tts_engine
+import ireader.i18n.resources.tts_immersive_summary
+import ireader.i18n.resources.tts_pause_on_exit
+import ireader.i18n.resources.tts_pause_on_exit_summary
 import ireader.i18n.resources.tts_settings
 import ireader.i18n.resources.use_coqui_tts
 import ireader.i18n.resources.use_custom_colors
@@ -86,7 +90,9 @@ fun TTSSettingsDrawer(
     speechSpeed: Float,
     speechPitch: Float,
     autoNextChapter: Boolean,
+    pauseOnExit: Boolean,
     pageMode: Boolean,
+    immersiveMode: Boolean,
     useGradioTTS: Boolean,
     currentEngineName: String,
     readTranslatedText: Boolean,
@@ -107,10 +113,12 @@ fun TTSSettingsDrawer(
     onSpeedChange: (Float) -> Unit,
     onPitchChange: (Float) -> Unit,
     onAutoNextChange: (Boolean) -> Unit,
+    onPauseOnExitChange: (Boolean) -> Unit,
     onCoquiTTSChange: (Boolean) -> Unit,
     onReadTranslatedTextChange: (Boolean) -> Unit,
     onSentenceHighlightChange: (Boolean) -> Unit,
     onPageModeChange: (Boolean) -> Unit,
+    onImmersiveModeChange: (Boolean) -> Unit,
     onContentFilterEnabledChange: (Boolean) -> Unit,
     onContentFilterPatternsChange: (String) -> Unit,
     onOpenEngineSettings: () -> Unit,
@@ -244,6 +252,15 @@ fun TTSSettingsDrawer(
                                     checked = autoNextChapter,
                                     onCheckedChange = onAutoNextChange
                                 )
+
+                                HorizontalDivider()
+
+                                SettingRow(
+                                    title = localizeHelper.localize(Res.string.tts_pause_on_exit),
+                                    subtitle = localizeHelper.localize(Res.string.tts_pause_on_exit_summary),
+                                    checked = pauseOnExit,
+                                    onCheckedChange = onPauseOnExitChange
+                                )
                                 
                                 HorizontalDivider()
                                 
@@ -270,6 +287,15 @@ fun TTSSettingsDrawer(
                                     subtitle = if (pageMode) "Swipe to turn pages" else "Scroll paragraphs",
                                     checked = pageMode,
                                     onCheckedChange = onPageModeChange
+                                )
+
+                                HorizontalDivider()
+
+                                SettingRow(
+                                    title = localizeHelper.localize(Res.string.immersive_mode),
+                                    subtitle = localizeHelper.localize(Res.string.tts_immersive_summary),
+                                    checked = immersiveMode,
+                                    onCheckedChange = onImmersiveModeChange
                                 )
                             }
                         }

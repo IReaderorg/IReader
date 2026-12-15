@@ -60,7 +60,7 @@ fun getConfigProperty(
 // Generate portable settings allow-list via a cacheable incremental task instead of KSP.
 // Scans preference declarations across modules so settings declared outside domain
 // (e.g. tracking toggles in presentation) are discovered too.
-val generateBackupSettings by tasks.registering(GenerateBackupSettingsTask::class) {
+val generateBackupSettings = tasks.register<GenerateBackupSettingsTask>("generateBackupSettings") {
     val scanRoots = listOf("domain", "data", "presentation")
         .flatMap { module ->
             listOf("commonMain", "desktopMain", "androidMain", "iosMain").map { sourceSet ->
@@ -76,7 +76,7 @@ val generateBackupSettings by tasks.registering(GenerateBackupSettingsTask::clas
 }
 
 kotlin {
-    androidLibrary {
+    android {
         namespace = "ireader.domain"
         compileSdk {
             version = release(ProjectConfig.compileSdk) {
@@ -155,10 +155,8 @@ kotlin {
                 implementation(kotlin("test"))
                 implementation(libs.coroutines.test)
                 implementation(libs.test.truth)
-                // Ktor mock engine for HTTP testing (matching project Ktor version 3.3.2)
+                // Ktor mock engine for HTTP testing
                 implementation(libs.ktor.client.mock)
-                // Data module for testing certificate service implementations
-                implementation(project(Modules.data))
             }
         }
 
@@ -219,7 +217,7 @@ kotlin {
 
             }
         }
-        val desktopMain by getting {
+        getByName("desktopMain") {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
                 // Platform-specific Ktor engine
@@ -243,7 +241,7 @@ kotlin {
             }
         }
 
-        val desktopTest by getting {
+        getByName("desktopTest") {
             dependencies {
                 implementation(libs.mock)
             }
@@ -258,7 +256,7 @@ kotlin {
                 iosSimulatorArm64Main.dependsOn(this)
                 dependencies {
                     implementation(libs.ktor.core)
-                    implementation(libs.ktor.client.darwin.v333)
+                    implementation(libs.ktor.client.darwin)
                 }
             }
 

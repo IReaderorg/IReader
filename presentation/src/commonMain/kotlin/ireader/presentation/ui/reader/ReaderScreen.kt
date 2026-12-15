@@ -49,7 +49,6 @@ import ireader.domain.preferences.prefs.ReadingMode
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.analyzing_chapter_with_gemini_ai
 import ireader.i18n.resources.generating_art_prompt
-import ireader.presentation.core.toComposeColor
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.reader.components.AutoScrollSpeedControl
 import ireader.presentation.ui.reader.components.ChapterArtErrorDialog
@@ -135,8 +134,8 @@ fun ReadingScreen(
     // Handle status bar for reading screen with proper colors based on background
     ireader.presentation.ui.core.theme.CustomSystemColor(
         enable = true,
-        statusBar = vm.backgroundColor.value.toComposeColor(),
-        navigationBar = vm.backgroundColor.value.toComposeColor()
+        statusBar = vm.readerBackground,
+        navigationBar = vm.readerBackground
     ) {
         ReadingScreenContent(
             vm = vm,
@@ -201,10 +200,7 @@ private fun ReadingScreenContent(
 ) {
     val localizeHelper =
         requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    // Pre-compute background color to avoid repeated conversions
-    val backgroundColor = remember(vm.backgroundColor.value) {
-        vm.backgroundColor.value.toComposeColor()
-    }
+    val backgroundColor = vm.readerBackground
 
     // Derive loading state for efficient Crossfade
     val isContentLoading by remember(vm.isLoading, vm.readingMode.value, vm.chapterShell) {
@@ -400,7 +396,7 @@ private fun ReadingScreenContent(
                                 completedItems = (vm.translationViewModel.translationProgress * 100).toInt(),
                                 totalItems = 100,
                                 engine = vm.translationEnginesManager.get(),
-                                textColor = vm.textColor.value.toComposeColor(),
+                                textColor = vm.readerForeground,
                                 onCancel = {
                                     vm.scope.launch {
                                         vm.translationViewModel.cancelTranslation()
@@ -523,7 +519,7 @@ private fun ReadingScreenContent(
                             ReadingTimeIndicator(
                                 sessionStartTime = vm.statisticsViewModel.currentSessionStartTime,
                                 isVisible = vm.showReadingTimeIndicator.value && !vm.isLoading,
-                                textColor = vm.textColorCompose.value,
+                                textColor = vm.readerForeground,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(end = 12.dp, bottom = 12.dp)
@@ -533,7 +529,7 @@ private fun ReadingScreenContent(
                             ReadingTimeIndicator(
                                 sessionStartTime = vm.statisticsViewModel.currentSessionStartTime,
                                 isVisible = vm.showReadingTimeIndicator.value,
-                                textColor = vm.textColorCompose.value,
+                                textColor = vm.readerForeground,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(end = 12.dp, bottom = 12.dp)

@@ -79,7 +79,8 @@ val syncDataModule = module {
             ),
             localRepository = get<SyncLocalDataSource>(),
             deviceId = "ireader-client",
-            libraryController = getOrNull()
+            libraryController = getOrNull(),
+            network = getOrNull()
         )
     }
 }

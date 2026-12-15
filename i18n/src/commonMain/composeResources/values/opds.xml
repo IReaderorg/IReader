@@ -1,0 +1,12 @@
+<resources>
+    <string name="opds_catalog">OPDS catalog</string>
+    <string name="opds_catalog_url">Catalog URL</string>
+    <string name="opds_open_catalog">Open catalog</string>
+    <string name="opds_url_hint">Enter a public OPDS catalog address to browse and import free books in supported formats.</string>
+    <string name="opds_empty">No supported books or sections on this page.</string>
+    <string name="opds_next_page">Next page</string>
+    <string name="opds_previous">Go back</string>
+    <string name="opds_imported">Added to your library</string>
+    <string name="opds_load_failed">Could not open this catalog. Check the address and connection.</string>
+    <string name="opds_import_failed">Could not import this book. Check the connection and book format.</string>
+</resources>

@@ -9,7 +9,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary {
+    android {
         namespace = "ireader.plugin.api"
         compileSdk {
             version = release(ProjectConfig.compileSdk) {
@@ -82,7 +82,7 @@ kotlin {
             }
         }
         
-        val desktopMain by getting {
+        getByName("desktopMain") {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
                 // Platform-specific Ktor engine
@@ -104,7 +104,7 @@ kotlin {
                 iosArm64Main.dependsOn(this)
                 iosSimulatorArm64Main.dependsOn(this)
                 dependencies {
-                    implementation(libs.ktor.client.darwin.v333)
+                    implementation(libs.ktor.client.darwin)
                 }
             }
         }
@@ -120,7 +120,7 @@ kotlin {
 
 val packageVersion = "1.0.9"
 
-val javadocJar: TaskProvider<Jar> by tasks.registering(Jar::class) {
+val javadocJar = tasks.register<Jar>("javadocJar") {
     archiveClassifier.set("javadoc")
 }
 

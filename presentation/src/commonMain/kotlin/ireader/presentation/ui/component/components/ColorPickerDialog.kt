@@ -194,7 +194,7 @@ private fun ColorPresets(
         LazyVerticalGrid(
             columns = GridCells.Adaptive(56.dp)
         ) {
-            items(presets, key = { it.hashCode() }) { color ->
+            items(presets, key = { it.value.toLong() }) { color ->
                 ColorPresetItem(
                     color = color,
                     borderColor = borderColor,
@@ -209,7 +209,7 @@ private fun ColorPresets(
         }
         Divider(modifier = Modifier.padding(vertical = 16.dp))
         LazyRow {
-            items(shades, key = { it.hashCode() }) { color ->
+            items(shades, key = { it.value.toLong() }) { color ->
                 ColorPresetItem(
                     color = color,
                     borderColor = borderColor,
@@ -273,7 +273,7 @@ private fun ColorPresetItem(
     }
 }
 
-private fun getColorShades(color: Color): List<Color> {
+internal fun getColorShades(color: Color): List<Color> {
     // Remove transparency from color
     val c = (0xFFFFFF and color.toArgb()).toLong()
     return listOf(
@@ -281,7 +281,7 @@ private fun getColorShades(color: Color): List<Color> {
         shadeColor(c, 0.333), shadeColor(c, 0.166), shadeColor(c, -0.125),
         shadeColor(c, -0.25), shadeColor(c, -0.375), shadeColor(c, -0.5),
         shadeColor(c, -0.675), shadeColor(c, -0.7), shadeColor(c, -0.775)
-    )
+    ).distinct() // Different percentages can round to the same shade, especially near white or black.
 }
 
 private fun shadeColor(f: Long, percent: Double): Color {

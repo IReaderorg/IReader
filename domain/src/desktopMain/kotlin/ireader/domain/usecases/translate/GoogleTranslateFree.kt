@@ -3,12 +3,9 @@ package ireader.domain.usecases.translate
 import ireader.core.http.HttpClients
 import ireader.domain.data.engines.TranslateEngine
 import ireader.i18n.UiText
-import kotlinx.coroutines.*
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.CancellationException
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Free Google Translate Web API Engine (Desktop implementation)
@@ -23,10 +20,6 @@ actual class GoogleTranslateFree actual constructor() : TranslateEngine(), KoinC
     override val engineName: String = "Google Translate (Free)"
     override val requiresInitialization: Boolean = false
     override val requiresApiKey: Boolean = false
-    
-    companion object {
-        private const val MAX_CONCURRENT_HTTP = 4
-    }
     
     override val supportedLanguages: List<Pair<String, String>> = listOf(
         "auto" to "Auto-detect",
@@ -109,32 +102,7 @@ actual class GoogleTranslateFree actual constructor() : TranslateEngine(), KoinC
         
         try {
             onProgress(0)
-            val total = texts.size
-            val results = Array(total) { "" }
-            val completedCount = AtomicInteger(0)
-            val semaphore = Semaphore(MAX_CONCURRENT_HTTP)
-            
-            coroutineScope {
-                val deferreds = texts.mapIndexed { index, text ->
-                    async(Dispatchers.Default) {
-                        if (text.isBlank()) {
-                            results[index] = text
-                            val done = completedCount.incrementAndGet()
-                            onProgress((done * 100) / total)
-                        } else {
-                            results[index] = semaphore.withPermit {
-                                translateSingleWithRetry(text, source, target)
-                            }
-                            val done = completedCount.incrementAndGet()
-                            onProgress((done * 100) / total)
-                        }
-                    }
-                }
-                deferreds.awaitAll()
-            }
-            
-            onProgress(100)
-            onSuccess(results.toList())
+            onSuccess(translateGoogleParagraphs(httpClients.default, texts, source, target, onProgress))
             
         } catch (e: CancellationException) {
             throw e

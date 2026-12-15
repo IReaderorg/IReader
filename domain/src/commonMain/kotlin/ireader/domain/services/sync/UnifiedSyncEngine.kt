@@ -4,7 +4,8 @@ import ireader.core.log.Log
 import ireader.core.util.currentTimeMillis
 import ireader.core.util.synchronized
 import ireader.domain.repositories.SyncLocalRepository
-import ireader.domain.config.PlatformConfig
+import ireader.domain.repositories.SyncChange
+import ireader.domain.services.download.NetworkStateProvider
 import ireader.domain.models.sync.*
 import ireader.domain.preferences.prefs.SyncPreferences
 import ireader.domain.services.library.LibraryCommand
@@ -25,7 +26,8 @@ class UnifiedSyncEngine(
     private val localRepository: SyncLocalRepository,
     private val deviceId: String = "ireader-device",
     private val libraryController: LibraryController? = null,
-    private val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val coroutineScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val network: NetworkStateProvider? = null
 ) {
 
 
@@ -36,7 +38,7 @@ class UnifiedSyncEngine(
     }
 
     private val mutex = Mutex()
-    private var isCancelled = false
+    @kotlin.concurrent.Volatile private var isCancelled = false
     private var progressDebounceJob: Job? = null
     private val localTombstones = mutableListOf<SyncTombstone>()
 
@@ -61,6 +63,10 @@ class UnifiedSyncEngine(
      * Change active sync provider
      */
     fun setProvider(providerType: SyncProviderType) {
+        if (providerType != syncPreferences.getSelectedProviderType()) {
+            progressDebounceJob?.cancel()
+            if (_syncState.value.isSyncing) cancelSync()
+        }
         syncPreferences.setSelectedProviderType(providerType)
         _syncState.update { it.copy(provider = providerType, errorMessage = null) }
         Log.info { "$TAG: Switched sync provider to $providerType" }
@@ -86,11 +92,14 @@ class UnifiedSyncEngine(
      */
     fun syncReadingProgressDebounced(bookGlobalId: String, chapterKey: String, progress: Float) {
         val activeProvider = getActiveProvider() ?: return
-        if (!syncPreferences.autoSyncOnChapterFinish().get()) return
+        if (!syncPreferences.autoSyncOnChapterFinish().get() || !syncPreferences.syncProgressEnabled().get()) return
 
         progressDebounceJob?.cancel()
         progressDebounceJob = coroutineScope.launch {
             delay(PROGRESS_DEBOUNCE_MS)
+            if (activeProvider != getActiveProvider() || !syncPreferences.autoSyncOnChapterFinish().get() ||
+                !syncPreferences.syncProgressEnabled().get() || !canUseNetwork()
+            ) return@launch
             try {
                 val now = currentTimeMillis()
                 val progressItem = SyncProgressItem(
@@ -113,6 +122,61 @@ class UnifiedSyncEngine(
     fun cancelSync() {
         isCancelled = true
         _syncState.update { it.copy(isSyncing = false, currentStep = "Cancelled") }
+    }
+
+    private fun canUseNetwork() = !syncPreferences.syncOnWifiOnly().get() || network?.isWifi == true
+
+    private fun cloudSelected() = when (syncPreferences.getSelectedProviderType()) {
+        SyncProviderType.NONE, SyncProviderType.LOCAL_WIFI -> false
+        else -> true
+    }
+
+    suspend fun syncOnLaunch() {
+        if (cloudSelected() && syncPreferences.autoSyncOnLaunch().get() && canUseNetwork()) syncNow()
+    }
+
+    @OptIn(FlowPreview::class)
+    suspend fun syncOnChanges() {
+        if (!cloudSelected() || !syncPreferences.autoSyncOnChapterFinish().get()) return
+        localRepository.observeSyncChanges()
+            .filter { change ->
+                !syncState.value.isSyncing && when (change) {
+                    SyncChange.BOOKS -> syncPreferences.syncBooksEnabled().get()
+                    SyncChange.CHAPTERS -> syncPreferences.syncChaptersEnabled().get()
+                    SyncChange.HISTORY -> syncPreferences.syncProgressEnabled().get()
+                    SyncChange.TRACKING -> syncPreferences.syncTrackingEnabled().get()
+                }
+            }
+            .debounce(15_000L)
+            .collect {
+                if (syncPreferences.autoSyncOnChapterFinish().get() && cloudSelected() && canUseNetwork()) syncNow()
+            }
+    }
+
+    private suspend fun mergeTracking(remote: List<SyncTrackItem>, excludedBooks: Set<String>): List<SyncTrackItem> {
+        if (!syncPreferences.syncTrackingEnabled().get()) return remote
+        val merged = remote.associateByTo(linkedMapOf()) { it.bookGlobalId to it.siteId }
+        val toApply = merged.toMutableMap()
+        for (local in localRepository.getTracking()) {
+            val key = local.bookGlobalId to local.siteId
+            val previous = merged[key]
+            // Do not rebind a service to a different novel on either device.
+            if (previous != null && previous.mediaId != local.mediaId) {
+                toApply.remove(key)
+                continue
+            }
+            if (previous == null || local.lastRead > previous.lastRead ||
+                (local.lastRead == previous.lastRead && local.endReadTime > previous.endReadTime)
+            ) {
+                if (local.bookGlobalId !in excludedBooks) merged[key] = local
+                toApply.remove(key)
+            } else if (local == previous) {
+                toApply.remove(key)
+            }
+        }
+        val updates = toApply.values.filterNot { it.bookGlobalId in excludedBooks }
+        if (updates.isNotEmpty()) localRepository.applyTracking(updates)
+        return merged.values.toList()
     }
 
     /**
@@ -138,6 +202,8 @@ class UnifiedSyncEngine(
             }
 
             try {
+                check(canUseNetwork()) { "Connect to Wi-Fi to synchronize" }
+                check(provider.type != SyncProviderType.LOCAL_WIFI) { "Open local device sync to choose a peer" }
                 if (!provider.isAuthenticated()) {
                     val err = "${provider.name} is not authenticated"
                     _syncState.update { it.copy(isSyncing = false, errorMessage = err) }
@@ -149,17 +215,24 @@ class UnifiedSyncEngine(
                 _syncState.update { it.copy(progress = 0.2f, currentStep = "Fetching remote manifest...") }
 
                 // 1. Fetch remote manifest
-                val remoteManifest = provider.fetchRemoteManifest().getOrNull()
+                val remoteManifest = provider.fetchRemoteManifest().getOrThrow()
+                require(remoteManifest == null || remoteManifest.version == 1) { "Unsupported sync manifest version" }
 
                 if (isCancelled) throw CancellationException("Sync cancelled")
 
                 _syncState.update { it.copy(progress = 0.4f, currentStep = "Reading local library...") }
 
                 // 2. Read local data
-                val syncChapterContent = syncPreferences.syncChapterContentEnabled().get()
+                val syncBooks = syncPreferences.syncBooksEnabled().get()
+                val syncChapters = syncPreferences.syncChaptersEnabled().get()
+                val syncProgress = syncPreferences.syncProgressEnabled().get()
+                val syncChapterContent = syncChapters && syncPreferences.syncChapterContentEnabled().get()
                 val localBooks = localRepository.getBooks()
-                val localChapters = localRepository.getChapters(includeDownloadedContent = syncChapterContent)
-                val localHistory = localRepository.getHistory()
+                val cachedBooks = localBooks.filterNot { it.favorite }.mapTo(mutableSetOf()) { it.globalId }
+                val localChapters = if (syncChapters || syncProgress) {
+                    localRepository.getChapters(includeDownloadedContent = syncChapterContent)
+                } else emptyList()
+                val localHistory = if (syncProgress) localRepository.getHistory() else emptyList()
                 val now = currentTimeMillis()
 
                 // 3. Process Remote Tombstones (Deletions from other devices)
@@ -173,8 +246,8 @@ class UnifiedSyncEngine(
                     .map { it.globalId }
                     .toSet()
 
-                if (tombstonedBookIds.isNotEmpty()) {
-                    val booksToDeleteLocally = localBooks.filter { tombstonedBookIds.contains(it.globalId) }
+                if (syncBooks && tombstonedBookIds.isNotEmpty()) {
+                    val booksToDeleteLocally = localBooks.filter { it.globalId in tombstonedBookIds }
                         .map { it.globalId }
                     if (booksToDeleteLocally.isNotEmpty()) {
                         localRepository.deleteBooksByGlobalIds(booksToDeleteLocally)
@@ -185,7 +258,6 @@ class UnifiedSyncEngine(
                 if (isCancelled) throw CancellationException("Sync cancelled")
 
                 // 4. Merge Books (Last-Write-Wins)
-                val syncBooks = syncPreferences.syncBooksEnabled().get()
                 val booksToApplyLocally = mutableListOf<BookSyncData>()
                 if (syncBooks) {
                     _syncState.update { it.copy(progress = 0.65f, currentStep = "Merging books...") }
@@ -193,9 +265,10 @@ class UnifiedSyncEngine(
                     val localBooksMap = localBooks.associateBy { it.globalId }
 
                     remoteBooksMap.forEach { (globalId, remoteBook) ->
-                        if (!tombstonedBookIds.contains(globalId)) {
+                        if (remoteBook.favorite && !tombstonedBookIds.contains(globalId)) {
                             val localBook = localBooksMap[globalId]
-                            if (localBook == null || remoteBook.lastModified > localBook.updatedAt) {
+                            cachedBooks.remove(globalId)
+                            if (localBook == null || !localBook.favorite || remoteBook.lastModified > localBook.updatedAt) {
                                 booksToApplyLocally.add(
                                     BookSyncData(
                                         globalId = remoteBook.globalId,
@@ -224,16 +297,15 @@ class UnifiedSyncEngine(
                 }
 
                 // 4b. Merge Chapters (Last-Write-Wins + Progress preservation + Optional Content)
-                val syncChapters = syncPreferences.syncChaptersEnabled().get()
                 val chaptersToApplyLocally = mutableListOf<ChapterSyncData>()
                 if (syncChapters) {
                     _syncState.update { it.copy(progress = 0.72f, currentStep = "Merging chapters...") }
                     val remoteChapters = remoteManifest?.chapters ?: emptyList()
-                    val localChaptersMap = localChapters.associateBy { it.globalId }
+                    val localChaptersMap = localChapters.associateBy { it.bookGlobalId to it.globalId }
 
                     remoteChapters.forEach { remoteChapter ->
                         if (!tombstonedBookIds.contains(remoteChapter.bookGlobalId)) {
-                            val localChapter = localChaptersMap[remoteChapter.globalId]
+                            val localChapter = localChaptersMap[remoteChapter.bookGlobalId to remoteChapter.globalId]
                             if (localChapter == null) {
                                 // New chapter from remote
                                 chaptersToApplyLocally.add(
@@ -280,22 +352,30 @@ class UnifiedSyncEngine(
                 }
 
                 // 5. Merge History / Reading Progress (Last-Write-Wins)
-                val syncProgress = syncPreferences.syncProgressEnabled().get()
                 val historyToApplyLocally = mutableListOf<HistorySyncData>()
+                val chapterBooks = if (syncProgress) localChapters.associate { it.globalId to it.bookGlobalId } else emptyMap()
+                val remoteProgress = remoteManifest?.progress.orEmpty().map { item ->
+                    if (item.chapterGlobalId.isNotBlank()) item else item.copy(
+                        chapterGlobalId = item.bookGlobalId.substringBefore('|') + "|" + item.chapterKey
+                    )
+                }
                 if (syncProgress) {
                     _syncState.update { it.copy(progress = 0.8f, currentStep = "Merging reading progress...") }
-                    val remoteProgressMap = (remoteManifest?.progress ?: emptyList()).associateBy { it.chapterGlobalId }
-                    val localHistoryMap = localHistory.associateBy { it.chapterGlobalId }
-
-                    remoteProgressMap.forEach { (chapterGlobalId, remoteProg) ->
-                        val localHist = localHistoryMap[chapterGlobalId]
-                        if (localHist == null || remoteProg.lastModified > localHist.lastRead) {
+                    val localHistoryMap = localHistory.associateBy {
+                        (it.bookGlobalId.ifEmpty { chapterBooks[it.chapterGlobalId].orEmpty() }) to it.chapterGlobalId
+                    }
+                    remoteProgress.forEach { remoteProg ->
+                        if (remoteProg.bookGlobalId in tombstonedBookIds) return@forEach
+                        val localHist = localHistoryMap[remoteProg.bookGlobalId to remoteProg.chapterGlobalId]
+                        val newer = localHist == null || remoteProg.lastRead > localHist.lastRead
+                        if (newer || remoteProg.timeRead > localHist.timeRead) {
                             historyToApplyLocally.add(
                                 HistorySyncData(
                                     chapterGlobalId = remoteProg.chapterGlobalId,
-                                    lastRead = remoteProg.lastRead,
-                                    readingProgress = remoteProg.progress.toDouble(),
-                                    timeRead = 0L
+                                    bookGlobalId = remoteProg.bookGlobalId,
+                                    lastRead = maxOf(remoteProg.lastRead, localHist?.lastRead ?: 0L),
+                                    readingProgress = if (newer) remoteProg.progress.toDouble() else checkNotNull(localHist).readingProgress,
+                                    timeRead = maxOf(remoteProg.timeRead, localHist?.timeRead ?: 0L)
                                 )
                             )
                         }
@@ -314,7 +394,8 @@ class UnifiedSyncEngine(
 
                 val unifiedBooks = if (syncBooks) {
                     val updatedLocalBooks = localRepository.getBooks()
-                    updatedLocalBooks.map {
+                    val remoteBooks = remoteManifest?.books.orEmpty().associateBy { it.globalId }
+                    updatedLocalBooks.filter { it.favorite && it.globalId !in tombstonedBookIds }.map {
                         SyncBookItem(
                             globalId = it.globalId,
                             sourceId = it.sourceId.toLongOrNull() ?: 0L,
@@ -326,7 +407,8 @@ class UnifiedSyncEngine(
                             status = it.status,
                             coverUrl = it.coverUrl ?: "",
                             favorite = it.favorite,
-                            lastModified = it.updatedAt
+                            lastModified = it.updatedAt,
+                            categories = remoteBooks[it.globalId]?.categories.orEmpty()
                         )
                     }
                 } else {
@@ -334,37 +416,43 @@ class UnifiedSyncEngine(
                 }
 
                 val unifiedChapters = if (syncChapters) {
-                    val updatedLocalChapters = localRepository.getChapters(includeDownloadedContent = syncChapterContent)
-                    if (syncChapterContent) {
-                        updatedLocalChapters
-                    } else {
-                        // Strip chapter body/page content if chapter content sync is disabled (default)
-                        updatedLocalChapters.map { it.copy(content = "") }
+                    // Keep chapters whose parent book is absent on this device. A partial
+                    // library must not replace the full remote copy on the next upload.
+                    val chapters = remoteManifest?.chapters.orEmpty()
+                        .filterNot { it.bookGlobalId in tombstonedBookIds }
+                        .associateByTo(linkedMapOf()) { it.bookGlobalId to it.globalId }
+                    for (chapter in localChapters.asSequence() + chaptersToApplyLocally.asSequence()) {
+                        if (chapter.bookGlobalId in tombstonedBookIds || chapter.bookGlobalId in cachedBooks) continue
+                        val id = chapter.bookGlobalId to chapter.globalId
+                        val previous = chapters[id]
+                        chapters[id] = if (chapter.content.isEmpty() && !previous?.content.isNullOrEmpty()) {
+                            chapter.copy(content = previous.content)
+                        } else chapter
                     }
+                    chapters.values.toList()
                 } else {
-                    remoteManifest?.chapters ?: emptyList()
+                    remoteManifest?.chapters.orEmpty()
                 }
 
                 val unifiedProgress = if (syncProgress) {
-                    val updatedLocalHistory = localRepository.getHistory()
-                    val chaptersForProgress = localRepository.getChapters(includeDownloadedContent = false)
-                    val chapterToBookMap = chaptersForProgress.associate { it.globalId to (it.bookGlobalId to it.key) }
-
-                    updatedLocalHistory.map {
-                        val info = chapterToBookMap[it.chapterGlobalId]
-                        val bookGlobalId = info?.first ?: ""
-                        val chapterKey = info?.second ?: it.chapterGlobalId.substringAfter("|", "")
-                        SyncProgressItem(
-                            bookGlobalId = bookGlobalId,
-                            chapterKey = chapterKey,
-                            chapterGlobalId = it.chapterGlobalId,
-                            progress = it.readingProgress.toFloat(),
-                            lastRead = it.lastRead,
-                            lastModified = it.lastRead
+                    val progress = remoteProgress.filterNot { it.bookGlobalId in tombstonedBookIds }
+                        .associateByTo(linkedMapOf()) { it.bookGlobalId to it.chapterGlobalId }
+                    for (row in localHistory.asSequence() + historyToApplyLocally.asSequence()) {
+                        val bookId = row.bookGlobalId.ifEmpty { chapterBooks[row.chapterGlobalId].orEmpty() }
+                        if (bookId.isEmpty() || bookId in tombstonedBookIds || bookId in cachedBooks) continue
+                        progress[bookId to row.chapterGlobalId] = SyncProgressItem(
+                            bookGlobalId = bookId,
+                            chapterKey = row.chapterGlobalId.substringAfter('|'),
+                            chapterGlobalId = row.chapterGlobalId,
+                            progress = row.readingProgress.toFloat(),
+                            lastRead = row.lastRead,
+                            lastModified = row.lastRead,
+                            timeRead = row.timeRead
                         )
                     }
+                    progress.values.toList()
                 } else {
-                    remoteManifest?.progress ?: emptyList()
+                    remoteManifest?.progress.orEmpty()
                 }
 
                 // Merge active tombstones
@@ -372,18 +460,33 @@ class UnifiedSyncEngine(
                     .distinctBy { it.globalId }
                     .filter { (now - it.deletedAt) < TOMBSTONE_MAX_AGE_MS }
 
-                val mergedManifest = UnifiedSyncManifest(
+                val localSettings = if (syncPreferences.syncReaderSettingsEnabled().get()) {
+                    syncPreferences.readerSettings()
+                } else null
+                val mergedSettings = localSettings?.let {
+                    syncPreferences.mergeReaderSettings(it, remoteManifest?.readerSettings)
+                }
+                val mergedManifest = (remoteManifest ?: UnifiedSyncManifest()).copy(
                     version = 1,
                     deviceId = deviceId,
                     timestamp = now,
                     books = unifiedBooks,
                     chapters = unifiedChapters,
                     progress = unifiedProgress,
+                    readerSettings = mergedSettings ?: remoteManifest?.readerSettings,
+                    tracking = mergeTracking(remoteManifest?.tracking.orEmpty(), cachedBooks + tombstonedBookIds),
                     tombstones = combinedTombstones
                 )
 
 
+                if (isCancelled || getActiveProvider() != provider) throw CancellationException("Sync cancelled")
+                check(canUseNetwork()) { "Connect to Wi-Fi to synchronize" }
                 provider.uploadManifest(mergedManifest).getOrThrow()
+                if (mergedSettings != null && getActiveProvider() == provider &&
+                    syncPreferences.syncReaderSettingsEnabled().get() && syncPreferences.readerSettings() == localSettings
+                ) {
+                    syncPreferences.applyReaderSettings(mergedSettings)
+                }
 
                 // Cleanup expired local tombstones
                 synchronized(localTombstones) {

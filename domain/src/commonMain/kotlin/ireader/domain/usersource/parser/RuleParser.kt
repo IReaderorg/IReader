@@ -359,6 +359,13 @@ object RuleParser {
         for (token in tokens) {
             val isReverse = token.startsWith("-")
             val cleanToken = if (isReverse) token.substring(1).trim() else token.trim()
+            // The @ separator was consumed above. CSS attribute selectors must bypass Legado's [index] syntax.
+            if (cleanToken.startsWith("css:", ignoreCase = true)) {
+                val css = cleanToken.substring(4).trim()
+                current = current.flatMap { it.select(css) }
+                if (isReverse) current = current.reversed()
+                continue
+            }
             val parsed = parseFilterSelector(cleanToken)
             val css = translateToCss(parsed.baseSelector)
             

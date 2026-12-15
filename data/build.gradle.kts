@@ -7,7 +7,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary {
+    android {
         namespace = "ireader.data"
         compileSdk {
             version = release(ProjectConfig.compileSdk) {
@@ -41,8 +41,10 @@ kotlin {
     jvm("desktop") {
         compilations {
             all {
-                compilerOptions.configure {
-                    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.desktopJvmTarget.toString()))
+                compileTaskProvider.configure {
+                    compilerOptions {
+                        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.desktopJvmTarget.toString()))
+                    }
                 }
             }
         }
@@ -135,31 +137,31 @@ kotlin {
                 implementation(libs.requerySqlite)
                 implementation(libs.sqldelight.android)
                 implementation(libs.androidSqlite)
-                implementation("androidx.biometric:biometric:1.1.0")
+                implementation(androidx.biometric)
                 
                 // Encrypted SharedPreferences for secure token storage
                 implementation(androidx.security.crypto)
                 
                 // Google Sign-In for Google Drive OAuth
-                implementation("com.google.android.gms:play-services-auth:21.6.0")
-                implementation("com.google.api-client:google-api-client-android:2.9.4") {
+                implementation(libs.play.services.auth)
+                implementation(libs.google.api.client.android.get().toString()) {
                     exclude(group = "org.apache.httpcomponents")
                 }
-                implementation("com.google.apis:google-api-services-drive:v3-rev20261206-2.9.4") {
+                implementation(libs.google.api.services.drive.get().toString()) {
                     exclude(group = "org.apache.httpcomponents")
                 }
                 
                 // BouncyCastle for X.509 certificate generation (Task 9.2.2) - Android
-                implementation("org.bouncycastle:bcprov-jdk18on:1.86")
-                implementation("org.bouncycastle:bcpkix-jdk18on:1.86")
+                implementation(libs.bouncycastle.prov)
+                implementation(libs.bouncycastle.pkix)
                 
                 // Tsundoku extensions rely on the host to supply the JSON/Okio bridge.
                 runtimeOnly(kotlinx.serialization.okio)
-                implementation("com.github.mihonapp:injekt:91edab2317")
+                implementation(libs.injekt)
             }
         }
         
-        val desktopMain by getting {
+        getByName("desktopMain") {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
                 // android-compat provides: Android stubs, source-api, Injekt bridge, OkHttp, Jsoup, RxJava
@@ -167,7 +169,7 @@ kotlin {
                 
                 // Same runtime contract as the Android extension loader.
                 runtimeOnly(kotlinx.serialization.okio)
-                implementation("com.github.mihonapp:injekt:91edab2317")
+                implementation(libs.injekt)
                 
                 // Platform-specific Ktor engine
                 implementation(libs.ktor.okhttp)
@@ -185,15 +187,15 @@ kotlin {
                 implementation(libs.dex2jar.tools)
                 
                 // JmDNS for mDNS service discovery on Desktop
-                implementation("org.jmdns:jmdns:3.6.5")
+                implementation(libs.jmdns)
                 
                 // BouncyCastle for X.509 certificate generation (Task 9.2.2) - Desktop
-                implementation("org.bouncycastle:bcprov-jdk18on:1.86")
-                implementation("org.bouncycastle:bcpkix-jdk18on:1.86")
+                implementation(libs.bouncycastle.prov)
+                implementation(libs.bouncycastle.pkix)
             }
         }
         
-        val desktopTest by getting {
+        getByName("desktopTest") {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.sqldelight.jvm)
@@ -209,7 +211,7 @@ kotlin {
                 iosSimulatorArm64Main.dependsOn(this)
                 dependencies {
                     // Platform-specific Ktor engine
-                    implementation(libs.ktor.client.darwin.v333)
+                    implementation(libs.ktor.client.darwin)
 
                     implementation(libs.sqldelight.native)
                 }

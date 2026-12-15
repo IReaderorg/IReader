@@ -3,7 +3,6 @@ package ireader.data.sync.providers
 import ireader.core.log.Log
 import ireader.domain.data.repository.RemoteRepository
 import ireader.domain.models.remote.ReadingProgress
-import ireader.domain.models.remote.SyncedBook
 import ireader.domain.models.sync.SyncBookItem
 import ireader.domain.models.sync.SyncProgressItem
 import ireader.domain.models.sync.SyncProviderType
@@ -36,40 +35,45 @@ class SupabaseSyncProvider(
 
     override val type: SyncProviderType = SyncProviderType.SUPABASE
     override val name: String = "Supabase Cloud"
+    private var readDestination: Pair<String, String>? = null
 
     override suspend fun isAuthenticated(): Boolean {
         return supabasePreferences.isPersonalSupabaseConfigured()
     }
 
     private suspend fun getEffectiveUserId(): String {
-        return remoteRepository.getCurrentUser().getOrNull()?.id
+        return remoteRepository.getCurrentUser().getOrThrow()?.id
             ?: ("user_" + supabasePreferences.getEffectiveSyncUrl().hashCode().toUInt().toString(16))
     }
 
     override suspend fun fetchRemoteManifest(): Result<UnifiedSyncManifest?> {
+        readDestination = null
         return try {
             if (!isAuthenticated()) {
                 return Result.failure(IllegalStateException("Personal Supabase not configured"))
             }
 
             val userId = getEffectiveUserId()
+            val destination = supabasePreferences.getEffectiveSyncUrl() to userId
 
             // 1. Primary: Fetch full manifest from sync_manifest table (full fidelity)
-            val rawManifest = remoteRepository.getSyncManifest(userId).getOrNull()
-            if (!rawManifest.isNullOrBlank()) {
+            val rawManifest = remoteRepository.getSyncManifest(userId).getOrThrow()
+            if (rawManifest != null) {
                 val parsed = json.decodeFromString<UnifiedSyncManifest>(rawManifest)
+                readDestination = destination
                 return Result.success(parsed)
             }
 
             // 2. Fallback: Query relational synced_books table
-            val syncedBooks = remoteRepository.getSyncedBooks(userId).getOrDefault(emptyList())
+            val syncedBooks = remoteRepository.getSyncedBooks(userId).getOrThrow()
             if (syncedBooks.isEmpty()) {
+                readDestination = destination
                 return Result.success(null)
             }
 
             val bookItems = syncedBooks.map {
                 SyncBookItem(
-                    globalId = it.bookId,
+                    globalId = "${it.sourceId}|${it.bookUrl}",
                     sourceId = it.sourceId,
                     key = it.bookUrl,
                     title = it.title,
@@ -92,6 +96,7 @@ class SupabaseSyncProvider(
                 tombstones = emptyList()
             )
 
+            readDestination = destination
             Result.success(manifest)
         } catch (e: Exception) {
             Log.warn { "$TAG: Failed to fetch remote manifest: ${e.message}" }
@@ -107,75 +112,13 @@ class SupabaseSyncProvider(
 
             val userId = getEffectiveUserId()
 
-            // 1. Upload full manifest to sync_manifest table
-            val manifestJson = json.encodeToString(manifest)
-            runCatching {
-                remoteRepository.saveSyncManifest(userId, manifestJson).getOrThrow()
+            check(readDestination == (supabasePreferences.getEffectiveSyncUrl() to userId)) {
+                "The sync destination changed. Sync again."
             }
-
-            // 2. Also populate synced_books relational table with rich data (if books sync enabled)
-            if (syncPreferences == null || syncPreferences.syncBooksEnabled().get()) {
-                manifest.books.forEach { bookItem ->
-                    val syncedBook = SyncedBook(
-                        userId = userId,
-                        bookId = bookItem.globalId,
-                        sourceId = bookItem.sourceId,
-                        title = bookItem.title,
-                        bookUrl = bookItem.key,
-                        lastRead = bookItem.lastModified,
-                        coverUrl = bookItem.coverUrl,
-                        sourceName = "",
-                        author = bookItem.author,
-                        description = bookItem.description,
-                        genres = bookItem.genres.joinToString(","),
-                        status = bookItem.status,
-                        favorite = bookItem.favorite
-                    )
-                    runCatching { remoteRepository.syncBook(syncedBook) }
-                }
-            }
-
-            // 3. Sync reading progress items to reading_progress table (if progress sync enabled)
-            if (syncPreferences == null || syncPreferences.syncProgressEnabled().get()) {
-                manifest.progress.forEach { progressItem ->
-                    if (progressItem.bookGlobalId.isNotBlank() && progressItem.chapterKey.isNotBlank()) {
-                        val readingProgress = ReadingProgress(
-                            userId = userId,
-                            bookId = progressItem.bookGlobalId,
-                            lastChapterSlug = progressItem.chapterKey,
-                            lastScrollPosition = progressItem.progress,
-                            updatedAt = progressItem.lastModified
-                        )
-                        runCatching { remoteRepository.syncReadingProgress(readingProgress) }
-                    }
-                }
-            }
-
-            // 4. Sync chapters to synced_chapters table (if chapters sync enabled)
-            if (syncPreferences == null || syncPreferences.syncChaptersEnabled().get()) {
-                val syncContent = syncPreferences?.syncChapterContentEnabled()?.get() == true
-                manifest.chapters.forEach { chapterItem ->
-                    val syncedChapter = ireader.domain.models.remote.SyncedChapter(
-                        userId = userId,
-                        chapterId = chapterItem.globalId,
-                        bookId = chapterItem.bookGlobalId,
-                        chapterKey = chapterItem.key,
-                        name = chapterItem.name,
-                        chapterNumber = chapterItem.number,
-                        sourceOrder = chapterItem.sourceOrder,
-                        read = chapterItem.read,
-                        bookmark = chapterItem.bookmark,
-                        lastPageRead = chapterItem.lastPageRead,
-                        dateUpload = chapterItem.dateUpload,
-                        dateFetch = chapterItem.dateFetch,
-                        translator = chapterItem.translator,
-                        content = if (syncContent) chapterItem.content else ""
-                    )
-                    runCatching { remoteRepository.syncChapter(syncedChapter) }
-                }
-            }
-
-            Result.success(Unit)
+            readDestination = null
+            // The complete manifest lives in the configured personal library database.
+            // Per-row mirrors can target a separate project and overwrite newer progress.
+            remoteRepository.saveSyncManifest(userId, json.encodeToString(manifest))
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to upload manifest: ${e.message}" }
             Result.failure(e)

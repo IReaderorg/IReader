@@ -130,8 +130,8 @@ internal fun ContinuousReaderContent(
                         ChapterVoidSpace(
                             chapter = chapter,
                             isLast = !hasNextChapter,
-                            textColor = vm.textColorCompose.value,
-                            backgroundColor = vm.backgroundColor.value.toComposeColor(),
+                            textColor = vm.readerForeground,
+                            backgroundColor = vm.readerBackground,
                             onShowComments = { onShowComments(chapter) },
                             onNextChapter = onNext,
                             isLoading = vm.isLoading

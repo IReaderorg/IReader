@@ -260,7 +260,7 @@ class TTSController(
         nextChapterFetched = false
         nextChapterWatchJob?.cancel()
         nextChapterWatchJob = null
-        engine?.stop()
+        stopUtterance()
         engine?.release()
         engine = null
         
@@ -289,7 +289,7 @@ class TTSController(
         nextChapterFetched = false
         nextChapterWatchJob?.cancel()
         nextChapterWatchJob = null
-        engine?.stop()
+        stopUtterance()
         engine?.release()
         engine = null
         
@@ -325,6 +325,9 @@ class TTSController(
                 }
             }
             is EngineEvent.Started -> {
+                // A queued engine callback may arrive after the user has paused or skipped.
+                if (_state.value.isPaused || currentUtteranceId == null) return
+                if (event.utteranceId.isNotEmpty() && event.utteranceId != currentUtteranceId) return
                 // Track paragraph start time for sentence highlighting
                 val currentTime = ireader.domain.utils.extensions.currentTimeToLong()
                 _state.update { 
@@ -548,11 +551,16 @@ class TTSController(
         _events.emit(TTSEvent.PlaybackPaused)
     }
     
+    private fun stopUtterance() {
+        currentUtteranceId = null
+        engine?.stop()
+    }
+
     private suspend fun stop() {
         pendingPlay = false
         nextChapterWatchJob?.cancel()
         nextChapterWatchJob = null
-        engine?.stop()
+        stopUtterance()
         _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
         _events.emit(TTSEvent.PlaybackStopped)
     }
@@ -560,7 +568,8 @@ class TTSController(
     private suspend fun resume() {
         val currentState = _state.value
         
-        if (currentState.isPaused) {
+        // Seeking while paused stops the engine. Resume must then speak the new selection.
+        if (currentState.isPaused && currentUtteranceId != null) {
             engine?.resume()
             _state.update { it.copy(playbackState = PlaybackState.PLAYING) }
         } else {
@@ -675,8 +684,7 @@ class TTSController(
         if (!currentState.canGoNext) return
         
         val wasPlaying = currentState.isPlaying
-        engine?.stop()
-        currentUtteranceId = null
+        stopUtterance()
         
         _state.update { 
             it.copy(
@@ -699,8 +707,7 @@ class TTSController(
         if (!currentState.canGoPrevious) return
         
         val wasPlaying = currentState.isPlaying
-        engine?.stop()
-        currentUtteranceId = null
+        stopUtterance()
         
         _state.update { 
             it.copy(
@@ -724,7 +731,7 @@ class TTSController(
         Log.debug { "$TAG: jumpToParagraph($index) - chunkModeEnabled=${currentState.chunkModeEnabled}" }
         
         val wasPlaying = currentState.isPlaying
-        engine?.stop()
+        stopUtterance()
         
         // If chunk mode is enabled, find the chunk containing this paragraph
         if (currentState.chunkModeEnabled && mergeResult != null) {
@@ -780,7 +787,7 @@ class TTSController(
         nextChapterWatchJob = null
 
         val wasPlaying = _state.value.isPlaying || _state.value.playbackState == PlaybackState.PLAYING || _state.value.playbackState == PlaybackState.LOADING
-        engine?.stop()
+        stopUtterance()
 
         // Give the native TTS engine time to fully process the stop command before the next
         // speak(). On many Android OEMs stop() is not synchronous; a bare yield() is not
@@ -977,7 +984,7 @@ class TTSController(
         Log.debug { "$TAG: previousChapter() - current chapter: ${chapter.id}" }
 
         val wasPlaying = _state.value.isPlaying
-        engine?.stop()
+        stopUtterance()
 
         // Give the native TTS engine time to settle after stop() before the next speak()
         // (see nextChapter() for the rationale — a bare yield() is not enough on many OEMs).
@@ -1034,7 +1041,7 @@ class TTSController(
         }
         
         // Stop current playback and clear engine state
-        engine?.stop()
+        stopUtterance()
         
         // Clear engine's internal state (queue, cache) - IMPORTANT for Gradio engines
         engine?.clearState()
@@ -1240,7 +1247,7 @@ class TTSController(
         nextChapterFetched = false
 
         // Stop current engine
-        engine?.stop()
+        stopUtterance()
         engine?.release()
         engine = null
         
@@ -1264,7 +1271,7 @@ class TTSController(
             nextChapterWatchJob = null
             nextChapterFetched = false
 
-            engine?.stop()
+            stopUtterance()
             engine?.release()
             engine = null
             _state.update { it.copy(isEngineReady = false) }
@@ -1283,7 +1290,7 @@ class TTSController(
             nextChapterWatchJob = null
             nextChapterFetched = false
 
-            engine?.stop()
+            stopUtterance()
             engine?.release()
             engine = null
             _state.update { it.copy(isEngineReady = false) }
@@ -1373,7 +1380,7 @@ class TTSController(
         if (!currentState.canGoNextChunk) return
         
         val wasPlaying = currentState.isPlaying
-        engine?.stop()
+        stopUtterance()
         
         val nextChunkIndex = currentState.currentChunkIndex + 1
         val nextChunk = mergeResult?.chunks?.getOrNull(nextChunkIndex)
@@ -1398,7 +1405,7 @@ class TTSController(
         if (!currentState.canGoPreviousChunk) return
         
         val wasPlaying = currentState.isPlaying
-        engine?.stop()
+        stopUtterance()
         
         val prevChunkIndex = currentState.currentChunkIndex - 1
         val prevChunk = mergeResult?.chunks?.getOrNull(prevChunkIndex)
@@ -1425,7 +1432,7 @@ class TTSController(
         if (index < 0 || index >= result.chunks.size) return
         
         val wasPlaying = currentState.isPlaying
-        engine?.stop()
+        stopUtterance()
         
         val chunk = result.chunks[index]
         

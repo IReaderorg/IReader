@@ -3,6 +3,7 @@ package ireader.domain.preferences.prefs
 import ireader.core.prefs.Preference
 import ireader.core.prefs.PreferenceStore
 import ireader.domain.models.sync.SyncProviderType
+import ireader.domain.models.sync.SyncReaderSettings
 
 /**
  * Unified preferences for all sync features (Google Drive, Supabase, Local Wi-Fi).
@@ -62,14 +63,14 @@ class SyncPreferences(private val preferenceStore: PreferenceStore) {
      * Whether to automatically sync when the app starts
      */
     fun autoSyncOnLaunch(): Preference<Boolean> {
-        return preferenceStore.getBoolean(AUTO_SYNC_ON_LAUNCH, true)
+        return preferenceStore.getBoolean(AUTO_SYNC_ON_LAUNCH, false)
     }
 
     /**
      * Whether to automatically sync reading progress when finishing a chapter
      */
     fun autoSyncOnChapterFinish(): Preference<Boolean> {
-        return preferenceStore.getBoolean(AUTO_SYNC_ON_CHAPTER_FINISH, true)
+        return preferenceStore.getBoolean(AUTO_SYNC_ON_CHAPTER_FINISH, false)
     }
 
     /**
@@ -146,6 +147,45 @@ class SyncPreferences(private val preferenceStore: PreferenceStore) {
      */
     fun syncSettings(): Preference<Boolean> {
         return preferenceStore.getBoolean(SYNC_TRANSFER_SETTINGS, false)
+    }
+
+    fun syncReaderSettingsEnabled() = preferenceStore.getBoolean("sync_reader_settings_enabled", false)
+
+    fun syncTrackingEnabled() = preferenceStore.getBoolean("sync_tracking_enabled", false)
+
+    internal fun readerSettings(): SyncReaderSettings = with(ReaderPreferences(preferenceStore)) {
+        SyncReaderSettings(
+            fontSize().get(), lineHeight().get(), paragraphDistance().get(),
+            paragraphIndent().get(), immersiveMode().get()
+        )
+    }
+
+    private fun readerBaseline() =
+        preferenceStore.getString("sync_last_reader_settings_${getSelectedProviderType().name}", "")
+
+    internal fun mergeReaderSettings(local: SyncReaderSettings, remote: SyncReaderSettings?): SyncReaderSettings {
+        if (remote == null) return local
+        val saved = readerBaseline().get()
+        if (saved.isEmpty()) return remote
+        val previous = json.decodeFromString<SyncReaderSettings>(saved)
+        return SyncReaderSettings(
+            if (local.fontSize != previous.fontSize) local.fontSize else remote.fontSize,
+            if (local.lineHeight != previous.lineHeight) local.lineHeight else remote.lineHeight,
+            if (local.paragraphDistance != previous.paragraphDistance) local.paragraphDistance else remote.paragraphDistance,
+            if (local.paragraphIndent != previous.paragraphIndent) local.paragraphIndent else remote.paragraphIndent,
+            if (local.immersiveMode != previous.immersiveMode) local.immersiveMode else remote.immersiveMode
+        )
+    }
+
+    internal fun applyReaderSettings(settings: SyncReaderSettings) {
+        with(ReaderPreferences(preferenceStore)) {
+            fontSize().set(settings.fontSize)
+            lineHeight().set(settings.lineHeight)
+            paragraphDistance().set(settings.paragraphDistance)
+            paragraphIndent().set(settings.paragraphIndent)
+            immersiveMode().set(settings.immersiveMode)
+        }
+        readerBaseline().set(json.encodeToString(settings))
     }
 
     private val json = kotlinx.serialization.json.Json {

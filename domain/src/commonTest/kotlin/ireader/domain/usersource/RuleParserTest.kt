@@ -41,6 +41,23 @@ class RuleParserTest {
     """.trimIndent()
 
     @Test
+    fun legadoCssPrefixWorksForListsAndFields() {
+        // Adapted from the search rules in Orokapei/BookSource's Legado.json.
+        val doc = Ksoup.parse(
+            """<meta property="og:image" content="cover.jpg">
+                <meta property="og:novel:book_name" content="星辰">
+                <div id="content"><table><tr><th>书名</th></tr>
+                <tr><td><a href="/novel">星辰</a></td></tr></table></div>""",
+            "https://example.org/search",
+        )
+        val book = RuleParser.getElements(doc, "@css:div#content tr:gt(0)").single()
+        assertEquals("星辰", RuleParser.getString(book, "@css:td:eq(0) > a @text"))
+        assertEquals("https://example.org/novel", RuleParser.getString(book, "@css:td:eq(0) > a @href"))
+        assertEquals("星辰", RuleParser.getString(doc, "@CSS:div#content a@text"))
+        assertEquals("星辰", RuleParser.getString(doc, """@css:meta[property="og:novel:book_name"] @content"""))
+    }
+
+    @Test
     fun testLegadoPseudoSelectors() {
         val doc = Ksoup.parse(sampleHtml)
 

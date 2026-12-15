@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.Chapter
 import ireader.domain.preferences.prefs.ReadingMode
 import ireader.domain.utils.extensions.currentTimeToLong
-import ireader.presentation.core.toComposeColor
+import ireader.presentation.core.theme.LocalEInkMode
 import ireader.presentation.ui.core.modifier.supportDesktopScroll
 import ireader.presentation.ui.reader.reverse_swip_refresh.ISwipeRefreshIndicator
 import ireader.presentation.ui.reader.reverse_swip_refresh.MultiSwipeRefresh
@@ -292,8 +292,11 @@ fun ReaderText(
                 enable = vm.readingMode.value == ReadingMode.Continues
             )
             .fillMaxSize()
-            .background(vm.backgroundColor.value.toComposeColor()),
+            .background(vm.readerBackground),
     ) {
+        if (!LocalEInkMode.current) {
+            ReaderBackdropImage(vm.readerBackgroundId.value)
+        }
 
         val maxHeight = remember {
             constraints.maxHeight.toFloat()
@@ -387,7 +390,7 @@ fun ReaderText(
                                     icon = Icons.Default.KeyboardArrowUp,
                                     swipeRefreshState = state,
                                     refreshTriggerDistance = 80.dp,
-                                    color = vm.textColor.value.toComposeColor(),
+                                    color = vm.readerForeground,
                                     chapterName = prevChapterName,
                                     isTop = true
                                 )
@@ -410,7 +413,7 @@ fun ReaderText(
                                     icon = Icons.Default.KeyboardArrowDown,
                                     swipeRefreshState = state,
                                     refreshTriggerDistance = 80.dp,
-                                    color = vm.textColor.value.toComposeColor(),
+                                    color = vm.readerForeground,
                                     chapterName = nextChapterName,
                                     isTop = false
                                 )
@@ -575,13 +578,13 @@ fun ReaderText(
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(vm.backgroundColor.value.toComposeColor()),
+                    .background(vm.readerBackground),
                 contentAlignment = Alignment.Center
             ) {
                 androidx.compose.material3.CircularProgressIndicator(
                     modifier = Modifier.size(40.dp),
-                    color = vm.textColorCompose.value,
-                    trackColor = vm.textColorCompose.value.copy(alpha = 0.15f),
+                    color = vm.readerForeground,
+                    trackColor = vm.readerForeground.copy(alpha = 0.15f),
                     strokeWidth = 3.dp,
                 )
             }

@@ -79,6 +79,7 @@ fun LibraryScreenTopBar(
     onUpdateCategory: () -> Unit = {},
     onImportEpub: () -> Unit = {},
     onImportPdf: () -> Unit = {},
+    onBrowseOpds: () -> Unit = {},
     onOpenRandom: () -> Unit = {},
     onSyncRemote: () -> Unit = {},
     onSearchLibrary: () -> Unit = {},
@@ -126,6 +127,7 @@ fun LibraryScreenTopBar(
                 onUpdateCategory = onUpdateCategory,
                 onImportEpub = onImportEpub,
                 onImportPdf = onImportPdf,
+                onBrowseOpds = onBrowseOpds,
                 onOpenRandom = onOpenRandom,
                 onSyncRemote = onSyncRemote,
                 onSearchLibrary = onSearchLibrary
@@ -153,6 +155,7 @@ private fun RegularTopBar(
     onUpdateCategory: () -> Unit = {},
     onImportEpub: () -> Unit = {},
     onImportPdf: () -> Unit = {},
+    onBrowseOpds: () -> Unit = {},
     onOpenRandom: () -> Unit = {},
     onSyncRemote: () -> Unit = {},
     onSearchLibrary: () -> Unit = {}
@@ -288,6 +291,14 @@ private fun RegularTopBar(
                             leadingIcon = {
                                 Icon(Icons.Outlined.Category, contentDescription = null)
                             }
+                        )
+                        ireader.presentation.ui.component.components.IDropdownMenuItem(
+                            text = { Text(localize(Res.string.opds_catalog)) },
+                            onClick = {
+                                setShowMoreMenu(false)
+                                onBrowseOpds()
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) }
                         )
                         ireader.presentation.ui.component.components.IDropdownMenuItem(
                             text = { Text(localize(Res.string.import_epub)) },

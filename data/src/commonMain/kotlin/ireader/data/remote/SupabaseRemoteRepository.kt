@@ -514,18 +514,10 @@ class SupabaseRemoteRepository(
     
     override suspend fun getSyncedBooks(userId: String): Result<List<ireader.domain.models.remote.SyncedBook>> = 
         RemoteErrorMapper.withErrorMapping {
-            try {
-                val queryResult = backendService.query(
-                    table = "synced_books",
-                    filters = mapOf("user_id" to userId)
-                ).getOrThrow()
-                
-                val booksDto = queryResult.map { json.decodeFromJsonElement(SyncedBookDto.serializer(), it) }
-                
-                booksDto.map { it.toDomain() }
-            } catch (e: Exception) {
-                emptyList()
-            }
+            backendService.query(
+                table = "synced_books",
+                filters = mapOf("user_id" to userId)
+            ).getOrThrow().map { json.decodeFromJsonElement(SyncedBookDto.serializer(), it).toDomain() }
         }
     
     override suspend fun deleteSyncedBook(userId: String, bookId: String): Result<Unit> = 
@@ -542,18 +534,13 @@ class SupabaseRemoteRepository(
 
     override suspend fun getSyncManifest(userId: String): Result<String?> =
         RemoteErrorMapper.withErrorMapping {
-            try {
-                val queryResult = backendService.query(
-                    table = "sync_manifest",
-                    filters = mapOf("user_id" to userId)
-                ).getOrNull()
-                val manifestElement = queryResult?.firstOrNull()?.let {
-                    (it as? kotlinx.serialization.json.JsonObject)?.get("manifest")
-                }
-                manifestElement?.toString()
-            } catch (_: Exception) {
-                null
-            }
+            val rows = backendService.query(
+                table = "sync_manifest",
+                filters = mapOf("user_id" to userId)
+            ).getOrThrow()
+            if (rows.isEmpty()) return@withErrorMapping null
+            val row = rows.single() as kotlinx.serialization.json.JsonObject
+            row.getValue("manifest").toString()
         }
 
     override suspend fun saveSyncManifest(userId: String, manifestJson: String): Result<Unit> =

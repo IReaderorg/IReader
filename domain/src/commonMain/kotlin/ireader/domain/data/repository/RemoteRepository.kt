@@ -140,12 +140,14 @@ interface RemoteRepository {
     /**
      * Fetch full JSON manifest from remote cloud table if supported
      */
-    suspend fun getSyncManifest(userId: String): Result<String?> = Result.success(null)
+    suspend fun getSyncManifest(userId: String): Result<String?> =
+        Result.failure(UnsupportedOperationException("Cloud sync is unavailable"))
 
     /**
      * Upload full JSON manifest to remote cloud table if supported
      */
-    suspend fun saveSyncManifest(userId: String, manifestJson: String): Result<Unit> = Result.success(Unit)
+    suspend fun saveSyncManifest(userId: String, manifestJson: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Cloud sync is unavailable"))
 
     /**
      * Sync a chapter to remote backend synced_chapters table

@@ -80,6 +80,7 @@ fun CommonNavHost(
     // Get FeaturePluginIntegration at composable level for plugin screen registration
     // Use getKoin().getOrNull() instead of try-catch around koinInject (composable)
     val koin = org.koin.compose.getKoin()
+    ireader.presentation.ui.settings.sync.AutomaticCloudSync()
     val featurePluginIntegration: FeaturePluginIntegration? = remember {
         koin.getOrNull<FeaturePluginIntegration>()
     }
@@ -464,7 +465,9 @@ fun CommonNavHost(
                 onToggleSyncBooks = { viewModel.toggleSyncBooks(it) },
                 onToggleSyncChapters = { viewModel.toggleSyncChapters(it) },
                 onToggleSyncChapterContent = { viewModel.toggleSyncChapterContent(it) },
-                onToggleSyncProgress = { viewModel.toggleSyncProgress(it) }
+                onToggleSyncProgress = { viewModel.toggleSyncProgress(it) },
+                onToggleSyncTracking = viewModel::toggleSyncTracking,
+                onToggleReaderSettings = viewModel::toggleReaderSettings
             )
         }
         

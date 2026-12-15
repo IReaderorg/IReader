@@ -1,0 +1,14 @@
+<resources>
+    <string name="chapter_range_import">Import numbered chapters</string>
+    <string name="chapter_range_tip">Use {n} for the chapter number. Save up to %1$d chapters as an offline book. Leave the selector blank to read the whole page.</string>
+    <string name="chapter_range_pattern">Chapter URL pattern</string>
+    <string name="chapter_range_example">https://example.org/book/chapter-{n}</string>
+    <string name="chapter_range_first">First chapter</string>
+    <string name="chapter_range_last">Last chapter</string>
+    <string name="chapter_range_css">CSS selector (optional)</string>
+    <string name="chapter_range_added">Offline book added to your library</string>
+    <string name="chapter_range_duplicate">This chapter range is already in your library.</string>
+    <string name="chapter_range_empty">No text found in chapter %1$d. Check the CSS selector.</string>
+    <string name="chapter_range_large">This import is too large. Try a smaller range or a more specific selector.</string>
+    <string name="chapter_range_failed">Could not import chapter %1$d. Check the URL, selector and site access.</string>
+</resources>

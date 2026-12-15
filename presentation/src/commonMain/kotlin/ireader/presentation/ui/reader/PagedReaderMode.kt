@@ -107,7 +107,6 @@ import ireader.i18n.resources.next_chapter_1
 import ireader.i18n.resources.next_chapter_2
 import ireader.i18n.resources.the_end
 import ireader.i18n.resources.view_comments
-import ireader.presentation.core.toComposeColor
 import ireader.presentation.core.toComposeTextAlign
 import ireader.presentation.core.util.batteryBarLevel
 import ireader.presentation.core.util.currentBatteryLevel
@@ -540,8 +539,8 @@ internal fun PagedReaderContent(
                             StartChapterTransitionPage(
                                 prevChapter = prevChapter,
                                 currentChapter = chapter,
-                                textColor = vm.textColorCompose.value,
-                                backgroundColor = vm.backgroundColor.value.toComposeColor(),
+                                textColor = vm.readerForeground,
+                                backgroundColor = vm.readerBackground,
                                 onNavigatePrev = { safeNavigatePrev() }
                             )
                         }
@@ -551,8 +550,8 @@ internal fun PagedReaderContent(
                                 chapter = chapter,
                                 nextChapter = nextChapter,
                                 hasNextChapter = hasNextChapter,
-                                textColor = vm.textColorCompose.value,
-                                backgroundColor = vm.backgroundColor.value.toComposeColor(),
+                                textColor = vm.readerForeground,
+                                backgroundColor = vm.readerBackground,
                                 isLoading = vm.isLoading,
                                 onShowComments = { chapter?.let { onShowComments(it) } },
                                 onNextChapter = { safeNavigateNext() },
@@ -643,7 +642,7 @@ private fun ContentPageView(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val footerColor = vm.textColorCompose.value.copy(alpha = 0.5f)
+                    val footerColor = vm.readerForeground.copy(alpha = 0.5f)
                     val footerStyle = TextStyle(
                         color = footerColor,
                         fontSize = 11.sp,
@@ -790,7 +789,7 @@ private fun PagedParagraphView(
                 }
                 Text(
                     text = bionicText,
-                    modifier = modifier.fillMaxWidth(),
+                    modifier = modifier.fillMaxWidth().readerShadow(preferences),
                     fontSize = styleParams.fontSize.sp,
                     fontFamily = styleParams.fontFamily,
                     textAlign = mapTextAlign(styleParams.textAlignment).toComposeTextAlign(),
@@ -802,7 +801,7 @@ private fun PagedParagraphView(
             } else {
                 SelectableTranslatableText(
                     text = textToDisplay,
-                    modifier = modifier.fillMaxWidth(),
+                    modifier = modifier.fillMaxWidth().readerShadow(preferences),
                     fontSize = styleParams.fontSize.sp,
                     fontFamily = styleParams.fontFamily,
                     textAlign = mapTextAlign(styleParams.textAlignment).toComposeTextAlign(),

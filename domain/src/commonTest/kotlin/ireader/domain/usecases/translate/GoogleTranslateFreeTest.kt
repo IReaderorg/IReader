@@ -13,6 +13,50 @@ import kotlin.test.assertTrue
 
 class GoogleTranslateFreeTest {
     @Test
+    fun mergedResponseFallsBackToSingleParagraphsAndKeepsEmbeddedNewlines() = runTest {
+        val engine = MockEngine { request ->
+            val text = request.url.parameters["q"]!!
+            val translated = if (text == "One\nTwo") "Merged" else text.uppercase()
+            respond("[[[" + kotlinx.serialization.json.JsonPrimitive(translated) + "]]]")
+        }
+        HttpClient(engine).use { client ->
+            val input = listOf("One", "Two", "A\nB", "End")
+            assertEquals(input.map { it.uppercase() }, translateGoogleParagraphs(client, input, "en", "es") {})
+            assertEquals(5, engine.requestHistory.size)
+        }
+    }
+
+    @Test
+    fun shortChapterUsesOneRequestPerEightParagraphs() = runTest {
+        val engine = MockEngine { request ->
+            val text = request.url.parameters["q"]!!
+            respond("[[[" + kotlinx.serialization.json.JsonPrimitive(text.uppercase()) + "]]]")
+        }
+        HttpClient(engine).use { client ->
+            val input = List(80) { "Chapter line $it" }
+            assertEquals(input.map { it.uppercase() }, translateGoogleParagraphs(client, input, "en", "es") {})
+            assertEquals(10, engine.requestHistory.size)
+        }
+    }
+
+    @Test
+    fun shortParagraphsShareRequestsWithoutLosingTheirPosition() = runTest {
+        val input = listOf("One", "", "Two", "Three", "Four")
+        val progress = mutableListOf<Int>()
+        val engine = MockEngine { request ->
+            val query = request.url.parameters["q"]!!
+            val json = kotlinx.serialization.json.JsonPrimitive(query.uppercase())
+            respond("[[[$json]]]")
+        }
+        HttpClient(engine).use { client ->
+            val output = translateGoogleParagraphs(client, input, "en", "es", progress::add)
+            assertEquals(input.map { it.uppercase() }, output)
+            assertEquals(1, engine.requestHistory.size)
+            assertEquals(100, progress.last())
+        }
+    }
+
+    @Test
     fun persistentRateLimitFailsInsteadOfReturningAnUntranslatedParagraph() = runTest {
         var attempts = 0
         val engine = MockEngine {

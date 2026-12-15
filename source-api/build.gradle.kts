@@ -15,7 +15,7 @@ configurations.configureEach {
 }
 
 kotlin {
-    androidLibrary {
+    android {
         namespace = "ireader.source.api"
         compileSdk {
             version = release(ProjectConfig.compileSdk) {
@@ -100,13 +100,13 @@ kotlin {
                 implementation(androidx.core)
                 
                 // Tsundoku extension support
-                implementation("io.reactivex:rxjava:1.3.8")
-                implementation("com.github.mihonapp:injekt:91edab2317")
+                implementation(libs.rxjava)
+                implementation(libs.injekt)
                 implementation(libs.jsoup)
             }
         }
         
-        val desktopMain by getting {
+        getByName("desktopMain") {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
                 // Platform-specific Ktor engine and JVM-only serialization
@@ -119,13 +119,13 @@ kotlin {
                 implementation(project(":android-compat"))
                 
                 // Tsundoku extension support
-                implementation("io.reactivex:rxjava:1.3.8")
-                implementation("com.github.mihonapp:injekt:91edab2317")
+                implementation(libs.rxjava)
+                implementation(libs.injekt)
                 implementation(libs.jsoup)
             }
         }
         
-        val desktopTest by getting {
+        getByName("desktopTest") {
             dependencies {
                 implementation(libs.mock)
             }
@@ -155,7 +155,7 @@ kotlin {
                 iosSimulatorArm64Main.dependsOn(this)
                 dependencies {
                     api(libs.ktor.core)
-                    implementation(libs.ktor.client.darwin.v333)
+                    implementation(libs.ktor.client.darwin)
                 }
             }
 
@@ -172,8 +172,8 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.coroutines.test)
-                // Ktor mock engine for HTTP testing (matching project Ktor version 3.3.2)
-                implementation(libs.ktor.client.mock.v333)
+                // Ktor mock engine for HTTP testing
+                implementation(libs.ktor.client.mock)
             }
         }
     }
@@ -184,7 +184,7 @@ val packageVersion = (findProperty("packageVersion") as String?) ?: "1.5.3"
 
 
 // Create empty javadoc jar for Maven Central requirements
-val javadocJar: TaskProvider<Jar> by tasks.registering(Jar::class) {
+val javadocJar = tasks.register<Jar>("javadocJar") {
     archiveClassifier.set("javadoc")
     // Empty javadoc jar - documentation is in the source code
 }

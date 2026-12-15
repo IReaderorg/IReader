@@ -114,7 +114,7 @@ interface SyncLocalDataSource : SyncLocalRepository {
     override suspend fun applyHistory(history: List<ireader.domain.models.sync.HistorySyncData>)
 
     /**
-     * Delete books specified by global IDs (sourceId + key) from local database.
+     * Remove books from the library while preserving offline chapters and reading history.
      * 
      * @param globalIds List of book global IDs to delete
      */

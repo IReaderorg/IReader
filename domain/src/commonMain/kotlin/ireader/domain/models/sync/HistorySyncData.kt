@@ -17,7 +17,8 @@ data class HistorySyncData(
     val chapterGlobalId: String,
     val lastRead: Long,
     val timeRead: Long,
-    val readingProgress: Double
+    val readingProgress: Double,
+    val bookGlobalId: String = ""
 ) {
     init {
         require(chapterGlobalId.isNotBlank()) { "Chapter global ID cannot be empty or blank" }

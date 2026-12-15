@@ -76,7 +76,6 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
         private const val NOTIFICATION_ID = 2001
         
         // Actions
-        const val ACTION_PLAY_PAUSE = "ireader.tts.v2.PLAY_PAUSE"
         const val ACTION_STOP = "ireader.tts.v2.STOP"
         const val ACTION_NEXT = "ireader.tts.v2.NEXT"
         const val ACTION_PREVIOUS = "ireader.tts.v2.PREVIOUS"
@@ -117,20 +116,19 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
         fun getController(): TTSController = controller
     }
     
+    // Send the actual button command through the same session as Android media controls.
+    // A delayed or repeated notification click must never toggle playback the other way.
+    private val playIntent by lazy {
+        MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_PLAY)
+    }
+    private val pauseIntent by lazy {
+        MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_PAUSE)
+    }
+
     // Broadcast receiver for notification actions
     private val actionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                ACTION_PLAY_PAUSE -> {
-                    val state = controller.state.value
-                    if (state.isPlaying) {
-                        controller.dispatch(TTSCommand.Pause)
-                    } else if (state.isPaused) {
-                        controller.dispatch(TTSCommand.Resume)
-                    } else {
-                        controller.dispatch(TTSCommand.Play)
-                    }
-                }
                 ACTION_STOP -> {
                     // Stop and release engine but keep content
                     controller.dispatch(TTSCommand.StopAndRelease)
@@ -396,7 +394,7 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
                         KeyEvent.KEYCODE_HEADSETHOOK -> {
                             // Single-click: toggle play/pause
                             val currentState = ttsController.state.value
-                            if (currentState.isPlaying) {
+                            if (currentState.isPlaying || currentState.isLoading) {
                                 onPause()
                             } else {
                                 onPlay()
@@ -429,6 +427,8 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
                 }
                 
                 override fun onPlay() {
+                    resumeOnFocusGain = false
+                    if (ttsController.state.value.isPlaying) return
                     if (requestAudioFocus()) {
                         val state = ttsController.state.value
                         if (state.isPaused) {
@@ -440,6 +440,7 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
                 }
                 
                 override fun onPause() {
+                    resumeOnFocusGain = false
                     ttsController.dispatch(TTSCommand.Pause)
                 }
                 
@@ -576,17 +577,17 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
             createActionPendingIntent(ACTION_PREVIOUS)
         )
         
-        val playPauseAction = if (state.isPlaying) {
+        val playPauseAction = if (state.isPlaying || state.isLoading) {
             NotificationCompat.Action(
                 DrawableResources.ic_baseline_pause,
                 "Pause",
-                createActionPendingIntent(ACTION_PLAY_PAUSE)
+                pauseIntent
             )
         } else {
             NotificationCompat.Action(
                 DrawableResources.ic_baseline_play_arrow,
                 "Play",
-                createActionPendingIntent(ACTION_PLAY_PAUSE)
+                playIntent
             )
         }
         
@@ -905,7 +906,6 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
     
     private fun registerActionReceiver() {
         val filter = IntentFilter().apply {
-            addAction(ACTION_PLAY_PAUSE)
             addAction(ACTION_STOP)
             addAction(ACTION_NEXT)
             addAction(ACTION_PREVIOUS)

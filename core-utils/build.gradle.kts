@@ -8,7 +8,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary {
+    android {
         namespace = "ireader.core"
         compileSdk {
             version = release(ProjectConfig.compileSdk) {
@@ -91,7 +91,7 @@ kotlin {
             }
         }
         
-        val desktopMain by getting {
+        getByName("desktopMain") {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
                 // JVM-only Ktor serialization
@@ -102,7 +102,7 @@ kotlin {
             }
         }
         
-        val desktopTest by getting {
+        getByName("desktopTest") {
             dependencies {
                 implementation(libs.mock)
             }
@@ -117,7 +117,7 @@ kotlin {
                 iosSimulatorArm64Main.dependsOn(this)
                 dependencies {
                     implementation(libs.ktor.core)
-                    implementation(libs.ktor.client.darwin.v333)
+                    implementation(libs.ktor.client.darwin)
                 }
             }
 

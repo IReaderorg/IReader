@@ -25,8 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -38,13 +38,11 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -58,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,11 +99,11 @@ import ireader.i18n.resources.find_current_chapter
 import ireader.i18n.resources.no_chapters_available
 import ireader.i18n.resources.reverse
 import ireader.i18n.resources.text_to_speech
-import ireader.i18n.resources.toggle_translation
 import ireader.presentation.core.IModalDrawer
 import ireader.presentation.core.LocalNavigator
 import ireader.presentation.core.NavigationRoutes
 import ireader.presentation.core.safePopBackStack
+import ireader.presentation.ui.component.IBackHandler
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.ChapterRow
 import ireader.presentation.ui.component.isTableUi
@@ -120,7 +119,10 @@ import ireader.presentation.ui.home.tts.TTSContentDisplay
 import ireader.presentation.ui.home.tts.TTSEngineSettingsScreen
 import ireader.presentation.ui.home.tts.TTSVoiceSelectionScreen
 import ireader.presentation.ui.home.tts.v2.SleepTimerDialog
+import ireader.presentation.ui.home.tts.v2.TTSDisplayMode
 import ireader.presentation.ui.home.tts.v2.TTSV2ViewModelFactory
+import ireader.presentation.ui.home.tts.v2.shouldPauseOnExit
+import ireader.presentation.ui.home.tts.v2.ttsFullscreenModifier
 import ireader.presentation.ui.tts.components.SpotifyLikeTTSPlayer
 import ireader.presentation.ui.tts.components.TTSSettingsDrawer
 import kotlinx.coroutines.FlowPreview
@@ -146,7 +148,7 @@ import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
  * - Translation support with auto-translate next chapter
  * - Sentence highlighting with WPM calibration
  * - Download chapter audio (for Gradio TTS)
- * - Fullscreen mode with floating controls
+ * - Fullscreen mode with tap-to-reveal controls
  */
 class TTSV2ScreenSpec(
     val bookId: Long,
@@ -223,10 +225,29 @@ class TTSV2ScreenSpec(
         val settingsDrawerState = rememberDrawerState(DrawerValue.Closed)
         
         // Local UI state
-        var fullScreenMode by remember { mutableStateOf(false) }
+        var immersiveMode by remember { mutableStateOf(readerPreferences.ttsImmersiveMode().get()) }
+        var displayMode by rememberSaveable {
+            mutableStateOf(if (immersiveMode) TTSDisplayMode.Fullscreen else TTSDisplayMode.Standard)
+        }
+        val fullScreenMode = displayMode == TTSDisplayMode.Fullscreen
         var showEngineSettings by remember { mutableStateOf(false) }
         var showVoiceSelection by remember { mutableStateOf(false) }
         var showSleepTimerDialog by remember { mutableStateOf(false) }
+        var pauseOnExit by remember { mutableStateOf(readerPreferences.ttsPauseOnExit().get()) }
+
+        // Pause only on a back action, not during rotation or when the app goes into the background.
+        val leavePlayer: () -> Unit = {
+            if (controller.state.value.shouldPauseOnExit(pauseOnExit, bookId)) {
+                viewModel.adapter.pause()
+            }
+            navController.safePopBackStack()
+        }
+        val controlsObscured = drawerState.isOpen || settingsDrawerState.isOpen ||
+            showEngineSettings || showVoiceSelection || showSleepTimerDialog
+        IBackHandler(enabled = pauseOnExit && !controlsObscured, onBack = leavePlayer)
+        val fullscreenModifier = ttsFullscreenModifier(displayMode, isPlaying, controlsObscured) {
+            displayMode = it
+        }
         
         // Translation state
         var isTranslatingChapter by remember { mutableStateOf(false) }
@@ -991,7 +1012,7 @@ class TTSV2ScreenSpec(
         val screenState by remember(
             state, currentParagraph, previousParagraph, isPlaying, isLoading,
             sleepTimerState, calibratedWPM, isCalibrated, paragraphStartTime, sentenceHighlightEnabled,
-            selectedPiperModel
+            selectedPiperModel, fullScreenMode
         ) {
             derivedStateOf {
                 CommonTTSScreenState(
@@ -1103,7 +1124,7 @@ class TTSV2ScreenSpec(
                     }
                 }
             }
-            override fun onToggleFullScreen() { fullScreenMode = !fullScreenMode }
+            override fun onToggleFullScreen() { displayMode = displayMode.toggleFullscreen() }
             override fun onSpeedChange(speed: Float) { viewModel.adapter.setSpeed(speed) }
             override fun onAutoNextChange(enabled: Boolean) { viewModel.adapter.setAutoNextChapter(enabled) }
             override fun onOpenSettings() { scope.launch { settingsDrawerState.openRespectingPolicy() } }
@@ -1149,7 +1170,9 @@ class TTSV2ScreenSpec(
             speechSpeed = state.speed,
             speechPitch = state.pitch,
             autoNextChapter = state.autoNextChapter,
+            pauseOnExit = pauseOnExit,
             pageMode = pageMode,
+            immersiveMode = immersiveMode,
             useGradioTTS = useGradioTTS,
             currentEngineName = when (state.engineType) {
                 EngineType.NATIVE -> "Native TTS"
@@ -1257,6 +1280,15 @@ class TTSV2ScreenSpec(
                 scope.launch { readerPreferences.ttsSentenceHighlight().set(enabled) }
             },
             onPageModeChange = { enabled -> pageMode = enabled },
+            onImmersiveModeChange = { enabled ->
+                immersiveMode = enabled
+                readerPreferences.ttsImmersiveMode().set(enabled)
+                displayMode = if (enabled) TTSDisplayMode.Fullscreen else TTSDisplayMode.Standard
+            },
+            onPauseOnExitChange = { enabled ->
+                pauseOnExit = enabled
+                readerPreferences.ttsPauseOnExit().set(enabled)
+            },
             onContentFilterEnabledChange = { enabled ->
                 contentFilterEnabled = enabled
                 scope.launch { readerPreferences.contentFilterEnabled().set(enabled) }
@@ -1387,9 +1419,18 @@ class TTSV2ScreenSpec(
                             }
                         },
                         navigationIcon = {
-                            TopAppBarBackButton(onClick = { navController.safePopBackStack() })
+                            TopAppBarBackButton(onClick = leavePlayer)
                         },
                         actions = {
+                            IconButton(onClick = actions::onToggleFullScreen) {
+                                val standard = displayMode == TTSDisplayMode.Standard
+                                Icon(
+                                    imageVector = if (standard) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
+                                    contentDescription = localizeHelper.localize(
+                                        if (standard) Res.string.fullscreen else Res.string.exit_fullscreen
+                                    )
+                                )
+                            }
                             // Translate current chapter button
                             IconButton(
                                 onClick = {
@@ -1607,19 +1648,8 @@ class TTSV2ScreenSpec(
                             isTabletOrDesktop = isTabletOrDesktop,
                             pageMode = pageMode,
                             pagerState = pagerState,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize().then(fullscreenModifier)
                         )
-                        
-                        // Floating controls for fullscreen mode
-                        if (fullScreenMode) {
-                            TTSV2FloatingFullscreenControls(
-                                state = screenState,
-                                actions = actions,
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(16.dp)
-                            )
-                        }
                     }
                     
                     // Compact Spotify-like player at bottom (hidden in fullscreen)
@@ -1793,68 +1823,6 @@ private fun TTSV2ScreenDrawer(
                     .padding(20.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-/**
- * Floating controls for fullscreen mode
- */
-@Composable
-private fun TTSV2FloatingFullscreenControls(
-    state: CommonTTSScreenState,
-    actions: CommonTTSActions,
-    modifier: Modifier = Modifier
-) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    val hasTranslation = state.translatedContent != null && state.translatedContent.isNotEmpty()
-    
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Translation toggle
-        if (hasTranslation) {
-            SmallFloatingActionButton(
-                onClick = { actions.onToggleTranslation() },
-                containerColor = if (state.showTranslation)
-                    MaterialTheme.colorScheme.primary
-                else
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Translate,
-                    contentDescription = localizeHelper.localize(Res.string.toggle_translation),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-        
-        // Play/Pause
-        FloatingActionButton(
-            onClick = {
-                if (state.isPlaying) actions.onPause() else actions.onPlay()
-            },
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
-            shape = CircleShape
-        ) {
-            Icon(
-                imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = if (state.isPlaying) "Pause" else "Play"
-            )
-        }
-        
-        // Exit fullscreen
-        SmallFloatingActionButton(
-            onClick = { actions.onToggleFullScreen() },
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
-        ) {
-            Icon(
-                imageVector = Icons.Default.FullscreenExit,
-                contentDescription = localizeHelper.localize(Res.string.exit_fullscreen),
-                modifier = Modifier.size(20.dp)
             )
         }
     }

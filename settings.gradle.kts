@@ -3,7 +3,11 @@ pluginManagement {
         gradlePluginPortal()
         mavenCentral()
         google()
-        maven(url = "https://jitpack.io")
+        maven(url = "https://jitpack.io") {
+            content {
+                includeGroupByRegex("com\\.github\\..*")
+            }
+        }
         // JetBrains Compose dev repo excluded for F-Droid builds
         // F-Droid uses stable Compose versions from Maven Central
     }
@@ -66,9 +70,16 @@ dependencyResolutionManagement {
             filter { includeGroup("com.yarnpkg") }
         }
         mavenCentral()
-        maven(url = "https://s01.oss.sonatype.org/content/repositories/snapshots/")
-        maven(url = "https://jitpack.io")
-        maven(url = "https://repo1.maven.org/maven2/")
+        maven(url = "https://s01.oss.sonatype.org/content/repositories/snapshots/") {
+            mavenContent {
+                snapshotsOnly()
+            }
+        }
+        maven(url = "https://jitpack.io") {
+            content {
+                includeGroupByRegex("com\\.github\\..*")
+            }
+        }
     }
     versionCatalogs {
         create("composeLib") {

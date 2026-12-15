@@ -1,0 +1,5 @@
+<resources>
+    <string name="tts_immersive_summary">Start listening in fullscreen. Tap the center to show or hide controls.</string>
+    <string name="tts_pause_on_exit">Pause when leaving the player</string>
+    <string name="tts_pause_on_exit_summary">Pause speech when you go back from the listening screen</string>
+</resources>

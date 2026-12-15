@@ -1,5 +1,12 @@
 package ireader.data.sync
 
+import app.cash.sqldelight.coroutines.asFlow
+import ireader.domain.repositories.SyncChange
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
+
 import ireader.core.log.Log
 import ireader.core.source.model.Page
 import ireader.core.source.model.decode
@@ -11,6 +18,7 @@ import ireader.data.sync.datasource.SyncMetadataEntity
 import ireader.domain.models.sync.BookSyncData
 import ireader.domain.models.sync.ChapterSyncData
 import ireader.domain.models.sync.HistorySyncData
+import ireader.domain.models.sync.SyncTrackItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
@@ -26,6 +34,19 @@ import kotlinx.coroutines.flow.map
 class SyncLocalDataSourceImpl(
     private val handler: DatabaseHandler
 ) : SyncLocalDataSource {
+
+    // Observe SQLDelight invalidations only. No chapter or history rows are materialized here.
+    override fun observeSyncChanges(): Flow<SyncChange> = flow {
+        val changes = handler.await {
+            merge(
+                bookQueries.findInLibraryBooks().asFlow().drop(1).map { SyncChange.BOOKS },
+                chapterQueries.findAllLight().asFlow().drop(1).map { SyncChange.CHAPTERS },
+                historyQueries.findHistories().asFlow().drop(1).map { SyncChange.HISTORY },
+                trackQueries.getAllTracks().asFlow().drop(1).map { SyncChange.TRACKING }
+            )
+        }
+        emitAll(changes)
+    }
 
     // ========== Sync Metadata Operations ==========
 
@@ -142,22 +163,16 @@ class SyncLocalDataSourceImpl(
 
     override suspend fun getChapters(includeDownloadedContent: Boolean): List<ChapterSyncData> {
         return handler.await {
-            // Get all chapters for all books
-            chapterQueries.getAllChapters().executeAsList().mapNotNull { chapter ->
-                // Get book to construct book global ID
-                val book = bookQueries.findBookById(chapter.book_id).executeAsOneOrNull() ?: return@mapNotNull null
+            val books = bookQueries.findAllBooks().executeAsList().associateBy { it._id }
+            chapterQueries.findAllLight().executeAsList().mapNotNull { chapter ->
+                val book = books[chapter.book_id] ?: return@mapNotNull null
                 val bookGlobalId = "${book.source}|${book.url}"
                 val chapterGlobalId = "${book.source}|${chapter.url}"
                 if (bookGlobalId.isBlank() || chapterGlobalId.isBlank() || chapter.url.isBlank()) return@mapNotNull null
                 
                 // Encode content to JSON string using extension function only when requested
-                val contentJson = if (includeDownloadedContent && chapter.content.isNotEmpty()) {
-                    try {
-                        chapter.content.encode()
-                    } catch (e: Exception) {
-                        Log.error("Failed to encode chapter content for chapter ${chapter.name} (${chapter.url})", e)
-                        ""
-                    }
+                val contentJson = if (includeDownloadedContent && chapter.is_downloaded != 0L) {
+                    chapterQueries.getChapterById(chapter._id).executeAsOne().content.encode()
                 } else {
                     ""
                 }
@@ -183,16 +198,17 @@ class SyncLocalDataSourceImpl(
 
     override suspend fun getHistory(): List<HistorySyncData> {
         return handler.await {
-            // Get all history records with chapter info
+            val books = bookQueries.findAllBooks().executeAsList().associateBy { it._id }
             historyQueries.getProgressWithChapters().executeAsList().mapNotNull { row ->
                 // Get chapter to construct global ID
                 val chapter = chapterQueries.getChapterById(row.chapter_id).executeAsOneOrNull()
-                val book = chapter?.let { bookQueries.findBookById(it.book_id).executeAsOneOrNull() }
+                val book = books[row.book_id]
                 
                 if (chapter != null && book != null) {
                     val chapterGlobalId = "${book.source}|${chapter.url}"
                     HistorySyncData(
                         chapterGlobalId = chapterGlobalId,
+                        bookGlobalId = "${book.source}|${book.url}",
                         lastRead = row.last_read ?: 0L,
                         timeRead = row.time_read,
                         readingProgress = row.progress ?: 0.0
@@ -205,14 +221,14 @@ class SyncLocalDataSourceImpl(
     }
     
     override suspend fun applyBooks(books: List<BookSyncData>) {
-        handler.await {
+        handler.await(inTransaction = true) {
             Log.debug { "[SyncLocalDataSource] applyBooks: Received ${books.size} books to apply" }
             books.forEachIndexed { index, book ->
                 try {
                     Log.debug { "[SyncLocalDataSource] Processing book ${index + 1}/${books.size}: ${book.title} (${book.globalId})" }
                     
                     // Find book by sourceId + key (global ID)
-                    val sourceId = book.sourceId.toLongOrNull() ?: 0L
+                    val sourceId = book.sourceId.toLong()
                     Log.debug { "[SyncLocalDataSource]   Looking for existing book: sourceId=$sourceId, key=${book.key}" }
                     
                     val existingBook = bookQueries.findBookBySourceAndUrl(
@@ -257,8 +273,7 @@ class SyncLocalDataSourceImpl(
                         if (inserted != null) {
                             Log.info { "[SyncLocalDataSource] ✓ Book inserted/found successfully with ID: ${inserted._id}" }
                         } else {
-                            Log.error { "[SyncLocalDataSource] ✗ Book insertion failed - not found after insert!" }
-                            Log.error { "[SyncLocalDataSource]   This might indicate a database constraint issue or the book was deleted immediately after insert" }
+                            error("Could not restore a synced book")
                         }
                     } else {
                         // Book exists - update only if remote is newer
@@ -268,21 +283,22 @@ class SyncLocalDataSourceImpl(
                         Log.debug { "[SyncLocalDataSource]   Book exists with ID: ${existingBook._id}" }
                         Log.debug { "[SyncLocalDataSource]   Remote updatedAt: $remoteUpdatedAt, Local updatedAt: $localUpdatedAt" }
                         
-                        if (remoteUpdatedAt > localUpdatedAt) {
+                        if (remoteUpdatedAt > localUpdatedAt || (book.favorite && !existingBook.favorite)) {
+                            val newer = remoteUpdatedAt > localUpdatedAt
                             Log.debug { "[SyncLocalDataSource] Updating book: ${book.title} (${book.globalId}) - remote is newer" }
                             bookQueries.update(
                                 id = existingBook._id,
                                 source = sourceId,
                                 url = book.key,
-                                author = book.author.ifEmpty { null },
-                                description = book.description.ifEmpty { null },
+                                author = book.author.takeIf { newer && it.isNotBlank() },
+                                description = book.description.takeIf { newer && it.isNotBlank() },
                                 genre = null, // Keep existing genre
-                                title = book.title,
-                                status = book.status,
-                                thumbnailUrl = book.coverUrl,
+                                title = book.title.takeIf { newer },
+                                status = book.status.takeIf { newer },
+                                thumbnailUrl = book.coverUrl?.takeIf { newer && it.isNotBlank() },
                                 customCover = null,
-                                favorite = book.favorite,
-                                lastUpdate = book.updatedAt,
+                                favorite = existingBook.favorite || book.favorite,
+                                lastUpdate = maxOf(localUpdatedAt, remoteUpdatedAt),
                                 initialized = true,
                                 viewer = null,
                                 chapterFlags = null,
@@ -299,7 +315,7 @@ class SyncLocalDataSourceImpl(
                     }
                 } catch (e: Exception) {
                     Log.error(e, "[SyncLocalDataSource] ERROR processing book: ${book.title} (${book.globalId}): ${e.message}")
-                    // Continue with next book instead of failing entire sync
+                    throw e
                 }
             }
             Log.info { "[SyncLocalDataSource] ✓ Finished applying ${books.size} books" }
@@ -307,7 +323,7 @@ class SyncLocalDataSourceImpl(
     }
     
     override suspend fun applyChapters(chapters: List<ChapterSyncData>) {
-        handler.await {
+        handler.await(inTransaction = true) {
             Log.debug { "[SyncLocalDataSource] applyChapters: Received ${chapters.size} chapters to apply" }
             
             var successCount = 0
@@ -316,7 +332,7 @@ class SyncLocalDataSourceImpl(
             
             chapters.forEach { chapter ->
                 // Extract sourceId from bookGlobalId
-                val sourceId = chapter.bookGlobalId.substringBefore("|").toLongOrNull() ?: 0L
+                val sourceId = chapter.bookGlobalId.substringBefore("|").toLong()
                 val bookKey = chapter.bookGlobalId.substringAfter("|")
                 
                 // Find the local book by sourceId + key
@@ -339,6 +355,7 @@ class SyncLocalDataSourceImpl(
                 
                 // Use upsertForSync to handle both insert and update cases
                 val shouldUpdate = existingChapter == null ||
+                    (existingChapter.content.isEmpty() && chapter.content.isNotBlank()) ||
                     chapter.dateFetch > existingChapter.date_fetch ||
                     chapter.read != existingChapter.read ||
                     chapter.bookmark != existingChapter.bookmark ||
@@ -372,12 +389,12 @@ class SyncLocalDataSourceImpl(
                             date_fetch = if (existingChapter != null) maxOf(existingChapter.date_fetch, chapter.dateFetch) else chapter.dateFetch,
                             date_upload = chapter.dateUpload,
                             content = contentPages,
-                            type = 0L
+                            type = existingChapter?.type ?: 0L
                         )
                         successCount++
                     } catch (e: Exception) {
                         Log.error(e, "[SyncLocalDataSource] ERROR inserting/updating chapter: ${chapter.name}")
-                        skippedCount++
+                        throw e
                     }
                 } else {
                     skippedCount++
@@ -410,54 +427,71 @@ class SyncLocalDataSourceImpl(
     }
     
     override suspend fun applyHistory(history: List<HistorySyncData>) {
-        handler.await {
-            history.forEach { historyData ->
-                // Extract sourceId and chapterKey from chapterGlobalId
-                val sourceId = historyData.chapterGlobalId.substringBefore("|").toLongOrNull() ?: 0L
-                val chapterKey = historyData.chapterGlobalId.substringAfter("|")
-                
-                // Find the chapter by sourceId + key
-                // First find all chapters with this key
-                val matchingChapter = chapterQueries.findChapterByUrl(chapterKey).executeAsList()
-                    .firstOrNull { chapter ->
-                        // Verify the book's source matches
-                        val book = bookQueries.findBookById(chapter.book_id).executeAsOneOrNull()
-                        book?.source == sourceId
-                    }
-                
-                if (matchingChapter == null) {
-                    Log.warn { "[SyncLocalDataSource] WARNING: Chapter not found for history: ${historyData.chapterGlobalId}" }
-                    return@forEach
-                }
-                
-                // Check if history exists
-                val existingHistory = historyQueries.findHistoryByChapterId(matchingChapter._id).executeAsOneOrNull()
-                
-                if (existingHistory == null) {
-                    // History doesn't exist - insert it
-                    Log.debug { "[SyncLocalDataSource] Inserting new history for chapter: ${matchingChapter._id}" }
-                    historyQueries.upsert(
-                        chapterId = matchingChapter._id,
-                        readAt = historyData.lastRead,
-                        time_read = historyData.timeRead,
-                        reading_progress = historyData.readingProgress
-                    )
+        handler.await(inTransaction = true) {
+            history.forEach { row ->
+                val source = row.chapterGlobalId.substringBefore('|').toLong()
+                val key = row.chapterGlobalId.substringAfter('|')
+                val chapter = if (row.bookGlobalId.isNotBlank()) {
+                    require(row.bookGlobalId.substringBefore('|').toLong() == source)
+                    val book = bookQueries.findBookBySourceAndUrl(source, row.bookGlobalId.substringAfter('|'))
+                        .executeAsOneOrNull() ?: return@forEach
+                    chapterQueries.findChapterByBookAndUrl(book._id, key).executeAsOneOrNull()
                 } else {
-                    // History exists - update only if remote is newer
-                    val remoteLastRead = historyData.lastRead
-                    val localLastRead = existingHistory.last_read ?: 0L
-                    
-                    if (remoteLastRead > localLastRead) {
-                        Log.debug { "[SyncLocalDataSource] Updating history for chapter: ${matchingChapter._id} - remote is newer" }
-                        historyQueries.upsert(
-                            chapterId = matchingChapter._id,
-                            readAt = historyData.lastRead,
-                            time_read = historyData.timeRead,
-                            reading_progress = historyData.readingProgress
-                        )
-                    } else {
-                        Log.debug { "[SyncLocalDataSource] Skipping history for chapter: ${matchingChapter._id} - local is newer or same" }
+                    // Legacy history omits the parent. Never guess between duplicate chapter URLs.
+                    chapterQueries.findChapterByUrl(key).executeAsList().singleOrNull {
+                        bookQueries.findBookById(it.book_id).executeAsOneOrNull()?.source == source
                     }
+                } ?: return@forEach
+                val old = historyQueries.findHistoryByChapterId(chapter._id).executeAsOneOrNull()
+                val newer = old == null || row.lastRead > (old.last_read ?: 0L)
+                if (newer || row.timeRead > old.time_read) {
+                    historyQueries.upsert(
+                        chapterId = chapter._id,
+                        readAt = maxOf(row.lastRead, old?.last_read ?: 0L),
+                        time_read = maxOf(row.timeRead, old?.time_read ?: 0L),
+                        reading_progress = if (newer) row.readingProgress else old.progress ?: 0.0
+                    )
+                }
+            }
+        }
+    }
+
+    override suspend fun getTracking(): List<SyncTrackItem> = handler.await {
+        val books = bookQueries.findInLibraryBooks().executeAsList().associateBy { it._id }
+        trackQueries.getAllTracks().executeAsList().mapNotNull { track ->
+            val book = books[track.manga_id] ?: return@mapNotNull null
+            SyncTrackItem(
+                bookGlobalId = "${book.source}|${book.url}",
+                siteId = track.site_id, mediaId = track.media_id, title = track.title,
+                lastRead = track.last_read, totalChapters = track.total_chapters, score = track.score,
+                status = track.status, startReadTime = track.start_read_time, endReadTime = track.end_read_time
+            )
+        }
+    }
+
+    override suspend fun applyTracking(tracking: List<SyncTrackItem>) {
+        handler.await(inTransaction = true) {
+            tracking.forEach { track ->
+                val source = track.bookGlobalId.substringBefore('|').toLong()
+                val book = bookQueries.findBookBySourceAndUrl(source, track.bookGlobalId.substringAfter('|'))
+                    .executeAsOneOrNull() ?: return@forEach
+                if (!book.favorite || track.status !in 1..6 || track.lastRead < 0f) return@forEach
+                val old = trackQueries.getTrack(book._id, track.siteId).executeAsOneOrNull()
+                if (old == null) {
+                    // Account-specific entry IDs and URLs never cross device boundaries.
+                    trackQueries.upsertTrack(
+                        mangaId = book._id, siteId = track.siteId, entryId = 0,
+                        mediaId = track.mediaId, mediaUrl = "", title = track.title,
+                        lastRead = track.lastRead, totalChapters = track.totalChapters, score = track.score,
+                        status = track.status, startReadTime = track.startReadTime, endReadTime = track.endReadTime
+                    )
+                } else if (old.media_id == track.mediaId && old.last_read <= track.lastRead) {
+                    trackQueries.updateTrack(
+                        id = old.id, entryId = old.entry_id, mediaId = old.media_id, mediaUrl = old.media_url,
+                        title = track.title, lastRead = track.lastRead, totalChapters = track.totalChapters,
+                        score = track.score, status = track.status,
+                        startReadTime = track.startReadTime, endReadTime = track.endReadTime
+                    )
                 }
             }
         }
@@ -467,18 +501,18 @@ class SyncLocalDataSourceImpl(
         if (globalIds.isEmpty()) return
         handler.await(inTransaction = true) {
             globalIds.forEach { globalId ->
-                try {
-                    val sourceId = globalId.substringBefore("|").toLongOrNull() ?: 0L
-                    val bookKey = globalId.substringAfter("|")
-                    val book = bookQueries.findBookBySourceAndUrl(sourceId, bookKey).executeAsOneOrNull()
-                    if (book != null) {
-                        Log.info { "[SyncLocalDataSource] Deleting tombstoned book: ${book.title} (ID: ${book._id})" }
-                        chapterQueries.deleteChaptersByBookId(book._id)
-                        bookQueries.deleteBook(book._id)
-                    }
-                } catch (e: Exception) {
-                    Log.error(e, "[SyncLocalDataSource] Failed to delete book for globalId $globalId: ${e.message}")
-                }
+                val sourceId = globalId.substringBefore('|').toLongOrNull() ?: return@forEach
+                val book = bookQueries.findBookBySourceAndUrl(sourceId, globalId.substringAfter('|'))
+                    .executeAsOneOrNull() ?: return@forEach
+                if (!book.favorite) return@forEach
+                // A cloud library removal is not a request to erase this device's offline data.
+                bookQueries.update(
+                    id = book._id, favorite = false, source = null, url = null, author = null,
+                    description = null, genre = null, title = null, status = null, thumbnailUrl = null,
+                    customCover = null, lastUpdate = null, initialized = null, viewer = null,
+                    chapterFlags = null, coverLastModified = null, dateAdded = null, isPinned = null,
+                    pinnedOrder = null, isArchived = null
+                )
             }
         }
     }

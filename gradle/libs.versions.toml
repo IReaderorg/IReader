@@ -63,10 +63,7 @@ core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = 
 j2v8 = { module = "com.eclipsesource.j2v8:j2v8", version.ref = "j2v8" }
 js = { module = "org.graalvm.polyglot:js", version.ref = "js" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
-ktor-client-darwin-v333 = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
-ktor-client-mock-v333 = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
-mockk-v1138 = { module = "io.mockk:mockk", version.ref = "mockk" }
 polyglot = { module = "org.graalvm.polyglot:polyglot", version.ref = "js" }
 profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version = "1.5.0" }
@@ -102,7 +99,7 @@ navigation-runtime = { module = "org.jetbrains.androidx.navigation:navigation-ru
 filekit-core = { module = "io.github.vinceglb:filekit-core", version.ref = "filekit" }
 filekit-dialogs = { module = "io.github.vinceglb:filekit-dialogs", version.ref = "filekit" }
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
-ilekit-coil = { module = "io.github.vinceglb:filekit-coil", version.ref = "filekit" }
+filekit-coil = { module = "io.github.vinceglb:filekit-coil", version.ref = "filekit" }
 
 ktor-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-core-android = { module = "io.ktor:ktor-client-android", version.ref = "ktor" }
@@ -196,6 +193,17 @@ test-testRunner = "androidx.test:runner:1.7.0"
 test-testCore = "androidx.test:core:1.7.0"
 test-robolectric = "org.robolectric:robolectric:4.18.1"
 androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "workTesting" }
+
+# Shared third-party libraries (centralized from module build scripts)
+injekt = "com.github.mihonapp:injekt:91edab2317"
+rxjava = "io.reactivex:rxjava:1.3.8"
+guava-android = "com.google.guava:guava:33.8.0-android"
+bouncycastle-prov = "org.bouncycastle:bcprov-jdk18on:1.86"
+bouncycastle-pkix = "org.bouncycastle:bcpkix-jdk18on:1.86"
+jmdns = "org.jmdns:jmdns:3.6.5"
+play-services-auth = "com.google.android.gms:play-services-auth:21.6.0"
+google-api-client-android = "com.google.api-client:google-api-client-android:2.9.4"
+google-api-services-drive = "com.google.apis:google-api-services-drive:v3-rev20261206-2.9.4"
 
 
 # Static Analysis - Compose Rules for detekt

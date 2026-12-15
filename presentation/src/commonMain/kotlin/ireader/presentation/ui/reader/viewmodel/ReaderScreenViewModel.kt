@@ -201,6 +201,8 @@ class ReaderScreenViewModel(
     val translatorTargetLanguage = readerPreferences.translatorTargetLanguage().asState()
     val translatorEngine = readerPreferences.translatorEngine().asState()
     val readerTheme = androidUiPreferences.readerTheme().asState()
+    val readerBackgroundId = readerPreferences.backgroundImageId().asState()
+    val readerTextShadow = readerPreferences.textShadow().asState()
     val backgroundColor = androidUiPreferences.backgroundColorReader().asState()
     val textColor = androidUiPreferences.textColorReader().asState()
     val screenAlwaysOn = readerPreferences.screenAlwaysOn().asState()

@@ -1,13 +1,42 @@
 package ireader.domain.usersource
 
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import ireader.core.source.model.MangaInfo
 import ireader.domain.usersource.engine.UserSourceEngine
+import ireader.domain.usersource.importer.SourceImporter
 import ireader.domain.usersource.model.UserSource
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class UserSourceEngineTest {
+
+    @Test
+    fun reversedLegadoChapterListsAreReversedOnceAcrossPages() = runTest {
+        val source = SourceImporter().importFromJson(
+            """{"bookSourceName":"Novel","bookSourceUrl":"https://example.org",
+                "ruleToc":{"chapterList":"-@css:.chapters > a","chapterName":"text","chapterUrl":"href",
+                  "nextTocUrl":"@css:a.next@href"}}"""
+        )
+        assertTrue(source is SourceImporter.ImportResult.Success)
+        val engine = MockEngine { request ->
+            val page = if (request.url.encodedPath == "/one") {
+                """<div class="chapters"><a href="/4">Four</a><a href="/3">Three</a></div>
+                    <a class="next" href="/two">Next</a>"""
+            } else {
+                """<div class="chapters"><a href="/2">Two</a><a href="/1">One</a></div>"""
+            }
+            respond(page)
+        }
+        HttpClient(engine).use { client ->
+            val reader = UserSourceEngine(source.sources.single(), client)
+            val chapters = reader.getChapterList(MangaInfo("https://example.org/one", "Novel"), emptyList())
+            assertEquals(listOf("One", "Two", "Three", "Four"), chapters.map { it.name })
+        }
+    }
 
     @Test
     fun testExploreCategoriesParsingInListings() {

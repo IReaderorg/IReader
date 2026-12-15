@@ -87,6 +87,10 @@ Visit.*for more chapters"""
         return preferenceStore.getBoolean("webView_integration", false)
     }
     
+    fun backgroundImageId(): Preference<String> = preferenceStore.getString("reader_background_image_id", "")
+
+    fun textShadow(): Preference<Boolean> = preferenceStore.getBoolean("reader_text_shadow", false)
+
     fun webViewBackgroundMode(): Preference<Boolean> {
         return preferenceStore.getBoolean("webView_background_mode", true)
     }
@@ -781,6 +785,14 @@ Visit.*for more chapters"""
 
     fun ttsAutoPlay(): Preference<Boolean> {
         return preferenceStore.getBoolean("tts_auto_play", false)
+    }
+
+    fun ttsPauseOnExit(): Preference<Boolean> {
+        return preferenceStore.getBoolean("tts_pause_on_exit", false)
+    }
+
+    fun ttsImmersiveMode(): Preference<Boolean> {
+        return preferenceStore.getBoolean("tts_immersive_mode", false)
     }
 
     fun ttsHighlightText(): Preference<Boolean> {

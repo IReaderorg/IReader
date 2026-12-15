@@ -204,30 +204,25 @@ val isPreview: Boolean
 val previewCode: String
     get() = (project.findProperty("preview") as? String)?.trim('"') ?: 0.toString()
 
-// Add dependencies for package tasks
-listOf(
-    "packageDeb", 
-    "packageDmg", 
-    "packageExe", 
-    "packageMsi", 
+// Lazily wire Windows launcher dependency for package tasks (avoids eager task realization)
+val packageTasksWithWindowsLauncher = setOf(
+    "packageDeb",
+    "packageDmg",
+    "packageExe",
+    "packageMsi",
     "packageRpm",
-    "packageDistributionForCurrentOS", 
-    "packageUberJarForCurrentOS"
-).forEach { taskName ->
-    tasks.findByName(taskName)?.dependsOn("createWindowsLauncher")
-}
-
-// For release variants
-listOf(
-    "packageReleaseDeb", 
-    "packageReleaseDmg", 
-    "packageReleaseExe", 
-    "packageReleaseMsi", 
+    "packageDistributionForCurrentOS",
+    "packageUberJarForCurrentOS",
+    "packageReleaseDeb",
+    "packageReleaseDmg",
+    "packageReleaseExe",
+    "packageReleaseMsi",
     "packageReleaseRpm",
-    "packageReleaseDistributionForCurrentOS", 
+    "packageReleaseDistributionForCurrentOS",
     "packageReleaseUberJarForCurrentOS"
-).forEach { taskName ->
-    tasks.findByName(taskName)?.dependsOn("createWindowsLauncher")
+)
+tasks.matching { it.name in packageTasksWithWindowsLauncher }.configureEach {
+    dependsOn("createWindowsLauncher")
 }
 
 // Create a batch file for Windows users to help with JRE troubleshooting
@@ -321,11 +316,9 @@ tasks.register<VerifyNativeLibrariesTask>("verifyNativeLibraries") {
     nativeDir.set(project.layout.projectDirectory.dir("src/main/resources/native"))
 }
 
-// Run verification before packaging
-tasks.whenTaskAdded {
-    if (name.startsWith("package") || name.startsWith("createDistributable")) {
-        dependsOn("verifyNativeLibraries")
-    }
+// Lazily wire native library verification before packaging
+tasks.matching { it.name.startsWith("package") || it.name.startsWith("createDistributable") }.configureEach {
+    dependsOn("verifyNativeLibraries")
 }
 
 // Compose registers org.gradle.jvm.tasks.Jar directly for the platform JARs.
@@ -677,9 +670,10 @@ tasks.register("testAppImageDeltaUpdate") {
     }
 }
 
-// Add AppImage tasks to package dependencies
-listOf("packageDistributionForCurrentOS", "packageReleaseDistributionForCurrentOS").forEach { taskName ->
-    tasks.findByName(taskName)?.finalizedBy("buildAppImageWithZsync")
+// Lazily wire AppImage delta updates after distribution packaging
+val appImageDistributionTasks = setOf("packageDistributionForCurrentOS", "packageReleaseDistributionForCurrentOS")
+tasks.matching { it.name in appImageDistributionTasks }.configureEach {
+    finalizedBy("buildAppImageWithZsync")
 }
 
 tasks.withType<Zip>().configureEach {

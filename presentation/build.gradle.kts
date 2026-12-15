@@ -25,7 +25,7 @@ composeCompiler {
 }
 
 kotlin {
-    androidLibrary {
+    android {
         namespace = "ireader.presentation"
         compileSdk {
             version = release(ProjectConfig.compileSdk) {
@@ -135,7 +135,7 @@ kotlin {
                 implementation(androidx.work.runtime)
                 
                 // Guava ListenableFuture for WorkManager
-                implementation("com.google.guava:guava:33.8.0-android")
+                implementation(libs.guava.android)
                 
                 // Preview only available on Android/Desktop
                 api(compose.preview)
@@ -143,7 +143,7 @@ kotlin {
                 implementation(compose.uiTest)
             }
         }
-        val desktopMain by getting {
+        getByName("desktopMain") {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
                 api(compose.desktop.currentOs)

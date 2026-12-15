@@ -86,7 +86,9 @@ class GoogleDriveClient(
                     parameter("spaces", "drive")
                 }
                 
-                if (searchResponse.status.isSuccess()) {
+                if (!searchResponse.status.isSuccess()) {
+                    return@withRetry Result.failure(Exception("Drive folder lookup failed: ${searchResponse.status}"))
+                } else {
                     val fileList = searchResponse.body<DriveFileList>()
                     
                     if (fileList.files.isNotEmpty()) {
@@ -204,12 +206,7 @@ class GoogleDriveClient(
      */
     suspend fun listFiles(namePattern: String): Result<List<DriveFile>> {
         // First ensure we have the IReader folder
-        val folderResult = getOrCreateIReaderFolder()
-        if (folderResult.isFailure) {
-            // If folder doesn't exist, return empty list (no backups yet)
-            return Result.success(emptyList())
-        }
-        val folderId = folderResult.getOrThrow()
+        val folderId = getOrCreateIReaderFolder().getOrElse { return Result.failure(it) }
         
         return withRetry {
             val token = getAccessToken()

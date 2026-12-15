@@ -200,6 +200,9 @@ class UserSourceEngine(
     
     override suspend fun getChapterList(manga: MangaInfo, commands: List<Command<*>>): List<ChapterInfo> {
         val rule = userSource.ruleToc
+        // A leading minus reverses the complete TOC, not each page before concatenation.
+        val selector = rule.chapterList.trim()
+        val pageRule = rule.copy(chapterList = selector.removePrefix("-").trimStart())
         
         // Get TOC URL (might be different from book URL)
         val tocUrl = if (userSource.ruleBookInfo.tocUrl.isNotBlank()) {
@@ -220,7 +223,7 @@ class UserSourceEngine(
         
         while (currentUrl != null && pageCount < maxPages) {
             val response = fetchResponse(currentUrl)
-            val pageChapters = parseChapterList(response, rule)
+            val pageChapters = parseChapterList(response, pageRule)
             chapters.addAll(pageChapters)
             
             currentUrl = if (rule.nextTocUrl.isNotBlank()) {
@@ -235,7 +238,7 @@ class UserSourceEngine(
             pageCount++
         }
         
-        val result = if (rule.isReverse) chapters.reversed() else chapters
+        val result = if (rule.isReverse || selector.startsWith("-")) chapters.reversed() else chapters
         
         return result.mapIndexed { index, chapter ->
             chapter.copy(number = (index + 1).toFloat())

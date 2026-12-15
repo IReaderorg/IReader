@@ -14,6 +14,19 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ReaderPreferencesReadingModeTest {
+    @Test
+    fun readerAppearanceDefaultsAreOptInAndPersist() {
+        val store = FakePreferenceStore()
+        val prefs = ReaderPreferences(store)
+        assertEquals("", prefs.backgroundImageId().get())
+        assertEquals(false, prefs.textShadow().get())
+        prefs.backgroundImageId().set("123")
+        prefs.textShadow().set(true)
+        val reopened = ReaderPreferences(store)
+        assertEquals("123", reopened.backgroundImageId().get())
+        assertEquals(true, reopened.textShadow().get())
+    }
+
 
     @Test
     fun `setActiveReadingMode updates the preference the reader observes`() {

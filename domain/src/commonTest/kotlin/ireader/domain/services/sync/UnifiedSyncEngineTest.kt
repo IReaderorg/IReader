@@ -5,6 +5,7 @@ import ireader.core.prefs.PreferenceStore
 import ireader.domain.models.sync.*
 import ireader.domain.preferences.prefs.SyncPreferences
 import ireader.domain.repositories.SyncLocalRepository
+import ireader.domain.repositories.SyncChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +29,7 @@ class UnifiedSyncEngineTest {
         val stringValues = mutableMapOf<String, String>()
         val booleanValues = mutableMapOf<String, Boolean>()
         val longValues = mutableMapOf<String, Long>()
+        val intValues = mutableMapOf<String, Int>()
 
         override fun getString(key: String, defaultValue: String): Preference<String> {
             return object : Preference<String> {
@@ -68,7 +70,16 @@ class UnifiedSyncEngineTest {
             }
         }
 
-        override fun getInt(key: String, defaultValue: Int): Preference<Int> = throw UnsupportedOperationException()
+        override fun getInt(key: String, defaultValue: Int): Preference<Int> = object : Preference<Int> {
+            override fun key() = key
+            override fun get() = intValues[key] ?: defaultValue
+            override fun set(value: Int) { intValues[key] = value }
+            override fun isSet() = key in intValues
+            override fun delete() { intValues.remove(key) }
+            override fun defaultValue() = defaultValue
+            override fun changes(): Flow<Int> = MutableStateFlow(get())
+            override fun stateIn(scope: CoroutineScope): StateFlow<Int> = MutableStateFlow(get())
+        }
         override fun getFloat(key: String, defaultValue: Float): Preference<Float> = throw UnsupportedOperationException()
         override fun getStringSet(key: String, defaultValue: Set<String>): Preference<Set<String>> = throw UnsupportedOperationException()
         override fun <T> getObject(key: String, defaultValue: T, serializer: (T) -> String, deserializer: (String) -> T): Preference<T> = throw UnsupportedOperationException()
@@ -76,9 +87,18 @@ class UnifiedSyncEngineTest {
     }
 
     private class MockSyncLocalRepository : SyncLocalRepository {
+        override fun observeSyncChanges() = kotlinx.coroutines.flow.flowOf(
+            SyncChange.BOOKS, SyncChange.HISTORY, SyncChange.CHAPTERS
+        )
         val books = mutableListOf<BookSyncData>()
         val chapters = mutableListOf<ChapterSyncData>()
         val history = mutableListOf<HistorySyncData>()
+        val tracks = mutableListOf<SyncTrackItem>()
+        override suspend fun getTracking() = tracks.toList()
+        override suspend fun applyTracking(tracking: List<SyncTrackItem>) {
+            tracks.removeAll { old -> tracking.any { old.bookGlobalId == it.bookGlobalId && old.siteId == it.siteId } }
+            tracks.addAll(tracking)
+        }
         val deletedIds = mutableListOf<String>()
 
         override suspend fun getBooks(): List<BookSyncData> = books
@@ -113,16 +133,184 @@ class UnifiedSyncEngineTest {
     ) : SyncProvider {
         var remoteManifest: UnifiedSyncManifest? = null
         var lastUploadedManifest: UnifiedSyncManifest? = null
+        var uploads = 0
+        var readFailure: Throwable? = null
 
         override suspend fun isAuthenticated(): Boolean = isAuth
-        override suspend fun fetchRemoteManifest(): Result<UnifiedSyncManifest?> = Result.success(remoteManifest)
+        override suspend fun fetchRemoteManifest(): Result<UnifiedSyncManifest?> =
+            readFailure?.let { Result.failure(it) } ?: Result.success(remoteManifest)
         override suspend fun uploadManifest(manifest: UnifiedSyncManifest): Result<Unit> {
             lastUploadedManifest = manifest
+            uploads++
             return Result.success(Unit)
         }
     }
 
     private val testDispatcher = StandardTestDispatcher()
+
+    @Test
+    fun `auto sync runs on launch and coalesces bursts of local changes when enabled`() = runTest {
+        val prefs = SyncPreferences(TestPreferenceStore())
+        val provider = MockSyncProvider()
+        prefs.setSelectedProviderType(provider.type)
+        val repository = MockSyncLocalRepository()
+        val engine = UnifiedSyncEngine(prefs, listOf(provider), repository)
+        engine.syncOnLaunch()
+        assertEquals(null, provider.lastUploadedManifest)
+        prefs.autoSyncOnLaunch().set(true)
+        engine.syncOnLaunch()
+        assertNotNull(provider.lastUploadedManifest)
+
+        provider.lastUploadedManifest = null
+        engine.syncOnChanges()
+        assertEquals(null, provider.lastUploadedManifest)
+        prefs.autoSyncOnChapterFinish().set(true)
+        engine.syncOnChanges()
+        assertNotNull(provider.lastUploadedManifest)
+        assertEquals(2, provider.uploads)
+    }
+
+    @Test
+    fun `automatic transfers are opt-in and Wi-Fi only fails closed without a network signal`() = runTest {
+        val prefs = SyncPreferences(TestPreferenceStore())
+        val provider = MockSyncProvider()
+        prefs.setSelectedProviderType(provider.type)
+        assertFalse(prefs.autoSyncOnLaunch().get())
+        assertFalse(prefs.autoSyncOnChapterFinish().get())
+        assertFalse(prefs.syncTrackingEnabled().get())
+        assertFalse(prefs.syncReaderSettingsEnabled().get())
+        prefs.syncOnWifiOnly().set(true)
+
+        val engine = UnifiedSyncEngine(prefs, listOf(provider), MockSyncLocalRepository())
+        assertTrue(engine.syncNow().isFailure)
+        assertEquals(null, provider.lastUploadedManifest)
+    }
+
+    @Test
+    fun `tracking transfers only after consent and never replaces a different tracker link`() = runTest {
+        val provider = MockSyncProvider()
+        val store = TestPreferenceStore()
+        val prefs = SyncPreferences(store)
+        prefs.setSelectedProviderType(provider.type)
+        val local = MockSyncLocalRepository()
+        val track = SyncTrackItem("1|book", 1, 42, "Novel", 72f, status = 2)
+        provider.remoteManifest = UnifiedSyncManifest(tracking = listOf(track))
+        val engine = UnifiedSyncEngine(prefs, listOf(provider), local)
+        engine.syncNow().getOrThrow()
+        assertTrue(local.tracks.isEmpty())
+
+        prefs.syncTrackingEnabled().set(true)
+        engine.syncNow().getOrThrow()
+        assertEquals(listOf(track), local.tracks)
+        local.tracks[0] = track.copy(lastRead = 81f)
+        engine.syncNow().getOrThrow()
+        assertEquals(81f, provider.lastUploadedManifest?.tracking?.single()?.lastRead)
+        local.tracks[0] = track.copy(mediaId = 88)
+        engine.syncNow().getOrThrow()
+        assertEquals(88L, local.tracks.single().mediaId)
+        assertEquals(42L, provider.lastUploadedManifest?.tracking?.single()?.mediaId)
+    }
+
+    @Test
+    fun `disabled tracker sync preserves other devices' tracker records`() = runTest {
+        val provider = MockSyncProvider()
+        val prefs = SyncPreferences(TestPreferenceStore())
+        prefs.setSelectedProviderType(provider.type)
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        provider.remoteManifest = json.decodeFromString<UnifiedSyncManifest>(
+            """{"tracking":[{"bookGlobalId":"1|book","siteId":1,"mediaId":42,"title":"Novel","lastRead":72.0}]}"""
+        )
+        val engine = UnifiedSyncEngine(prefs, listOf(provider), MockSyncLocalRepository())
+        engine.syncNow().getOrThrow()
+        assertTrue("\"mediaId\":42" in json.encodeToString(provider.lastUploadedManifest))
+    }
+
+    @Test
+    fun `reader settings sync only when enabled and never exports account preferences`() = runTest {
+        val provider = MockSyncProvider()
+        val first = TestPreferenceStore()
+        val second = TestPreferenceStore()
+        first.getInt("reader_font_size", 18).set(25)
+        first.getString("custom_cloud_password", "").set("private")
+        val prefs = SyncPreferences(first)
+        prefs.setSelectedProviderType(provider.type)
+        val source = UnifiedSyncEngine(prefs, listOf(provider), MockSyncLocalRepository())
+        source.syncNow().getOrThrow()
+        val original = kotlinx.serialization.json.Json.encodeToString(provider.lastUploadedManifest)
+        assertFalse("fontSize" in original)
+
+        prefs.syncReaderSettingsEnabled().set(true)
+        source.syncNow().getOrThrow()
+        val encoded = kotlinx.serialization.json.Json.encodeToString(provider.lastUploadedManifest)
+        assertFalse("private" in encoded)
+        provider.remoteManifest = provider.lastUploadedManifest
+        val receiverPrefs = SyncPreferences(second)
+        receiverPrefs.setSelectedProviderType(provider.type)
+        val receiver = UnifiedSyncEngine(receiverPrefs, listOf(provider), MockSyncLocalRepository())
+        receiver.syncNow().getOrThrow()
+        assertEquals(18, second.getInt("reader_font_size", 18).get())
+        provider.remoteManifest = provider.lastUploadedManifest
+        receiverPrefs.syncReaderSettingsEnabled().set(true)
+        receiver.syncNow().getOrThrow()
+        assertEquals(25, second.getInt("reader_font_size", 18).get())
+        second.getInt("reader_font_size", 18).set(30)
+        receiver.syncNow().getOrThrow()
+        provider.remoteManifest = provider.lastUploadedManifest
+        source.syncNow().getOrThrow()
+        assertEquals(30, first.getInt("reader_font_size", 18).get())
+    }
+
+    @Test
+    fun `a second device restores history time and position without losing optional remote fields`() = runTest {
+        val prefs = SyncPreferences(TestPreferenceStore())
+        val provider = MockSyncProvider()
+        prefs.setSelectedProviderType(provider.type)
+        val first = MockSyncLocalRepository()
+        first.chapters += ChapterSyncData("1|c", "1|book", "c", "Chapter 1")
+        first.history += HistorySyncData("1|c", 2000, 4321, 0.5)
+        val categories = listOf(SyncCategoryItem(1, "Novels"))
+        provider.remoteManifest = UnifiedSyncManifest(categories = categories)
+        UnifiedSyncEngine(prefs, listOf(provider), first).syncNow().getOrThrow()
+        provider.remoteManifest = provider.lastUploadedManifest
+
+        val second = MockSyncLocalRepository()
+        val engine = UnifiedSyncEngine(prefs, listOf(provider), second)
+        engine.syncNow().getOrThrow()
+        assertEquals(4321L, second.history.single().timeRead)
+        assertEquals(0.5, second.history.single().readingProgress)
+        assertEquals(categories, provider.lastUploadedManifest?.categories)
+    }
+
+    @Test
+    fun `disabled book sync ignores remote deletions and preserves unmatched data`() = runTest {
+        val prefs = SyncPreferences(TestPreferenceStore())
+        val provider = MockSyncProvider()
+        prefs.setSelectedProviderType(provider.type)
+        prefs.syncBooksEnabled().set(false)
+        val local = MockSyncLocalRepository()
+        local.books += BookSyncData(
+            globalId = "1|b", sourceId = "1", key = "b", title = "Local",
+            author = "", coverUrl = "", favorite = true, addedAt = 20, updatedAt = 20,
+            genres = emptyList(), status = 0, description = ""
+        )
+        provider.remoteManifest = UnifiedSyncManifest(
+            tombstones = listOf(SyncTombstone(UniversalSyncItemType.BOOK, "1|b", ireader.core.util.currentTimeMillis()))
+        )
+        UnifiedSyncEngine(prefs, listOf(provider), local).syncNow().getOrThrow()
+        assertTrue(local.deletedIds.isEmpty())
+    }
+
+    @Test
+    fun `remote read failures never replace a library with the current device contents`() = runTest {
+        val prefs = SyncPreferences(TestPreferenceStore())
+        val provider = MockSyncProvider().apply { readFailure = IllegalStateException("offline") }
+        prefs.setSelectedProviderType(provider.type)
+        val engine = UnifiedSyncEngine(prefs, listOf(provider), MockSyncLocalRepository())
+
+        assertTrue(engine.syncNow().isFailure)
+        assertEquals(null, provider.lastUploadedManifest)
+        assertEquals(0L, prefs.lastSyncTimestamp().get())
+    }
 
     @Test
     fun `switch provider updates sync state`() {

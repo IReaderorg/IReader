@@ -19,6 +19,7 @@ import ireader.presentation.ui.sourcecreator.components.RuleSyntaxHelpDialog
 import ireader.presentation.ui.sourcecreator.components.UserSourceCard
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
+import kotlinx.coroutines.launch
 
 /**
  * State for the user sources list screen.
@@ -153,10 +154,25 @@ fun UserSourcesListScreen(
     }
     
     // Import dialog
+    var showChapterRange by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    if (showChapterRange) {
+        ChapterRangeDialog(
+            onDismiss = { showChapterRange = false },
+            onSaved = {
+                showChapterRange = false
+                scope.launch { snackbarHostState.showSnackbar(localizeHelper.localize(Res.string.chapter_range_added)) }
+            },
+        )
+    }
     if (state.showImportDialog) {
         JsonDialog(
             jsonContent = "",
             onDismiss = onHideImportDialog,
+            onImportRange = {
+                onHideImportDialog()
+                showChapterRange = true
+            },
             onImport = { json ->
                 onImport(json)
                 onHideImportDialog()

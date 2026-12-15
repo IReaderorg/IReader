@@ -21,6 +21,12 @@ import ireader.domain.services.library.LibraryController
 import ireader.domain.services.library.LibraryEvent
 import ireader.domain.services.platform.PlatformServices
 import ireader.domain.usecases.library.LibraryUseCases
+import ireader.domain.di.getPlatformType
+import ireader.domain.services.platform.PlatformType
+import ireader.domain.models.common.Uri
+import ireader.domain.usecases.opds.OpdsAction
+import ireader.domain.usecases.opds.OpdsEntry
+import ireader.domain.usecases.opds.OpdsLibrary
 import ireader.domain.usecases.preferences.reader_preferences.screens.LibraryScreenPrefUseCases
 import ireader.domain.usecases.services.ServiceUseCases
 import ireader.i18n.LocalizeHelper
@@ -788,6 +794,19 @@ class LibraryViewModel(
     
     // ==================== EPUB Import ====================
     
+    internal suspend fun importCatalogBook(library: OpdsLibrary, entry: OpdsEntry) {
+        library.download(entry) { file ->
+            // Android uses ContentResolver. Desktop and iOS import by native file path.
+            val uri = Uri.parse(if (getPlatformType() == PlatformType.ANDROID) "file://${file.path}" else file.path)
+            when (entry.action) {
+                OpdsAction.EPUB -> libraryUseCases.importEpub.parse(listOf(uri))
+                OpdsAction.PDF -> libraryUseCases.importPdf.parse(listOf(uri))
+                OpdsAction.BROWSE -> error("Expected a book")
+            }
+        }
+        refreshCurrentCategory()
+    }
+
     fun setShowImportEpubDialog(show: Boolean) {
         _uiState.update { it.copy(showImportEpubDialog = show) }
     }

@@ -26,8 +26,8 @@ data class UnifiedSyncScreenState(
     val customClientSecret: String = ireader.data.backup.GoogleDriveConfig.clientSecret ?: "",
     val isSupabaseConnected: Boolean = false,
     val supabaseEmail: String? = null,
-    val autoSyncOnLaunch: Boolean = true,
-    val autoSyncOnChapterFinish: Boolean = true,
+    val autoSyncOnLaunch: Boolean = false,
+    val autoSyncOnChapterFinish: Boolean = false,
     val syncOnWifiOnly: Boolean = false,
     val lastSyncTimestamp: Long = 0L,
     val showCustomSupabaseDialog: Boolean = false,
@@ -42,7 +42,9 @@ data class UnifiedSyncScreenState(
     val syncBooksEnabled: Boolean = true,
     val syncChaptersEnabled: Boolean = true,
     val syncChapterContentEnabled: Boolean = false,
-    val syncProgressEnabled: Boolean = true
+    val syncProgressEnabled: Boolean = true,
+    val syncTrackingEnabled: Boolean = false,
+    val syncReaderSettingsEnabled: Boolean = false
 )
 
 class UnifiedSyncViewModel(
@@ -89,7 +91,9 @@ class UnifiedSyncViewModel(
                 syncBooksEnabled = booksEnabled,
                 syncChaptersEnabled = chaptersEnabled,
                 syncChapterContentEnabled = chapterContentEnabled,
-                syncProgressEnabled = progressEnabled
+                syncProgressEnabled = progressEnabled,
+                syncTrackingEnabled = syncPreferences.syncTrackingEnabled().get(),
+                syncReaderSettingsEnabled = syncPreferences.syncReaderSettingsEnabled().get()
             )
         }
 
@@ -117,13 +121,6 @@ class UnifiedSyncViewModel(
             } else null
 
             val isPersonalConfigured = supabasePreferences.isPersonalSupabaseConfigured()
-            val user = remoteRepository?.getCurrentUser()?.getOrNull()
-            val isSupaAuth = isPersonalConfigured || user != null
-            val supaEmail = when {
-                isPersonalConfigured -> "Personal Database"
-                user != null -> user.email
-                else -> null
-            }
 
             val isCustomCloudAuth = syncPreferences.isCustomCloudConfigured()
             val customUrl = syncPreferences.customCloudUrl().get()
@@ -135,8 +132,8 @@ class UnifiedSyncViewModel(
                 it.copy(
                     isGoogleDriveConnected = isDriveAuth,
                     googleDriveEmail = driveEmail,
-                    isSupabaseConnected = isSupaAuth,
-                    supabaseEmail = supaEmail,
+                    isSupabaseConnected = isPersonalConfigured,
+                    supabaseEmail = if (isPersonalConfigured) "Personal Database" else null,
                     isCustomCloudConnected = isCustomCloudAuth,
                     customCloudUrl = customUrl,
                     customCloudUsername = customUser,
@@ -332,6 +329,16 @@ class UnifiedSyncViewModel(
     fun toggleSyncProgress(enabled: Boolean) {
         syncPreferences.syncProgressEnabled().set(enabled)
         updateState { it.copy(syncProgressEnabled = enabled) }
+    }
+
+    fun toggleSyncTracking(enabled: Boolean) {
+        syncPreferences.syncTrackingEnabled().set(enabled)
+        updateState { it.copy(syncTrackingEnabled = enabled) }
+    }
+
+    fun toggleReaderSettings(enabled: Boolean) {
+        syncPreferences.syncReaderSettingsEnabled().set(enabled)
+        updateState { it.copy(syncReaderSettingsEnabled = enabled) }
     }
 }
 

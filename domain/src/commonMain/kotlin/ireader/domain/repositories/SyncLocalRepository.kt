@@ -3,11 +3,17 @@ package ireader.domain.repositories
 import ireader.domain.models.sync.BookSyncData
 import ireader.domain.models.sync.ChapterSyncData
 import ireader.domain.models.sync.HistorySyncData
+import ireader.domain.models.sync.SyncTrackItem
+import kotlinx.coroutines.flow.Flow
+
+enum class SyncChange { BOOKS, CHAPTERS, HISTORY, TRACKING }
 
 /**
  * Domain repository interface for local database sync operations.
  */
 interface SyncLocalRepository {
+    fun observeSyncChanges(): Flow<SyncChange>
+
     /**
      * Get all books for synchronization.
      */
@@ -40,8 +46,12 @@ interface SyncLocalRepository {
      */
     suspend fun applyHistory(history: List<HistorySyncData>)
 
+    suspend fun getTracking(): List<SyncTrackItem>
+
+    suspend fun applyTracking(tracking: List<SyncTrackItem>)
+
     /**
-     * Delete books by global IDs (sourceId + key) from local database.
+     * Remove books from the library while preserving offline chapters and reading history.
      */
     suspend fun deleteBooksByGlobalIds(globalIds: List<String>)
 }

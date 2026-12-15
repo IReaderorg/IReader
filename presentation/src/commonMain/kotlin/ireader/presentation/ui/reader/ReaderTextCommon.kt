@@ -77,6 +77,7 @@ import ireader.i18n.resources.the_end
 import ireader.i18n.resources.view_comments
 import ireader.i18n.resources.void
 import ireader.i18n.resources.youve_completed_this_story
+import ireader.presentation.core.theme.LocalEInkMode
 import ireader.presentation.core.toComposeColor
 import ireader.presentation.core.toComposeFontFamily
 import ireader.presentation.core.toComposeTextAlign
@@ -84,6 +85,12 @@ import ireader.presentation.imageloader.IImageLoader
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.reader.components.SelectableTranslatableText
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
+
+internal val ReaderScreenViewModel.readerForeground: Color
+    @Composable get() = if (LocalEInkMode.current) Color.Black else textColor.value.toComposeColor()
+
+internal val ReaderScreenViewModel.readerBackground: Color
+    @Composable get() = if (LocalEInkMode.current) Color.White else backgroundColor.value.toComposeColor()
 
 @androidx.compose.runtime.Immutable
 data class ReaderTextPreferencesState(
@@ -103,6 +110,7 @@ data class ReaderTextPreferencesState(
     val bilingualModeEnabled: Boolean,
     val bilingualModeLayout: Int,
     val paragraphTranslationEnabled: Boolean,
+    val textShadow: Boolean = false,
 )
 
 @Composable
@@ -113,7 +121,7 @@ fun rememberReaderTextPreferencesState(vm: ReaderScreenViewModel): ReaderTextPre
     val fontWeight = vm.textWeight.lazyValue
     val paragraphIndent = vm.paragraphsIndent.lazyValue
     val textAlignment = vm.textAlignment.value
-    val textColor = vm.textColor.value.toComposeColor()
+    val textColor = vm.readerForeground
     val fontFamily = vm.font.value.fontFamily.toComposeFontFamily()
 
     val topContentPadding = vm.topContentPadding.lazyValue
@@ -124,6 +132,7 @@ fun rememberReaderTextPreferencesState(vm: ReaderScreenViewModel): ReaderTextPre
     val bilingualModeEnabled = vm.bilingualModeEnabled.value
     val bilingualModeLayout = vm.bilingualModeLayout.value
     val paragraphTranslationEnabled = vm.paragraphTranslationEnabled.value
+    val textShadow = !LocalEInkMode.current && vm.readerTextShadow.value
 
     return remember(
         fontSize,
@@ -141,7 +150,8 @@ fun rememberReaderTextPreferencesState(vm: ReaderScreenViewModel): ReaderTextPre
         bionicReadingMode,
         bilingualModeEnabled,
         bilingualModeLayout,
-        paragraphTranslationEnabled
+        paragraphTranslationEnabled,
+        textShadow
     ) {
         ReaderTextPreferencesState(
             fontSize = fontSize,
@@ -160,6 +170,7 @@ fun rememberReaderTextPreferencesState(vm: ReaderScreenViewModel): ReaderTextPre
             bilingualModeEnabled = bilingualModeEnabled,
             bilingualModeLayout = bilingualModeLayout,
             paragraphTranslationEnabled = paragraphTranslationEnabled,
+            textShadow = textShadow,
         )
     }
 }
@@ -360,7 +371,7 @@ internal fun StyleTextOptimized(
 
         Text(
             text = bionicText,
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().readerShadow(preferences),
             fontSize = styleParams.fontSize.sp,
             fontFamily = styleParams.fontFamily,
             textAlign = mapTextAlign(styleParams.textAlignment).toComposeTextAlign(),
@@ -372,7 +383,7 @@ internal fun StyleTextOptimized(
     } else {
         SelectableTranslatableText(
             text = originalText,
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().readerShadow(preferences),
             fontSize = styleParams.fontSize.sp,
             fontFamily = styleParams.fontFamily,
             textAlign = mapTextAlign(styleParams.textAlignment).toComposeTextAlign(),

@@ -40,7 +40,6 @@ import ireader.i18n.resources.find_in_chapter
 import ireader.i18n.resources.refresh
 import ireader.i18n.resources.report_broken_chapter
 import ireader.i18n.resources.webView
-import ireader.presentation.core.toComposeColor
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
@@ -208,8 +207,8 @@ fun ReaderScreenTopBar(
     if (!isLoaded) {
         Surface(
             modifier = modifier.fillMaxWidth(),
-            color = vm.backgroundColor.value.toComposeColor(),
-            contentColor = vm.textColor.value.toComposeColor(),
+            color = vm.readerBackground,
+            contentColor = vm.readerForeground,
         ) {
             Row(
                 modifier = Modifier
@@ -221,7 +220,7 @@ fun ReaderScreenTopBar(
             ) {
                 TopAppBarBackButton(
                     onClick = { onPopBackStack() },
-                    tint = vm.textColor.value.toComposeColor()
+                    tint = vm.readerForeground
                 )
                 
                 Spacer(modifier = Modifier.weight(1f))
@@ -232,13 +231,13 @@ fun ReaderScreenTopBar(
                         contentDescription = localize(Res.string.refresh),
                         onClick = { onRefresh() },
                         onLongClick = { onRefreshFromRemote() },
-                        tint = vm.textColor.value.toComposeColor()
+                        tint = vm.readerForeground
                     )
                     AppIconButton(
                         imageVector = Icons.Default.Public,
                         contentDescription = localize(Res.string.webView),
                         onClick = { onWebView() },
-                        tint = vm.textColor.value.toComposeColor()
+                        tint = vm.readerForeground
                     )
                 }
             }

@@ -28,6 +28,8 @@ class GoogleDriveSyncProvider(
     }
 
     private var driveClient: GoogleDriveClient? = null
+    private data class Revision(val id: String?, val modified: String?)
+    private var readRevision: Revision? = null
 
     private fun getClient(): GoogleDriveClient {
         return driveClient ?: GoogleDriveClient(
@@ -43,27 +45,21 @@ class GoogleDriveSyncProvider(
     }
 
     override suspend fun fetchRemoteManifest(): Result<UnifiedSyncManifest?> {
+        readRevision = null
         return try {
             if (!isAuthenticated()) {
                 return Result.failure(IllegalStateException("Google Drive not authenticated"))
             }
 
             val client = getClient()
-            val filesResult = client.listFiles(SYNC_MANIFEST_FILE_NAME)
-            val manifestFile = filesResult.getOrNull()?.firstOrNull()
+            val manifestFile = client.listFiles(SYNC_MANIFEST_FILE_NAME).getOrThrow().firstOrNull()
 
-            if (manifestFile != null) {
-                val downloadResult = client.downloadFile(manifestFile.id)
-                val bytes = downloadResult.getOrNull()
-                if (bytes != null) {
-                    val manifest = json.decodeFromString<UnifiedSyncManifest>(bytes.decodeToString())
-                    Result.success(manifest)
-                } else {
-                    Result.success(null)
-                }
-            } else {
-                Result.success(null)
-            }
+            val manifest = if (manifestFile != null) {
+                val bytes = client.downloadFile(manifestFile.id).getOrThrow()
+                json.decodeFromString<UnifiedSyncManifest>(bytes.decodeToString())
+            } else null
+            readRevision = Revision(manifestFile?.id, manifestFile?.modifiedTime)
+            Result.success(manifest)
         } catch (e: Exception) {
             Log.warn { "$TAG: Failed to fetch remote manifest: ${e.message}" }
             Result.failure(e)
@@ -81,19 +77,22 @@ class GoogleDriveSyncProvider(
             val jsonBytes = jsonString.encodeToByteArray()
 
             // Check if file already exists to overwrite or create new
-            val existingFiles = client.listFiles(SYNC_MANIFEST_FILE_NAME).getOrNull()
-            val existingFile = existingFiles?.firstOrNull()
+            val existingFile = client.listFiles(SYNC_MANIFEST_FILE_NAME).getOrThrow().firstOrNull()
 
-            if (existingFile != null) {
-                // Delete old file and upload updated version
-                client.deleteFile(existingFile.id)
+            check(readRevision == Revision(existingFile?.id, existingFile?.modifiedTime)) {
+                "Google Drive changed during sync. Sync again."
             }
-
-            client.uploadFile(
-                fileName = SYNC_MANIFEST_FILE_NAME,
-                mimeType = "application/json",
-                content = jsonBytes
-            ).map { Unit }
+            readRevision = null
+            if (existingFile != null) {
+                client.updateFile(existingFile.id, jsonBytes).getOrThrow()
+            } else {
+                client.uploadFile(
+                    fileName = SYNC_MANIFEST_FILE_NAME,
+                    mimeType = "application/json",
+                    content = jsonBytes
+                ).getOrThrow()
+            }
+            Result.success(Unit)
 
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to upload manifest: ${e.message}" }

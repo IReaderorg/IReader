@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,11 +22,39 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.sync.SyncProviderType
+import ireader.domain.preferences.prefs.SyncPreferences
+import ireader.domain.services.sync.UnifiedSyncEngine
+import ireader.i18n.resources.*
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onStart
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.TitleToolbar
 
 import ireader.presentation.ui.settings.backups.GoogleDriveCredentialsDialog
+
+/** The navigation host owns this job so leaving the sync screen does not stop it. */
+@Composable
+internal fun AutomaticCloudSync() {
+    val koin = org.koin.compose.getKoin()
+    LaunchedEffect(koin) {
+        val prefs = koin.getOrNull<SyncPreferences>() ?: return@LaunchedEffect
+        val selected = prefs.selectedProvider()
+        val changes = prefs.autoSyncOnChapterFinish()
+        selected.changes().onStart { emit(selected.get()) }.distinctUntilChanged().collectLatest {
+            when (prefs.getSelectedProviderType()) {
+                SyncProviderType.NONE, SyncProviderType.LOCAL_WIFI -> return@collectLatest
+                else -> Unit
+            }
+            if (prefs.autoSyncOnLaunch().get()) koin.getOrNull<UnifiedSyncEngine>()?.syncOnLaunch()
+            changes.changes().onStart { emit(changes.get()) }.distinctUntilChanged().collectLatest { enabled ->
+                if (enabled) koin.getOrNull<UnifiedSyncEngine>()?.syncOnChanges()
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,8 +85,11 @@ fun UnifiedSyncScreen(
     onToggleSyncChapters: (Boolean) -> Unit = {},
     onToggleSyncChapterContent: (Boolean) -> Unit = {},
     onToggleSyncProgress: (Boolean) -> Unit = {},
+    onToggleSyncTracking: (Boolean) -> Unit = {},
+    onToggleReaderSettings: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val strings = requireNotNull(LocalLocalizeHelper.current)
     IScaffold(
         modifier = modifier,
         topBar = { scrollBehavior ->
@@ -121,12 +153,19 @@ fun UnifiedSyncScreen(
             item {
                 SyncStatusCard(
                     state = state,
-                    onSyncNow = onSyncNow,
+                    onSyncNow = if (state.selectedProvider == SyncProviderType.LOCAL_WIFI) onOpenWifiSync else onSyncNow,
                     onCancelSync = onCancelSync
                 )
             }
 
             // 2. Provider Selection Header
+            item {
+                Text(
+                    text = strings.localize(Res.string.sync_cloud_guide),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             item {
                 Text(
                     text = "Sync Provider",
@@ -139,7 +178,7 @@ fun UnifiedSyncScreen(
             item {
                 ProviderOptionCard(
                     title = "Google Drive",
-                    subtitle = "Lightweight cloud delta sync (<100KB)",
+                    subtitle = strings.localize(Res.string.sync_cloud_drive_description),
                     icon = Icons.Outlined.CloudUpload,
                     isSelected = state.selectedProvider == SyncProviderType.GOOGLE_DRIVE,
                     accountStatus = if (state.isGoogleDriveConnected) "Connected as ${state.googleDriveEmail ?: "Google Account"}" else "Not connected",
@@ -156,7 +195,7 @@ fun UnifiedSyncScreen(
             item {
                 ProviderOptionCard(
                     title = "Personal Supabase Cloud",
-                    subtitle = "Personal Supabase database sync (books, chapters, categories, progress)",
+                    subtitle = strings.localize(Res.string.sync_cloud_supabase_description),
                     icon = Icons.Outlined.Storage,
                     isSelected = state.selectedProvider == SyncProviderType.SUPABASE,
                     accountStatus = if (state.isSupabaseConnected) "Connected (${state.supabaseEmail ?: "Personal DB"})" else "Setup required (Personal Supabase)",
@@ -279,11 +318,21 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Sync Reading Progress", style = MaterialTheme.typography.bodyLarge)
-                                Text("Keep last read chapters and scroll positions synchronized", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(strings.localize(Res.string.sync_cloud_progress), style = MaterialTheme.typography.bodyLarge)
+                                Text(strings.localize(Res.string.sync_cloud_progress_description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = state.syncProgressEnabled, onCheckedChange = onToggleSyncProgress)
                         }
+                        CloudSyncOption(
+                            strings.localize(Res.string.sync_cloud_tracking),
+                            strings.localize(Res.string.sync_cloud_tracking_description),
+                            state.syncTrackingEnabled, onToggleSyncTracking
+                        )
+                        CloudSyncOption(
+                            strings.localize(Res.string.sync_cloud_appearance),
+                            strings.localize(Res.string.sync_cloud_appearance_description),
+                            state.syncReaderSettingsEnabled, onToggleReaderSettings
+                        )
                     }
                 }
             }
@@ -326,8 +375,8 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Auto-sync reading progress", style = MaterialTheme.typography.bodyLarge)
-                                Text("Sync reading progress after completing chapters", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(strings.localize(Res.string.sync_cloud_on_changes), style = MaterialTheme.typography.bodyLarge)
+                                Text(strings.localize(Res.string.sync_cloud_on_changes_description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = state.autoSyncOnChapterFinish, onCheckedChange = onToggleAutoSyncOnChapterFinish)
                         }
@@ -376,6 +425,21 @@ fun UnifiedSyncScreen(
             onDismiss = onDismissCustomCloudDialog,
             onSave = onSaveCustomCloudCredentials
         )
+    }
+}
+
+@Composable
+private fun CloudSyncOption(title: String, description: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onChange(!enabled) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = enabled, onCheckedChange = onChange)
     }
 }
 

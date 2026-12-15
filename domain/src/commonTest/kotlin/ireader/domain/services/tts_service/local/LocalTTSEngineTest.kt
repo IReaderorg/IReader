@@ -7,6 +7,7 @@ import ireader.domain.services.tts_service.GradioAudioPlayer
 import ireader.domain.services.tts_service.TTSEngineCallback
 import ireader.domain.services.tts_service.v2.EngineEvent
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -474,17 +475,15 @@ class LocalTTSEngineTest {
         val localEngine = LocalTTSEngine(config, HttpClient(engine), TestAudioPlayer(), UnconfinedTestDispatcher())
         val v2Engine = localEngine.asV2()
 
-        val events = mutableListOf<EngineEvent>()
-        val collectJob = launch {
-            v2Engine.events.collect {
-                events.add(it)
-            }
+        // Subscribe before starting synthesis. The flow has no replay and the worker
+        // may finish before the collector's continuation has been scheduled.
+        val cached = async(start = CoroutineStart.UNDISPATCHED) {
+            v2Engine.events.first { it is EngineEvent.Cached } as EngineEvent.Cached
         }
 
         localEngine.precacheNext(listOf("p_0" to "متن برای بررسی اونت"))?.join()
 
-        assertTrue(events.any { it is EngineEvent.Cached && it.utteranceId == "p_0" }, "Should emit EngineEvent.Cached for p_0")
-        collectJob.cancel()
+        assertEquals("p_0", cached.await().utteranceId)
         v2Engine.release()
     }
 

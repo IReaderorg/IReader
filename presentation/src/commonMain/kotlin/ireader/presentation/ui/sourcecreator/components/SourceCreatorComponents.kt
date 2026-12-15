@@ -81,6 +81,7 @@ fun RuleTextField(
 fun JsonDialog(
     jsonContent: String,
     onDismiss: () -> Unit,
+    onImportRange: (() -> Unit)? = null,
     onImport: (String) -> Unit
 ) {
 
@@ -93,6 +94,11 @@ fun JsonDialog(
         title = { Text(localizeHelper.localize(Res.string.source_json)) },
         text = {
             Column {
+                if (onImportRange != null) {
+                    TextButton(onClick = onImportRange) {
+                        Text(localizeHelper.localize(Res.string.chapter_range_import))
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End

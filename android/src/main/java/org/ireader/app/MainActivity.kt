@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
                         context = context
                     )
                 }
-                AppTheme(this.lifecycleScope) {
+                AppTheme(this.lifecycleScope, eInk = BuildConfig.E_INK) {
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
                             contentColor = MaterialTheme.colorScheme.onSurface,
