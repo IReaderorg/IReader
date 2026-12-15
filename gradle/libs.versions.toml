@@ -7,22 +7,16 @@ composeHotReload = "1.3.0"
 detekt = "1.23.8"
 composeRules = "0.6.8"
 # Immutable Collections for Compose stability
-j2v8 = "6.3.4"
-js = "25.6.5.1"
 kotlinxImmutable = "0.5.2"
 coreSplashscreen = "1.2.0"
 mockk = "1.14.13"
 profileinstaller = "1.4.1"
 firebaseAnalytics = "24.0.0"
-junitVintageEngine = "6.1.3"
 kotlinxCoroutinesSwing = "1.11.0"
 navigation = "2.10.0"
 filekit = "0.17.1"
 # voyager removed - using pure Compose Navigation
 zxing = "3.5.4"
-# AI TTS (Free alternatives) - Desktop only
-# piperTts = "1.2.0-a0f09cd"  # UNUSED - Remove if not planning desktop TTS
-# espeakNg = "1.51"  # UNUSED
 # Android
 proguard = "7.2.2"
 # Dependency Injection
@@ -65,11 +59,9 @@ compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeGradle" }
 apk-parser = { module = "net.dongliu:apk-parser", version.ref = "apkParser" }
 core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
-j2v8 = { module = "com.eclipsesource.j2v8:j2v8", version.ref = "j2v8" }
-js = { module = "org.graalvm.polyglot:js", version.ref = "js" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
-polyglot = { module = "org.graalvm.polyglot:polyglot", version.ref = "js" }
+ktor-client-encoding = { module = "io.ktor:ktor-client-encoding", version.ref = "ktor" }
 profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version = "1.5.0" }
 uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.4.1" }
@@ -81,24 +73,16 @@ gradle-firebaseCrashlytic = "com.google.firebase:firebase-crashlytics-gradle:3.0
 mock = { module = "io.mockk:mockk", version.ref = "mockk" }
 coroutines-test = "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0"
 
-permissions = { module = "com.google.accompanist:accompanist-permissions", version = "0.37.3" }
 coil-core = { module = "io.coil-kt.coil3:coil" , version.ref = "coil"}
-coil-gif = { module = "io.coil-kt.coil3:coil-gif" , version.ref = "coil"}
 coil-compose = { module = "io.coil-kt.coil3:coil-compose" , version.ref = "coil"}
 coil-network-ktor = { module = "io.coil-kt.coil3:coil-network-ktor3" , version.ref = "coil"}
 
-gson = "com.google.code.gson:gson:2.15.0"
 kermit = "co.touchlab:kermit:2.2.1"
 googleTranslator = "com.google.mlkit:translate:17.0.3"
 
-# Free AI TTS Libraries - UNUSED, remove if not needed
-# piper-tts-android = { module = "io.github.givimad:piper-jni", version.ref = "piperTts" }
-
-junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junitVintageEngine" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinxCoroutinesSwing" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
 navigation-runtime = { module = "org.jetbrains.androidx.navigation:navigation-runtime", version.ref = "navigation" }
-# voyager-tab-navigator removed - using pure Compose Navigation
 
 # FileKit - Modern KMP file picker (replaces SimpleStorage)
 filekit-core = { module = "io.github.vinceglb:filekit-core", version.ref = "filekit" }
@@ -114,10 +98,6 @@ ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
 ktor-contentNegotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-contentNegotiation-gson = { module = "io.ktor:ktor-serialization-gson", version.ref = "ktor" }
 ktor-contentNegotiation-kotlinx = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
-ktor-contentNegotiation-jackson = { module = "io.ktor:ktor-serialization-jackson", version.ref = "ktor" }
-
-
-# moko-core removed - using Compose Multiplatform Resources instead
 
 
 okhttp-okhttp3 = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
@@ -125,9 +105,9 @@ okhttp-interceptor = { module = "com.squareup.okhttp3:logging-interceptor", vers
 okhttp-doh = { module = "com.squareup.okhttp3:okhttp-dnsoverhttps", version.ref = "okhttp" }
 okhttp-brotli = { module = "com.squareup.okhttp3:okhttp-brotli", version.ref = "okhttp" }
 okhttp-zstd = { module = "com.squareup.okhttp3:okhttp-zstd", version.ref = "okhttp" }
+okhttp-tls = { module = "com.squareup.okhttp3:okhttp-tls", version.ref = "okhttp" }
 
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
-firebase-analyticKtx = { module = "com.google.firebase:firebase-analytics-ktx" }
 firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 firebase-analytic = { module = "com.google.firebase:firebase-analytics" }
 
@@ -202,13 +182,19 @@ androidx-work-testing = { group = "androidx.work", name = "work-testing", versio
 # Shared third-party libraries (centralized from module build scripts)
 injekt = "com.github.mihonapp:injekt:91edab2317"
 rxjava = "io.reactivex:rxjava:1.3.8"
-guava-android = "com.google.guava:guava:33.8.0-android"
-bouncycastle-prov = "org.bouncycastle:bcprov-jdk18on:1.86"
-bouncycastle-pkix = "org.bouncycastle:bcpkix-jdk18on:1.86"
 jmdns = "org.jmdns:jmdns:3.6.5"
 play-services-auth = "com.google.android.gms:play-services-auth:21.6.0"
 google-api-client-android = "com.google.api-client:google-api-client-android:2.9.4"
 google-api-services-drive = "com.google.apis:google-api-services-drive:v3-rev20261206-2.9.4"
+
+# Desktop android-compat libraries (centralized from android-compat/build.gradle.kts)
+xmlpull = "xmlpull:xmlpull:1.1.3.1"
+androidx-annotation = "androidx.annotation:annotation:1.9.1"
+icu4j = "com.ibm.icu:icu4j:73.1"
+kotlin-logging-jvm = "io.github.oshai:kotlin-logging-jvm:8.0.7"
+multiplatform-settings = "com.russhwolf:multiplatform-settings:1.3.0"
+typesafe-config = "com.typesafe:config:1.4.10"
+config4k = "io.github.config4k:config4k:0.7.0"
 
 
 # Static Analysis - Compose Rules for detekt
@@ -216,8 +202,6 @@ detekt-compose-rules = { module = "io.nlopez.compose.rules:detekt", version.ref 
 
 [bundles]
 filekit = ["filekit-core", "filekit-dialogs", "filekit-dialogs-compose"]
-# Removed unused serialization: gson, jackson (only kotlinx is used)
-ireader = ["jsoup","ktor-core","ktor-core-cio","ktor-okhttp","ktor-contentNegotiation","ktor-contentNegotiation-kotlinx","ktor-core-android"]
 supabase = ["supabase-postgrest", "supabase-auth", "supabase-realtime", "supabase-functions"]
 
 [plugins]

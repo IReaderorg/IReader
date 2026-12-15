@@ -156,7 +156,7 @@ kotlin {
 }
 
 // Version for the improved source-api with internal optimizations
-val packageVersion = (findProperty("packageVersion") as String?) ?: "1.5.3"
+val packageVersion = providers.gradleProperty("packageVersion").orElse("1.5.3").get()
 
 
 // Create empty javadoc jar for Maven Central requirements
@@ -205,16 +205,16 @@ afterEvaluate {
 
         repositories {
             // Only add OSSRH repository if credentials are available
-            // Support multiple property name variations
-            val ossrhUsername = System.getenv("MAVEN_USERNAME")
-                ?: findProperty("ossrhUsername") as String?
-                ?: findProperty("mavenUsername") as String?
-                ?: findProperty("mavenCentralUsername") as String?
+            // Support multiple property name variations (Configuration Cache safe)
+            val ossrhUsername = providers.environmentVariable("MAVEN_USERNAME").orNull
+                ?: providers.gradleProperty("ossrhUsername").orNull
+                ?: providers.gradleProperty("mavenUsername").orNull
+                ?: providers.gradleProperty("mavenCentralUsername").orNull
 
-            val ossrhPassword = System.getenv("MAVEN_PASSWORD")
-                ?: findProperty("ossrhPassword") as String?
-                ?: findProperty("mavenPassword") as String?
-                ?: findProperty("mavenCentralPassword") as String?
+            val ossrhPassword = providers.environmentVariable("MAVEN_PASSWORD").orNull
+                ?: providers.gradleProperty("ossrhPassword").orNull
+                ?: providers.gradleProperty("mavenPassword").orNull
+                ?: providers.gradleProperty("mavenCentralPassword").orNull
 
             // Maven Central via new portal (central.sonatype.com)
             // Note: The new portal still supports the legacy OSSRH endpoints
@@ -235,13 +235,13 @@ afterEvaluate {
 
             // Only add GitHub Packages repository if credentials are available
             // Support multiple property name variations
-            val githubActor = System.getenv("GITHUB_ACTOR")
-                ?: findProperty("gpr.user") as String?
-                ?: findProperty("githubPackagesUsername") as String?
+            val githubActor = providers.environmentVariable("GITHUB_ACTOR").orNull
+                ?: providers.gradleProperty("gpr.user").orNull
+                ?: providers.gradleProperty("githubPackagesUsername").orNull
 
-            val githubToken = System.getenv("GITHUB_TOKEN")
-                ?: findProperty("gpr.token") as String?
-                ?: findProperty("githubPackagesPassword") as String?
+            val githubToken = providers.environmentVariable("GITHUB_TOKEN").orNull
+                ?: providers.gradleProperty("gpr.token").orNull
+                ?: providers.gradleProperty("githubPackagesPassword").orNull
 
             if (githubActor != null && githubToken != null) {
                 maven {
@@ -259,16 +259,16 @@ afterEvaluate {
     // Configure signing - REQUIRED for Maven Central
     signing {
         // Use GPG signing if available
-        val signingKey = findProperty("signing.keyId") as String?
-        val signingPassword = findProperty("signing.password") as String?
+        val signingKey = providers.gradleProperty("signing.keyId").orNull
+        val signingPassword = providers.gradleProperty("signing.password").orNull
 
         if (signingKey != null && signingPassword != null) {
             // GPG signing configured
             sign(publishing.publications)
         } else {
             // Use in-memory signing (for CI/CD or if no GPG key)
-            val signingKeyEnv = System.getenv("SIGNING_KEY")
-            val signingPasswordEnv = System.getenv("SIGNING_PASSWORD")
+            val signingKeyEnv = providers.environmentVariable("SIGNING_KEY").orNull
+            val signingPasswordEnv = providers.environmentVariable("SIGNING_PASSWORD").orNull
 
             if (signingKeyEnv != null && signingPasswordEnv != null) {
                 useInMemoryPgpKeys(signingKeyEnv, signingPasswordEnv)
@@ -282,18 +282,18 @@ afterEvaluate {
 nmcp {
     publishAllPublicationsToCentralPortal {
         username.set(
-            (findProperty("mavenCentralUsername") as String?)
-                ?: (findProperty("mavenUsername") as String?)
-                ?: (findProperty("ossrhUsername") as String?)
-                ?: System.getenv("MAVEN_USERNAME")
-                ?: ""
+            providers.gradleProperty("mavenCentralUsername")
+                .orElse(providers.gradleProperty("mavenUsername"))
+                .orElse(providers.gradleProperty("ossrhUsername"))
+                .orElse(providers.environmentVariable("MAVEN_USERNAME"))
+                .orElse("")
         )
         password.set(
-            (findProperty("mavenCentralPassword") as String?)
-                ?: (findProperty("mavenPassword") as String?)
-                ?: (findProperty("ossrhPassword") as String?)
-                ?: System.getenv("MAVEN_PASSWORD")
-                ?: ""
+            providers.gradleProperty("mavenCentralPassword")
+                .orElse(providers.gradleProperty("mavenPassword"))
+                .orElse(providers.gradleProperty("ossrhPassword"))
+                .orElse(providers.environmentVariable("MAVEN_PASSWORD"))
+                .orElse("")
         )
         publishingType.set("AUTOMATIC")
     }

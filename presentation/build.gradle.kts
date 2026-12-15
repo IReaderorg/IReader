@@ -92,7 +92,6 @@ kotlin {
                 api(composeLib.material3.windowsizeclass)
 
                 implementation(composeLib.compose.ui.util)
-                api(libs.permissions)
                 api(androidx.appCompat)
                 api(androidx.activity)
                 implementation(androidx.webkit)

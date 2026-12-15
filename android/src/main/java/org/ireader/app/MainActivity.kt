@@ -353,7 +353,7 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
                     }
                     val accessToken = params["access_token"]
                     if (!accessToken.isNullOrEmpty()) {
-                        println("✅ AniList OAuth callback detected with token")
+                        ireader.core.log.Log.info { "AniList OAuth callback detected with token" }
                         // Store the token for the tracking settings to pick up
                         ireader.domain.usecases.tracking.OAuthCallbackHandler.pendingAniListToken = accessToken
                         // Navigate to tracking settings if not already there
@@ -363,7 +363,7 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
                         return true
                     }
                 }
-                println("⚠️ AniList OAuth callback without valid token: $uri")
+                ireader.core.log.Log.warn { "AniList OAuth callback without valid token (scheme=${uri.scheme}, host=${uri.host})" }
                 return true
             }
             
@@ -372,7 +372,7 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
             if (scheme?.startsWith("com.googleusercontent.apps.") == true && uri.host == "oauth2redirect") {
                 val authCode = uri.getQueryParameter("code")
                 if (!authCode.isNullOrEmpty()) {
-                    println("✅ Google Drive OAuth callback detected with code")
+                    ireader.core.log.Log.info { "Google Drive OAuth callback detected with code" }
                     // Store the auth code for the backup screen to pick up
                     ireader.domain.usecases.backup.GoogleDriveOAuthHandler.pendingAuthCode = authCode
                     ireader.domain.usecases.backup.GoogleDriveOAuthHandler.pendingUri = uri.toString()
@@ -384,7 +384,7 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
                 }
                 val error = uri.getQueryParameter("error")
                 if (error != null) {
-                    println("⚠️ Google Drive OAuth error: $error")
+                    ireader.core.log.Log.warn { "Google Drive OAuth error: $error" }
                     ireader.domain.usecases.backup.GoogleDriveOAuthHandler.pendingError = error
                 }
                 return true
@@ -396,13 +396,13 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
                 scheme == "org.ireader.app" ||
                 scheme?.startsWith("ir.kazemcodes") == true ||
                 scheme?.startsWith("org.ireader") == true) {
-                println("✅ MetaMask SDK callback detected: $uri")
+                ireader.core.log.Log.debug { "MetaMask SDK callback detected (host=${uri.host})" }
                 return true
             }
             
             // Custom wallet callback
             if (uri.scheme == "ireader" && uri.host == "wallet-callback") {
-                println("✅ Custom wallet callback detected: $uri")
+                ireader.core.log.Log.debug { "Custom wallet callback detected" }
                 return true
             }
         }

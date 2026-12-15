@@ -7,23 +7,20 @@ plugins {
     id(libs.plugins.buildkonfig.get().pluginId)
 }
 
-// Load local.properties for local development
-val localProperties = Properties().apply {
-    val localPropertiesFile = isolated.rootProject.projectDirectory.file("local.properties").asFile
-    if (localPropertiesFile.exists()) {
-        localPropertiesFile.inputStream().use { stream -> load(stream) }
+// Load local.properties / config.properties via ValueSource-backed providers for Configuration Cache compatibility
+fun loadPropertiesProvider(fileName: String): Properties {
+    val content = providers.fileContents(isolated.rootProject.projectDirectory.file(fileName)).asText.orNull
+    return Properties().apply {
+        if (!content.isNullOrEmpty()) {
+            load(content.reader())
+        }
     }
 }
 
-// Load config.properties as fallback
-val configProperties = Properties().apply {
-    val configPropertiesFile = isolated.rootProject.projectDirectory.file("config.properties").asFile
-    if (configPropertiesFile.exists()) {
-        configPropertiesFile.inputStream().use { stream -> load(stream) }
-    }
-}
+val localProperties = loadPropertiesProvider("local.properties")
+val configProperties = loadPropertiesProvider("config.properties")
 
-// Helper function to get property with fallback chain
+// Helper function to get property with fallback chain (Configuration Cache safe)
 fun getConfigProperty(
     envVar: String,
     propertyKey: String,
@@ -31,10 +28,10 @@ fun getConfigProperty(
     fallbackPropertyKeys: List<String> = emptyList()
 ): String {
     // 1. Primary env var
-    System.getenv(envVar)?.takeIf { it.isNotBlank() }?.let { return it }
+    providers.environmentVariable(envVar).orNull?.takeIf { it.isNotBlank() }?.let { return it }
     // 2. Fallback env vars
     for (fEnv in fallbackEnvVars) {
-        System.getenv(fEnv)?.takeIf { it.isNotBlank() }?.let { return it }
+        providers.environmentVariable(fEnv).orNull?.takeIf { it.isNotBlank() }?.let { return it }
     }
     // 3. Primary local.properties
     localProperties.getProperty(propertyKey)?.takeIf { it.isNotBlank() }?.let { return it }
@@ -48,24 +45,20 @@ fun getConfigProperty(
     for (fProp in fallbackPropertyKeys) {
         configProperties.getProperty(fProp)?.takeIf { it.isNotBlank() }?.let { return it }
     }
-    // 7. Project properties
-    (project.findProperty(propertyKey) as? String)?.takeIf { it.isNotBlank() }?.let { return it }
+    // 7. Gradle project properties
+    providers.gradleProperty(propertyKey).orNull?.takeIf { it.isNotBlank() }?.let { return it }
     for (fProp in fallbackPropertyKeys) {
-        (project.findProperty(fProp) as? String)?.takeIf { it.isNotBlank() }?.let { return it }
+        providers.gradleProperty(fProp).orNull?.takeIf { it.isNotBlank() }?.let { return it }
     }
     return ""
 }
 
-// Generate portable settings allow-list via a cacheable incremental task instead of KSP.
-// Scans preference declarations across modules so settings declared outside domain
-// (e.g. tracking toggles in presentation) are discovered too.
+// Generate portable settings allow-list via a cacheable incremental task.
+// Scans ONLY :domain sources so editing :data or :presentation never invalidates :domain!
+// Any non-domain portable settings are explicitly registered in SettingsBackupRegistry.
 val generateBackupSettings = tasks.register<GenerateBackupSettingsTask>("generateBackupSettings") {
-    val scanRoots = listOf("domain", "data", "presentation")
-        .flatMap { module ->
-            listOf("commonMain", "desktopMain", "androidMain", "iosMain").map { sourceSet ->
-                isolated.rootProject.projectDirectory.file("$module/src/$sourceSet/kotlin").asFile
-            }
-        }
+    val scanRoots = listOf("commonMain", "desktopMain", "androidMain", "iosMain")
+        .map { sourceSet -> layout.projectDirectory.dir("src/$sourceSet/kotlin").asFile }
         .filter { it.exists() }
 
     sourceFiles.from(scanRoots.map { dir ->
@@ -143,8 +136,6 @@ kotlin {
                 // Platform-specific Ktor engine (OkHttp)
                 implementation(libs.ktor.okhttp)
 
-                // REMOVED: slf4j-android - not used
-                // implementation("org.slf4j:slf4j-android:1.7.25")
                 // DocumentFile for SAF (Storage Access Framework) support
                 implementation(androidx.documentfile)
                 implementation(androidx.biometric)
@@ -155,15 +146,11 @@ kotlin {
                 // ML Kit is loaded via reflection in GoogleTranslateML and supplied only by :android
                 // for standard/dev flavors (keeps fdroid flavor free of proprietary ML Kit .so libs)
 
-                // REMOVED: gson - not used, using kotlinx.serialization
-                // implementation(libs.gson)
                 implementation(androidx.work.runtime)
-                /** Coroutine **/
 
                 implementation(libs.okhttp.okhttp3)
                 implementation(libs.okhttp.interceptor)
                 implementation(libs.okhttp.doh)
-                // Removed duplicate okhttp.doh
 
                 implementation(androidx.dataStore)
                 implementation(androidx.core)
@@ -172,21 +159,11 @@ kotlin {
                 implementation(androidx.browser)
                 implementation(kotlinx.serialization.json)
                 implementation(libs.coil.core)
-                // REMOVED: coil-gif - not used (no GIF support needed)
-                // implementation(libs.coil.gif)
-                /** LifeCycle **/
+
                 implementation(androidx.lifecycle.runtime)
                 implementation(kotlinx.stdlib)
                 api(libs.koin.android)
                 api(libs.koin.workManager)
-
-                // J2V8 - V8 JavaScript engine for Android (full Promise/async support)
-                // REMOVED: Now available as optional plugin (io.github.ireaderorg.plugins.j2v8-engine)
-                // The plugin bundles both Java API classes and native libraries
-                // Users who need JS sources can install the plugin from Feature Store
-                // This reduces APK size by ~50-90MB
-                // implementation(libs.j2v8)
-
             }
         }
         getByName("desktopMain") {
@@ -197,19 +174,6 @@ kotlin {
 
                 // PDF parsing for desktop
                 implementation(libs.pdfbox)
-                
-                // Piper JNI for text-to-speech
-                // REMOVED: Now available as optional plugin (io.github.ireaderorg.plugins.piper-tts)
-                // Users who need neural TTS can install the plugin from Feature Store
-                // This reduces app size by ~20-25MB per platform
-                // implementation("io.github.givimad:piper-jni:1.2.0-a0f09cd")
-
-                // GraalVM JavaScript for JavaScript engine
-                // REMOVED: Now available as optional plugin (io.github.ireaderorg.plugins.graalvm-engine)
-                // Users who need JS sources can install the plugin from Feature Store
-                // This reduces app size by ~40-60MB per platform
-                // implementation(libs.polyglot)
-                // implementation(libs.js)
             }
         }
 
@@ -277,6 +241,9 @@ buildkonfig {
         buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_ANALYTICS_URL", getConfigProperty("SUPABASE_ANALYTICS_URL", "supabase.analytics.url", supabaseUrlFallbacks, supabasePropUrlFallbacks))
         buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "SUPABASE_ANALYTICS_KEY", getConfigProperty("SUPABASE_ANALYTICS_KEY", "supabase.analytics.key", supabaseKeyFallbacks, supabasePropKeyFallbacks))
         
+        // SECURITY WARNING: Embedding Cloudflare API tokens or Discord webhooks in client BuildConfig
+        // exposes them via APK/JAR decompilation. Move writes behind an authenticated Cloudflare Worker
+        // proxy and leave these unset in public client releases once migrated.
         // Cloudflare D1 + R2 Community Translations Configuration
         buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_CLOUDFLARE_ACCOUNT_ID", getConfigProperty("COMMUNITY_CLOUDFLARE_ACCOUNT_ID", "community.cloudflare.accountId"))
         buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_CLOUDFLARE_API_TOKEN", getConfigProperty("COMMUNITY_CLOUDFLARE_API_TOKEN", "community.cloudflare.apiToken"))

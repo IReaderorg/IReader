@@ -17,15 +17,7 @@ kotlin {
         androidResources.enable = true
     }
 
-    jvm("desktop") {
-        compilations.all {
-            compileTaskProvider.configure {
-                compilerOptions {
-                    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-                }
-            }
-        }
-    }
+    // Desktop JVM target (JDK 21) is configured by ireader.kmp.compose convention plugin
 
     // iOS targets (auto-enabled on macOS / publish, or pass -PenableIos=true)
     if (BuildTargets.isIosEnabled(project)) {
@@ -137,7 +129,8 @@ compose.resources {
     packageOfResClass = "ireader.i18n.resources"
     // Only generate resource accessors when needed (skip during fast development builds)
     generateResClass = when {
-        project.hasProperty("skipI18n") -> org.jetbrains.compose.resources.ResourcesExtension.ResourceClassGeneration.Never
+        providers.gradleProperty("skipI18n").orNull.equals("true", ignoreCase = true) ->
+            org.jetbrains.compose.resources.ResourcesExtension.ResourceClassGeneration.Never
         else -> org.jetbrains.compose.resources.ResourcesExtension.ResourceClassGeneration.Auto
     }
 }

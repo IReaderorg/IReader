@@ -25,7 +25,10 @@ detekt {
     buildUponDefaultConfig = true
     allRules = false
     config.setFrom(files("$rootDir/config/detekt.yml"))
-    baseline = file("$rootDir/config/detekt-baseline.xml")
+    val baselineFile = file("$rootDir/config/detekt-baseline.xml")
+    if (baselineFile.exists()) {
+        baseline = baselineFile
+    }
     parallel = true
     autoCorrect = false
 }

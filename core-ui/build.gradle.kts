@@ -59,13 +59,29 @@ kotlin {
         getByName("desktopMain") {
             dependencies {
                 val lwjglVersion = "3.3.1"
-                listOf("lwjgl", "lwjgl-nfd").forEach { lwjglDep ->
-                    implementation("org.lwjgl:${lwjglDep}:${lwjglVersion}")
+                val osName = System.getProperty("os.name").lowercase()
+                val osArch = System.getProperty("os.arch").lowercase()
+                val packageAllNatives = providers.gradleProperty("packageAllDesktopNatives").orNull.equals("true", ignoreCase = true)
+                    || gradle.startParameter.taskNames.any { it.contains("package", ignoreCase = true) || it.contains("createDistributable", ignoreCase = true) }
+
+                val lwjglNatives = if (packageAllNatives) {
                     listOf(
                         "natives-windows", "natives-windows-x86", "natives-windows-arm64",
                         "natives-macos", "natives-macos-arm64",
                         "natives-linux", "natives-linux-arm64", "natives-linux-arm32"
-                    ).forEach { native ->
+                    )
+                } else {
+                    val hostNative = when {
+                        osName.contains("win") -> if (osArch.contains("aarch64") || osArch.contains("arm64")) "natives-windows-arm64" else "natives-windows"
+                        osName.contains("mac") -> if (osArch.contains("aarch64") || osArch.contains("arm64")) "natives-macos-arm64" else "natives-macos"
+                        else -> if (osArch.contains("aarch64") || osArch.contains("arm64")) "natives-linux-arm64" else "natives-linux"
+                    }
+                    listOf(hostNative)
+                }
+
+                listOf("lwjgl", "lwjgl-nfd").forEach { lwjglDep ->
+                    implementation("org.lwjgl:${lwjglDep}:${lwjglVersion}")
+                    lwjglNatives.forEach { native ->
                         runtimeOnly("org.lwjgl:${lwjglDep}:${lwjglVersion}:${native}")
                     }
                 }

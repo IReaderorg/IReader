@@ -151,7 +151,7 @@ class MyApplication : Application(), SingletonImageLoader.Factory, KoinComponent
                 localModule               // Lightweight local utilities
             )
         }
-        println("Phase 1 (preferences): ${System.currentTimeMillis() - totalStart}ms")
+        ireader.core.log.Log.debug { "Phase 1 (preferences): ${System.currentTimeMillis() - totalStart}ms" }
         
         // Phase 2: Core modules for first frame (synchronous but minimal)
         // Only what's absolutely needed to show the library screen
@@ -161,7 +161,7 @@ class MyApplication : Application(), SingletonImageLoader.Factory, KoinComponent
             DataModule,                   // Database (lazy internally)
             repositoryInjectModule,       // Repositories
         ))
-        println("Phase 2 (data): ${System.currentTimeMillis() - phase2Start}ms")
+        ireader.core.log.Log.debug { "Phase 2 (data): ${System.currentTimeMillis() - phase2Start}ms" }
         
         // Phase 3: Plugin and domain modules (PluginModule MUST come before CatalogModule)
         val phase3Start = System.currentTimeMillis()
@@ -172,7 +172,7 @@ class MyApplication : Application(), SingletonImageLoader.Factory, KoinComponent
             DomainModule,                 // Domain logic
             CatalogModule,                // Catalog (depends on PluginManager)
         ))
-        println("Phase 3 (domain): ${System.currentTimeMillis() - phase3Start}ms")
+        ireader.core.log.Log.debug { "Phase 3 (domain): ${System.currentTimeMillis() - phase3Start}ms" }
         
         // Phase 4: UI and service modules
         val phase4Start = System.currentTimeMillis()
@@ -186,7 +186,7 @@ class MyApplication : Application(), SingletonImageLoader.Factory, KoinComponent
             UseCasesInject,
             DomainServices
         ))
-        println("Phase 4 (UI): ${System.currentTimeMillis() - phase4Start}ms")
+        ireader.core.log.Log.debug { "Phase 4 (UI): ${System.currentTimeMillis() - phase4Start}ms" }
         
         // Initialize SecureStorageHelper (fast, needed for plugins)
         initializeSecureStorage()
@@ -270,9 +270,9 @@ class MyApplication : Application(), SingletonImageLoader.Factory, KoinComponent
                 delay(2000)
                 val systemFontsInitializer: ireader.domain.usecases.fonts.SystemFontsInitializer by inject()
                 systemFontsInitializer.initializeSystemFonts()
-                println("System fonts initialized")
+                ireader.core.log.Log.debug { "System fonts initialized" }
             } catch (e: Exception) {
-                println("System fonts failed: ${e.message}")
+                ireader.core.log.Log.warn(e, "System fonts initialization failed")
             }
         }
         

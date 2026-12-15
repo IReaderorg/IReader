@@ -21,6 +21,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  UnitTests:
+    name: Run Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
+
+      - name: Set up Gradle properties
+        run: ./.github/scripts/SetupClUnix.sh
+
+      - name: Run unit tests
+        run: ./gradlew :core-utils:desktopTest :source-api:desktopTest :domain:desktopTest :data:desktopTest :presentation:desktopTest --continue
+
   BuildBinaries:
     name: Build application packages (${{ matrix.runtime }})
     runs-on: ${{ matrix.os }}

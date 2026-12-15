@@ -67,8 +67,8 @@ android {
 dependencies {
     implementation(libs.benchmark.macro.junit4)
     implementation(libs.uiautomator)
-    implementation("androidx.test.ext:junit:1.3.0")
-    implementation("androidx.test.espresso:espresso-core:3.7.0")
+    implementation(libs.test.extJunit)
+    implementation(libs.test.espresso)
 }
 
 androidComponents {

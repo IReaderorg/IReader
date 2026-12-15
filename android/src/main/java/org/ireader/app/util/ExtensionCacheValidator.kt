@@ -2,6 +2,7 @@ package org.ireader.app.util
 
 import android.content.Context
 import android.content.pm.PackageManager
+import ireader.core.log.Log
 import java.io.File
 
 object ExtensionCacheValidator {
@@ -39,20 +40,20 @@ object ExtensionCacheValidator {
                         // If there's an APK file with the same name, it's invalid - delete it
                         if (apkFile.exists()) {
                             apkFile.delete()
-                            println("Deleted invalid APK for JS plugin: ${apkFile.name}")
+                            Log.info { "Deleted invalid APK for JS plugin: ${apkFile.name}" }
                         }
                     } else if (apkFile.exists()) {
                         // This should be an APK extension - validate it
                         if (!isValidApk(context, apkFile)) {
                             // Delete invalid APK
                             apkFile.delete()
-                            println("Deleted invalid extension APK: ${apkFile.name}")
+                            Log.info { "Deleted invalid extension APK: ${apkFile.name}" }
                         }
                     }
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.warn(e, "Failed to validate extension cache")
         }
     }
     
@@ -77,7 +78,7 @@ object ExtensionCacheValidator {
             packageInfo != null
         } catch (e: Exception) {
             // If we can't read the APK, it's likely corrupted
-            println("Failed to validate APK ${apkFile.name}: ${e.message}")
+            Log.warn(e, "Failed to validate APK ${apkFile.name}")
             false
         }
     }

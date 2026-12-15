@@ -6,10 +6,12 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import ireader.core.http.HttpClients
+import ireader.core.log.Log
 import ireader.domain.data.engines.TranslateEngine
 import ireader.i18n.UiText
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -167,7 +169,7 @@ class LibreTranslateEngine(
                         // Fix source language code if "auto"
                         val sourceCode = if (source == "auto") "auto" else source
                         
-                        println("LibreTranslate: Translating from $sourceCode to $target")
+                        Log.debug { "LibreTranslate: Translating from $sourceCode to $target" }
                         
                         val response = client.default.post(apiUrl) {
                             contentType(ContentType.Application.Json)
@@ -182,11 +184,13 @@ class LibreTranslateEngine(
                         if (response.status.value >= 400) {
                             try {
                                 val errorBody = response.body<ErrorResponse>()
-                                println("LibreTranslate API error: ${errorBody.error}")
+                                Log.warn { "LibreTranslate API error: ${errorBody.error}" }
                                 throw Exception(errorBody.error)
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
-                                println("LibreTranslate error parsing error response: ${e.message}")
-                                throw Exception("HTTP Error ${response.status.value}")
+                                Log.warn(e, "LibreTranslate error parsing error response")
+                                throw Exception("HTTP Error ${response.status.value}", e)
                             }
                         }
                         
@@ -199,7 +203,7 @@ class LibreTranslateEngine(
                         // Fix source language code if "auto"
                         val sourceCode = if (source == "auto") "auto" else source
                         
-                        println("LibreTranslate: Translating batch from $sourceCode to $target")
+                        Log.debug { "LibreTranslate: Translating batch from $sourceCode to $target" }
                         
                         val response = client.default.post(apiUrl) {
                             contentType(ContentType.Application.Json)
@@ -214,11 +218,13 @@ class LibreTranslateEngine(
                         if (response.status.value >= 400) {
                             try {
                                 val errorBody = response.body<ErrorResponse>()
-                                println("LibreTranslate API error: ${errorBody.error}")
+                                Log.warn { "LibreTranslate API error: ${errorBody.error}" }
                                 throw Exception(errorBody.error)
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
-                                println("LibreTranslate error parsing error response: ${e.message}")
-                                throw Exception("HTTP Error ${response.status.value}")
+                                Log.warn(e, "LibreTranslate error parsing error response")
+                                throw Exception("HTTP Error ${response.status.value}", e)
                             }
                         }
                         
@@ -238,8 +244,10 @@ class LibreTranslateEngine(
                         results.addAll(finalTexts)
                     }
                     
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    println("LibreTranslate error for batch $batchIndex: ${e.message}")
+                    Log.warn(e, "LibreTranslate error for batch $batchIndex")
                     // Add original texts as fallback
                     results.addAll(batch)
                 }
@@ -251,9 +259,10 @@ class LibreTranslateEngine(
                 onProgress(100)
                 onSuccess(results)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            println("LibreTranslate general error: ${e.message}")
-            e.printStackTrace()
+            Log.error(e, "LibreTranslate general error")
             
             val errorMessage = when {
                 e.message?.contains("failed to connect") == true || 

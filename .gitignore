@@ -3,9 +3,9 @@
 # ============================================
 .gradle/
 build/
-buildSrc/.kotlin/
 local.properties
 gradle.properties.local
+build-reports/
 
 # Native builds
 .externalNativeBuild/
@@ -14,21 +14,45 @@ native/build/
 native/cmake-build-*/
 
 # ============================================
-# IntelliJ / Android Studio
+# iOS / Xcode
+# ============================================
+iosApp/Pods/
+iosApp/DerivedData/
+**/xcuserdata/
+*.xcuserstate
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# ============================================
+# IntelliJ / Android Studio / Editors
 # ============================================
 .idea/
 *.iml
 misc.xml
 deploymentTargetDropDown.xml
 render.experimental.xml
+.vscode/
+IReader.code-workspace
+*.swp
+*.swo
+*~
 
 # ============================================
-# Keystore & Signing
+# Keystore, Signing & Secrets
 # ============================================
 *.jks
 *.keystore
 *.asc
 *.gpg
+*.pem
+*.p12
+*.p8
+*.key
+.env
+.env.*
+config.properties
+github.properties
 
 # ============================================
 # Binary files & compiled outputs
@@ -39,6 +63,7 @@ render.experimental.xml
 *.dex
 *.ap_
 *.hprof
+*.jfr
 *.dll
 *.so
 *.dylib
@@ -59,48 +84,31 @@ voice_models/
 *.onnx.json
 
 # ============================================
-# Log / OS files
+# Log / OS / JVM Crash files
 # ============================================
 *.log
+hs_err_pid*.log
+replay_pid*.log
 .DS_Store
+Thumbs.db
+Desktop.ini
 
 # ============================================
-# Sensitive config (contain credentials)
+# Kotlin / Agent / Dev-tool state
 # ============================================
-config.properties
-github.properties
-
-# ============================================
-# Agent / AI tool configs
-# ============================================
+.kotlin/
 .claude/
 .opencode/
 .mimocode/
 .codegraph/
 .kiro/
 .kilocode/
-.kotlin/
-.vscode/
-agents/
-test_local_novel/
-graphify-out/
-.codegraph/
-# Individual dev-tool state files (tracked by accident historically)
+.playwright-mcp/
 .config.kiro
 .kilocodemodes
 .graphifyignore
-.playwright-mcp/
-IReader.code-workspace
-# ============================================
-# Cloned repos (not part of this project)
-# ============================================
-mihon-main
-lnreader-master
-IReader-extensions
-IReader-plugins
-legado-master
-ksuop
-Suwayomi-Server-master
-mihon
-extensions-source-main
-lnreader-plugins-unminified
+graphify-out/
+agents/
+test_local_novel/
+
+# Note: Keep personal cloned reference repos in .git/info/exclude or ~/.gitignore

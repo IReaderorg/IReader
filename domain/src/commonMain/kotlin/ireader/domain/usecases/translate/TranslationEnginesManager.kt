@@ -1,6 +1,7 @@
 package ireader.domain.usecases.translate
 
 import ireader.core.http.HttpClients
+import ireader.core.log.Log
 import ireader.domain.data.engines.ContentType
 import ireader.domain.data.engines.ToneType
 import ireader.domain.data.engines.TranslateEngine
@@ -12,6 +13,7 @@ import ireader.domain.preferences.prefs.ReaderPreferences
 import ireader.i18n.UiText
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import kotlinx.coroutines.CancellationException
 
 /**
  * Sealed class representing translation engine sources
@@ -453,15 +455,17 @@ class TranslationEnginesManager(
         to: String,
         error: Exception
     ): Result<String> {
-        println("Translation error: ${error.message}, attempting fallback to built-in engine")
+        Log.warn(error, "Translation error, attempting fallback to built-in engine")
         
         // Try to use the default built-in engine as fallback
         val fallbackEngine = builtInEngines.firstOrNull()
         if (fallbackEngine != null) {
             return try {
                 translateWithBuiltIn(text, from, to, fallbackEngine)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Result.failure(Exception("Translation failed: ${error.message}. Fallback also failed: ${e.message}"))
+                Result.failure(Exception("Translation failed: ${error.message}. Fallback also failed: ${e.message}", e))
             }
         }
         
@@ -478,15 +482,17 @@ class TranslationEnginesManager(
         to: String,
         error: Exception
     ): Result<List<String>> {
-        println("Batch translation error: ${error.message}, attempting fallback to built-in engine")
+        Log.warn(error, "Batch translation error, attempting fallback to built-in engine")
         
         // Try to use the default built-in engine as fallback
         val fallbackEngine = builtInEngines.firstOrNull()
         if (fallbackEngine != null) {
             return try {
                 translateBatchWithBuiltIn(texts, from, to, fallbackEngine)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Result.failure(Exception("Batch translation failed: ${error.message}. Fallback also failed: ${e.message}"))
+                Result.failure(Exception("Batch translation failed: ${error.message}. Fallback also failed: ${e.message}", e))
             }
         }
         
@@ -588,7 +594,7 @@ class TranslationEnginesManager(
     ) {
         // Check if texts is empty or null
         if (texts.isNullOrEmpty()) {
-            println("Translation error: No text to translate")
+            Log.warn { "Translation error: No text to translate" }
             onError(TranslationError.NoTextToTranslate.toUiText())
             return
         }
@@ -598,13 +604,13 @@ class TranslationEnginesManager(
             val engine = get()
             
             // Log which engine is being used
-            println("Using translation engine: ${engine.engineName} (ID: ${engine.id})")
+            Log.debug { "Using translation engine: ${engine.engineName} (ID: ${engine.id})" }
             
             // Validate API keys if required - use TranslationError for better messages
             if (engine.requiresApiKey) {
                 val apiKeyError = validateApiKey(engine)
                 if (apiKeyError != null) {
-                    println("Translation error: API key not configured for ${engine.engineName}")
+                    Log.warn { "Translation error: API key not configured for ${engine.engineName}" }
                     onError(apiKeyError.toUiText())
                     return
                 }
@@ -622,21 +628,23 @@ class TranslationEnginesManager(
                 } else {
                     engine.translate(texts, source, target, onProgress, onSuccess, onError)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                // Log the error for debugging
-                println("Translation error: ${e.message}")
-                e.printStackTrace()
+                Log.error(e, "Translation error")
                 
                 // Try fallback to another engine if available
                 // Requirements: 4.4
                 val fallbackEngine = builtInEngines.firstOrNull { it.id != engine.id }
                 if (fallbackEngine != null) {
-                    println("Attempting fallback to ${fallbackEngine.engineName}")
+                    Log.info { "Attempting fallback to ${fallbackEngine.engineName}" }
                     try {
                         fallbackEngine.translate(texts, source, target, onProgress, onSuccess, onError)
                         return
+                    } catch (fallbackError: CancellationException) {
+                        throw fallbackError
                     } catch (fallbackError: Exception) {
-                        println("Fallback also failed: ${fallbackError.message}")
+                        Log.warn(fallbackError, "Fallback translation engine failed")
                     }
                 }
                 
@@ -649,10 +657,10 @@ class TranslationEnginesManager(
                 )
                 onError(translationError.toUiText())
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            // Log the error for debugging
-            println("Translation error: ${e}")
-            e.printStackTrace()
+            Log.error(e, "Translation error")
             
             // Use TranslationError for consistent error handling
             val translationError = TranslationError.fromException(

@@ -51,23 +51,23 @@ val currentBuildTime: String by lazy {
     }
 }
 
-// Load local.properties for local development
+// Load local.properties via Configuration-Cache-safe provider
 val localProperties = Properties().apply {
-    val localPropertiesFile = isolated.rootProject.projectDirectory.file("local.properties").asFile
-    if (localPropertiesFile.exists()) {
-        localPropertiesFile.inputStream().use { load(it) }
+    val content = providers.fileContents(isolated.rootProject.projectDirectory.file("local.properties")).asText.orNull
+    if (!content.isNullOrEmpty()) {
+        load(content.reader())
     }
 }
 
-// Helper function to get property with fallback chain:
+// Helper function to get property with fallback chain (Configuration Cache safe):
 // 1. Environment variable
 // 2. local.properties (for local dev)
 // 3. gradle.properties (for CI/CD if needed)
 // 4. Empty string
 fun getConfigProperty(envVar: String, propertyKey: String): String {
-    return System.getenv(envVar)
+    return providers.environmentVariable(envVar).orNull
         ?: localProperties.getProperty(propertyKey)
-        ?: project.findProperty(propertyKey) as? String
+        ?: providers.gradleProperty(propertyKey).orNull
         ?: ""
 }
 
@@ -384,9 +384,6 @@ dependencies {
     "standardImplementation"(libs.googleTranslator)
     "devImplementation"(libs.googleTranslator)
     
-    // SimpleStorage and DocumentFile removed - using Okio for file operations
-    implementation(libs.permissions)
-
     /** Coroutine **/
     implementation(kotlinx.coroutines.core)
     implementation(kotlinx.coroutines.android)
@@ -415,7 +412,7 @@ composeCompiler {
     stabilityConfigurationFiles.add(isolated.rootProject.projectDirectory.file("compose_stability_config.conf"))
     
     // Generate reports only when explicitly requested
-    if (project.findProperty("composeCompilerReports") == "true") {
+    if (providers.gradleProperty("composeCompilerReports").orNull == "true") {
         reportsDestination.set(layout.buildDirectory.dir("compose_compiler"))
         metricsDestination.set(layout.buildDirectory.dir("compose_compiler"))
     }

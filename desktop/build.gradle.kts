@@ -14,21 +14,18 @@ composeCompiler {
     stabilityConfigurationFiles.add(isolated.rootProject.projectDirectory.file("compose_stability_config.conf"))
 }
 
-// Load local.properties for local development
-val localProperties = Properties().apply {
-    val localPropertiesFile = isolated.rootProject.projectDirectory.file("local.properties").asFile
-    if (localPropertiesFile.exists()) {
-        localPropertiesFile.inputStream().use { stream -> load(stream) }
+// Load local.properties / config.properties via Configuration-Cache-safe providers
+fun loadPropertiesProvider(fileName: String): Properties {
+    val content = providers.fileContents(isolated.rootProject.projectDirectory.file(fileName)).asText.orNull
+    return Properties().apply {
+        if (!content.isNullOrEmpty()) {
+            load(content.reader())
+        }
     }
 }
 
-// Load config.properties as fallback
-val configProperties = Properties().apply {
-    val configPropertiesFile = isolated.rootProject.projectDirectory.file("config.properties").asFile
-    if (configPropertiesFile.exists()) {
-        configPropertiesFile.inputStream().use { stream -> load(stream) }
-    }
-}
+val localProperties = loadPropertiesProvider("local.properties")
+val configProperties = loadPropertiesProvider("config.properties")
 
 fun getConfigProperty(envVar: String, propertyKey: String): String {
     return providers.environmentVariable(envVar).orNull
@@ -83,7 +80,6 @@ compose.desktop {
 
         jvmArgs += listOf(
             "-Xmx2G",
-            "-noverify",
             "-Dsupabase.auth.url=$supabaseAuthUrl",
             "-Dsupabase.auth.key=$supabaseAuthKey",
             "-Dsupabase.reading.url=$supabaseReadingUrl",
@@ -148,11 +144,11 @@ compose.desktop {
                 menu = true
                 iconFile.set(layout.projectDirectory.file("src/main/resources/icon.ico"))
                 menuGroup = "IReader"
-                console = true
+                console = isPreview
             }
             macOS {
                 bundleID = "ireaderorg.ireader"
-                packageName = "Infinity"
+                packageName = if (!isPreview) "IReader" else "IReader-Preview"
                 iconFile.set(layout.projectDirectory.file("src/main/resources/icon.icns"))
             }
             linux {

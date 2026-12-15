@@ -6,8 +6,8 @@ import ireader.core.source.model.Text
 import ireader.domain.data.repository.ContentFilterRepository
 import ireader.domain.models.entities.ContentFilter
 import ireader.domain.preferences.prefs.ReaderPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.runBlocking
 
 /**
  * Use case for filtering unwanted content from chapters using regex patterns.
@@ -67,7 +67,7 @@ class ContentFilterUseCase(
      * Filter a list of Page objects (for Reader screen)
      * Note: Hardcoded exact strings are ALWAYS applied regardless of contentFilterEnabled setting
      */
-    fun filterPages(pages: List<Page>, bookId: Long? = null): List<Page> {
+    suspend fun filterPages(pages: List<Page>, bookId: Long? = null): List<Page> {
         val filterEnabled = readerPreferences.contentFilterEnabled().get()
         
         val compiled = getCompiledFilterBundle(bookId)
@@ -106,7 +106,7 @@ class ContentFilterUseCase(
      * Filter a list of strings (for TTS screen)
      * Note: Hardcoded exact strings are ALWAYS applied regardless of contentFilterEnabled setting
      */
-    fun filterStrings(content: List<String>, bookId: Long? = null): List<String> {
+    suspend fun filterStrings(content: List<String>, bookId: Long? = null): List<String> {
         val filterEnabled = readerPreferences.contentFilterEnabled().get()
         
         val compiled = getCompiledFilterBundle(bookId)
@@ -136,7 +136,7 @@ class ContentFilterUseCase(
      * Filter a single string
      * Note: Hardcoded exact strings are ALWAYS applied regardless of contentFilterEnabled setting
      */
-    fun filterText(text: String, bookId: Long? = null): String {
+    suspend fun filterText(text: String, bookId: Long? = null): String {
         val filterEnabled = readerPreferences.contentFilterEnabled().get()
         
         val compiled = getCompiledFilterBundle(bookId)
@@ -158,7 +158,7 @@ class ContentFilterUseCase(
         val flexibleRegexes: List<Regex>
     )
 
-    private fun getCompiledFilterBundle(bookId: Long? = null): FilterBundle {
+    private suspend fun getCompiledFilterBundle(bookId: Long? = null): FilterBundle {
         val current = cachedBundle
         if (current != null && current.bookId == bookId) {
             return current.bundle
@@ -173,12 +173,10 @@ class ContentFilterUseCase(
         
         if (repository != null) {
             try {
-                val filters = runBlocking {
-                    if (bookId != null) {
-                        repository.getEnabledPatternsForBook(bookId)
-                    } else {
-                        repository.getEnabledGlobalPatterns()
-                    }
+                val filters = if (bookId != null) {
+                    repository.getEnabledPatternsForBook(bookId)
+                } else {
+                    repository.getEnabledGlobalPatterns()
                 }
                 for (filter in filters) {
                     try {
@@ -188,6 +186,8 @@ class ContentFilterUseCase(
                         exactList.add(filter.pattern)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "$TAG: Failed to load patterns from repository: ${e.message}" }
             }

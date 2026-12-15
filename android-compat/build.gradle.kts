@@ -5,18 +5,18 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(ProjectConfig.toolChain)
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget("17"))
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.desktopJvmTarget.toString()))
     }
 }
 
 tasks.withType<JavaCompile>().configureEach {
-    sourceCompatibility = "17"
-    targetCompatibility = "17"
+    sourceCompatibility = ProjectConfig.desktopJvmTarget.toString()
+    targetCompatibility = ProjectConfig.desktopJvmTarget.toString()
 }
 
 // Disable the default compileJava — the massive AOSP stubs can't compile under javac.
@@ -50,8 +50,8 @@ sourceSets {
 }
 
 tasks.named<JavaCompile>("compileStubsJava") {
-    sourceCompatibility = "17"
-    targetCompatibility = "17"
+    sourceCompatibility = ProjectConfig.desktopJvmTarget.toString()
+    targetCompatibility = ProjectConfig.desktopJvmTarget.toString()
 }
 
 // Include all Java sources for kotlinc type resolution
@@ -76,17 +76,16 @@ dependencies {
     implementation(kotlinx.serialization.json)
 
     // XML pull parser
-    compileOnly("xmlpull:xmlpull:1.1.3.1")
+    compileOnly(libs.xmlpull)
 
     // APK parser
     compileOnly(libs.apk.parser)
 
     // AndroidX annotations
-    compileOnly("androidx.annotation:annotation:1.9.1")
+    compileOnly(libs.androidx.annotation)
 
     // ICU4J for SimpleDateFormat (Android-compatible)
-    implementation("com.ibm.icu:icu4j:73.1")
-
+    implementation(libs.icu4j)
 
     // Jsoup (for HTML parsing in extensions)
     implementation(libs.jsoup)
@@ -95,21 +94,21 @@ dependencies {
     implementation(libs.koin.core)
 
     // RxJava 1 (required by Tachiyomi/Tsundoku extensions)
-    implementation("io.reactivex:rxjava:1.3.8")
+    implementation(libs.rxjava)
 
     // KotlinLogging
-    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
+    implementation(libs.kotlin.logging.jvm)
 
     // dex2jar (APK to JAR conversion)
     implementation(libs.dex2jar.translator)
     implementation(libs.dex2jar.tools)
 
     // multiplatform-settings (SharedPreferences impl for Desktop)
-    implementation("com.russhwolf:multiplatform-settings:1.3.0")
+    implementation(libs.multiplatform.settings)
 
     // typesafe-config + config4k (Configuration system)
-    implementation("com.typesafe:config:1.4.10")
-    implementation("io.github.config4k:config4k:0.7.0")
+    implementation(libs.typesafe.config)
+    implementation(libs.config4k)
 
     // kotlin-reflect (used by KcefWebViewProvider)
     implementation(kotlin("reflect"))

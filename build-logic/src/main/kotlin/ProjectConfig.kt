@@ -12,5 +12,5 @@ object ProjectConfig {
 
     val desktopJvmTarget = JavaVersion.VERSION_21
     val androidJvmTarget = JavaVersion.VERSION_21
-    val toolChain = 14
+    val toolChain = 21
 }

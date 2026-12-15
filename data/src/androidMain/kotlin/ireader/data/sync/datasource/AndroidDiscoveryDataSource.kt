@@ -7,9 +7,11 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import ireader.core.log.Log
 import ireader.domain.models.sync.DeviceInfo
 import ireader.domain.models.sync.DeviceType
 import ireader.domain.models.sync.DiscoveredDevice
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -83,14 +85,14 @@ class AndroidDiscoveryDataSource(
             private var lastNetwork: Network? = null
             
             override fun onAvailable(network: Network) {
-                println("[AndroidDiscovery] Network available: $network")
+                Log.debug { "[AndroidDiscovery] Network available: $network" }
                 
                 // Check if this is a different network than before
                 val isDifferentNetwork = lastNetwork != null && lastNetwork != network
                 lastNetwork = network
                 
                 if (isDifferentNetwork) {
-                    println("[AndroidDiscovery] Different network detected, clearing cache and restarting...")
+                    Log.debug { "[AndroidDiscovery] Different network detected, clearing cache and restarting..." }
                     // Clear all cached devices immediately
                     synchronized(discoveredDevicesMap) {
                         discoveredDevicesMap.clear()
@@ -103,7 +105,7 @@ class AndroidDiscoveryDataSource(
             }
             
             override fun onLost(network: Network) {
-                println("[AndroidDiscovery] Network lost: $network")
+                Log.debug { "[AndroidDiscovery] Network lost: $network" }
                 // Network lost - clear discovered devices immediately
                 synchronized(discoveredDevicesMap) {
                     discoveredDevicesMap.clear()
@@ -114,7 +116,7 @@ class AndroidDiscoveryDataSource(
             
             override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
                 // Network capabilities changed (e.g., WiFi SSID changed)
-                println("[AndroidDiscovery] Network capabilities changed")
+                Log.debug { "[AndroidDiscovery] Network capabilities changed" }
                 // Clear cache and restart to pick up new IPs
                 synchronized(discoveredDevicesMap) {
                     discoveredDevicesMap.clear()
@@ -128,7 +130,7 @@ class AndroidDiscoveryDataSource(
         try {
             connectivityManager.registerNetworkCallback(networkRequest, callback)
         } catch (e: Exception) {
-            println("[AndroidDiscovery] Failed to register network callback: ${e.message}")
+            Log.warn(e, "[AndroidDiscovery] Failed to register network callback")
         }
     }
     
@@ -149,25 +151,29 @@ class AndroidDiscoveryDataSource(
         
         // Restart discovery if it was active
         if (isDiscoveryActive) {
-            println("[AndroidDiscovery] Restarting discovery...")
+            Log.debug { "[AndroidDiscovery] Restarting discovery..." }
             try {
                 stopDiscovery()
                 delay(1500) // Wait for cleanup
                 startDiscovery()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                println("[AndroidDiscovery] Error restarting discovery: ${e.message}")
+                Log.warn(e, "[AndroidDiscovery] Error restarting discovery")
             }
         }
         
         // Restart broadcasting if it was active
         if (isBroadcastingActive && currentDeviceInfo != null) {
-            println("[AndroidDiscovery] Restarting broadcasting...")
+            Log.debug { "[AndroidDiscovery] Restarting broadcasting..." }
             try {
                 stopBroadcasting()
                 delay(1500) // Wait for cleanup
                 currentDeviceInfo?.let { startBroadcasting(it) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                println("[AndroidDiscovery] Error restarting broadcasting: ${e.message}")
+                Log.warn(e, "[AndroidDiscovery] Error restarting broadcasting")
             }
         }
     }
@@ -202,7 +208,7 @@ class AndroidDiscoveryDataSource(
                     }
                     
                     override fun onServiceRegistered(serviceInfo: NsdServiceInfo?) {
-                        println("[AndroidDiscovery] Service registered: ${serviceInfo?.serviceName}")
+                        Log.debug { "[AndroidDiscovery] Service registered: ${serviceInfo?.serviceName}" }
                         if (continuation.isActive) {
                             continuation.resume(Result.success(Unit))
                         }
@@ -266,11 +272,11 @@ class AndroidDiscoveryDataSource(
                     discoveredDevicesFlow.value = emptyList()
                 }
                 
-                println("[AndroidDiscovery] Starting discovery for service type: $SERVICE_TYPE")
+                Log.debug { "[AndroidDiscovery] Starting discovery for service type: $SERVICE_TYPE" }
                 
                 val listener = object : NsdManager.DiscoveryListener {
                     override fun onStartDiscoveryFailed(serviceType: String?, errorCode: Int) {
-                        println("[AndroidDiscovery] Discovery start failed with code: $errorCode")
+                        Log.warn { "[AndroidDiscovery] Discovery start failed with code: $errorCode" }
                         if (continuation.isActive) {
                             continuation.resume(Result.failure(Exception("Discovery start failed with code: $errorCode")))
                         }
@@ -281,39 +287,39 @@ class AndroidDiscoveryDataSource(
                     }
                     
                     override fun onDiscoveryStarted(serviceType: String?) {
-                        println("[AndroidDiscovery] Discovery started for: $serviceType")
+                        Log.debug { "[AndroidDiscovery] Discovery started for: $serviceType" }
                         if (continuation.isActive) {
                             continuation.resume(Result.success(Unit))
                         }
                     }
                     
                     override fun onDiscoveryStopped(serviceType: String?) {
-                        println("[AndroidDiscovery] Discovery stopped")
+                        Log.debug { "[AndroidDiscovery] Discovery stopped" }
                     }
                     
                     override fun onServiceFound(serviceInfo: NsdServiceInfo?) {
                         serviceInfo?.let { info ->
-                            println("[AndroidDiscovery] Service found: ${info.serviceName}")
+                            Log.debug { "[AndroidDiscovery] Service found: ${info.serviceName}" }
                             // Resolve the service to get full details
                             nsdManager.resolveService(info, object : NsdManager.ResolveListener {
                                 override fun onResolveFailed(serviceInfo: NsdServiceInfo?, errorCode: Int) {
-                                    println("[AndroidDiscovery] Resolve failed for ${serviceInfo?.serviceName} with code: $errorCode")
+                                    Log.warn { "[AndroidDiscovery] Resolve failed for ${serviceInfo?.serviceName} with code: $errorCode" }
                                 }
                                 
                                 override fun onServiceResolved(serviceInfo: NsdServiceInfo?) {
                                     serviceInfo?.let { resolved ->
-                                        println("[AndroidDiscovery] Service resolved: ${resolved.serviceName}")
+                                        Log.debug { "[AndroidDiscovery] Service resolved: ${resolved.serviceName}" }
                                         val device = parseServiceInfo(resolved)
                                         device?.let {
                                             // Don't add self
                                             if (it.deviceInfo.deviceId != currentDeviceInfo?.deviceId) {
-                                                println("[AndroidDiscovery] Adding device: ${it.deviceInfo.deviceName} (${it.deviceInfo.deviceId})")
+                                                Log.debug { "[AndroidDiscovery] Adding device: ${it.deviceInfo.deviceName} (${it.deviceInfo.deviceId})" }
                                                 synchronized(discoveredDevicesMap) {
                                                     discoveredDevicesMap[it.deviceInfo.deviceId] = it
                                                     discoveredDevicesFlow.value = discoveredDevicesMap.values.toList()
                                                 }
                                             } else {
-                                                println("[AndroidDiscovery] Skipping self device")
+                                                Log.debug { "[AndroidDiscovery] Skipping self device" }
                                             }
                                         }
                                     }
@@ -324,7 +330,7 @@ class AndroidDiscoveryDataSource(
                     
                     override fun onServiceLost(serviceInfo: NsdServiceInfo?) {
                         serviceInfo?.let { info ->
-                            println("[AndroidDiscovery] Service lost: ${info.serviceName}")
+                            Log.debug { "[AndroidDiscovery] Service lost: ${info.serviceName}" }
                             val deviceId = info.attributes?.get("deviceId")?.decodeToString()
                             deviceId?.let {
                                 synchronized(discoveredDevicesMap) {
@@ -378,7 +384,7 @@ class AndroidDiscoveryDataSource(
      */
     suspend fun forceRefresh(): Result<Unit> {
         return try {
-            println("[AndroidDiscovery] Force refresh requested")
+            Log.debug { "[AndroidDiscovery] Force refresh requested" }
             // Clear all cached devices
             synchronized(discoveredDevicesMap) {
                 discoveredDevicesMap.clear()
@@ -399,6 +405,8 @@ class AndroidDiscoveryDataSource(
             }
             
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -413,7 +421,7 @@ class AndroidDiscoveryDataSource(
             try {
                 connectivityManager.unregisterNetworkCallback(it)
             } catch (e: Exception) {
-                println("[AndroidDiscovery] Failed to unregister network callback: ${e.message}")
+                Log.warn(e, "[AndroidDiscovery] Failed to unregister network callback")
             }
         }
     }
@@ -425,10 +433,12 @@ class AndroidDiscoveryDataSource(
     override suspend fun verifyDevice(deviceInfo: DeviceInfo): Result<Boolean> {
         return try {
             // Try to establish a TCP connection to verify reachability
-            val socket = Socket()
-            socket.connect(InetSocketAddress(deviceInfo.ipAddress, deviceInfo.port), 5000)
-            socket.close()
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(deviceInfo.ipAddress, deviceInfo.port), 5000)
+            }
             Result.success(true)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.success(false)
         }
@@ -446,7 +456,7 @@ class AndroidDiscoveryDataSource(
             val ipAddress = serviceInfo.host?.hostAddress ?: return null
             val port = serviceInfo.port
             
-            println("[AndroidDiscovery] Parsed device: $deviceName at $ipAddress:$port (ID: $deviceId)")
+            Log.debug { "[AndroidDiscovery] Parsed device: $deviceName at $ipAddress:$port (ID: $deviceId)" }
             
             DiscoveredDevice(
                 deviceInfo = DeviceInfo(
@@ -462,7 +472,7 @@ class AndroidDiscoveryDataSource(
                 discoveredAt = System.currentTimeMillis()
             )
         } catch (e: Exception) {
-            println("[AndroidDiscovery] Failed to parse service info: ${e.message}")
+            Log.warn(e, "[AndroidDiscovery] Failed to parse service info")
             null
         }
     }

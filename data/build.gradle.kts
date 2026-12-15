@@ -51,26 +51,18 @@ kotlin {
                 implementation(libs.sqldelight.runtime)
                 implementation(libs.sqldelight.coroutines)
 
-                api(libs.koin.core)
-                api(libs.ksoup)
-                api(kotlinx.datetime)
+                implementation(libs.koin.core)
+                implementation(libs.ksoup)
+                implementation(kotlinx.datetime)
                 // Common Ktor dependencies (platform-agnostic)
-                api(libs.ktor.core)
-                api(libs.ktor.contentNegotiation)
-                api(libs.ktor.contentNegotiation.kotlinx)
-                
-                // Ktor WebSocket for sync data transfer (client-side only in common)
-                implementation("io.ktor:ktor-client-websockets:${libs.versions.ktor.get()}")
-                implementation("io.ktor:ktor-serialization-kotlinx-json:${libs.versions.ktor.get()}")
-                
-                // Ktor compression for network optimization (Phase 10.2.1)
-                implementation("io.ktor:ktor-client-encoding:${libs.versions.ktor.get()}")
-                // Note: ktor-server-* dependencies moved to platform-specific source sets (JVM-only)
+                implementation(libs.ktor.core)
+                implementation(libs.ktor.contentNegotiation)
+                implementation(libs.ktor.contentNegotiation.kotlinx)
+                // Ktor compression for network optimization
+                implementation(libs.ktor.client.encoding)
                 
                 // Supabase
                 implementation(libs.bundles.supabase)
-                
-                // Note: BouncyCastle moved to platform-specific source sets (JVM-only)
             }
         }
         
@@ -82,7 +74,6 @@ kotlin {
                 implementation(libs.test.truth)
                 implementation(libs.mock)
                 implementation(project(Modules.coreApi))
-                // REMOVED: napier - not used in tests
             }
         }
         
@@ -93,12 +84,6 @@ kotlin {
                 
                 // SQLDelight Android-specific dependencies
                 implementation(libs.sqldelight.android.paging)
-                
-                // Ktor server dependencies (JVM-only, not available on iOS)
-                implementation("io.ktor:ktor-server-core:${libs.versions.ktor.get()}")
-                implementation("io.ktor:ktor-server-netty:${libs.versions.ktor.get()}") // Changed from CIO to Netty
-                implementation("io.ktor:ktor-server-websockets:${libs.versions.ktor.get()}")
-                implementation("io.ktor:ktor-server-compression:${libs.versions.ktor.get()}")
                 
                 // APK parser (for Tsundoku icon extraction from local APKs)
                 implementation(libs.apk.parser)
@@ -121,9 +106,8 @@ kotlin {
                     exclude(group = "org.apache.httpcomponents")
                 }
                 
-                // BouncyCastle for X.509 certificate generation (Task 9.2.2) - Android
-                implementation(libs.bouncycastle.prov)
-                implementation(libs.bouncycastle.pkix)
+                // OkHttp TLS for lightweight self-signed X.509 certificate generation (~50KB vs ~10MB BouncyCastle)
+                implementation(libs.okhttp.tls)
                 
                 // Tsundoku extensions rely on the host to supply the JSON/Okio bridge.
                 runtimeOnly(kotlinx.serialization.okio)
@@ -144,12 +128,6 @@ kotlin {
                 // Platform-specific Ktor engine
                 implementation(libs.ktor.okhttp)
                 
-                // Ktor server dependencies (JVM-only, not available on iOS)
-                implementation("io.ktor:ktor-server-core:${libs.versions.ktor.get()}")
-                implementation("io.ktor:ktor-server-netty:${libs.versions.ktor.get()}") // Changed from CIO to Netty
-                implementation("io.ktor:ktor-server-websockets:${libs.versions.ktor.get()}")
-                implementation("io.ktor:ktor-server-compression:${libs.versions.ktor.get()}")
-                
                 implementation(libs.sqldelight.jvm)
                 implementation(libs.apk.parser)
 
@@ -159,9 +137,8 @@ kotlin {
                 // JmDNS for mDNS service discovery on Desktop
                 implementation(libs.jmdns)
                 
-                // BouncyCastle for X.509 certificate generation (Task 9.2.2) - Desktop
-                implementation(libs.bouncycastle.prov)
-                implementation(libs.bouncycastle.pkix)
+                // OkHttp TLS for lightweight self-signed X.509 certificate generation (~50KB vs ~10MB BouncyCastle)
+                implementation(libs.okhttp.tls)
             }
         }
         

@@ -1,96 +1,71 @@
 package ireader.data.sync.encryption
 
 import ireader.domain.services.sync.CertificateService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.bouncycastle.asn1.x500.X500Name
-import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
-import org.bouncycastle.cert.X509v3CertificateBuilder
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import okhttp3.tls.HeldCertificate
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.math.BigInteger
-import java.security.*
+import java.security.KeyFactory
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.PrivateKey
 import java.security.cert.Certificate
 import java.security.cert.X509Certificate
-import java.util.Date
-import javax.security.auth.x500.X500Principal
+import java.util.concurrent.TimeUnit
 
 /**
  * Desktop (JVM) implementation of CertificateService.
- * 
- * Uses Java Keystore (JKS) for secure certificate storage.
- * Generates self-signed X.509 certificates for local network TLS.
- * 
- * Task 9.2.2: Self-signed certificate generation (Desktop)
+ *
+ * Uses OkHttp TLS (`HeldCertificate`) for lightweight self-signed X.509 certificate
+ * generation without pulling in BouncyCastle, and stores ephemeral keys in a JKS keystore.
  */
-class DesktopCertificateService : CertificateService {
-    
-    private val certificateDir = File(System.getProperty("user.home"), ".ireader/certificates")
+class DesktopCertificateService(
+    private val certificateDir: File = File(System.getProperty("user.home"), ".ireader/certificates"),
+) : CertificateService {
+
     private val keystoreFile = File(certificateDir, "sync_keystore.jks")
     // Security: Use random password per session for ephemeral keystore
     private val keystorePassword: CharArray by lazy { generateRandomPassword() }
-    
+
     companion object {
         private const val KEYSTORE_TYPE = "JKS"
         private const val KEY_ALGORITHM = "RSA"
-        private const val KEY_SIZE = 2048
-        private const val SIGNATURE_ALGORITHM = "SHA256withRSA"
     }
-    
+
     init {
         if (!certificateDir.exists()) {
             certificateDir.mkdirs()
         }
-        
-        // Verify BouncyCastle is available
-        try {
-            Class.forName("org.bouncycastle.cert.X509v3CertificateBuilder")
-            Class.forName("org.bouncycastle.operator.jcajce.JcaContentSignerBuilder")
-        } catch (e: ClassNotFoundException) {
-            throw IllegalStateException(
-                "BouncyCastle library not found. Please add BouncyCastle dependency to your project. " +
-                "Required: org.bouncycastle:bcprov-jdk15on and org.bouncycastle:bcpkix-jdk15on",
-                e
-            )
-        }
     }
-    
+
     override suspend fun generateSelfSignedCertificate(
         commonName: String,
         validityDays: Int
     ): Result<CertificateService.CertificateData> = withContext(Dispatchers.IO) {
         try {
-            // Generate RSA key pair
-            val keyPairGenerator = KeyPairGenerator.getInstance(KEY_ALGORITHM)
-            keyPairGenerator.initialize(KEY_SIZE)
-            val keyPair = keyPairGenerator.generateKeyPair()
-            
-            // Calculate validity dates
-            val notBefore = Date()
-            val notAfter = Date(notBefore.time + (validityDays * 24L * 60 * 60 * 1000))
-            
-            // Create X.509 certificate
-            val certificate = generateX509Certificate(
-                keyPair = keyPair,
-                commonName = commonName,
-                notBefore = notBefore,
-                notAfter = notAfter
-            )
-            
-            // Calculate fingerprint
+            val heldCertificate = HeldCertificate.Builder()
+                .commonName(commonName)
+                .duration(validityDays.toLong().coerceAtLeast(1L), TimeUnit.DAYS)
+                .rsa2048()
+                .build()
+
+            val certificate = heldCertificate.certificate
+            val keyPair = heldCertificate.keyPair
             val fingerprint = calculateFingerprint(certificate.encoded)
-            
+
             val certificateData = CertificateService.CertificateData(
                 certificate = certificate.encoded,
                 privateKey = keyPair.private.encoded,
                 publicKey = keyPair.public.encoded,
                 fingerprint = fingerprint
             )
-            
+
             Result.success(certificateData)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -245,52 +220,5 @@ class DesktopCertificateService : CertificateService {
         val passwordBytes = ByteArray(32)
         random.nextBytes(passwordBytes)
         return java.util.Base64.getEncoder().encodeToString(passwordBytes).toCharArray()
-    }
-    
-    /**
-     * Generate a self-signed X.509 certificate using BouncyCastle.
-     * 
-     * Creates a proper X.509v3 certificate with:
-     * - RSA 2048-bit key pair
-     * - SHA256withRSA signature algorithm
-     * - Specified validity period
-     * - Common name in subject
-     */
-    private fun generateX509Certificate(
-        keyPair: KeyPair,
-        commonName: String,
-        notBefore: Date,
-        notAfter: Date
-    ): X509Certificate {
-        try {
-            // Create X.509 certificate builder
-            val certBuilder = X509v3CertificateBuilder(
-                // Issuer (self-signed, so same as subject)
-                X500Name("CN=$commonName"),
-                // Serial number
-                BigInteger.valueOf(System.currentTimeMillis()),
-                // Validity start
-                notBefore,
-                // Validity end
-                notAfter,
-                // Subject
-                X500Name("CN=$commonName"),
-                // Public key
-                SubjectPublicKeyInfo.getInstance(keyPair.public.encoded)
-            )
-            
-            // Create content signer
-            val contentSigner = JcaContentSignerBuilder(SIGNATURE_ALGORITHM)
-                .build(keyPair.private)
-            
-            // Build certificate
-            val certHolder = certBuilder.build(contentSigner)
-            
-            // Convert to X509Certificate
-            return JcaX509CertificateConverter()
-                .getCertificate(certHolder)
-        } catch (e: Exception) {
-            throw RuntimeException("Failed to generate X.509 certificate", e)
-        }
     }
 }

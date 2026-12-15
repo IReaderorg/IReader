@@ -5,6 +5,8 @@ import io.ktor.client.plugins.timeout
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import ireader.core.log.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -76,6 +78,8 @@ class QwenFastImageGenerator(
                     prompt = enhancedPrompt
                 )
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Qwen Fast generation failed: ${e.message}", e))
         }
@@ -147,13 +151,13 @@ class QwenFastImageGenerator(
                 }
                 
                 if (!response.status.isSuccess()) {
-                    println("Qwen Fast: Attempt $attempts - HTTP ${response.status.value}")
+                    Log.debug { "Qwen Fast: Attempt $attempts - HTTP ${response.status.value}" }
                     kotlinx.coroutines.delay(3000)
                     continue
                 }
                 
                 val responseText = response.bodyAsText()
-                println("Qwen Fast: Attempt $attempts - Response length: ${responseText.length}")
+                Log.debug { "Qwen Fast: Attempt $attempts - Response length: ${responseText.length}" }
                 
                 // Parse SSE (Server-Sent Events) response
                 // Look for "data: " lines containing the result
@@ -162,7 +166,7 @@ class QwenFastImageGenerator(
                     .map { it.removePrefix("data: ") }
                 
                 if (dataLines.isEmpty()) {
-                    println("Qwen Fast: No data lines found in response")
+                    Log.debug { "Qwen Fast: No data lines found in response" }
                     kotlinx.coroutines.delay(3000)
                     continue
                 }
@@ -176,7 +180,7 @@ class QwenFastImageGenerator(
                         // Handle both JsonObject and JsonArray responses
                         val data: JsonArray? = when (eventData) {
                             is JsonObject -> {
-                                println("Qwen Fast: Event data keys: ${eventData.keys}")
+                                Log.debug { "Qwen Fast: Event data keys: ${eventData.keys}" }
                                 // Check if generation is complete
                                 if (eventData.containsKey("output")) {
                                     val output = eventData["output"]?.jsonObject
@@ -186,14 +190,14 @@ class QwenFastImageGenerator(
                                 }
                             }
                             is JsonArray -> {
-                                println("Qwen Fast: Received direct array response")
+                                Log.debug { "Qwen Fast: Received direct array response" }
                                 eventData
                             }
                             else -> null
                         }
                         
                         if (data != null && data.size > 0) {
-                            println("Qwen Fast: Found data array, size: ${data.size}")
+                            Log.debug { "Qwen Fast: Found data array, size: ${data.size}" }
                             
                             val firstElement = data[0]
                             
@@ -212,28 +216,32 @@ class QwenFastImageGenerator(
                             }
                             
                             if (imageUrl != null) {
-                                println("Qwen Fast: Found image URL: $imageUrl")
+                                Log.debug { "Qwen Fast: Found image URL" }
                                 // Download the image
                                 return downloadImage(imageUrl)
                             } else {
-                                println("Qwen Fast: No URL found in data element")
+                                Log.debug { "Qwen Fast: No URL found in data element" }
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
-                        println("Qwen Fast: Error parsing data line: ${e.message}")
+                        Log.warn(e, "Qwen Fast: Error parsing data line")
                         // Continue to next line if parsing fails
                         continue
                     }
                 }
                 
                 // If we got here, result not ready yet
-                println("Qwen Fast: Result not ready, waiting...")
+                Log.debug { "Qwen Fast: Result not ready, waiting..." }
                 kotlinx.coroutines.delay(3000)
                 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                println("Qwen Fast: Attempt $attempts failed: ${e.message}")
+                Log.warn(e, "Qwen Fast: Attempt $attempts failed")
                 if (attempts >= maxAttempts) {
-                    throw Exception("Failed to fetch result after $maxAttempts attempts: ${e.message}")
+                    throw Exception("Failed to fetch result after $maxAttempts attempts: ${e.message}", e)
                 }
                 kotlinx.coroutines.delay(3000)
             }

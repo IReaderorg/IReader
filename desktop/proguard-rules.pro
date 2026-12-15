@@ -16,7 +16,6 @@
 -keep,allowoptimization class com.google.gson.** { public protected *; }
 -keep,allowoptimization class org.jetbrains.kotlinx.** { public protected *; }
 -keep,allowoptimization class app.cash.quickjs.** { public protected *; }
--keep,allowoptimization class com.google.accompanist.** { public protected *; }
 -keep,allowoptimization class org.tinylog.** { public protected *; }
 -keep,allowoptimization class org.koin.** { public protected *; }
 -keep,allowoptimization class app.cash.sqldelight.** { public protected *; }

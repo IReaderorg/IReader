@@ -1,5 +1,6 @@
 package ireader.core.startup
 
+import ireader.core.log.Log
 import ireader.core.time.currentTimeMillis
 
 /**
@@ -22,7 +23,7 @@ object StartupProfiler {
     private var startTime: Long = 0
     private var lastMarkTime: Long = 0
     private val marks = mutableListOf<Mark>()
-    private var isEnabled = true
+    private var isEnabled = false // Opt-in for debug profiling only
     
     data class Mark(
         val name: String,
@@ -39,7 +40,7 @@ object StartupProfiler {
         startTime = currentTimeMillis()
         lastMarkTime = startTime
         marks.clear()
-        println("$TAG: === Startup Profiling Started ===")
+        Log.debug { "$TAG: === Startup Profiling Started ===" }
     }
     
     /**
@@ -55,7 +56,7 @@ object StartupProfiler {
         marks.add(Mark(name, now, fromStart, fromLast))
         lastMarkTime = now
         
-        println("$TAG: [$name] +${fromLast}ms (total: ${fromStart}ms)")
+        Log.debug { "$TAG: [$name] +${fromLast}ms (total: ${fromStart}ms)" }
     }
     
     /**
@@ -92,34 +93,31 @@ object StartupProfiler {
         val totalTime = getTotalStartupTime()
         val slowest = getSlowestPhase()
         
-        println("")
-        println("$TAG: ===========================================")
-        println("$TAG: === STARTUP PROFILE REPORT ===")
-        println("$TAG: Total startup time: ${totalTime}ms")
-        println("$TAG: ===========================================")
-        println("$TAG: Phase breakdown:")
-        
-        marks.forEach { mark ->
-            val percentage = if (totalTime > 0) {
-                (mark.durationFromLastMark * 100 / totalTime).toInt()
-            } else 0
-            val bar = "█".repeat((percentage / 5).coerceIn(0, 20))
-            println("$TAG:   ${mark.name.padEnd(25)} ${mark.durationFromLastMark.toString().padStart(5)}ms ($percentage%) $bar")
+        val report = buildString {
+            appendLine("$TAG: ===========================================")
+            appendLine("$TAG: === STARTUP PROFILE REPORT ===")
+            appendLine("$TAG: Total startup time: ${totalTime}ms")
+            appendLine("$TAG: ===========================================")
+            appendLine("$TAG: Phase breakdown:")
+            marks.forEach { mark ->
+                val percentage = if (totalTime > 0) {
+                    (mark.durationFromLastMark * 100 / totalTime).toInt()
+                } else 0
+                val bar = "█".repeat((percentage / 5).coerceIn(0, 20))
+                appendLine("$TAG:   ${mark.name.padEnd(25)} ${mark.durationFromLastMark.toString().padStart(5)}ms ($percentage%) $bar")
+            }
+            appendLine("$TAG: ===========================================")
+            slowest?.let {
+                appendLine("$TAG: SLOWEST PHASE: ${it.name} (${it.durationFromLastMark}ms)")
+            }
+            when {
+                totalTime > 5000 -> appendLine("$TAG: WARNING: Startup time exceeds 5 seconds!")
+                totalTime > 3000 -> appendLine("$TAG: WARNING: Startup time exceeds 3 seconds target")
+                else -> appendLine("$TAG: Startup time within acceptable range")
+            }
+            append("$TAG: ===========================================")
         }
-        
-        println("$TAG: ===========================================")
-        slowest?.let {
-            println("$TAG: ⚠️ SLOWEST PHASE: ${it.name} (${it.durationFromLastMark}ms)")
-        }
-        
-        if (totalTime > 5000) {
-            println("$TAG: ⚠️ WARNING: Startup time exceeds 5 seconds!")
-        } else if (totalTime > 3000) {
-            println("$TAG: ⚠️ WARNING: Startup time exceeds 3 seconds target")
-        } else {
-            println("$TAG: ✅ Startup time within acceptable range")
-        }
-        println("$TAG: ===========================================")
+        Log.debug { report }
     }
     
     /**

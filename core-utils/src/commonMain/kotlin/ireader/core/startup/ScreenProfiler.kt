@@ -1,5 +1,6 @@
 package ireader.core.startup
 
+import ireader.core.log.Log
 import ireader.core.time.currentTimeMillis
 
 /**
@@ -74,7 +75,7 @@ object ScreenProfiler {
             startTime = now,
             lastMarkTime = now
         )
-        println("$TAG: [$screenName] === Screen Profiling Started ===")
+        Log.debug { "$TAG: [$screenName] === Screen Profiling Started ===" }
     }
     
     /**
@@ -93,7 +94,7 @@ object ScreenProfiler {
         session.marks.add(Mark(markName, now, fromStart, fromLast))
         session.lastMarkTime = now
         
-        println("$TAG: [$screenName] [$markName] +${fromLast}ms (total: ${fromStart}ms)")
+        Log.debug { "$TAG: [$screenName] [$markName] +${fromLast}ms (total: ${fromStart}ms)" }
     }
     
     /**
@@ -145,41 +146,36 @@ object ScreenProfiler {
      * Print a detailed report for a screen.
      */
     private fun printScreenReport(report: ScreenReport) {
-        println("")
-        println("$TAG: ===========================================")
-        println("$TAG: === SCREEN PROFILE: ${report.screenName} ===")
-        println("$TAG: Total time: ${report.totalTime}ms")
-        println("$TAG: ===========================================")
-        println("$TAG: Phase breakdown:")
-        
-        report.marks.forEach { mark ->
-            val percentage = if (report.totalTime > 0) {
-                (mark.durationFromLastMark * 100 / report.totalTime).toInt()
-            } else 0
-            val bar = "█".repeat((percentage / 5).coerceIn(0, 20))
-            println("$TAG:   ${mark.name.padEnd(30)} ${mark.durationFromLastMark.toString().padStart(5)}ms ($percentage%) $bar")
+        val summary = buildString {
+            appendLine("$TAG: ===========================================")
+            appendLine("$TAG: === SCREEN PROFILE: ${report.screenName} ===")
+            appendLine("$TAG: Total time: ${report.totalTime}ms")
+            appendLine("$TAG: ===========================================")
+            appendLine("$TAG: Phase breakdown:")
+            report.marks.forEach { mark ->
+                val percentage = if (report.totalTime > 0) {
+                    (mark.durationFromLastMark * 100 / report.totalTime).toInt()
+                } else 0
+                val bar = "█".repeat((percentage / 5).coerceIn(0, 20))
+                appendLine("$TAG:   ${mark.name.padEnd(30)} ${mark.durationFromLastMark.toString().padStart(5)}ms ($percentage%) $bar")
+            }
+            appendLine("$TAG: ===========================================")
+            report.slowestPhase?.let {
+                appendLine("$TAG: SLOWEST PHASE: ${it.name} (${it.durationFromLastMark}ms)")
+            }
+            when {
+                report.totalTime > CRITICAL_SCREEN_THRESHOLD ->
+                    appendLine("$TAG: CRITICAL: Screen load time exceeds ${CRITICAL_SCREEN_THRESHOLD}ms!")
+                report.totalTime > VERY_SLOW_SCREEN_THRESHOLD ->
+                    appendLine("$TAG: WARNING: Screen load time exceeds ${VERY_SLOW_SCREEN_THRESHOLD}ms")
+                report.totalTime > SLOW_SCREEN_THRESHOLD ->
+                    appendLine("$TAG: SLOW: Screen load time exceeds ${SLOW_SCREEN_THRESHOLD}ms")
+                else ->
+                    appendLine("$TAG: Screen load time within acceptable range")
+            }
+            append("$TAG: ===========================================")
         }
-        
-        println("$TAG: ===========================================")
-        report.slowestPhase?.let {
-            println("$TAG: ⚠️ SLOWEST PHASE: ${it.name} (${it.durationFromLastMark}ms)")
-        }
-        
-        when {
-            report.totalTime > CRITICAL_SCREEN_THRESHOLD -> {
-                println("$TAG: 🔴 CRITICAL: Screen load time exceeds ${CRITICAL_SCREEN_THRESHOLD}ms!")
-            }
-            report.totalTime > VERY_SLOW_SCREEN_THRESHOLD -> {
-                println("$TAG: 🟠 WARNING: Screen load time exceeds ${VERY_SLOW_SCREEN_THRESHOLD}ms")
-            }
-            report.totalTime > SLOW_SCREEN_THRESHOLD -> {
-                println("$TAG: 🟡 SLOW: Screen load time exceeds ${SLOW_SCREEN_THRESHOLD}ms")
-            }
-            else -> {
-                println("$TAG: ✅ Screen load time within acceptable range")
-            }
-        }
-        println("$TAG: ===========================================")
+        Log.debug { summary }
     }
     
     /**
@@ -187,28 +183,26 @@ object ScreenProfiler {
      */
     fun printHistorySummary() {
         if (screenHistory.isEmpty()) {
-            println("$TAG: No screen history available")
+            Log.debug { "$TAG: No screen history available" }
             return
         }
         
-        println("")
-        println("$TAG: ===========================================")
-        println("$TAG: === SCREEN HISTORY SUMMARY ===")
-        println("$TAG: ===========================================")
-        
-        // Group by screen name and calculate averages
-        val grouped = screenHistory.groupBy { it.screenName }
-        grouped.forEach { (screenName, reports) ->
-            val avgTime = reports.map { it.totalTime }.average().toLong()
-            val maxTime = reports.maxOf { it.totalTime }
-            val minTime = reports.minOf { it.totalTime }
-            
-            println("$TAG: $screenName:")
-            println("$TAG:   Count: ${reports.size}")
-            println("$TAG:   Avg: ${avgTime}ms | Min: ${minTime}ms | Max: ${maxTime}ms")
+        val summary = buildString {
+            appendLine("$TAG: ===========================================")
+            appendLine("$TAG: === SCREEN HISTORY SUMMARY ===")
+            appendLine("$TAG: ===========================================")
+            val grouped = screenHistory.groupBy { it.screenName }
+            grouped.forEach { (screenName, reports) ->
+                val avgTime = reports.map { it.totalTime }.average().toLong()
+                val maxTime = reports.maxOf { it.totalTime }
+                val minTime = reports.minOf { it.totalTime }
+                appendLine("$TAG: $screenName:")
+                appendLine("$TAG:   Count: ${reports.size}")
+                appendLine("$TAG:   Avg: ${avgTime}ms | Min: ${minTime}ms | Max: ${maxTime}ms")
+            }
+            append("$TAG: ===========================================")
         }
-        
-        println("$TAG: ===========================================")
+        Log.debug { summary }
     }
     
     /**

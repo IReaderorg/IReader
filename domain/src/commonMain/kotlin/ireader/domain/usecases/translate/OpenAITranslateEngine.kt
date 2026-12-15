@@ -9,6 +9,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import ireader.core.http.HttpClients
+import ireader.core.log.Log
 import ireader.domain.data.engines.ContentType as TranslationContentType
 import ireader.domain.data.engines.ToneType
 import ireader.domain.data.engines.TranslateEngine
@@ -17,6 +18,7 @@ import ireader.domain.preferences.prefs.ReaderPreferences
 import ireader.i18n.UiText
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -309,11 +311,11 @@ class OpenAITranslateEngine(
                     
                     // Check the response status code
                     if (response.status.value == 402 || response.status.value == 429) {
-                        println("OpenAI API error: HTTP ${response.status.value} - Quota exceeded or rate limited")
+                        Log.warn { "OpenAI API error: HTTP ${response.status.value} - Quota exceeded or rate limited" }
                         onError(UiText.MStringResource(Res.string.openai_quota_exceeded))
                         return
                     } else if (response.status.value == 401) {
-                        println("OpenAI API error: HTTP 401 - Invalid API key")
+                        Log.warn { "OpenAI API error: HTTP 401 - Invalid API key" }
                         onError(UiText.MStringResource(Res.string.openai_api_key_invalid))
                         return
                     }
@@ -325,7 +327,7 @@ class OpenAITranslateEngine(
                     val messageContent = choice?.message?.content
                     
                     if (messageContent.isNullOrBlank()) {
-                        println("OpenAI API returned empty message content")
+                        Log.warn { "OpenAI API returned empty message content" }
                         onError(UiText.MStringResource(Res.string.empty_response))
                         return
                     }
@@ -350,10 +352,10 @@ class OpenAITranslateEngine(
                 
                 onProgress(100)
                 onSuccess(finalTexts)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                // Log the network error for debugging
-                println("OpenAI API error: $e")
-                e.printStackTrace()
+                Log.error(e, "OpenAI API error")
                 
                 // Determine if it's an authentication/API key issue or a different error
                 val errorMessage = when {
@@ -380,10 +382,11 @@ class OpenAITranslateEngine(
                 onProgress(0) // Reset progress indicator
                 onError(errorMessage)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             onProgress(0) // Reset progress indicator
-            println("OpenAI translation error: $e")
-            e.printStackTrace()
+            Log.error(e, "OpenAI translation error")
             onError(UiText.ExceptionString(e))
         }
     }

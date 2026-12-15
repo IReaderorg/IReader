@@ -35,16 +35,19 @@ data class SettingSpec(
 /**
  * Allow-list of user preferences included in portable backups.
  *
- * Entries are generated at compile time from `PreferenceStore` getters across modules by
- * backup-ksp; [manualEntries] contains only legacy key mappings needed for old backups.
+ * Entries are generated at compile time from `PreferenceStore` getters in `:domain` by
+ * `GenerateBackupSettingsTask`; [manualEntries] contains legacy key mappings needed for old
+ * backups plus portable settings declared in `:data`.
  * Secrets (API keys, tokens, passwords, cookies), transient state (timestamps, install flags)
  * and dynamic per-plugin/per-source keys are excluded by the generator.
  */
 object SettingsBackupRegistry {
 
     /**
-     * Legacy backup-key mappings only. New settings are discovered automatically by backup-ksp;
-     * these entries exist solely so backups created by older versions still restore correctly.
+     * Legacy backup-key mappings and non-domain portable settings.
+     * Domain settings are discovered automatically by `GenerateBackupSettingsTask`;
+     * these entries keep older backups restoring cleanly and avoid scanning `:data`/`:presentation`
+     * during `:domain` compilation.
      */
     private val manualEntries: List<SettingSpec> = buildList {
         fun spec(
@@ -62,6 +65,11 @@ object SettingsBackupRegistry {
         spec("max_auto_backup", INT, preferenceKey = "max_automatic_backup_size")
         spec("max_auto_backup_age_days", INT, preferenceKey = "max_automatic_backup_age_days")
         spec("max_auto_backup_size_mb", INT, preferenceKey = "max_automatic_backup_size_mb")
+
+        // Portable settings declared in :data (registered here so :domain never scans :data)
+        spec("seen_milestones", STRING_SET)
+        spec("anilist_score_format", STRING)
+        spec("mynovellist_base_url", STRING)
     }
 
     val entries: List<SettingSpec> = buildList {
