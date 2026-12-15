@@ -16,13 +16,13 @@
 //import androidx.compose.foundation.lazy.LazyRow
 //import androidx.compose.foundation.lazy.items
 //import androidx.compose.foundation.shape.RoundedCornerShape
-//import androidx.compose.material.icons.Icons
-//import androidx.compose.material.icons.filled.Check
-//import androidx.compose.material.icons.filled.Close
-//import androidx.compose.material.icons.filled.MoreHoriz
-//import androidx.compose.material.icons.filled.Search
-//import androidx.compose.material.icons.filled.Visibility
-//import androidx.compose.material.icons.filled.VisibilityOff
+//import ireader.core.icons.Icons
+//import ireader.core.icons.filled.Check
+//import ireader.core.icons.filled.Close
+//import ireader.core.icons.filled.MoreHoriz
+//import ireader.core.icons.filled.Search
+//import ireader.core.icons.filled.Visibility
+//import ireader.core.icons.filled.VisibilityOff
 //import androidx.compose.material3.Divider
 //import androidx.compose.material3.Icon
 //import androidx.compose.material3.IconButton
@@ -141,7 +141,7 @@
 //                onClick = { onToggleVisibility(true) }
 //            ) {
 //                Icon(
-//                    imageVector = androidx.compose.material.icons.Icons.Default.Visibility,
+//                    imageVector = ireader.core.icons.Icons.Default.Visibility,
 //                    contentDescription = localizeHelper.localize(Res.string.show_language_filter),
 //                    tint = MaterialTheme.colorScheme.primary
 //                )
@@ -346,7 +346,7 @@
 //
 //            if (isSelected) {
 //                Icon(
-//                    imageVector = androidx.compose.material.icons.Icons.Default.Check,
+//                    imageVector = ireader.core.icons.Icons.Default.Check,
 //                    contentDescription = localizeHelper.localize(Res.string.selected),
 //                    tint = MaterialTheme.colorScheme.primary,
 //                    modifier = Modifier.size(24.dp)

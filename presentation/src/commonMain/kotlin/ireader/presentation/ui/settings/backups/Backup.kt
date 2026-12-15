@@ -2,10 +2,10 @@ package ireader.presentation.ui.settings.backups
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.Tune
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Cloud
+import ireader.core.icons.filled.FileDownload
+import ireader.core.icons.filled.Tune
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api

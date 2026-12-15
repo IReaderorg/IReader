@@ -1,10 +1,10 @@
 package ireader.presentation.ui.plugins.details.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.NetworkCheck
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Memory
+import ireader.core.icons.filled.Speed
+import ireader.core.icons.filled.NetworkCheck
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment

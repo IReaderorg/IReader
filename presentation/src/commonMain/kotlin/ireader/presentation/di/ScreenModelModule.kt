@@ -1,6 +1,5 @@
 package ireader.presentation.di
 
-import ireader.data.characterart.GeminiImageGenerator
 import ireader.presentation.ui.characterart.CharacterArtViewModel
 import ireader.presentation.ui.reader.viewmodel.ReaderSettingsViewModel
 import ireader.presentation.ui.reader.viewmodel.ReaderStatisticsViewModel
@@ -233,22 +232,8 @@ val screenModelModule = module {
     // It should be created manually where needed with all its dependencies
     
     // ==================== Character Art Gallery ====================
-    
-    // GeminiImageGenerator - singleton for image generation
-    single {
-        GeminiImageGenerator(
-            httpClient = get<ireader.core.http.HttpClients>().default
-        )
-    }
-    
-    // Unified Image Generator - supports multiple providers
-    single {
-        ireader.data.characterart.UnifiedImageGenerator(
-            httpClient = get<ireader.core.http.HttpClients>().default
-        )
-    }
-    
-    // Character Art ViewModel
+
+    // Character Art ViewModel (CharacterArtImageGenerator is bound in :data DI)
     factory {
         CharacterArtViewModel(
             repository = get(),
@@ -256,8 +241,7 @@ val screenModelModule = module {
                 val getCurrentUserUseCase: ireader.domain.usecases.remote.GetCurrentUserUseCase = get()
                 getCurrentUserUseCase().getOrNull()
             },
-            geminiImageGenerator = get(),
-            unifiedImageGenerator = get(),
+            unifiedImageGenerator = getOrNull(),
             readerPreferences = get()
         )
     }

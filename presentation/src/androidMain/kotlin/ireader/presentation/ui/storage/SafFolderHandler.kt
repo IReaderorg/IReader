@@ -11,11 +11,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.FolderOff
-import androidx.compose.material.icons.outlined.FolderOpen
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Check
+import ireader.core.icons.filled.Warning
+import ireader.core.icons.outlined.FolderOff
+import ireader.core.icons.outlined.FolderOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment

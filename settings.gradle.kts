@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         gradlePluginPortal()
         mavenCentral()
@@ -35,6 +36,13 @@ include(":data")
 include(":domain")
 include(":presentation")
 include(":core-utils")
+include(":core-icons")
+include(":core-ui")
+include(":feature:sourcecreator")
+include(":feature:sync")
+include(":feature:developerportal")
+include(":feature:pluginrepository")
+include(":feature:readingbuddy")
 include(":i18n")
 if (includeDesktopApp) {
     include(":desktop")

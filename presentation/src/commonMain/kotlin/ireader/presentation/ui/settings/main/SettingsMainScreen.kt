@@ -4,11 +4,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
-import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.*
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.outlined.ChromeReaderMode
+import ireader.core.icons.automirrored.outlined.LibraryBooks
+import ireader.core.icons.automirrored.outlined.MenuBook
+import ireader.core.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 

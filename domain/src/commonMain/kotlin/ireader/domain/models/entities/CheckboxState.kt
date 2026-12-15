@@ -1,7 +1,5 @@
 package ireader.domain.models.entities
 
-import androidx.compose.ui.state.ToggleableState
-
 /**
  * Represents the state of a checkbox for category selection.
  * Supports both simple checked/unchecked state and tri-state for bulk operations.
@@ -48,17 +46,6 @@ sealed class CheckboxState<out T>(open val value: T) {
             override fun next(): TriState<T> = Include(value)
         }
     }
-}
-
-/**
- * Convert CheckboxState to Compose ToggleableState for UI rendering.
- */
-fun <T> CheckboxState<T>.asToggleableState(): ToggleableState = when (this) {
-    is CheckboxState.State.Checked -> ToggleableState.On
-    is CheckboxState.State.None -> ToggleableState.Off
-    is CheckboxState.TriState.Include -> ToggleableState.On
-    is CheckboxState.TriState.Exclude -> ToggleableState.Off
-    is CheckboxState.TriState.None -> ToggleableState.Indeterminate
 }
 
 /**

@@ -1,8 +1,8 @@
 package ireader.presentation.ui.home.sources.global_search
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Search
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.ArrowBack
+import ireader.core.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable

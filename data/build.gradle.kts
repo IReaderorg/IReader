@@ -1,6 +1,5 @@
 plugins {
-    kotlin("multiplatform")
-    id("com.android.kotlin.multiplatform.library")
+    id("ireader.kmp.library")
     kotlin("plugin.serialization")
     id(libs.plugins.sqldelight.get().pluginId)
     id(libs.plugins.buildkonfig.get().pluginId)
@@ -9,16 +8,6 @@ plugins {
 kotlin {
     android {
         namespace = "ireader.data"
-        compileSdk {
-            version = release(ProjectConfig.compileSdk) {
-                minorApiLevel = ProjectConfig.compileSdkMinor
-            }
-        }
-        minSdk = ProjectConfig.minSdk
-        
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
-        }
         
         packaging {
             resources.excludes.addAll(
@@ -35,18 +24,6 @@ kotlin {
                     "META-INF/gradle/incremental.annotation.processors"
                 )
             )
-        }
-    }
-    
-    jvm("desktop") {
-        compilations {
-            all {
-                compileTaskProvider.configure {
-                    compilerOptions {
-                        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.desktopJvmTarget.toString()))
-                    }
-                }
-            }
         }
     }
     
@@ -73,8 +50,6 @@ kotlin {
                 implementation(kotlinx.serialization.json)
                 implementation(libs.sqldelight.runtime)
                 implementation(libs.sqldelight.coroutines)
-                // Needed only for androidx.compose.ui.graphics.Color exposed by domain QuoteCardStyleColors (no Compose compiler plugin)
-                implementation(libs.compose.ui)
 
                 api(libs.koin.core)
                 api(libs.ksoup)

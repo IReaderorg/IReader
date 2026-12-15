@@ -37,8 +37,8 @@ class GoogleDriveViewModel(
         val successMessage: String? = null,
         val needsOAuthFlow: Boolean = false,
         val showCredentialsDialog: Boolean = false,
-        val customClientId: String = ireader.data.backup.GoogleDriveConfig.clientId ?: "",
-        val customClientSecret: String = ireader.data.backup.GoogleDriveConfig.clientSecret ?: ""
+        val customClientId: String = ireader.domain.services.backup.googledrive.GoogleDriveConfig.clientId ?: "",
+        val customClientSecret: String = ireader.domain.services.backup.googledrive.GoogleDriveConfig.clientSecret ?: ""
     )
     
     private val _isConnected = mutableStateOf(false)
@@ -156,7 +156,7 @@ class GoogleDriveViewModel(
     }
 
     fun setCustomCredentials(clientId: String, clientSecret: String) {
-        ireader.data.backup.GoogleDriveConfig.setCredentials(clientId, clientSecret)
+        ireader.domain.services.backup.googledrive.GoogleDriveConfig.setCredentials(clientId, clientSecret)
         updateState { 
             it.copy(
                 customClientId = clientId,

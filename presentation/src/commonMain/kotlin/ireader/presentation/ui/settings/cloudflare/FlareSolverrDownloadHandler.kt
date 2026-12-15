@@ -1,9 +1,9 @@
 package ireader.presentation.ui.settings.cloudflare
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.outlined.Security
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.CloudDownload
+import ireader.core.icons.outlined.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier

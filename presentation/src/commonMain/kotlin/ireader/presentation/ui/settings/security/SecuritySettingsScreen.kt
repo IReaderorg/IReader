@@ -3,9 +3,9 @@ package ireader.presentation.ui.settings.security
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Help
-import androidx.compose.material.icons.filled.*
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.Help
+import ireader.core.icons.filled.*
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue

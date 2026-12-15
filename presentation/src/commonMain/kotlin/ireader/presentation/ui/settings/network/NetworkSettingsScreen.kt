@@ -3,11 +3,11 @@ package ireader.presentation.ui.settings.network
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Wifi
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.ArrowBack
+import ireader.core.icons.filled.Delete
+import ireader.core.icons.filled.Language
+import ireader.core.icons.filled.Wifi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier

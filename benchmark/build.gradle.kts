@@ -1,4 +1,5 @@
 plugins {
+    id("ireader.base")
     id("com.android.test")
 }
 

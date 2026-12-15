@@ -224,14 +224,7 @@ val PresentationModules = module {
         )
     }
     
-    // Unified Image Generator
-    single {
-        ireader.data.characterart.UnifiedImageGenerator(
-            httpClient = get<ireader.core.http.HttpClients>().default
-        )
-    }
-    
-    // Character Art Gallery ViewModel
+    // Character Art Gallery ViewModel (CharacterArtImageGenerator is bound in :data DI)
     factory {
         ireader.presentation.ui.characterart.CharacterArtViewModel(
             repository = get(),
@@ -239,8 +232,7 @@ val PresentationModules = module {
                 val getCurrentUserUseCase: ireader.domain.usecases.remote.GetCurrentUserUseCase = get()
                 getCurrentUserUseCase().getOrNull()
             },
-            geminiImageGenerator = getOrNull(),
-            unifiedImageGenerator = get(),
+            unifiedImageGenerator = getOrNull(),
             readerPreferences = get()
         )
     }

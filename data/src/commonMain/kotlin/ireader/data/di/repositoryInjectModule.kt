@@ -47,6 +47,13 @@ val repositoryInjectModule = module {
     // Include platform-specific module for platform implementations
     includes(dataPlatformModule)
     
+    // Unified Character Art Image Generator (bound to domain interface so presentation never depends on data)
+    single<ireader.domain.services.characterart.CharacterArtImageGenerator> {
+        ireader.data.characterart.UnifiedImageGenerator(
+            httpClient = get<ireader.core.http.HttpClients>().default
+        )
+    }
+
     // Library insights repository
     single<ireader.domain.data.repository.LibraryInsightsRepository> { 
         ireader.data.repository.LibraryInsightsRepositoryImpl(get(), get(), get(), get()) 

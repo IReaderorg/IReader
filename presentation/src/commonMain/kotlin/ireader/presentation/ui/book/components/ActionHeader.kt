@@ -11,10 +11,10 @@ import ireader.presentation.ui.component.animations.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Public
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Favorite
+import ireader.core.icons.filled.FavoriteBorder
+import ireader.core.icons.filled.Public
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue

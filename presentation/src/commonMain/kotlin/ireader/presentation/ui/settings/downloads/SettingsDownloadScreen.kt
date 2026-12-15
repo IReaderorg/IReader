@@ -3,9 +3,9 @@ package ireader.presentation.ui.settings.downloads
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.CallSplit
-import androidx.compose.material.icons.outlined.*
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.outlined.CallSplit
+import ireader.core.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier

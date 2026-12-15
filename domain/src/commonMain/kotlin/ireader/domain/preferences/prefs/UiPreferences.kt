@@ -1,8 +1,5 @@
 package ireader.domain.preferences.prefs
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import ireader.core.prefs.Preference
 import ireader.core.prefs.PreferenceStore
 import ireader.core.prefs.getEnum
@@ -169,7 +166,8 @@ class UiPreferences(private val preferenceStore: PreferenceStore) {
         return preferenceStore.getLong("lock_app_after", 0)
     }
 
-    var isAppLocked by mutableStateOf(true)
+    @kotlin.concurrent.Volatile
+    var isAppLocked: Boolean = true
 
     fun secureScreen(): Preference<PreferenceValues.SecureScreenMode> {
         return preferenceStore.getEnum("secure_screen", PreferenceValues.SecureScreenMode.NEVER)

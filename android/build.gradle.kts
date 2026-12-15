@@ -5,11 +5,12 @@ import java.util.Properties
 import java.util.TimeZone
 
 plugins {
+    id("ireader.base")
     id("com.android.application")
     kotlin("plugin.serialization")
     kotlin("plugin.parcelize")
-    alias(kotlinx.plugins.compose.compiler)
-    alias(libs.plugins.jetbrainCompose)
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.compose")
 }
 
 // Remove x86 and x86_64 if you don't need emulator/tablet support
@@ -348,7 +349,7 @@ dependencies {
     implementation(libs.core.splashscreen)
     implementation(libs.profileinstaller)
     implementation(composeLib.material3)
-    implementation(compose.materialIconsExtended)
+    implementation(project(Modules.coreIcons))
 
     implementation(libs.coil.core)
     implementation(composeLib.compose.googlFonts)

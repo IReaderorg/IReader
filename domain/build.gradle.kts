@@ -2,8 +2,7 @@ import java.io.File
 import java.util.Properties
 
 plugins {
-    kotlin("multiplatform")
-    id("com.android.kotlin.multiplatform.library")
+    id("ireader.kmp.library")
     id("kotlinx-serialization")
     id(libs.plugins.buildkonfig.get().pluginId)
 }
@@ -78,31 +77,9 @@ val generateBackupSettings = tasks.register<GenerateBackupSettingsTask>("generat
 kotlin {
     android {
         namespace = "ireader.domain"
-        compileSdk {
-            version = release(ProjectConfig.compileSdk) {
-                minorApiLevel = ProjectConfig.compileSdkMinor
-            }
-        }
-        minSdk = ProjectConfig.minSdk
-        
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
-        }
         
         androidResources {
             enable = true
-        }
-    }
-    
-    jvm("desktop") {
-        compilations {
-            all {
-                compileTaskProvider.configure {
-                    compilerOptions {
-                        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.desktopJvmTarget.toString()))
-                    }
-                }
-            }
         }
     }
 

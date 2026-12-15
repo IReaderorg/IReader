@@ -1,6 +1,6 @@
 ﻿package ireader.presentation.ui.settings.backups
 
-import ireader.data.backup.GoogleDriveConfig
+import ireader.domain.services.backup.googledrive.GoogleDriveConfig
 import ireader.domain.models.sync.SyncProviderType
 import ireader.presentation.ui.settings.sync.UnifiedSyncScreenState
 import kotlin.test.Test

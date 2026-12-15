@@ -6,11 +6,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
+import ireader.core.icons.Icons
 
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.Note
-import androidx.compose.material.icons.filled.*
+import ireader.core.icons.automirrored.filled.MenuBook
+import ireader.core.icons.automirrored.filled.Note
+import ireader.core.icons.filled.*
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*

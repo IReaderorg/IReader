@@ -1,9 +1,9 @@
 package ireader.presentation.ui.home.sources.extension
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.filled.SwapHoriz
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.ArrowBack
+import ireader.core.icons.filled.*
+import ireader.core.icons.filled.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable

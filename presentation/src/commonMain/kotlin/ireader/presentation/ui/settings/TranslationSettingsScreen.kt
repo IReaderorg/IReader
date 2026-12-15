@@ -14,11 +14,11 @@
 //import androidx.compose.foundation.rememberScrollState
 //import androidx.compose.foundation.text.KeyboardOptions
 //import ireader.presentation.ui.core.modifier.supportDesktopScroll
-//import androidx.compose.material.icons.Icons
-//import androidx.compose.material.icons.filled.Api
-//import androidx.compose.material.icons.filled.Settings
-//import androidx.compose.material.icons.filled.Style
-//import androidx.compose.material.icons.filled.Translate
+//import ireader.core.icons.Icons
+//import ireader.core.icons.filled.Api
+//import ireader.core.icons.filled.Settings
+//import ireader.core.icons.filled.Style
+//import ireader.core.icons.filled.Translate
 //import androidx.compose.material3.Button
 //import androidx.compose.material3.Card
 //import androidx.compose.material3.CardDefaults

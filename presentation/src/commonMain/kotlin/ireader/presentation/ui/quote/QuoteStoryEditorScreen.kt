@@ -10,9 +10,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.*
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.Send
+import ireader.core.icons.filled.*
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -307,11 +307,11 @@ private fun QuoteStylePreview(
     val gradients = remember {
         QuoteCardStyle.entries.associate { style ->
             val (startColor, endColor) = QuoteCardStyleColors.getGradientColors(style)
-            style to listOf(startColor, endColor)
+            style to listOf(Color(startColor), Color(endColor))
         }
     }
     
-    val textColor = QuoteCardStyleColors.getTextColor(style)
+    val textColor = Color(QuoteCardStyleColors.getTextColor(style))
     
     Box(
         modifier = modifier

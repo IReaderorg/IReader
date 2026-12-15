@@ -6,11 +6,11 @@ import ireader.presentation.ui.component.animations.fadeOut
 import ireader.presentation.ui.component.animations.scaleIn
 import ireader.presentation.ui.component.animations.scaleOut
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Public
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Favorite
+import ireader.core.icons.filled.FavoriteBorder
+import ireader.core.icons.filled.MoreVert
+import ireader.core.icons.filled.Public
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment

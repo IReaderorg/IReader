@@ -1,6 +1,5 @@
 package ireader.domain.preferences.models.prefs
 
-import androidx.compose.ui.text.ExperimentalTextApi
 import ireader.core.prefs.Preference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.*
@@ -9,7 +8,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-class IReaderVoicePreferences @OptIn(ExperimentalTextApi::class) constructor(
+class IReaderVoicePreferences constructor(
     private val preference: Preference<String>,
 ) : Preference<IReaderVoice> {
 
@@ -17,7 +16,6 @@ class IReaderVoicePreferences @OptIn(ExperimentalTextApi::class) constructor(
         return preference.key()
     }
 
-    @OptIn(ExperimentalTextApi::class)
     override fun get(): IReaderVoice {
         return if (isSet()) {
             getPrefs()
@@ -26,7 +24,6 @@ class IReaderVoicePreferences @OptIn(ExperimentalTextApi::class) constructor(
         }
     }
 
-    @OptIn(ExperimentalTextApi::class)
     fun getPrefs(): IReaderVoice {
         val voice = preference.get()
         return try {

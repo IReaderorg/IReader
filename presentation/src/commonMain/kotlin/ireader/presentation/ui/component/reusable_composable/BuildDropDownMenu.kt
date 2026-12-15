@@ -1,8 +1,8 @@
 package ireader.presentation.ui.component.reusable_composable
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreVert
+import ireader.core.icons.Icons
+import ireader.core.icons.outlined.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable

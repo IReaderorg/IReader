@@ -11,10 +11,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ireader.domain.utils.extensions.currentTimeToLong
-import ireader.data.characterart.GeminiImageGenerator
-import ireader.data.characterart.ImageModel
-import ireader.data.characterart.ImageProvider
-import ireader.data.characterart.UnifiedImageGenerator
+import ireader.domain.services.characterart.CharacterArtImageGenerator
+import ireader.domain.services.characterart.ImageModel
+import ireader.domain.services.characterart.ImageProvider
 
 /**
  * State for Character Art Gallery screen
@@ -65,8 +64,7 @@ data class CharacterArtScreenState(
 class CharacterArtViewModel(
     private val repository: CharacterArtRepository,
     private val getCurrentUser: suspend () -> ireader.domain.models.remote.User?,
-    private val geminiImageGenerator: GeminiImageGenerator? = null,
-    private val unifiedImageGenerator: UnifiedImageGenerator? = null,
+    private val unifiedImageGenerator: CharacterArtImageGenerator? = null,
     private val readerPreferences: ReaderPreferences? = null
 ) : BaseViewModel() {
     
@@ -521,12 +519,12 @@ class CharacterArtViewModel(
      * Fetch available image generation models from Gemini API
      */
     fun fetchAvailableModels(apiKey: String) {
-        val generator = geminiImageGenerator ?: return
+        val generator = unifiedImageGenerator ?: return
         
         scope.launch {
             _state.update { it.copy(isLoadingModels = true) }
             
-            generator.fetchAvailableModels(apiKey)
+            generator.getModelsForProvider(ImageProvider.GEMINI, apiKey)
                 .onSuccess { models ->
                     _state.update { state ->
                         state.copy(
@@ -608,11 +606,7 @@ class CharacterArtViewModel(
         bookTitle: String,
         style: String
     ) {
-        val generator = unifiedImageGenerator ?: geminiImageGenerator?.let { 
-            // Fallback to old Gemini generator if unified not available
-            generateImageWithGemini(prompt, characterName, bookTitle, style)
-            return
-        } ?: run {
+        val generator = unifiedImageGenerator ?: run {
             _state.update { it.copy(generationError = "Image generator not available") }
             return
         }
@@ -660,40 +654,6 @@ class CharacterArtViewModel(
                             generationError = error.message ?: "Image generation failed"
                         )
                     }
-                }
-        }
-    }
-    
-    /**
-     * Legacy method for Gemini-only generation
-     */
-    private fun generateImageWithGemini(
-        prompt: String,
-        characterName: String,
-        bookTitle: String,
-        style: String
-    ) {
-        val generator = geminiImageGenerator ?: return
-        val apiKey = _state.value.geminiApiKey
-        
-        if (apiKey.isBlank()) {
-            _state.update { it.copy(generationError = "Please set your Gemini API key first") }
-            return
-        }
-        
-        val modelId = _state.value.selectedModel?.id ?: "gemini-2.5-flash-image"
-        
-        scope.launch {
-            _state.update { it.copy(isGenerating = true, generationError = null, generatedImageBytes = null) }
-            
-            generator.generateImage(apiKey, prompt, characterName, bookTitle, style, modelId)
-                .onSuccess { generatedImage ->
-                    _state.update { 
-                        it.copy(isGenerating = false, generatedImageBytes = generatedImage.bytes, successMessage = "Image generated! 🎨")
-                    }
-                }
-                .onFailure { error ->
-                    _state.update { it.copy(isGenerating = false, generationError = error.message ?: "Generation failed") }
                 }
         }
     }

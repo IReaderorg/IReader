@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.RateReview
-import androidx.compose.material.icons.outlined.StarOutline
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.ArrowForward
+import ireader.core.icons.filled.RateReview
+import ireader.core.icons.outlined.StarOutline
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults

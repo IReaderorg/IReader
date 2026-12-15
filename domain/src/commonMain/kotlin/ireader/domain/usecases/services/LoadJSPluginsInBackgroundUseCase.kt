@@ -4,8 +4,8 @@ import ireader.core.log.Log
 import ireader.domain.catalogs.CatalogStore
 import ireader.domain.models.entities.JSPluginCatalog
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
 
 /**
  * Use case to load JS plugins in the background after initial startup.
@@ -20,15 +20,15 @@ class LoadJSPluginsInBackgroundUseCase(
      * Load JS plugins asynchronously, emitting progress updates.
      * @return Flow of loading progress (loaded count, total count, current plugin)
      */
-    operator fun invoke(): Flow<PluginLoadProgress> = flow {
+    operator fun invoke(): Flow<PluginLoadProgress> = channelFlow {
         try {
             // Check if loader supports async loading
             val asyncLoader = catalogLoader as? ireader.domain.catalogs.service.AsyncPluginLoader
             
             if (asyncLoader == null) {
                 Log.warn { "LoadJSPluginsInBackgroundUseCase: Async loading not supported on this platform" }
-                emit(PluginLoadProgress(0, 0, null, true))
-                return@flow
+                send(PluginLoadProgress(0, 0, null, true))
+                return@channelFlow
             }
             
             var loadedCount = 0
@@ -36,32 +36,27 @@ class LoadJSPluginsInBackgroundUseCase(
             // This is a limitation of the abstraction, but acceptable
             val totalCount = 0 // Will be updated as we load
             
-            emit(PluginLoadProgress(0, totalCount, null, false))
+            send(PluginLoadProgress(0, totalCount, null, false))
             
-            // Load plugins asynchronously
-            // Note: The callback is executed within the suspend context of loadJSPluginsAsync
+            // Load plugins asynchronously without blocking inside the flow collector
+            val pendingUpdates = mutableListOf<kotlinx.coroutines.Job>()
             asyncLoader.loadJSPluginsAsync { catalog ->
-                loadedCount++
-                
-                // Replace stub in catalog store (suspend call within flow context)
-                runBlocking {
+                val currentCount = ++loadedCount
+                pendingUpdates += launch {
                     catalogStore.replaceStubSource(catalog)
-                }
-                
-                // Emit progress (suspend call within flow context)
-                runBlocking {
-                    emit(PluginLoadProgress(loadedCount, totalCount, catalog.name, false))
+                    send(PluginLoadProgress(currentCount, totalCount, catalog.name, false))
                 }
             }
+            pendingUpdates.forEach { it.join() }
             
             // Emit completion
-            emit(PluginLoadProgress(loadedCount, totalCount, null, true))
+            send(PluginLoadProgress(loadedCount, totalCount, null, true))
             
             Log.info { "LoadJSPluginsInBackgroundUseCase: Completed loading $loadedCount plugins" }
             
         } catch (e: Exception) {
             Log.error { "LoadJSPluginsInBackgroundUseCase: Failed to load plugins" }
-            emit(PluginLoadProgress(0, 0, null, true, e.message))
+            send(PluginLoadProgress(0, 0, null, true, e.message))
         }
     }
 }

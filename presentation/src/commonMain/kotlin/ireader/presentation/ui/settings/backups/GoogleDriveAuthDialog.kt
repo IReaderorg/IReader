@@ -1,8 +1,8 @@
 package ireader.presentation.ui.settings.backups
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment

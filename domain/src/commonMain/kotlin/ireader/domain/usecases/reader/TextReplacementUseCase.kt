@@ -9,7 +9,6 @@ import ireader.domain.models.entities.TextReplacement
 import ireader.domain.preferences.prefs.ReaderPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 
 private val WHITESPACE_RUN = Regex("[\\s\\u00A0]+")
 

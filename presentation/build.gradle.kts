@@ -3,52 +3,13 @@
 import org.jetbrains.compose.ExperimentalComposeLibrary
 
 plugins {
-    kotlin("multiplatform")
-    id("com.android.kotlin.multiplatform.library")
-    alias(libs.plugins.jetbrainCompose)
+    id("ireader.kmp.compose")
     id("kotlinx-serialization")
-    alias(kotlinx.plugins.compose.compiler)
-}
-
-// Compose Compiler Reports - Enable for performance debugging
-// Run: ./gradlew :presentation:compileDebugKotlinAndroid -PcomposeCompilerReports=true
-// Reports will be in: build/compose_compiler/
-composeCompiler {
-    // Enable stability configuration file for marking external classes as stable
-    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability_config.conf"))
-    
-    // Generate reports only when explicitly requested (to avoid slowing down normal builds)
-    if (project.findProperty("composeCompilerReports") == "true") {
-        reportsDestination = layout.buildDirectory.dir("compose_compiler")
-        metricsDestination = layout.buildDirectory.dir("compose_compiler")
-    }
 }
 
 kotlin {
     android {
         namespace = "ireader.presentation"
-        compileSdk {
-            version = release(ProjectConfig.compileSdk) {
-                minorApiLevel = ProjectConfig.compileSdkMinor
-            }
-        }
-        minSdk = ProjectConfig.minSdk
-        
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
-        }
-    }
-    
-    jvm("desktop") {
-        compilations {
-            all {
-                compileTaskProvider.configure {
-                    compilerOptions {
-                        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.desktopJvmTarget.toString()))
-                    }
-                }
-            }
-        }
     }
     
     // iOS targets (auto-enabled on macOS / publish, or pass -PenableIos=true)
@@ -72,8 +33,14 @@ kotlin {
             dependencies {
                 api(project(Modules.domain))
                 implementation(project(Modules.coreApi))
+                api(project(Modules.coreIcons))
+                api(project(Modules.coreUi))
+                api(project(Modules.featureSourceCreator))
+                api(project(Modules.featureSync))
+                api(project(Modules.featureDeveloperPortal))
+                api(project(Modules.featurePluginRepository))
+                api(project(Modules.featureReadingBuddy))
                 implementation(project(Modules.sourceApi))
-                implementation(project(Modules.data))
                 api(project(Modules.commonResources))
 
 
@@ -81,7 +48,6 @@ kotlin {
                 api(compose.runtime)
                 api(compose.animation)
                 implementation(compose.animationGraphics)
-                implementation(compose.materialIconsExtended)
                 api(compose.ui)
                 api(compose.components.resources)
                 api(libs.compose.material3)
@@ -173,7 +139,9 @@ kotlin {
                 iosArm64Main.dependsOn(this)
                 iosSimulatorArm64Main.dependsOn(this)
                 dependencies {
-                    // iOS-specific dependencies if needed
+                    // Only iOS entry point (IosKoinInit.kt) wires data Koin modules here;
+                    // commonMain, androidMain, and desktopMain are strictly decoupled from :data.
+                    implementation(project(Modules.data))
                 }
             }
         }

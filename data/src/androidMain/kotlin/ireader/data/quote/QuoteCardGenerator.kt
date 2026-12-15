@@ -152,42 +152,20 @@ class AndroidQuoteCardGenerator : QuoteCardGenerator {
         return lines
     }
     
-    private fun getTextColor(style: QuoteCardStyle): Int {
-        val composeColor = QuoteCardStyleColors.getTextColor(style)
-        return android.graphics.Color.argb(
-            (composeColor.alpha * 255).toInt(),
-            (composeColor.red * 255).toInt(),
-            (composeColor.green * 255).toInt(),
-            (composeColor.blue * 255).toInt()
-        )
-    }
+    private fun getTextColor(style: QuoteCardStyle): Int =
+        QuoteCardStyleColors.getTextColor(style).toInt()
     
     /**
      * Retrieves the gradient colors for the specified quote card style.
-     * 
-     * Converts Compose Color objects from QuoteCardStyleColors to Android's native
+     *
+     * Converts ARGB Long values from QuoteCardStyleColors to Android's native
      * Color integers (ARGB format) for use with Canvas gradient drawing.
-     * 
+     *
      * @param style The quote card style (OCEAN, SUNSET, FOREST, etc.)
      * @return Pair of Android Color integers (startColor, endColor) for gradient
      */
     private fun getGradientColors(style: QuoteCardStyle): Pair<Int, Int> {
-        val (startCompose, endCompose) = QuoteCardStyleColors.getGradientColors(style)
-        
-        val startColor = android.graphics.Color.argb(
-            (startCompose.alpha * 255).toInt(),
-            (startCompose.red * 255).toInt(),
-            (startCompose.green * 255).toInt(),
-            (startCompose.blue * 255).toInt()
-        )
-        
-        val endColor = android.graphics.Color.argb(
-            (endCompose.alpha * 255).toInt(),
-            (endCompose.red * 255).toInt(),
-            (endCompose.green * 255).toInt(),
-            (endCompose.blue * 255).toInt()
-        )
-        
-        return Pair(startColor, endColor)
+        val (startArgb, endArgb) = QuoteCardStyleColors.getGradientColors(style)
+        return Pair(startArgb.toInt(), endArgb.toInt())
     }
 }

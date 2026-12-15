@@ -1,9 +1,9 @@
 package ireader.presentation.ui.book.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.Download
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Archive
+import ireader.core.icons.filled.Download
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment

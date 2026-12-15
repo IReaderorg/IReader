@@ -141,42 +141,20 @@ class DesktopQuoteCardGenerator : QuoteCardGenerator {
         return lines
     }
     
-    private fun getTextColor(style: QuoteCardStyle): Color {
-        val composeColor = QuoteCardStyleColors.getTextColor(style)
-        return Color(
-            (composeColor.red * 255).toInt(),
-            (composeColor.green * 255).toInt(),
-            (composeColor.blue * 255).toInt(),
-            (composeColor.alpha * 255).toInt()
-        )
-    }
+    private fun getTextColor(style: QuoteCardStyle): Color =
+        Color(QuoteCardStyleColors.getTextColor(style).toInt(), true)
     
     /**
      * Retrieves the gradient colors for the specified quote card style.
-     * 
-     * Converts Compose Color objects from QuoteCardStyleColors to Java AWT
+     *
+     * Converts ARGB Long values from QuoteCardStyleColors to Java AWT
      * Color objects for use with Java2D gradient drawing.
-     * 
+     *
      * @param style The quote card style (OCEAN, SUNSET, FOREST, etc.)
      * @return Pair of AWT Color objects (startColor, endColor) for gradient
      */
     private fun getGradientColors(style: QuoteCardStyle): Pair<Color, Color> {
-        val (startCompose, endCompose) = QuoteCardStyleColors.getGradientColors(style)
-        
-        val startColor = Color(
-            (startCompose.red * 255).toInt(),
-            (startCompose.green * 255).toInt(),
-            (startCompose.blue * 255).toInt(),
-            (startCompose.alpha * 255).toInt()
-        )
-        
-        val endColor = Color(
-            (endCompose.red * 255).toInt(),
-            (endCompose.green * 255).toInt(),
-            (endCompose.blue * 255).toInt(),
-            (endCompose.alpha * 255).toInt()
-        )
-        
-        return Pair(startColor, endColor)
+        val (startArgb, endArgb) = QuoteCardStyleColors.getGradientColors(style)
+        return Pair(Color(startArgb.toInt(), true), Color(endArgb.toInt(), true))
     }
 }

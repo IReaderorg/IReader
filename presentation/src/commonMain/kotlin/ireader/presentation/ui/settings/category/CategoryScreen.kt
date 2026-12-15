@@ -11,19 +11,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.Edit
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Add
+import ireader.core.icons.filled.AutoAwesome
+import ireader.core.icons.filled.Close
+import ireader.core.icons.filled.DeleteForever
+import ireader.core.icons.filled.DragHandle
+import ireader.core.icons.filled.Edit
 
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import ireader.core.icons.filled.ExpandLess
+import ireader.core.icons.filled.ExpandMore
 
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.filled.Source
+import ireader.core.icons.automirrored.filled.Label
+import ireader.core.icons.filled.Source
 
 
 import androidx.compose.material3.*

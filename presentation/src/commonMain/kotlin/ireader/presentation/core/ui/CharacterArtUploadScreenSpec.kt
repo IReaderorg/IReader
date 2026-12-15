@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
-import ireader.data.characterart.ImageProvider
+import ireader.domain.services.characterart.ImageProvider
 import ireader.presentation.core.LocalNavigator
 import ireader.presentation.ui.characterart.AIProviderOption
 import ireader.presentation.ui.characterart.CharacterArtViewModel

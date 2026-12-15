@@ -12,6 +12,7 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
 import com.google.api.services.drive.DriveScopes
+import ireader.domain.services.backup.googledrive.AndroidGoogleDriveSignInBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -23,7 +24,7 @@ import kotlin.coroutines.resume
  * This is the proper Android approach that uses Google Play Services.
  * It handles OAuth2 automatically without needing custom redirect URIs.
  */
-class GoogleDriveAuthenticatorAndroid : GoogleDriveAuthenticator {
+class GoogleDriveAuthenticatorAndroid : AndroidGoogleDriveSignInBridge {
     
     private var _context: Context? = null
     private var _prefs: SharedPreferences? = null
@@ -98,7 +99,7 @@ class GoogleDriveAuthenticatorAndroid : GoogleDriveAuthenticator {
      * @param activity The activity to launch sign-in from
      * @param requestCode The request code for onActivityResult
      */
-    fun startSignIn(activity: Activity, requestCode: Int = REQUEST_CODE_SIGN_IN) {
+    override fun startSignIn(activity: Activity, requestCode: Int) {
         val signInIntent = getGoogleSignInClient(activity).signInIntent
         activity.startActivityForResult(signInIntent, requestCode)
     }
@@ -109,7 +110,7 @@ class GoogleDriveAuthenticatorAndroid : GoogleDriveAuthenticator {
      * @param data The intent data from onActivityResult
      * @return Result with user email on success
      */
-    suspend fun handleSignInResult(data: Intent?): Result<String> = withContext(Dispatchers.IO) {
+    override suspend fun handleSignInResult(data: Intent?): Result<String> = withContext(Dispatchers.IO) {
         try {
             val task = GoogleSignIn.getSignedInAccountFromIntent(data)
             val account = task.getResult(ApiException::class.java)
@@ -236,7 +237,7 @@ class GoogleDriveAuthenticatorAndroid : GoogleDriveAuthenticator {
     /**
      * Check if the authenticator has been initialized
      */
-    fun isInitialized(): Boolean = _context != null
+    override fun isInitialized(): Boolean = _context != null
     
     /**
      * Get the currently signed-in account

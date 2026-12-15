@@ -85,9 +85,9 @@ fun QuoteLivePreview(
 
 private fun getStyleBackground(style: QuoteCardStyle): Brush {
     val (startColor, endColor) = QuoteCardStyleColors.getGradientColors(style)
-    return Brush.verticalGradient(colors = listOf(startColor, endColor))
+    return Brush.verticalGradient(colors = listOf(Color(startColor), Color(endColor)))
 }
 
 private fun getStyleTextColor(style: QuoteCardStyle): Color {
-    return QuoteCardStyleColors.getTextColor(style)
+    return Color(QuoteCardStyleColors.getTextColor(style))
 }

@@ -10,7 +10,6 @@ import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.home.sources.global_search.GlobalSearchScreen
 import ireader.presentation.ui.home.sources.global_search.viewmodel.GlobalSearchViewModel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.koin.core.parameter.parametersOf
 import ireader.presentation.core.safePopBackStack
 

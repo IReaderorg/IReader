@@ -2,10 +2,10 @@ package ireader.presentation.ui.plugins.details.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.ThumbUp
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Star
+import ireader.core.icons.filled.ThumbUp
+import ireader.core.icons.outlined.ThumbUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment

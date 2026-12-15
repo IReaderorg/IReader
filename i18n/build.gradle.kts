@@ -8,26 +8,13 @@ import java.util.TimeZone
 
 @Suppress("DSL_SCOPE_VIOLATION")
 plugins {
-    kotlin("multiplatform")
-    id("com.android.kotlin.multiplatform.library")
-    alias(libs.plugins.jetbrainCompose)
+    id("ireader.kmp.compose")
     id(libs.plugins.buildkonfig.get().pluginId)
-    alias(kotlinx.plugins.compose.compiler)
 }
 kotlin {
     android {
         namespace = "ireader.i18n"
-        compileSdk {
-            version = release(ProjectConfig.compileSdk) {
-                minorApiLevel = ProjectConfig.compileSdkMinor
-            }
-        }
-        minSdk = ProjectConfig.minSdk
         androidResources.enable = true
-
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
-        }
     }
 
     jvm("desktop") {

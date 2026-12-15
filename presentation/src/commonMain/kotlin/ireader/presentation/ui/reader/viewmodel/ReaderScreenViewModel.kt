@@ -810,7 +810,7 @@ class ReaderScreenViewModel(
     
     // Lazy-initialized prompt generator
     private val chapterArtPromptGenerator by lazy {
-        ireader.data.characterart.ChapterArtPromptGenerator(
+        ireader.domain.services.characterart.ChapterArtPromptGenerator(
             translationEnginesManager = translationEnginesManager
         )
     }
@@ -819,7 +819,7 @@ class ReaderScreenViewModel(
      * Generate an image prompt from the current chapter using the configured translation engine.
      * @param focus The type of visual element to focus on (CHARACTER, SCENE, SETTING, or AUTO)
      */
-    fun generateChapterArtPrompt(focus: ireader.data.characterart.PromptFocus) {
+    fun generateChapterArtPrompt(focus: ireader.domain.services.characterart.PromptFocus) {
         val currentState = _state.value as? ReaderState.Success ?: return
         
         // Check if translation engine is configured

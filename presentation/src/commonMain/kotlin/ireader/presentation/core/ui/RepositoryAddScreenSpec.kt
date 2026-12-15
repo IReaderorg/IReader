@@ -3,8 +3,8 @@ package ireader.presentation.core.ui
 import ireader.presentation.core.LocalNavigator
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentPasteSearch
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.ContentPasteSearch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton

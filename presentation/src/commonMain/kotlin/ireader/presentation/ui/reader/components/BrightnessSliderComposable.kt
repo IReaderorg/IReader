@@ -3,9 +3,9 @@ package ireader.presentation.ui.reader.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Brightness7
-import androidx.compose.material.icons.filled.LightMode
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Brightness7
+import ireader.core.icons.filled.LightMode
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults

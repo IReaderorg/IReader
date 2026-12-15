@@ -419,7 +419,9 @@ class CoquiTTSPlayer(
     private var callback: TTSCallback? = null
     private var currentSpeed = 1.0f
     private var currentPitch = 1.0f
+    @Volatile
     private var isInitialized = false
+    private val initDeferred = kotlinx.coroutines.CompletableDeferred<Boolean>()
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val mainScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     
@@ -433,30 +435,34 @@ class CoquiTTSPlayer(
     private val cacheStatus = mutableMapOf<String, CacheStatus>()
     
     init {
-        // Initialize synchronously using runBlocking to ensure it's ready before first use
-        kotlinx.coroutines.runBlocking {
-            try {
-                coquiService = CoquiTTSService(context, spaceUrl, apiKey)
-                if (coquiService?.isAvailable() == true) {
+        // Initialize asynchronously on IO dispatcher to avoid blocking main thread (no runBlocking)
+        scope.launch {
+            val ready = try {
+                val service = CoquiTTSService(context, spaceUrl, apiKey)
+                coquiService = service
+                if (service.isAvailable()) {
                     isInitialized = true
+                    true
                 } else {
                     Log.error { "Gradio TTS not available" }
+                    false
                 }
             } catch (e: Exception) {
                 Log.error { "Gradio TTS initialization failed: ${e.message}" }
+                false
             }
+            initDeferred.complete(ready)
         }
     }
     
     override fun speak(text: String, utteranceId: String) {
-        if (!isReady()) {
-            mainScope.launch {
-                callback?.onError(utteranceId, "Gradio TTS not initialized")
-            }
-            return
-        }
-        
         scope.launch {
+            if (!isReady() && !initDeferred.await()) {
+                mainScope.launch {
+                    callback?.onError(utteranceId, "Gradio TTS not initialized")
+                }
+                return@launch
+            }
             try {
                 mainScope.launch {
                     callback?.onStart(utteranceId)
@@ -601,9 +607,8 @@ class CoquiTTSPlayer(
      * Pre-cache the next N paragraphs for smoother playback
      */
     fun precacheParagraphs(paragraphs: List<Pair<String, String>>) {
-        if (!isReady()) return
-        
         scope.launch {
+            if (!isReady() && !initDeferred.await()) return@launch
             paragraphs.take(cacheSize).forEach { (utteranceId, text) ->
                 // Skip if already cached or loading
                 val shouldSkip = synchronized(cacheLock) {

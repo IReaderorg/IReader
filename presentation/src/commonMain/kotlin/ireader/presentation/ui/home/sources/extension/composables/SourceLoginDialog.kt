@@ -1,9 +1,9 @@
 package ireader.presentation.ui.home.sources.extension.composables
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Visibility
+import ireader.core.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier

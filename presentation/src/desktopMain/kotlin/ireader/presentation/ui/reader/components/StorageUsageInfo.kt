@@ -1,8 +1,8 @@
 package ireader.presentation.ui.reader.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Storage
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Storage
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember

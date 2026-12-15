@@ -172,42 +172,28 @@ class IOSQuoteCardGenerator : QuoteCardGenerator {
         }
     }
     
-    private fun getTextColor(style: QuoteCardStyle): UIColor {
-        val composeColor = QuoteCardStyleColors.getTextColor(style)
-        return UIColor(
-            red = composeColor.red.toDouble(),
-            green = composeColor.green.toDouble(),
-            blue = composeColor.blue.toDouble(),
-            alpha = composeColor.alpha.toDouble()
-        )
+    private fun Long.toUIColor(): UIColor {
+        val a = ((this ushr 24) and 0xFF) / 255.0
+        val r = ((this ushr 16) and 0xFF) / 255.0
+        val g = ((this ushr 8) and 0xFF) / 255.0
+        val b = (this and 0xFF) / 255.0
+        return UIColor(red = r, green = g, blue = b, alpha = a)
     }
+
+    private fun getTextColor(style: QuoteCardStyle): UIColor =
+        QuoteCardStyleColors.getTextColor(style).toUIColor()
     
     /**
      * Retrieves the gradient colors for the specified quote card style.
-     * 
-     * Converts Compose Color objects from QuoteCardStyleColors to iOS's native
+     *
+     * Converts ARGB Long values from QuoteCardStyleColors to iOS's native
      * UIColor objects for use with CoreGraphics gradient drawing.
-     * 
+     *
      * @param style The quote card style (OCEAN, SUNSET, FOREST, etc.)
      * @return Pair of UIColor objects (startColor, endColor) for gradient
      */
     private fun getGradientColors(style: QuoteCardStyle): Pair<UIColor, UIColor> {
-        val (startCompose, endCompose) = QuoteCardStyleColors.getGradientColors(style)
-        
-        val startColor = UIColor(
-            red = startCompose.red.toDouble(),
-            green = startCompose.green.toDouble(),
-            blue = startCompose.blue.toDouble(),
-            alpha = startCompose.alpha.toDouble()
-        )
-        
-        val endColor = UIColor(
-            red = endCompose.red.toDouble(),
-            green = endCompose.green.toDouble(),
-            blue = endCompose.blue.toDouble(),
-            alpha = endCompose.alpha.toDouble()
-        )
-        
-        return Pair(startColor, endColor)
+        val (startArgb, endArgb) = QuoteCardStyleColors.getGradientColors(style)
+        return Pair(startArgb.toUIColor(), endArgb.toUIColor())
     }
 }

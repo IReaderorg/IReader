@@ -1,10 +1,10 @@
 package ireader.presentation.ui.reader.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Close
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.ArrowDownward
+import ireader.core.icons.filled.ArrowUpward
+import ireader.core.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment

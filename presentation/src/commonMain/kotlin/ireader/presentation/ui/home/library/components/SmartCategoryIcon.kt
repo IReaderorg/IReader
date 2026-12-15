@@ -1,8 +1,8 @@
 package ireader.presentation.ui.home.library.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.Circle
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.*
+import ireader.core.icons.outlined.Circle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import ireader.domain.models.entities.Category

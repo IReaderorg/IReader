@@ -1,6 +1,7 @@
 package ireader.data.characterart
 
 import io.ktor.client.*
+import ireader.domain.services.characterart.CharacterArtImageGenerator
 import kotlinx.serialization.json.Json
 
 /**
@@ -13,7 +14,7 @@ import kotlinx.serialization.json.Json
  */
 class UnifiedImageGenerator(
     private val httpClient: HttpClient
-) {
+) : CharacterArtImageGenerator {
     private val geminiGenerator by lazy { GeminiImageGenerator(httpClient) }
     private val pollinationsGenerator by lazy { PollinationsImageGenerator(httpClient) }
     private val qwenFastGenerator by lazy { QwenFastImageGenerator(httpClient) }
@@ -21,12 +22,12 @@ class UnifiedImageGenerator(
     /**
      * Get all available providers
      */
-    fun getProviders(): List<ImageProvider> = ImageProvider.entries
+    override fun getProviders(): List<ImageProvider> = ImageProvider.entries
     
     /**
      * Get available models for a provider
      */
-    suspend fun getModelsForProvider(provider: ImageProvider, apiKey: String = ""): Result<List<ImageModel>> {
+    override suspend fun getModelsForProvider(provider: ImageProvider, apiKey: String): Result<List<ImageModel>> {
         return when (provider) {
             ImageProvider.GEMINI -> geminiGenerator.fetchAvailableModels(apiKey)
             ImageProvider.POLLINATIONS -> pollinationsGenerator.getAvailableModels(apiKey)
@@ -37,14 +38,14 @@ class UnifiedImageGenerator(
     /**
      * Generate image using specified provider
      */
-    suspend fun generateImage(
+    override suspend fun generateImage(
         provider: ImageProvider,
         apiKey: String,
         prompt: String,
         characterName: String,
         bookTitle: String,
-        style: String = "digital art",
-        modelId: String? = null
+        style: String,
+        modelId: String?
     ): Result<GeneratedImage> {
         return when (provider) {
             ImageProvider.GEMINI -> {
@@ -64,14 +65,14 @@ class UnifiedImageGenerator(
     /**
      * Try to generate with fallback providers if primary fails with rate limit
      */
-    suspend fun generateWithFallback(
+    override suspend fun generateWithFallback(
         primaryProvider: ImageProvider,
         apiKey: String,
         prompt: String,
         characterName: String,
         bookTitle: String,
-        style: String = "digital art",
-        modelId: String? = null
+        style: String,
+        modelId: String?
     ): Result<GeneratedImage> {
         // Try primary provider first
         val primaryResult = generateImage(primaryProvider, apiKey, prompt, characterName, bookTitle, style, modelId)

@@ -10,8 +10,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Visibility
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -506,7 +506,7 @@ fun BookCoverImage(
         // Show reveal icon when blurred
         if (isBlurred && !revealed) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Default.Visibility,
+                imageVector = ireader.core.icons.Icons.Default.Visibility,
                 contentDescription = localizeHelper.localize(Res.string.tap_to_reveal),
                 modifier = Modifier
                     .align(Alignment.Center)

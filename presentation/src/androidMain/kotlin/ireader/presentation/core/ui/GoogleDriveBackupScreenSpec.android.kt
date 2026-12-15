@@ -2,7 +2,7 @@ package ireader.presentation.core.ui
 
 import android.app.Activity
 import android.content.Intent
-import ireader.data.backup.GoogleDriveAuthenticatorAndroid
+import ireader.domain.services.backup.googledrive.AndroidGoogleDriveSignInBridge
 import ireader.presentation.ui.settings.backups.GoogleDriveViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,7 +14,7 @@ import org.koin.core.component.inject
  * Android-specific Google Sign-In flow handler
  */
 private object GoogleDriveSignInHandler : KoinComponent {
-    private val authenticator: GoogleDriveAuthenticatorAndroid by inject()
+    private val authenticator: AndroidGoogleDriveSignInBridge by inject()
     
     // Store reference to current activity for sign-in flow
     private var currentActivity: Activity? = null
@@ -33,7 +33,7 @@ private object GoogleDriveSignInHandler : KoinComponent {
         if (activity != null && authenticator.isInitialized()) {
             pendingSuccessCallback = onSuccess
             pendingErrorCallback = onError
-            authenticator.startSignIn(activity, GoogleDriveAuthenticatorAndroid.REQUEST_CODE_SIGN_IN)
+            authenticator.startSignIn(activity, AndroidGoogleDriveSignInBridge.REQUEST_CODE_SIGN_IN)
         } else {
             onError("Google Drive not initialized. Please restart the app.")
         }
@@ -44,7 +44,7 @@ private object GoogleDriveSignInHandler : KoinComponent {
      * Call this from your Activity's onActivityResult
      */
     fun handleActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode == GoogleDriveAuthenticatorAndroid.REQUEST_CODE_SIGN_IN) {
+        if (requestCode == AndroidGoogleDriveSignInBridge.REQUEST_CODE_SIGN_IN) {
             val successCb = pendingSuccessCallback
             val errorCb = pendingErrorCallback
             pendingSuccessCallback = null

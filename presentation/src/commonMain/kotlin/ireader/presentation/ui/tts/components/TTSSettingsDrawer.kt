@@ -15,14 +15,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
-import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FormatAlignCenter
-import androidx.compose.material.icons.filled.FormatAlignJustify
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Settings
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.FormatAlignLeft
+import ireader.core.icons.automirrored.filled.FormatAlignRight
+import ireader.core.icons.filled.Close
+import ireader.core.icons.filled.FormatAlignCenter
+import ireader.core.icons.filled.FormatAlignJustify
+import ireader.core.icons.filled.RecordVoiceOver
+import ireader.core.icons.filled.Settings
 
 
 import androidx.compose.material3.DrawerState

@@ -1,9 +1,9 @@
 package ireader.presentation.ui.reader.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.VolumeUp
+import ireader.core.icons.filled.Pause
+import ireader.core.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import ireader.domain.services.tts_service.DesktopTTSService

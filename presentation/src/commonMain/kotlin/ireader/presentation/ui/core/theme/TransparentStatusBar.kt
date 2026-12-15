@@ -61,7 +61,6 @@ fun CustomSystemColor(
 val LocalTransparentStatusBar = staticCompositionLocalOf { TransparentStatusBarState() }
 val LocalISystemUIController: ProvidableCompositionLocal<IUseController?> = staticCompositionLocalOf { IUseController() }
 val LocalCustomSystemColor = staticCompositionLocalOf { CustomSystemColorState() }
-val LocalLocalizeHelper: ProvidableCompositionLocal<LocalizeHelper?> = staticCompositionLocalOf { null }
 val LocalGlobalCoroutineScope: ProvidableCompositionLocal<CoroutineScope?> = staticCompositionLocalOf { null }
 
 // ==================== Extension Properties ====================
@@ -69,10 +68,6 @@ val LocalGlobalCoroutineScope: ProvidableCompositionLocal<CoroutineScope?> = sta
 /**
  * Extension properties for safe access to CompositionLocals
  */
-@get:Composable
-val ProvidableCompositionLocal<LocalizeHelper?>.currentOrThrow: LocalizeHelper
-    get() = this.current ?: error("LocalLocalizeHelper not provided")
-
 @get:Composable
 val ProvidableCompositionLocal<CoroutineScope?>.currentOrThrow: CoroutineScope
     get() = this.current ?: error("LocalGlobalCoroutineScope not provided")

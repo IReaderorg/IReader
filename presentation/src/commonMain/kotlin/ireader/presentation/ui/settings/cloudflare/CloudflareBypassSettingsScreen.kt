@@ -3,14 +3,14 @@ package ireader.presentation.ui.settings.cloudflare
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Security
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Check
+import ireader.core.icons.filled.Close
+import ireader.core.icons.filled.Refresh
+import ireader.core.icons.filled.Settings
+import ireader.core.icons.outlined.Cloud
+import ireader.core.icons.outlined.Info
+import ireader.core.icons.outlined.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -113,7 +113,7 @@ fun CloudflareBypassSettingsScreen(
                             testConnectionResult = available
                             availabilityResults = providers.associate { 
                                 it.id to runCatching { 
-                                    kotlinx.coroutines.runBlocking { it.isAvailable() }
+                                    it.isAvailable()
                                 }.getOrDefault(false)
                             }
                             isCheckingAvailability = false

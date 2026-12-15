@@ -4,9 +4,9 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Place
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.Sort
+import ireader.core.icons.filled.Place
 import androidx.compose.material3.HorizontalDivider
 
 import androidx.compose.runtime.Composable

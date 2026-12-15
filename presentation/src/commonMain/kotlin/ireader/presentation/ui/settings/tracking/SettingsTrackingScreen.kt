@@ -7,14 +7,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.outlined.*
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.outlined.LibraryBooks
+import ireader.core.icons.automirrored.outlined.MenuBook
+import ireader.core.icons.automirrored.outlined.PlaylistAddCheck
+import ireader.core.icons.automirrored.outlined.TrendingUp
+import ireader.core.icons.filled.ExpandLess
+import ireader.core.icons.filled.ExpandMore
+import ireader.core.icons.outlined.*
 import androidx.compose.material3.*
 
 import androidx.compose.runtime.*

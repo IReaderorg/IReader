@@ -3,10 +3,10 @@ package ireader.presentation.ui.home.library.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Check
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Book
+import ireader.core.icons.filled.Cancel
+import ireader.core.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment

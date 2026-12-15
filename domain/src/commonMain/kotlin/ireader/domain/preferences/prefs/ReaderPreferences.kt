@@ -1,12 +1,10 @@
 package ireader.domain.preferences.prefs
 
-import androidx.compose.ui.text.ExperimentalTextApi
 import ireader.core.prefs.Preference
 import ireader.core.prefs.PreferenceStore
 import ireader.core.prefs.getEnum
 import ireader.domain.models.prefs.PreferenceValues
 
-@OptIn(ExperimentalTextApi::class)
 class ReaderPreferences constructor(
     private val preferenceStore: PreferenceStore,
 ) {

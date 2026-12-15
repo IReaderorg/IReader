@@ -3,11 +3,11 @@ package ireader.presentation.ui.component.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Warning
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.CheckCircle
+import ireader.core.icons.filled.Error
+import ireader.core.icons.filled.Lock
+import ireader.core.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text

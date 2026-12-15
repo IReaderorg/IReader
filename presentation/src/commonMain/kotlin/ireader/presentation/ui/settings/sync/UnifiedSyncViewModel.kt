@@ -1,7 +1,7 @@
 package ireader.presentation.ui.settings.sync
 
 import androidx.compose.runtime.Stable
-import ireader.data.backup.GoogleDriveAuthenticator
+import ireader.domain.services.backup.googledrive.GoogleDriveAuthenticator
 import ireader.domain.data.repository.RemoteRepository
 import ireader.domain.models.sync.SyncProviderType
 import ireader.domain.models.sync.UnifiedSyncState
@@ -22,8 +22,8 @@ data class UnifiedSyncScreenState(
     val googleDriveEmail: String? = null,
     val googleDriveError: String? = null,
     val showGoogleDriveCredentialsDialog: Boolean = false,
-    val customClientId: String = ireader.data.backup.GoogleDriveConfig.clientId ?: "",
-    val customClientSecret: String = ireader.data.backup.GoogleDriveConfig.clientSecret ?: "",
+    val customClientId: String = ireader.domain.services.backup.googledrive.GoogleDriveConfig.clientId ?: "",
+    val customClientSecret: String = ireader.domain.services.backup.googledrive.GoogleDriveConfig.clientSecret ?: "",
     val isSupabaseConnected: Boolean = false,
     val supabaseEmail: String? = null,
     val autoSyncOnLaunch: Boolean = false,
@@ -191,7 +191,7 @@ class UnifiedSyncViewModel(
     }
 
     fun setGoogleDriveCredentials(clientId: String, clientSecret: String) {
-        ireader.data.backup.GoogleDriveConfig.setCredentials(clientId, clientSecret)
+        ireader.domain.services.backup.googledrive.GoogleDriveConfig.setCredentials(clientId, clientSecret)
         updateState {
             it.copy(
                 customClientId = clientId,

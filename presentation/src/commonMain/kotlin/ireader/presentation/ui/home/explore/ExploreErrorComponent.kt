@@ -2,9 +2,9 @@ package ireader.presentation.ui.home.explore
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Refresh
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Public
+import ireader.core.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember

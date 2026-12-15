@@ -12,9 +12,10 @@ import java.nio.file.Paths
 
 
 plugins {
-    id(kotlinx.plugins.kotlin.jvm.get().pluginId)
-    id(libs.plugins.jetbrainCompose.get().pluginId)
-    alias(kotlinx.plugins.compose.compiler)
+    id("ireader.base")
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.compose")
+    id("org.jetbrains.kotlin.plugin.compose")
     alias(libs.plugins.composeHotReload)
 }
 

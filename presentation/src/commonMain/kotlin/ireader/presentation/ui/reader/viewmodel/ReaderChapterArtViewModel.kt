@@ -6,9 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ireader.core.source.model.Page
 import ireader.core.source.model.Text
-import ireader.data.characterart.ChapterArtPromptGenerator
-import ireader.data.characterart.GeneratedPromptResult
-import ireader.data.characterart.PromptFocus
+import ireader.domain.services.characterart.ChapterArtPromptGenerator
+import ireader.domain.services.characterart.GeneratedPromptResult
+import ireader.domain.services.characterart.PromptFocus
 import ireader.domain.preferences.prefs.ReaderPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

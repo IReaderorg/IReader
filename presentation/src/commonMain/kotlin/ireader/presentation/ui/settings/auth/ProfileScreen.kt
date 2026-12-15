@@ -23,9 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.filled.Security
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.Login
+import ireader.core.icons.filled.Security
 
 import ireader.presentation.core.LocalNavigator
 import ireader.presentation.core.NavigationRoutes

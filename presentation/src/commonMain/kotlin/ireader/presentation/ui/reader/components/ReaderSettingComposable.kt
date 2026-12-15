@@ -18,16 +18,16 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
-import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.FormatAlignCenter
-import androidx.compose.material.icons.filled.FormatAlignJustify
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Translate
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.FormatAlignLeft
+import ireader.core.icons.automirrored.filled.FormatAlignRight
+import ireader.core.icons.filled.Cloud
+import ireader.core.icons.filled.CloudOff
+import ireader.core.icons.filled.FormatAlignCenter
+import ireader.core.icons.filled.FormatAlignJustify
+import ireader.core.icons.filled.Key
+import ireader.core.icons.filled.SmartToy
+import ireader.core.icons.filled.Translate
 import androidx.compose.foundation.layout.size
 
 import androidx.compose.material3.AlertDialog

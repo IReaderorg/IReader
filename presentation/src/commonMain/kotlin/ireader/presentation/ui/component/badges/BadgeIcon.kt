@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.filled.Star
+import ireader.core.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +50,7 @@ fun BadgeIcon(
             },
             error = {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.Star,
+                    imageVector = ireader.core.icons.Icons.Default.Star,
                     contentDescription = localizeHelper.localize(Res.string.badge_placeholder),
                     modifier = Modifier.fillMaxSize(),
                     tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)

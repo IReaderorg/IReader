@@ -5,8 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -163,12 +163,12 @@ private fun QuoteStylePreview(
  */
 private fun getStyleBackground(style: QuoteCardStyle): Brush {
     val (startColor, endColor) = QuoteCardStyleColors.getGradientColors(style)
-    return Brush.verticalGradient(colors = listOf(startColor, endColor))
+    return Brush.verticalGradient(colors = listOf(Color(startColor), Color(endColor)))
 }
 
 /**
  * Get text color for a quote card style
  */
 private fun getStyleTextColor(style: QuoteCardStyle): Color {
-    return QuoteCardStyleColors.getTextColor(style)
+    return Color(QuoteCardStyleColors.getTextColor(style))
 }

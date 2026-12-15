@@ -1,8 +1,7 @@
 
 
 plugins {
-    kotlin("multiplatform")
-    id("com.android.kotlin.multiplatform.library")
+    id("ireader.kmp.library")
     id("org.jetbrains.dokka")
     kotlin("plugin.serialization")
 }
@@ -10,26 +9,6 @@ plugins {
 kotlin {
     android {
         namespace = "ireader.core"
-        compileSdk {
-            version = release(ProjectConfig.compileSdk) {
-                minorApiLevel = ProjectConfig.compileSdkMinor
-            }
-        }
-        minSdk = ProjectConfig.minSdk
-        
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
-        }
-    }
-    
-    jvm("desktop") {
-        compilations.all {
-            compileTaskProvider.configure {
-                compilerOptions {
-                    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(ProjectConfig.desktopJvmTarget.toString()))
-                }
-            }
-        }
     }
     
     // iOS targets (auto-enabled on macOS / publish, or pass -PenableIos=true)

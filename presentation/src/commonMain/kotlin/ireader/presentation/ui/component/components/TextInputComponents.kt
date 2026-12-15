@@ -10,9 +10,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Visibility
+import ireader.core.icons.filled.VisibilityOff
 
 /**
  * Consolidated text input components to reduce duplication across the codebase
