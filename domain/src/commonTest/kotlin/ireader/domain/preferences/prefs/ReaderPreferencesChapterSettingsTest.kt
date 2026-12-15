@@ -115,6 +115,19 @@ class ReaderPreferencesChapterSettingsTest {
     }
 
     @Test
+    fun `unknown book ids share global filters and books can explicitly clear them`() {
+        preferences.chapterFilters(0L).set("Read,e")
+        assertEquals("Read,e", preferences.chapterFilters(-1L).get())
+        assertEquals("Read,e", preferences.chapterFilters(7L).get())
+
+        preferences.chapterFilters(7L).set("")
+        preferences.chapterFilters(-1L).set("Downloaded,i")
+        assertEquals("", preferences.chapterFilters(7L).get())
+        assertEquals("Downloaded,i", preferences.chapterFilters(8L).get())
+        assertEquals(setOf("chapter_filters", "chapter_filters_7"), store.values.keys)
+    }
+
+    @Test
     fun `chapter display mode is stored per book`() {
         preferences.showChapterNumberPreferences(1L).set(ChapterDisplayMode.ChapterNumber)
 

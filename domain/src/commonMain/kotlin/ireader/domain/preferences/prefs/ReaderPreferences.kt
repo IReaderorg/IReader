@@ -440,7 +440,9 @@ Visit.*for more chapters"""
      * Empty means no filters are active for that book.
      */
     fun chapterFilters(bookId: Long): Preference<String> {
-        return preferenceStore.getString(perBookChapterKey("chapter_filters", bookId), "")
+        val global = preferenceStore.getString("chapter_filters", "")
+        if (bookId <= 0L) return global
+        return preferenceStore.getString(perBookChapterKey("chapter_filters", bookId), global.get())
     }
 
     private fun perBookChapterKey(base: String, bookId: Long): String = "${base}_$bookId"

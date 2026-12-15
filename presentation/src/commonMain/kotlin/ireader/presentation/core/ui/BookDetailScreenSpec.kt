@@ -67,6 +67,7 @@ import ireader.presentation.ui.book.components.ChapterScreenBottomTabComposable
 import ireader.presentation.ui.book.viewmodel.BookDetailEvent
 import ireader.presentation.ui.book.viewmodel.BookDetailState
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
+import ireader.presentation.ui.book.viewmodel.duplicateChapterFilter
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.isTableUi
 import ireader.presentation.core.util.shouldExpandFAB
@@ -526,11 +527,8 @@ data class BookDetailScreenSpec constructor(
                                         ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Read -> { ch -> ch.read }
                                         ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Bookmarked -> { ch -> ch.bookmark }
                                         ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Downloaded -> { ch -> ch.content.joinToString("").isNotBlank() }
-                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Duplicate -> { ch ->
-                                            state.chapters.any { other ->
-                                                other.id != ch.id && other.name.trim().equals(ch.name.trim(), ignoreCase = true)
-                                            }
-                                        }
+                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Duplicate ->
+                                            duplicateChapterFilter(state.chapters)
                                         ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Locked -> { ch -> ch.isLockedChapter() }
                                     }
                                     

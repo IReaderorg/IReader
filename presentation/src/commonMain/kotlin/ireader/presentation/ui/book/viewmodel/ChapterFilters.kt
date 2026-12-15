@@ -1,5 +1,23 @@
 package ireader.presentation.ui.book.viewmodel
 
+import ireader.domain.models.entities.Chapter
+
+/** Index the whole book once, before other filters narrow the visible chapters. */
+internal fun duplicateChapterFilter(chapters: List<Chapter>): (Chapter) -> Boolean {
+    // Match equals(ignoreCase = true) without expanding characters to multiple letters.
+    fun nameKey(chapter: Chapter) = buildString {
+        for (char in chapter.name.trim()) append(char.uppercaseChar().lowercaseChar())
+    }
+
+    val firstIds = mutableMapOf<String, Long>()
+    val duplicates = mutableSetOf<String>()
+    for (chapter in chapters) {
+        val name = nameKey(chapter)
+        if (firstIds.getOrPut(name) { chapter.id } != chapter.id) duplicates.add(name)
+    }
+    return { nameKey(it) in duplicates }
+}
+
 data class ChaptersFilters(val type: Type, val value: Value) {
 
     enum class Type {
