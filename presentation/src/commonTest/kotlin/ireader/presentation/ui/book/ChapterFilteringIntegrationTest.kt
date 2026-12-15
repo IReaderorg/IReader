@@ -3,6 +3,7 @@ package ireader.presentation.ui.book
 import ireader.domain.models.entities.Chapter
 import ireader.domain.models.entities.isLockedChapter
 import ireader.presentation.ui.book.viewmodel.ChaptersFilters
+import ireader.presentation.ui.book.viewmodel.duplicateChapterFilter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -14,6 +15,20 @@ import kotlin.test.assertTrue
  * Tests the complete flow from chapter data to filtered results.
  */
 class ChapterFilteringIntegrationTest {
+
+    @Test
+    fun `duplicates use distinct ids across the whole book even after filtering`() {
+        val chapter = Chapter(id = 1, bookId = 1, key = "a", name = " Chapter A ", read = true)
+        val other = chapter.copy(id = 2, key = "b", name = "chapter a", read = false)
+        val single = chapter.copy(id = 3, key = "c", name = "Chapter B")
+        val chapters = listOf(chapter, other, single, single)
+
+        val isDuplicate = duplicateChapterFilter(chapters)
+
+        assertEquals(listOf(chapter, other), chapters.filter(isDuplicate))
+        assertEquals(listOf(other), chapters.filterNot { it.read }.filter(isDuplicate))
+        assertEquals(listOf(single, single), chapters.filterNot(isDuplicate))
+    }
     
     private fun createTestChapters(): List<Chapter> {
         return listOf(
