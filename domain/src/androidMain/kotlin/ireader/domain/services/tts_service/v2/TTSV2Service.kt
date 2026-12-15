@@ -25,14 +25,23 @@ import android.media.MediaPlayer
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
-import android.support.v4.media.session.MediaSessionCompat
-import android.support.v4.media.session.PlaybackStateCompat
+import android.os.Looper
 import android.view.KeyEvent
+import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
 import androidx.core.content.IntentCompat
 import androidx.core.graphics.drawable.toBitmap
-import androidx.media.app.NotificationCompat.MediaStyle
-import androidx.media.session.MediaButtonReceiver
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaStyleNotificationHelper
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import java.io.ByteArrayOutputStream
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.asDrawable
@@ -70,12 +79,15 @@ import org.koin.android.ext.android.inject
  * 2. Bind to get TTSController access
  * 3. Use controller to manage playback
  */
+@OptIn(UnstableApi::class)
 class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
     
     companion object {
         private const val NOTIFICATION_ID = 2001
         
         // Actions
+        const val ACTION_PLAY = "ireader.tts.v2.PLAY"
+        const val ACTION_PAUSE = "ireader.tts.v2.PAUSE"
         const val ACTION_STOP = "ireader.tts.v2.STOP"
         const val ACTION_NEXT = "ireader.tts.v2.NEXT"
         const val ACTION_PREVIOUS = "ireader.tts.v2.PREVIOUS"
@@ -98,7 +110,8 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
     private val controller: TTSController by inject()
     
     // Service components
-    private lateinit var mediaSession: MediaSessionCompat
+    private lateinit var ttsPlayer: TTSMedia3Player
+    private lateinit var mediaSession: MediaSession
     private lateinit var audioManager: AudioManager
     private var focusRequest: AudioFocusRequest? = null
     private var isNoisyReceiverRegistered = false
@@ -116,40 +129,20 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
         fun getController(): TTSController = controller
     }
     
-    // Send the actual button command through the same session as Android media controls.
-    // A delayed or repeated notification click must never toggle playback the other way.
-    private val playIntent by lazy {
-        MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_PLAY)
-    }
-    private val pauseIntent by lazy {
-        MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_PAUSE)
-    }
+    // Explicit play/pause PendingIntents ensure a delayed or repeated notification click
+    // never toggles playback the wrong way.
+    private val playIntent by lazy { createActionPendingIntent(ACTION_PLAY) }
+    private val pauseIntent by lazy { createActionPendingIntent(ACTION_PAUSE) }
 
     // Broadcast receiver for notification actions
     private val actionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                ACTION_STOP -> {
-                    // Stop and release engine but keep content
-                    controller.dispatch(TTSCommand.StopAndRelease)
-                    stopSelf()
-                }
-                ACTION_NEXT -> {
-                    val state = controller.state.value
-                    if (state.chunkModeEnabled) {
-                        controller.dispatch(TTSCommand.NextChunk)
-                    } else {
-                        controller.dispatch(TTSCommand.NextParagraph)
-                    }
-                }
-                ACTION_PREVIOUS -> {
-                    val state = controller.state.value
-                    if (state.chunkModeEnabled) {
-                        controller.dispatch(TTSCommand.PreviousChunk)
-                    } else {
-                        controller.dispatch(TTSCommand.PreviousParagraph)
-                    }
-                }
+                ACTION_PLAY -> handlePlayCommand()
+                ACTION_PAUSE -> handlePauseCommand()
+                ACTION_STOP -> handleStopCommand()
+                ACTION_NEXT -> handleNextCommand()
+                ACTION_PREVIOUS -> handlePreviousCommand()
             }
         }
     }
@@ -218,16 +211,12 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
         // Start as foreground service immediately
         startForeground(NOTIFICATION_ID, createNotification())
         
-        // Handle media button intents from MediaButtonReceiver
-        // This is how Bluetooth headphone buttons reach our MediaSession callbacks
+        // Handle media button intents from Media3 MediaButtonReceiver / Bluetooth headsets
         if (intent != null && Intent.ACTION_MEDIA_BUTTON == intent.action) {
             try {
-                val handled = MediaButtonReceiver.handleIntent(mediaSession, intent)
-                if (handled == null) {
-                    val keyEvent = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
-                    if (keyEvent != null) {
-                        mediaSession.controller.dispatchMediaButtonEvent(keyEvent)
-                    }
+                val keyEvent = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+                if (keyEvent != null) {
+                    handleMediaKeyEvent(keyEvent)
                 }
             } catch (e: Exception) {
                 Log.error { "TTSV2Service: Error handling media button: ${e.message}" }
@@ -334,216 +323,230 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
     }
 
     
-    // ========== Media Session ==========
-    
-    private fun setupMediaSession() {
-        // Capture controller reference to avoid naming conflict with internal coroutines dispatch
-        val ttsController = controller
-        
-        // Use 4-argument constructor with explicit ComponentName pointing to MediaButtonReceiver.
-        // This is the AndroidX-documented way to properly register media button routing.
-        // Without this, MIUI/OEM ROMs may not route Bluetooth button events properly.
-        val mediaButtonReceiverComponent = android.content.ComponentName(
-            this, androidx.media.session.MediaButtonReceiver::class.java
-        )
-        
-        mediaSession = MediaSessionCompat(
-            this, "TTSV2Service", mediaButtonReceiverComponent, null
-        ).apply {
-            // Set flags so the system knows this session handles media buttons and transport controls
-            @Suppress("DEPRECATION")
-            setFlags(
-                MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
-                MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS
-            )
-            
-            // Set session activity - some OEMs (MIUI, Samsung) require this for
-            // the media session to be properly discovered and prioritized
-            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-            if (launchIntent != null) {
-                val sessionActivityPi = PendingIntent.getActivity(
-                    this@TTSV2Service, 0, launchIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                setSessionActivity(sessionActivityPi)
+    // ========== Media3 Session ==========
+
+    private fun handlePlayCommand() {
+        resumeOnFocusGain = false
+        if (controller.state.value.isPlaying) return
+        if (requestAudioFocus()) {
+            val state = controller.state.value
+            if (state.isPaused) {
+                controller.dispatch(TTSCommand.Resume)
+            } else {
+                controller.dispatch(TTSCommand.Play)
             }
-            
-            val pendingMediaButtonIntent = MediaButtonReceiver.buildMediaButtonPendingIntent(
-                this@TTSV2Service,
-                PlaybackStateCompat.ACTION_PLAY_PAUSE
-            )
-            setMediaButtonReceiver(pendingMediaButtonIntent)
-            
-            setCallback(object : MediaSessionCompat.Callback() {
-                override fun onMediaButtonEvent(mediaButtonEvent: Intent?): Boolean {
-                    val keyEvent = if (mediaButtonEvent != null) {
-                        IntentCompat.getParcelableExtra(mediaButtonEvent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
-                    } else null
-
-                    if (keyEvent == null) {
-                        return super.onMediaButtonEvent(mediaButtonEvent)
-                    }
-                    
-                    // Only handle ACTION_DOWN (ignore ACTION_UP to avoid double-firing)
-                    if (keyEvent.action != KeyEvent.ACTION_DOWN) {
-                        return true
-                    }
-                    
-                    when (keyEvent.keyCode) {
-                        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-                        KeyEvent.KEYCODE_HEADSETHOOK -> {
-                            // Single-click: toggle play/pause
-                            val currentState = ttsController.state.value
-                            if (currentState.isPlaying || currentState.isLoading) {
-                                onPause()
-                            } else {
-                                onPlay()
-                            }
-                            return true
-                        }
-                        KeyEvent.KEYCODE_MEDIA_PLAY -> {
-                            onPlay()
-                            return true
-                        }
-                        KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                            onPause()
-                            return true
-                        }
-                        KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                            onSkipToNext()
-                            return true
-                        }
-                        KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                            onSkipToPrevious()
-                            return true
-                        }
-                        KeyEvent.KEYCODE_MEDIA_STOP -> {
-                            onStop()
-                            return true
-                        }
-                    }
-                    
-                    return super.onMediaButtonEvent(mediaButtonEvent)
-                }
-                
-                override fun onPlay() {
-                    resumeOnFocusGain = false
-                    if (ttsController.state.value.isPlaying) return
-                    if (requestAudioFocus()) {
-                        val state = ttsController.state.value
-                        if (state.isPaused) {
-                            ttsController.dispatch(TTSCommand.Resume)
-                        } else {
-                            ttsController.dispatch(TTSCommand.Play)
-                        }
-                    }
-                }
-                
-                override fun onPause() {
-                    resumeOnFocusGain = false
-                    ttsController.dispatch(TTSCommand.Pause)
-                }
-                
-                override fun onStop() {
-
-                    // Stop and release engine but keep content
-                    ttsController.dispatch(TTSCommand.StopAndRelease)
-                    stopSelf()
-                }
-                
-                override fun onSkipToNext() {
-
-                    val currentState = ttsController.state.value
-                    if (currentState.chunkModeEnabled) {
-                        ttsController.dispatch(TTSCommand.NextChunk)
-                    } else {
-                        ttsController.dispatch(TTSCommand.NextParagraph)
-                    }
-                }
-                
-                override fun onSkipToPrevious() {
-
-                    val currentState = ttsController.state.value
-                    if (currentState.chunkModeEnabled) {
-                        ttsController.dispatch(TTSCommand.PreviousChunk)
-                    } else {
-                        ttsController.dispatch(TTSCommand.PreviousParagraph)
-                    }
-                }
-                
-                override fun onSetPlaybackSpeed(speed: Float) {
-
-                    ttsController.dispatch(TTSCommand.SetSpeed(speed))
-                }
-            })
-            
-            // Set active immediately so the session can receive media button events;
-            // playback state will be updated via updateMediaSessionState()
-            isActive = true
         }
     }
-    
-    private fun updateMediaSessionState(state: TTSState) {
-        val playbackState = when {
-            state.isPlaying -> PlaybackStateCompat.STATE_PLAYING
-            state.isPaused -> PlaybackStateCompat.STATE_PAUSED
-            state.isLoading -> PlaybackStateCompat.STATE_BUFFERING
-            else -> PlaybackStateCompat.STATE_STOPPED
-        }
-        
-        val stateBuilder = PlaybackStateCompat.Builder()
-            .setState(playbackState, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, state.speed)
-            .setActions(
-                PlaybackStateCompat.ACTION_PLAY or
-                PlaybackStateCompat.ACTION_PAUSE or
-                PlaybackStateCompat.ACTION_PLAY_PAUSE or
-                PlaybackStateCompat.ACTION_STOP or
-                PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
-                PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
-                PlaybackStateCompat.ACTION_SET_PLAYBACK_SPEED
-            )
-        
-        mediaSession.setPlaybackState(stateBuilder.build())
-        
-        // Keep MediaSession always active while service is running.
-        // isActive controls whether the session can receive media button events;
-        // the playback STATE (playing/paused/stopped) determines the actual behavior.
-        // If we conditionally deactivate, Bluetooth buttons stop working until playback resumes.
-        mediaSession.isActive = true
-        
-        // Update metadata - show chapter name and paragraph progress
-        val progressText = if (state.totalParagraphs > 0) {
-            "${state.currentParagraphIndex + 1}/${state.totalParagraphs}"
+
+    private fun handlePauseCommand() {
+        resumeOnFocusGain = false
+        controller.dispatch(TTSCommand.Pause)
+    }
+
+    private fun handleStopCommand() {
+        controller.dispatch(TTSCommand.StopAndRelease)
+        stopSelf()
+    }
+
+    private fun handleNextCommand() {
+        val currentState = controller.state.value
+        if (currentState.chunkModeEnabled) {
+            controller.dispatch(TTSCommand.NextChunk)
         } else {
-            ""
+            controller.dispatch(TTSCommand.NextParagraph)
         }
-        
-        val metadataBuilder = android.support.v4.media.MediaMetadataCompat.Builder()
-            .putString(
-                android.support.v4.media.MediaMetadataCompat.METADATA_KEY_TITLE,
-                state.chapter?.name ?: "TTS Playback"
-            )
-            .putString(
-                android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ARTIST,
-                progressText
-            )
-            .putString(
-                android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ALBUM,
-                state.book?.title ?: ""
-            )
-        
-        cachedCoverBitmap?.let { bitmap ->
-            metadataBuilder.putBitmap(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ALBUM_ART, bitmap)
-            metadataBuilder.putBitmap(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ART, bitmap)
+    }
+
+    private fun handlePreviousCommand() {
+        val currentState = controller.state.value
+        if (currentState.chunkModeEnabled) {
+            controller.dispatch(TTSCommand.PreviousChunk)
+        } else {
+            controller.dispatch(TTSCommand.PreviousParagraph)
         }
-        
-        mediaSession.setMetadata(metadataBuilder.build())
+    }
+
+    private fun handleMediaKeyEvent(keyEvent: KeyEvent): Boolean {
+        if (keyEvent.action != KeyEvent.ACTION_DOWN) return true
+        return when (keyEvent.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_HEADSETHOOK -> {
+                val currentState = controller.state.value
+                if (currentState.isPlaying || currentState.isLoading) {
+                    handlePauseCommand()
+                } else {
+                    handlePlayCommand()
+                }
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                handlePlayCommand()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                handlePauseCommand()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                handleNextCommand()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                handlePreviousCommand()
+                true
+            }
+            KeyEvent.KEYCODE_MEDIA_STOP -> {
+                handleStopCommand()
+                true
+            }
+            else -> false
+        }
+    }
+
+    private inner class TTSMedia3Player : SimpleBasePlayer(Looper.getMainLooper()) {
+
+        private val supportedCommands: Player.Commands = Player.Commands.Builder()
+            .addAll(
+                Player.COMMAND_PLAY_PAUSE,
+                Player.COMMAND_STOP,
+                Player.COMMAND_SEEK_TO_NEXT,
+                Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_PREVIOUS,
+                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                Player.COMMAND_SET_SPEED_AND_PITCH,
+                Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_GET_TIMELINE,
+                Player.COMMAND_GET_METADATA,
+            )
+            .build()
+
+        fun notifyStateChanged() {
+            invalidateState()
+        }
+
+        override fun getState(): State {
+            val state = controller.state.value
+            val playbackState = when {
+                state.isLoading -> Player.STATE_BUFFERING
+                state.isPlaying || state.isPaused || state.hasContent -> Player.STATE_READY
+                else -> Player.STATE_IDLE
+            }
+            val progressText = if (state.totalParagraphs > 0) {
+                "${state.currentParagraphIndex + 1}/${state.totalParagraphs}"
+            } else {
+                ""
+            }
+            val metadataBuilder = MediaMetadata.Builder()
+                .setTitle(state.chapter?.name ?: "TTS Playback")
+                .setArtist(progressText)
+                .setAlbumTitle(state.book?.title ?: "")
+
+            cachedCoverArtworkBytes?.let { bytes ->
+                metadataBuilder.setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            }
+
+            val mediaMetadata = metadataBuilder.build()
+            val mediaItem = MediaItem.Builder()
+                .setMediaId(state.chapter?.id?.toString() ?: "tts_current")
+                .setMediaMetadata(mediaMetadata)
+                .build()
+
+            val itemData = MediaItemData.Builder("tts_current")
+                .setMediaItem(mediaItem)
+                .setMediaMetadata(mediaMetadata)
+                .build()
+
+            return State.Builder()
+                .setAvailableCommands(supportedCommands)
+                .setPlayWhenReady(state.isPlaying, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                .setPlaybackState(playbackState)
+                .setPlaybackParameters(PlaybackParameters(state.speed.coerceAtLeast(0.1f)))
+                .setPlaylist(listOf(itemData))
+                .setPlaylistMetadata(mediaMetadata)
+                .setCurrentMediaItemIndex(0)
+                .build()
+        }
+
+        override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+            if (playWhenReady) handlePlayCommand() else handlePauseCommand()
+            return Futures.immediateVoidFuture()
+        }
+
+        override fun handleStop(): ListenableFuture<*> {
+            handleStopCommand()
+            return Futures.immediateVoidFuture()
+        }
+
+        override fun handleSeek(
+            mediaItemIndex: Int,
+            positionMs: Long,
+            seekCommand: Int,
+        ): ListenableFuture<*> {
+            when (seekCommand) {
+                Player.COMMAND_SEEK_TO_NEXT,
+                Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> handleNextCommand()
+                Player.COMMAND_SEEK_TO_PREVIOUS,
+                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> handlePreviousCommand()
+            }
+            return Futures.immediateVoidFuture()
+        }
+
+        override fun handleSetPlaybackParameters(
+            playbackParameters: PlaybackParameters,
+        ): ListenableFuture<*> {
+            controller.dispatch(TTSCommand.SetSpeed(playbackParameters.speed))
+            return Futures.immediateVoidFuture()
+        }
+    }
+
+    private fun setupMediaSession() {
+        ttsPlayer = TTSMedia3Player()
+        val builder = MediaSession.Builder(this, ttsPlayer)
+            .setId("TTSV2Service")
+            .setCallback(object : MediaSession.Callback {
+                override fun onMediaButtonEvent(
+                    session: MediaSession,
+                    controllerInfo: MediaSession.ControllerInfo,
+                    intent: Intent,
+                ): Boolean {
+                    val keyEvent = IntentCompat.getParcelableExtra(
+                        intent,
+                        Intent.EXTRA_KEY_EVENT,
+                        KeyEvent::class.java,
+                    )
+                    return if (keyEvent != null && handleMediaKeyEvent(keyEvent)) {
+                        true
+                    } else {
+                        super.onMediaButtonEvent(session, controllerInfo, intent)
+                    }
+                }
+            })
+
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+        if (launchIntent != null) {
+            val sessionActivityPi = PendingIntent.getActivity(
+                this,
+                0,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.setSessionActivity(sessionActivityPi)
+        }
+
+        mediaSession = builder.build()
+    }
+
+    private fun updateMediaSessionState(state: TTSState) {
+        if (::ttsPlayer.isInitialized) {
+            ttsPlayer.notifyStateChanged()
+        }
     }
     
     // ========== Notification ==========
     
-    // Cached book cover bitmap
+    // Cached book cover bitmap & encoded bytes for Media3 MediaMetadata
     private var cachedCoverBitmap: Bitmap? = null
+    private var cachedCoverArtworkBytes: ByteArray? = null
     private var cachedCoverBookId: Long? = null
     private var cachedCoverUrl: String? = null
     
@@ -636,13 +639,10 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
             .addAction(nextAction)      // index 2
             .addAction(openAction)      // index 3 - Open TTS screen
             .addAction(closeAction)     // index 4
-            // MediaStyle
+            // Media3 MediaStyle
             .setStyle(
-                MediaStyle()
-                    .setMediaSession(mediaSession.sessionToken)
+                MediaStyleNotificationHelper.MediaStyle(mediaSession)
                     .setShowActionsInCompactView(0, 1, 2) // prev, play/pause, next
-                    .setShowCancelButton(true)
-                    .setCancelButtonIntent(createActionPendingIntent(ACTION_STOP))
             )
             .setDeleteIntent(createActionPendingIntent(ACTION_STOP))
         
@@ -718,6 +718,7 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
         
         if (book.id != cachedCoverBookId) {
             cachedCoverBitmap = null
+            cachedCoverArtworkBytes = null
             cachedCoverBookId = book.id
             cachedCoverUrl = null
         }
@@ -736,9 +737,14 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
                 val bitmap = result.image?.asDrawable(resources)?.toBitmap()
                 
                 if (bitmap != null) {
-                    cachedCoverBitmap = bitmap
-                    // Update notification and media session with new cover
+                    val artworkBytes = ByteArrayOutputStream().use { out ->
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 90, out)
+                        out.toByteArray()
+                    }
+                    // Update notification and media session with new cover on main thread
                     launch(Dispatchers.Main) {
+                        cachedCoverBitmap = bitmap
+                        cachedCoverArtworkBytes = artworkBytes
                         updateMediaSessionState(controller.state.value)
                         updateNotification()
                     }
@@ -906,6 +912,8 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
     
     private fun registerActionReceiver() {
         val filter = IntentFilter().apply {
+            addAction(ACTION_PLAY)
+            addAction(ACTION_PAUSE)
             addAction(ACTION_STOP)
             addAction(ACTION_NEXT)
             addAction(ACTION_PREVIOUS)

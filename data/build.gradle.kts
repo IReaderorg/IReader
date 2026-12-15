@@ -89,13 +89,10 @@ kotlin {
                 implementation(libs.apk.parser)
                 
                 implementation(androidx.core)
-                implementation(libs.requerySqlite)
+                implementation(libs.androidSqliteBundled)
                 implementation(libs.sqldelight.android)
                 implementation(libs.androidSqlite)
                 implementation(androidx.biometric)
-                
-                // Encrypted SharedPreferences for secure token storage
-                implementation(androidx.security.crypto)
                 
                 // OkHttp TLS for lightweight self-signed X.509 certificate generation (~50KB vs ~10MB BouncyCastle)
                 implementation(libs.okhttp.tls)

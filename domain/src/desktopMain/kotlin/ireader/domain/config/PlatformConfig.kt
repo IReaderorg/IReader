@@ -85,7 +85,14 @@ actual object PlatformConfig {
     actual fun getSupabaseAnalyticsKey(): String =
         resolveDesktopConfig("supabase.analytics.key", "SUPABASE_ANALYTICS_KEY", fallbackKeyKeys, fallbackKeyEnvs)
     
-    // Cloudflare D1 + R2 (Community Translations)
+    // Cloudflare Worker Proxy (recommended)
+    actual fun getCommunityProxyUrl(): String {
+        return System.getProperty("community.proxy.url")
+            ?: System.getenv("COMMUNITY_PROXY_URL")
+            ?: ConfigLoader.get("community.proxy.url", "")
+    }
+
+    // Cloudflare D1 + R2 (Community Translations - legacy direct mode)
     actual fun getCommunityCloudflareAccountId(): String {
         return System.getProperty("community.cloudflare.accountId")
             ?: System.getenv("COMMUNITY_CLOUDFLARE_ACCOUNT_ID")

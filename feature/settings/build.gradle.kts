@@ -30,6 +30,13 @@ kotlin {
             }
         }
 
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.coroutines.test)
+            }
+        }
+
         androidMain {
             dependencies {
                 implementation(androidx.appCompat)

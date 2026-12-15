@@ -95,7 +95,6 @@ kotlin {
                 api(androidx.appCompat)
                 api(androidx.activity)
                 implementation(androidx.webkit)
-                api(androidx.media)
                 api(androidx.emoji)
                 implementation(androidx.work.runtime)
                 

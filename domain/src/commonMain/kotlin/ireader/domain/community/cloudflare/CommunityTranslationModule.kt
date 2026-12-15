@@ -22,7 +22,8 @@ val communityTranslationModule = module {
             r2S3Endpoint = prefs.getEffectiveR2S3Endpoint(),
             r2AccessKeyId = prefs.getEffectiveR2AccessKeyId(),
             r2SecretAccessKey = prefs.getEffectiveR2SecretAccessKey(),
-            enableCompression = prefs.cloudflareCompressionEnabled().get()
+            enableCompression = prefs.cloudflareCompressionEnabled().get(),
+            proxyUrl = prefs.getEffectiveCommunityProxyUrl(),
         )
         config
     }

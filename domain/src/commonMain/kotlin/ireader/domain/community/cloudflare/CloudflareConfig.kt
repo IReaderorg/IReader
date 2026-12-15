@@ -26,8 +26,21 @@ data class CloudflareConfig(
     /** Enable compression for translations */
     val enableCompression: Boolean = true,
     /** Minimum text length to compress (bytes) */
-    val compressionThreshold: Int = 500
+    val compressionThreshold: Int = 500,
+    /**
+     * Optional Cloudflare Worker proxy base URL (e.g. `https://ireader-community-proxy.example.workers.dev`).
+     * When set, all D1 & R2 operations route through the Worker without requiring client-side API tokens.
+     */
+    val proxyUrl: String = "",
 ) {
+    /** True when routing through the server-side Cloudflare Worker proxy */
+    val useProxy: Boolean
+        get() = proxyUrl.isNotBlank()
+
+    /** Normalized proxy base URL without trailing slash */
+    val normalizedProxyUrl: String
+        get() = proxyUrl.trim().trimEnd('/')
+
     /** D1 REST API base URL */
     val d1ApiUrl: String
         get() = "https://api.cloudflare.com/client/v4/accounts/$accountId/d1/database/$d1DatabaseId"
@@ -38,13 +51,15 @@ data class CloudflareConfig(
             "https://$accountId.r2.cloudflarestorage.com"
         }
     
-    fun isValid(): Boolean = accountId.isNotBlank() && 
-        apiToken.isNotBlank() && 
-        d1DatabaseId.isNotBlank() && 
+    fun isValid(): Boolean = useProxy || (
+        accountId.isNotBlank() &&
+        apiToken.isNotBlank() &&
+        d1DatabaseId.isNotBlank() &&
         r2BucketName.isNotBlank()
+    )
     
-    /** Check if R2 S3 API is configured for uploads (either S3 keys or API token) */
-    fun isR2Configured(): Boolean = apiToken.isNotBlank() && r2BucketName.isNotBlank()
+    /** Check if R2 uploads are available (via Worker proxy or legacy direct API token) */
+    fun isR2Configured(): Boolean = useProxy || (apiToken.isNotBlank() && r2BucketName.isNotBlank())
 }
 
 /**

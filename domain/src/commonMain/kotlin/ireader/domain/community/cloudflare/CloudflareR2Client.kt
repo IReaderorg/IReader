@@ -49,15 +49,22 @@ class CloudflareR2Client(
         }
         
         return try {
-            // Use Cloudflare R2 API endpoint
-            // Format: https://api.cloudflare.com/client/v4/accounts/{account_id}/r2/buckets/{bucket_name}/objects/{object_key}
-            val url = "https://api.cloudflare.com/client/v4/accounts/${config.accountId}/r2/buckets/${config.r2BucketName}/objects/$objectKey"
-            
-            val response = httpClient.put(url) {
-                contentType(ContentType.Application.OctetStream)
-                header("Authorization", "Bearer ${config.apiToken}")
-                header("Content-Length", compressedContent.size.toString())
-                setBody(compressedContent)
+            val response = if (config.useProxy) {
+                val proxyUrl = "${config.normalizedProxyUrl}/v1/translations/object/$objectKey"
+                httpClient.put(proxyUrl) {
+                    contentType(ContentType.Application.OctetStream)
+                    header("Content-Length", compressedContent.size.toString())
+                    setBody(compressedContent)
+                }
+            } else {
+                // Legacy direct Cloudflare R2 API endpoint
+                val url = "https://api.cloudflare.com/client/v4/accounts/${config.accountId}/r2/buckets/${config.r2BucketName}/objects/$objectKey"
+                httpClient.put(url) {
+                    contentType(ContentType.Application.OctetStream)
+                    header("Authorization", "Bearer ${config.apiToken}")
+                    header("Content-Length", compressedContent.size.toString())
+                    setBody(compressedContent)
+                }
             }
             
             if (response.status.isSuccess()) {
@@ -79,6 +86,17 @@ class CloudflareR2Client(
      */
     suspend fun downloadTranslation(objectKey: String): Result<ByteArray> {
         return try {
+            // Prefer Worker proxy when configured (no client credentials needed)
+            if (config.useProxy) {
+                val proxyUrl = "${config.normalizedProxyUrl}/v1/translations/object/$objectKey"
+                val response = httpClient.get(proxyUrl)
+                return if (response.status.isSuccess()) {
+                    Result.success(response.bodyAsBytes())
+                } else {
+                    Result.failure(Exception("Proxy R2 download failed: ${response.status}"))
+                }
+            }
+
             // Try public URL first if available (fastest, no auth needed)
             if (config.r2PublicUrl.isNotBlank()) {
                 val publicUrl = "${config.r2PublicUrl.trimEnd('/')}/$objectKey"

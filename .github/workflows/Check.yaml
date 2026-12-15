@@ -39,6 +39,11 @@ jobs:
             :source-api:desktopTest
             :domain:desktopTest
             :data:desktopTest
+            :feature:sync:desktopTest
+            :feature:sourcecreator:desktopTest
+            :feature:leaderboard:desktopTest
+            :feature:plugins:desktopTest
+            :feature:settings:desktopTest
             :presentation:desktopTest
             --continue
 

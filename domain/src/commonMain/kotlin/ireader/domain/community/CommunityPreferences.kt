@@ -223,13 +223,21 @@ class CommunityPreferences(
     }
     
     /**
-     * Check if Cloudflare is configured (user override or platform default).
+     * Check if Cloudflare is configured (proxy URL or legacy direct credentials).
      */
     fun isCloudflareConfigured(): Boolean {
+        if (getEffectiveCommunityProxyUrl().isNotBlank()) return true
         return getEffectiveCloudflareAccountId().isNotBlank() &&
             getEffectiveCloudflareApiToken().isNotBlank() &&
             getEffectiveD1DatabaseId().isNotBlank() &&
             getEffectiveR2BucketName().isNotBlank()
+    }
+
+    /**
+     * Get effective Cloudflare Worker proxy URL (zero client secrets required).
+     */
+    fun getEffectiveCommunityProxyUrl(): String {
+        return PlatformConfig.getCommunityProxyUrl().trim().trimEnd('/')
     }
     
     // ==================== Effective Values (User Override or Platform Default) ====================

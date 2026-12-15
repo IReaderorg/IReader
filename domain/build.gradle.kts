@@ -139,9 +139,9 @@ kotlin {
                 // DocumentFile for SAF (Storage Access Framework) support
                 implementation(androidx.documentfile)
                 implementation(androidx.biometric)
-                implementation(androidx.security.crypto)
                 implementation(androidx.lifecycle.viewmodelktx)
-                implementation(androidx.media)
+                api(androidx.media3.session)
+                api(androidx.media3.common)
 
                 // ML Kit is loaded via reflection in GoogleTranslateML and supplied only by :android
                 // for standard/dev flavors (keeps fdroid flavor free of proprietary ML Kit .so libs)
@@ -244,7 +244,9 @@ buildkonfig {
         // SECURITY WARNING: Embedding Cloudflare API tokens or Discord webhooks in client BuildConfig
         // exposes them via APK/JAR decompilation. Move writes behind an authenticated Cloudflare Worker
         // proxy and leave these unset in public client releases once migrated.
-        // Cloudflare D1 + R2 Community Translations Configuration
+        // Cloudflare Worker Proxy URL (recommended: keeps D1/R2 tokens and Discord webhooks server-side)
+        buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_PROXY_URL", getConfigProperty("COMMUNITY_PROXY_URL", "community.proxy.url"))
+        // Legacy direct Cloudflare D1 + R2 config (leave unset when using COMMUNITY_PROXY_URL)
         buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_CLOUDFLARE_ACCOUNT_ID", getConfigProperty("COMMUNITY_CLOUDFLARE_ACCOUNT_ID", "community.cloudflare.accountId"))
         buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_CLOUDFLARE_API_TOKEN", getConfigProperty("COMMUNITY_CLOUDFLARE_API_TOKEN", "community.cloudflare.apiToken"))
         buildConfigField(com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING, "COMMUNITY_D1_DATABASE_ID", getConfigProperty("COMMUNITY_D1_DATABASE_ID", "community.d1.databaseId"))

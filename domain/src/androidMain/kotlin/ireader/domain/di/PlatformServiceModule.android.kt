@@ -11,8 +11,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import ireader.domain.security.AndroidKeystorePreferences
 import ireader.domain.services.common.ServiceResult
 import ireader.domain.services.download.androidDownloadModule
 import ireader.domain.services.platform.*
@@ -600,41 +599,33 @@ class AndroidHapticService(
 }
 
 /**
- * Android implementation of SecureStorageService using EncryptedSharedPreferences
+ * Android implementation of SecureStorageService using Android Keystore AES-256-GCM.
  */
 class AndroidSecureStorageService(
     private val context: Context
 ) : SecureStorageService {
-    
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
-    
-    private val encryptedPrefs = EncryptedSharedPreferences.create(
-        context,
-        "secure_storage",
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
-    
+
+    private val encryptedPrefs by lazy {
+        AndroidKeystorePreferences(context, "secure_storage_v2")
+    }
+
     private var running = false
-    
+
     override suspend fun initialize() {}
     override suspend fun start() { running = true }
     override suspend fun stop() { running = false }
     override fun isRunning(): Boolean = running
     override suspend fun cleanup() {}
-    
+
     override suspend fun putString(key: String, value: String): ServiceResult<Unit> {
         return try {
-            encryptedPrefs.edit().putString(key, value).apply()
+            encryptedPrefs.putString(key, value)
             ServiceResult.Success(Unit)
         } catch (e: Exception) {
             ServiceResult.Error("Failed to store value: ${e.message}")
         }
     }
-    
+
     override suspend fun getString(key: String): ServiceResult<String?> {
         return try {
             val value = encryptedPrefs.getString(key, null)
@@ -643,62 +634,55 @@ class AndroidSecureStorageService(
             ServiceResult.Error("Failed to retrieve value: ${e.message}")
         }
     }
-    
+
     override suspend fun putBytes(key: String, value: ByteArray): ServiceResult<Unit> {
         return try {
-            val base64 = android.util.Base64.encodeToString(value, android.util.Base64.DEFAULT)
-            encryptedPrefs.edit().putString(key, base64).apply()
+            encryptedPrefs.putBytes(key, value)
             ServiceResult.Success(Unit)
         } catch (e: Exception) {
             ServiceResult.Error("Failed to store bytes: ${e.message}")
         }
     }
-    
+
     override suspend fun getBytes(key: String): ServiceResult<ByteArray?> {
         return try {
-            val base64 = encryptedPrefs.getString(key, null)
-            val bytes = base64?.let { android.util.Base64.decode(it, android.util.Base64.DEFAULT) }
-            ServiceResult.Success(bytes)
+            ServiceResult.Success(encryptedPrefs.getBytes(key))
         } catch (e: Exception) {
             ServiceResult.Error("Failed to retrieve bytes: ${e.message}")
         }
     }
-    
+
     override suspend fun remove(key: String): ServiceResult<Unit> {
         return try {
-            encryptedPrefs.edit().remove(key).apply()
+            encryptedPrefs.remove(key)
             ServiceResult.Success(Unit)
         } catch (e: Exception) {
             ServiceResult.Error("Failed to remove value: ${e.message}")
         }
     }
-    
+
     override suspend fun contains(key: String): Boolean {
         return encryptedPrefs.contains(key)
     }
-    
+
     override suspend fun clear(): ServiceResult<Unit> {
         return try {
-            encryptedPrefs.edit().clear().apply()
+            encryptedPrefs.clear()
             ServiceResult.Success(Unit)
         } catch (e: Exception) {
             ServiceResult.Error("Failed to clear storage: ${e.message}")
         }
     }
-    
+
     override suspend fun getAllKeys(): List<String> {
-        return encryptedPrefs.all.keys.toList()
+        return encryptedPrefs.allKeys()
     }
-    
+
     override fun isSecureStorageAvailable(): Boolean {
-        return true // EncryptedSharedPreferences is always available on Android
+        return true
     }
-    
+
     override fun getEncryptionLevel(): EncryptionLevel {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            EncryptionLevel.HARDWARE // Uses Android Keystore
-        } else {
-            EncryptionLevel.SOFTWARE
-        }
+        return EncryptionLevel.HARDWARE // Android Keystore AES-256-GCM (minSdk = 26)
     }
 }

@@ -1,24 +1,29 @@
 package org.ireader.app.backup
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
-import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
-import com.google.android.gms.auth.api.signin.GoogleSignInClient
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
-import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
-import com.google.api.services.drive.DriveScopes
+import ireader.core.log.Log
+import ireader.domain.security.AndroidKeystorePreferences
 import ireader.domain.services.backup.googledrive.AndroidGoogleDriveSignInBridge
 import ireader.domain.services.backup.googledrive.GoogleDriveConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.coroutines.resume
 
 internal val googleDriveModule = module {
@@ -30,110 +35,149 @@ internal val googleDriveModule = module {
 }
 
 /**
- * Android implementation of Google Drive authenticator using Google Sign-In SDK
- * 
- * This is the proper Android approach that uses Google Play Services.
- * It handles OAuth2 automatically without needing custom redirect URIs.
+ * Android implementation of Google Drive authorization using Google Play Services
+ * Identity [AuthorizationClient] (replaces deprecated `GoogleSignIn` and eliminates
+ * `google-api-client-android` and `google-api-services-drive`).
+ *
+ * Access tokens are cached securely via [AndroidKeystorePreferences] and consumed by
+ * `GoogleDriveBackupServiceImpl` over Ktor REST Drive v3.
  */
 class GoogleDriveAuthenticatorAndroid : AndroidGoogleDriveSignInBridge {
-    
+
     private var _context: Context? = null
-    private var _prefs: SharedPreferences? = null
+    private var _prefs: AndroidKeystorePreferences? = null
     private var _clientId: String? = null
-    private var _googleSignInClient: GoogleSignInClient? = null
-    
-    // Callback for sign-in result
-    private var signInResultCallback: ((Result<String>) -> Unit)? = null
-    
-    private fun getPrefs(context: Context): SharedPreferences {
-        if (_prefs == null || _context != context) {
-            _context = context
-            _prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private var pendingResolution: PendingIntent? = null
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private fun getPrefs(context: Context): AndroidKeystorePreferences {
+        val current = _prefs
+        if (current != null && _context === context.applicationContext) return current
+        _context = context.applicationContext
+        return AndroidKeystorePreferences(context.applicationContext, PREFS_NAME).also {
+            _prefs = it
         }
-        return _prefs!!
     }
-    
-    private fun getGoogleSignInClient(context: Context): GoogleSignInClient {
-        if (_googleSignInClient == null) {
-            // Use DRIVE_FILE scope to access visible files/folders in user's Drive
-            // This allows creating the "IReader" folder visible to the user
-            val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                .requestEmail()
-                .requestScopes(Scope(DriveScopes.DRIVE_FILE))
-                .build()
-            
-            _googleSignInClient = GoogleSignIn.getClient(context, gso)
+
+    private fun buildAuthorizationRequest(): AuthorizationRequest {
+        return AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(DRIVE_FILE_SCOPE)))
+            .build()
+    }
+
+    private suspend fun requestAuthorization(context: Context): Result<AuthorizationResult> {
+        return suspendCancellableCoroutine { continuation ->
+            Identity.getAuthorizationClient(context)
+                .authorize(buildAuthorizationRequest())
+                .addOnSuccessListener { result ->
+                    if (continuation.isActive) {
+                        continuation.resume(Result.success(result))
+                    }
+                }
+                .addOnFailureListener { error ->
+                    if (continuation.isActive) {
+                        continuation.resume(Result.failure(error))
+                    }
+                }
         }
-        return _googleSignInClient!!
     }
-    
+
     override suspend fun authenticate(): Result<String> {
         val context = _context ?: return Result.failure(
             GoogleDriveAuthException("Context not initialized. Call initialize() first.")
         )
-        
-        // Check if already signed in
-        val account = GoogleSignIn.getLastSignedInAccount(context)
-        if (account != null && hasRequiredScopes(context, account)) {
-            val email = account.email ?: "unknown@gmail.com"
-            storeEmail(context, email)
-            return Result.success(email)
-        }
-        
-        // Need to sign in - return failure indicating UI interaction needed
-        return Result.failure(
-            GoogleDriveAuthException(
-                "Authentication must be initiated from UI. Call startSignIn() from an Activity.",
-                needsUserInteraction = true
+
+        val authResult = requestAuthorization(context).getOrElse { e ->
+            return Result.failure(
+                GoogleDriveAuthException("Authorization check failed: ${e.message}", cause = e)
             )
-        )
+        }
+
+        if (authResult.hasResolution()) {
+            pendingResolution = authResult.pendingIntent
+            return Result.failure(
+                GoogleDriveAuthException(
+                    "Authorization requires user consent. Call startSignIn() from an Activity.",
+                    needsUserInteraction = true
+                )
+            )
+        }
+
+        val token = authResult.accessToken
+        if (token.isNullOrBlank()) {
+            return Result.failure(
+                GoogleDriveAuthException(
+                    "No access token returned. Call startSignIn() from an Activity.",
+                    needsUserInteraction = true
+                )
+            )
+        }
+
+        return persistAuthorizedToken(context, token)
     }
-    
-    /**
-     * Check if the account has the required Drive scopes
-     */
-    private fun hasRequiredScopes(context: Context, account: GoogleSignInAccount): Boolean {
-        return GoogleSignIn.hasPermissions(account, Scope(DriveScopes.DRIVE_FILE))
-    }
-    
-    /**
-     * Get the sign-in intent to launch
-     */
-    fun getSignInIntent(): Intent? {
-        val context = _context ?: return null
-        return getGoogleSignInClient(context).signInIntent
-    }
-    
-    /**
-     * Start the sign-in flow from an Activity
-     * 
-     * @param activity The activity to launch sign-in from
-     * @param requestCode The request code for onActivityResult
-     */
+
     override fun startSignIn(activity: Activity, requestCode: Int) {
-        val signInIntent = getGoogleSignInClient(activity).signInIntent
-        activity.startActivityForResult(signInIntent, requestCode)
+        val cachedResolution = pendingResolution
+        pendingResolution = null
+        if (cachedResolution != null) {
+            launchResolution(activity, cachedResolution, requestCode)
+            return
+        }
+
+        Identity.getAuthorizationClient(activity)
+            .authorize(buildAuthorizationRequest())
+            .addOnSuccessListener { result ->
+                val resolution = result.pendingIntent
+                if (result.hasResolution() && resolution != null) {
+                    launchResolution(activity, resolution, requestCode)
+                } else if (!result.accessToken.isNullOrBlank()) {
+                    getPrefs(activity).putString(KEY_ACCESS_TOKEN, result.accessToken!!)
+                    getPrefs(activity).putLong(
+                        KEY_TOKEN_EXPIRY,
+                        System.currentTimeMillis() + DEFAULT_TOKEN_TTL_MS,
+                    )
+                }
+            }
+            .addOnFailureListener { error ->
+                Log.warn(error, "GoogleDriveAuthenticatorAndroid: Failed to start authorization")
+            }
     }
-    
-    /**
-     * Handle the sign-in result from onActivityResult
-     * 
-     * @param data The intent data from onActivityResult
-     * @return Result with user email on success
-     */
-    override suspend fun handleSignInResult(data: Intent?): Result<String> = withContext(Dispatchers.IO) {
+
+    private fun launchResolution(activity: Activity, pendingIntent: PendingIntent, requestCode: Int) {
         try {
-            val task = GoogleSignIn.getSignedInAccountFromIntent(data)
-            val account = task.getResult(ApiException::class.java)
-            
-            val email = account?.email ?: "unknown@gmail.com"
-            _context?.let { storeEmail(it, email) }
-            
-            Result.success(email)
+            activity.startIntentSenderForResult(
+                pendingIntent.intentSender,
+                requestCode,
+                null,
+                0,
+                0,
+                0,
+            )
+        } catch (e: Exception) {
+            Log.warn(e, "GoogleDriveAuthenticatorAndroid: Failed to launch authorization UI")
+        }
+    }
+
+    override suspend fun handleSignInResult(data: Intent?): Result<String> = withContext(Dispatchers.IO) {
+        val context = _context ?: return@withContext Result.failure(
+            GoogleDriveAuthException("Context not initialized.")
+        )
+        try {
+            val authResult = Identity.getAuthorizationClient(context)
+                .getAuthorizationResultFromIntent(data)
+            val token = authResult.accessToken
+            if (token.isNullOrBlank()) {
+                return@withContext Result.failure(
+                    GoogleDriveAuthException("Google Drive authorization was cancelled or returned no token.")
+                )
+            }
+            persistAuthorizedToken(context, token)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: ApiException) {
             val message = when (e.statusCode) {
-                12501 -> "Sign-in cancelled by user"
-                12502 -> "Sign-in currently in progress"
+                12501, 16 -> "Sign-in cancelled by user"
                 7 -> "Network error. Please check your connection."
                 else -> "Sign-in failed: ${e.statusMessage ?: "Error code ${e.statusCode}"}"
             }
@@ -142,157 +186,147 @@ class GoogleDriveAuthenticatorAndroid : AndroidGoogleDriveSignInBridge {
             Result.failure(GoogleDriveAuthException("Sign-in failed: ${e.message}", cause = e))
         }
     }
-    
+
     override suspend fun refreshToken(): Result<Unit> {
-        // Google Sign-In handles token refresh automatically
         val context = _context ?: return Result.failure(Exception("Context not initialized"))
-        
-        return withContext(Dispatchers.IO) {
-            try {
-                val account = GoogleSignIn.getLastSignedInAccount(context)
-                if (account != null) {
-                    // Silently sign in to refresh tokens
-                    suspendCancellableCoroutine { continuation ->
-                        getGoogleSignInClient(context).silentSignIn()
-                            .addOnSuccessListener { 
-                                continuation.resume(Result.success(Unit))
-                            }
-                            .addOnFailureListener { e ->
-                                continuation.resume(Result.failure(Exception("Token refresh failed: ${e.message}", e)))
-                            }
-                    }
-                } else {
-                    Result.failure(Exception("Not signed in"))
-                }
-            } catch (e: Exception) {
-                Result.failure(Exception("Token refresh failed: ${e.message}", e))
-            }
+        val authResult = requestAuthorization(context).getOrElse { e ->
+            return Result.failure(Exception("Token refresh failed: ${e.message}", e))
         }
+
+        val token = authResult.accessToken
+        if (authResult.hasResolution() || token.isNullOrBlank()) {
+            return Result.failure(Exception("User re-authorization required"))
+        }
+
+        val prefs = getPrefs(context)
+        prefs.putString(KEY_ACCESS_TOKEN, token)
+        prefs.putLong(KEY_TOKEN_EXPIRY, System.currentTimeMillis() + DEFAULT_TOKEN_TTL_MS)
+        return Result.success(Unit)
     }
-    
+
     override suspend fun isAuthenticated(): Boolean {
         val context = _context ?: return false
-        val account = GoogleSignIn.getLastSignedInAccount(context)
-        return account != null && hasRequiredScopes(context, account)
+        val prefs = getPrefs(context)
+        val cached = prefs.getString(KEY_ACCESS_TOKEN)
+        val expiry = prefs.getLong(KEY_TOKEN_EXPIRY, 0L)
+        if (!cached.isNullOrBlank() && System.currentTimeMillis() < expiry) {
+            return true
+        }
+        val authResult = requestAuthorization(context).getOrNull() ?: return false
+        val token = authResult.accessToken
+        if (!authResult.hasResolution() && !token.isNullOrBlank()) {
+            prefs.putString(KEY_ACCESS_TOKEN, token)
+            prefs.putLong(KEY_TOKEN_EXPIRY, System.currentTimeMillis() + DEFAULT_TOKEN_TTL_MS)
+            return true
+        }
+        return false
     }
-    
+
     override suspend fun getAccessToken(): String? {
         val context = _context ?: return null
-        
-        return withContext(Dispatchers.IO) {
-            try {
-                val account = GoogleSignIn.getLastSignedInAccount(context) ?: return@withContext null
-                
-                // Use GoogleAccountCredential to get access token
-                // Use DRIVE_FILE scope for visible folder access
-                val credential = GoogleAccountCredential.usingOAuth2(
-                    context,
-                    listOf(DriveScopes.DRIVE_FILE)
-                )
-                credential.selectedAccount = account.account
-                
-                // This will automatically refresh the token if needed
-                credential.token
-            } catch (e: Exception) {
-                null
-            }
+        val prefs = getPrefs(context)
+        val cached = prefs.getString(KEY_ACCESS_TOKEN)
+        val expiry = prefs.getLong(KEY_TOKEN_EXPIRY, 0L)
+        if (!cached.isNullOrBlank() && System.currentTimeMillis() < expiry) {
+            return cached
         }
+
+        val authResult = requestAuthorization(context).getOrNull() ?: return null
+        val token = authResult.accessToken
+        if (!authResult.hasResolution() && !token.isNullOrBlank()) {
+            prefs.putString(KEY_ACCESS_TOKEN, token)
+            prefs.putLong(KEY_TOKEN_EXPIRY, System.currentTimeMillis() + DEFAULT_TOKEN_TTL_MS)
+            return token
+        }
+        return null
     }
-    
+
     override suspend fun disconnect() {
         val context = _context ?: return
-        
+        val prefs = getPrefs(context)
+        val token = prefs.getString(KEY_ACCESS_TOKEN)
+
         withContext(Dispatchers.IO) {
-            try {
-                // Sign out
-                suspendCancellableCoroutine { continuation ->
-                    getGoogleSignInClient(context).signOut()
-                        .addOnCompleteListener { 
-                            continuation.resume(Unit)
-                        }
+            if (!token.isNullOrBlank()) {
+                try {
+                    val url = URL("$REVOKE_ENDPOINT?token=$token")
+                    val conn = url.openConnection() as HttpURLConnection
+                    conn.requestMethod = "POST"
+                    conn.connectTimeout = 5_000
+                    conn.readTimeout = 5_000
+                    conn.responseCode
+                    conn.disconnect()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.warn(e, "GoogleDriveAuthenticatorAndroid: Token revocation failed")
                 }
-                
-                // Revoke access
-                suspendCancellableCoroutine { continuation ->
-                    getGoogleSignInClient(context).revokeAccess()
-                        .addOnCompleteListener {
-                            continuation.resume(Unit)
-                        }
-                }
-            } catch (e: Exception) {
-                // Continue even if revocation fails
             }
         }
-        
-        // Clear stored data
-        getPrefs(context).edit()
-            .remove(KEY_USER_EMAIL)
-            .apply()
-        
-        // Reset client to force new configuration on next sign-in
-        _googleSignInClient = null
+
+        pendingResolution = null
+        prefs.removeKeys(KEY_ACCESS_TOKEN, KEY_TOKEN_EXPIRY, KEY_USER_EMAIL)
     }
-    
-    /**
-     * Initialize with context - call this before using the authenticator
-     * 
-     * @param context Application context
-     * @param clientId Google OAuth2 client ID (not used with Google Sign-In SDK, but kept for API compatibility)
-     */
+
     fun initialize(context: Context, clientId: String) {
         _context = context.applicationContext
         _clientId = clientId
         getPrefs(context.applicationContext)
     }
-    
-    /**
-     * Check if the authenticator has been initialized
-     */
+
     override fun isInitialized(): Boolean = _context != null
-    
-    /**
-     * Get the currently signed-in account
-     */
-    fun getSignedInAccount(): GoogleSignInAccount? {
-        val context = _context ?: return null
-        return GoogleSignIn.getLastSignedInAccount(context)
-    }
-    
-    /**
-     * Get GoogleAccountCredential for Drive API access
-     */
-    fun getCredential(): GoogleAccountCredential? {
-        val context = _context ?: return null
-        val account = GoogleSignIn.getLastSignedInAccount(context) ?: return null
-        
-        // Use DRIVE_FILE scope for visible folder access
-        val credential = GoogleAccountCredential.usingOAuth2(
-            context,
-            listOf(DriveScopes.DRIVE_FILE)
-        )
-        credential.selectedAccount = account.account
-        return credential
-    }
-    
-    private fun storeEmail(context: Context, email: String) {
-        getPrefs(context).edit()
-            .putString(KEY_USER_EMAIL, email)
-            .apply()
-    }
-    
+
     fun getStoredEmail(): String? {
         val context = _context ?: return null
-        return getPrefs(context).getString(KEY_USER_EMAIL, null)
+        return getPrefs(context).getString(KEY_USER_EMAIL)
     }
 
-    override fun getUserEmail(): String? {
-        return getStoredEmail()
+    override fun getUserEmail(): String? = getStoredEmail()
+
+    private suspend fun persistAuthorizedToken(context: Context, token: String): Result<String> {
+        val prefs = getPrefs(context)
+        prefs.putString(KEY_ACCESS_TOKEN, token)
+        prefs.putLong(KEY_TOKEN_EXPIRY, System.currentTimeMillis() + DEFAULT_TOKEN_TTL_MS)
+
+        val email = fetchUserEmail(token) ?: prefs.getString(KEY_USER_EMAIL) ?: "Google Drive"
+        prefs.putString(KEY_USER_EMAIL, email)
+        return Result.success(email)
     }
-    
+
+    private suspend fun fetchUserEmail(accessToken: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val conn = URL(USERINFO_ENDPOINT).openConnection() as HttpURLConnection
+            conn.requestMethod = "GET"
+            conn.setRequestProperty("Authorization", "Bearer $accessToken")
+            conn.connectTimeout = 5_000
+            conn.readTimeout = 5_000
+            val code = conn.responseCode
+            val body = if (code in 200..299) {
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } else {
+                null
+            }
+            conn.disconnect()
+            body?.let { json.parseToJsonElement(it).jsonObject["email"]?.jsonPrimitive?.content }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.debug { "GoogleDriveAuthenticatorAndroid: Could not fetch user email: ${e.message}" }
+            null
+        }
+    }
+
     companion object {
-        private const val PREFS_NAME = "google_drive_auth"
+        private const val PREFS_NAME = "google_drive_auth_identity_v2"
+        private const val KEY_ACCESS_TOKEN = "access_token"
+        private const val KEY_TOKEN_EXPIRY = "token_expiry"
         private const val KEY_USER_EMAIL = "user_email"
-        
+
+        private const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
+        private const val REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke"
+        private const val USERINFO_ENDPOINT = "https://www.googleapis.com/oauth2/v2/userinfo"
+        private const val DEFAULT_TOKEN_TTL_MS = 50L * 60 * 1000 // 50 minutes
+
         const val REQUEST_CODE_SIGN_IN = 9001
     }
 }

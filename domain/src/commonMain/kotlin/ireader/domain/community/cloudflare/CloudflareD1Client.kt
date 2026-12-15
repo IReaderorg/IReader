@@ -2,7 +2,9 @@ package ireader.domain.community.cloudflare
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -11,14 +13,19 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import ireader.core.log.Log
 import ireader.domain.utils.extensions.currentTimeToLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
 
 /**
  * Client for Cloudflare D1 database operations.
@@ -83,6 +90,24 @@ class CloudflareD1Client(
         targetLanguage: String,
         engineId: String
     ): TranslationMetadata? {
+        if (config.useProxy) {
+            return try {
+                val response = httpClient.get("${config.normalizedProxyUrl}/v1/translations/hash") {
+                    parameter("contentHash", contentHash)
+                    parameter("targetLanguage", targetLanguage)
+                    parameter("engineId", engineId)
+                }
+                if (!response.status.isSuccess()) return null
+                val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
+                (root["result"] as? JsonObject)?.toTranslationMetadata()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.warn(e, "Proxy findByContentHash failed")
+                null
+            }
+        }
+
         val sql = """
             SELECT * FROM translations 
             WHERE content_hash = ? AND target_language = ? AND engine_id = ?
@@ -102,6 +127,10 @@ class CloudflareD1Client(
         chapterNumber: Float,
         targetLanguage: String
     ): List<TranslationMetadata> {
+        if (config.useProxy) {
+            return queryProxyBook(bookHash, chapterNumber, targetLanguage)
+        }
+
         val sql = """
             SELECT * FROM translations 
             WHERE book_hash = ? AND chapter_number = ? AND target_language = ?
@@ -119,6 +148,10 @@ class CloudflareD1Client(
         bookHash: String,
         targetLanguage: String? = null
     ): List<TranslationMetadata> {
+        if (config.useProxy) {
+            return queryProxyBook(bookHash, null, targetLanguage)
+        }
+
         val sql = if (targetLanguage != null) {
             "SELECT * FROM translations WHERE book_hash = ? AND target_language = ? ORDER BY chapter_number ASC"
         } else {
@@ -133,6 +166,46 @@ class CloudflareD1Client(
      * Insert a new translation metadata record.
      */
     suspend fun insertTranslation(metadata: TranslationMetadata): Result<Unit> {
+        if (config.useProxy) {
+            return try {
+                val payload = buildJsonObject {
+                    put("id", metadata.id)
+                    put("contentHash", metadata.contentHash)
+                    put("bookHash", metadata.bookHash)
+                    put("bookTitle", metadata.bookTitle)
+                    put("bookAuthor", metadata.bookAuthor)
+                    put("bookCover", metadata.bookCover)
+                    put("chapterName", metadata.chapterName)
+                    put("chapterNumber", metadata.chapterNumber)
+                    put("sourceLanguage", metadata.sourceLanguage)
+                    put("targetLanguage", metadata.targetLanguage)
+                    put("engineId", metadata.engineId)
+                    put("r2ObjectKey", metadata.r2ObjectKey)
+                    put("originalSize", metadata.originalSize)
+                    put("compressedSize", metadata.compressedSize)
+                    put("compressionRatio", metadata.compressionRatio)
+                    put("contributorId", metadata.contributorId)
+                    put("contributorName", metadata.contributorName)
+                    put("rating", metadata.rating)
+                    put("ratingCount", metadata.ratingCount)
+                    put("downloadCount", metadata.downloadCount)
+                    put("createdAt", metadata.createdAt)
+                    put("updatedAt", metadata.updatedAt)
+                }
+                val response = httpClient.post("${config.normalizedProxyUrl}/v1/translations/metadata") {
+                    contentType(ContentType.Application.Json)
+                    setBody(payload.toString())
+                }
+                if (response.status.isSuccess()) Result.success(Unit)
+                else Result.failure(Exception("Proxy metadata insert failed: ${response.status}"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.warn(e, "Proxy insertTranslation failed")
+                Result.failure(e)
+            }
+        }
+
         val sql = """
             INSERT INTO translations (
                 id, content_hash, book_hash, book_title, book_author, book_cover,
@@ -175,8 +248,43 @@ class CloudflareD1Client(
      * Increment download count for a translation.
      */
     suspend fun incrementDownloadCount(translationId: String): Result<Unit> {
+        if (config.useProxy) {
+            return try {
+                val response = httpClient.post("${config.normalizedProxyUrl}/v1/translations/$translationId/download")
+                if (response.status.isSuccess()) Result.success(Unit)
+                else Result.failure(Exception("Proxy download increment failed: ${response.status}"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
         val sql = "UPDATE translations SET download_count = download_count + 1 WHERE id = ?"
         return executeQueryWithParams(sql, listOf(translationId)).map { }
+    }
+
+    private suspend fun queryProxyBook(
+        bookHash: String,
+        chapterNumber: Float?,
+        targetLanguage: String?,
+    ): List<TranslationMetadata> {
+        return try {
+            val response = httpClient.get("${config.normalizedProxyUrl}/v1/translations/book") {
+                parameter("bookHash", bookHash)
+                if (chapterNumber != null) parameter("chapterNumber", chapterNumber.toString())
+                if (targetLanguage != null) parameter("targetLanguage", targetLanguage)
+            }
+            if (!response.status.isSuccess()) return emptyList()
+            val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
+            root["results"]?.jsonArray
+                ?.mapNotNull { (it as? JsonObject)?.toTranslationMetadata() }
+                ?: emptyList()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.warn(e, "Proxy book translation lookup failed")
+            emptyList()
+        }
     }
     
     /**

@@ -35,7 +35,16 @@ private object GoogleDriveSignInHandler : KoinComponent {
         } else if (activity != null) {
             pendingSuccessCallback = onSuccess
             pendingErrorCallback = onError
-            authenticator.startSignIn(activity, AndroidGoogleDriveSignInBridge.REQUEST_CODE_SIGN_IN)
+            CoroutineScope(Dispatchers.Main).launch {
+                val silentResult = authenticator.authenticate()
+                if (silentResult.isSuccess) {
+                    pendingSuccessCallback = null
+                    pendingErrorCallback = null
+                    onSuccess(silentResult.getOrThrow())
+                } else {
+                    authenticator.startSignIn(activity, AndroidGoogleDriveSignInBridge.REQUEST_CODE_SIGN_IN)
+                }
+            }
         } else {
             onError("Google Drive not initialized. Please restart the app.")
         }

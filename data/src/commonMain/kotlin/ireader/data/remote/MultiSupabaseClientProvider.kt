@@ -241,98 +241,79 @@ class MultiSupabaseClientProvider(
     }
 
     private fun getOrCreateClient(
-        key: String,
         config: Pair<String, String>,
-        configure: io.github.jan.supabase.SupabaseClientBuilder.() -> Unit
     ): SupabaseClient {
         synchronized(clientLock) {
-            val cached = clientCache[key]
-            if (cached != null) return cached
-
             val (url, apiKey) = config
             val effectiveUrl = if (url.isNotBlank()) url else PLACEHOLDER_URL
             val effectiveKey = if (apiKey.isNotBlank()) apiKey else PLACEHOLDER_KEY
+            // Deduplicate by (url, apiKey) so a consolidated single-project setup shares ONE
+            // SupabaseClient (one Auth session, one HTTP pool) across all 7 logical endpoints.
+            val cacheKey = "$effectiveUrl|$effectiveKey"
+            val cached = clientCache[cacheKey]
+            if (cached != null) return cached
 
             val client = createSupabaseClient(
                 supabaseUrl = effectiveUrl,
                 supabaseKey = effectiveKey,
-                builder = configure
-            )
-            clientCache[key] = client
+            ) {
+                install(Auth)
+                install(Postgrest)
+                install(Realtime)
+            }
+            clientCache[cacheKey] = client
             return client
         }
     }
 
     /**
-     * Project 1: Auth Database
+     * Project 1: Auth Database (or shared consolidated Supabase project)
      * Contains: users
      */
     val authClient: SupabaseClient
-        get() = getOrCreateClient("auth", getAuthConfig()) {
-            install(Auth)
-            install(Postgrest)
-        }
-    
+        get() = getOrCreateClient(getAuthConfig())
+
     /**
-     * Project 2: Reading Database
+     * Project 2: Reading Database (shares authClient when pointing to the same project)
      * Contains: reading_progress
      */
     val readingClient: SupabaseClient
-        get() = getOrCreateClient("reading", getReadingConfig()) {
-            install(Auth)
-            install(Postgrest)
-        }
-    
+        get() = getOrCreateClient(getReadingConfig())
+
     /**
-     * Project 3: Library Database
+     * Project 3: Library Database (shares authClient when pointing to the same project)
      * Contains: synced_books
      */
     val libraryClient: SupabaseClient
-        get() = getOrCreateClient("library", getLibraryConfig()) {
-            install(Auth)
-            install(Postgrest)
-        }
-    
+        get() = getOrCreateClient(getLibraryConfig())
+
     /**
-     * Project 4: Book Reviews Database
+     * Project 4: Book Reviews Database (shares authClient when pointing to the same project)
      * Contains: book_reviews
      */
     val bookReviewsClient: SupabaseClient
-        get() = getOrCreateClient("book_reviews", getBookReviewsConfig()) {
-            install(Auth)
-            install(Postgrest)
-        }
-    
+        get() = getOrCreateClient(getBookReviewsConfig())
+
     /**
-     * Project 5: Chapter Reviews Database
+     * Project 5: Chapter Reviews Database (shares authClient when pointing to the same project)
      * Contains: chapter_reviews
      */
     val chapterReviewsClient: SupabaseClient
-        get() = getOrCreateClient("chapter_reviews", getChapterReviewsConfig()) {
-            install(Auth)
-            install(Postgrest)
-        }
-    
+        get() = getOrCreateClient(getChapterReviewsConfig())
+
     /**
-     * Project 6: Badges Database
+     * Project 6: Badges Database (shares authClient when pointing to the same project)
      * Contains: badges, user_badges, payment_proofs
      */
     val badgesClient: SupabaseClient
-        get() = getOrCreateClient("badges", getBadgesConfig()) {
-            install(Auth)
-            install(Postgrest)
-        }
-    
+        get() = getOrCreateClient(getBadgesConfig())
+
     /**
-     * Project 7: Analytics Database
+     * Project 7: Analytics Database (shares authClient when pointing to the same project)
      * Contains: leaderboard
      */
     val analyticsClient: SupabaseClient
-        get() = getOrCreateClient("analytics", getAnalyticsConfig()) {
-            install(Auth)
-            install(Postgrest)
-            install(Realtime)
-        }
+        get() = getOrCreateClient(getAnalyticsConfig())
     
     override fun invalidateClients() {
         synchronized(clientLock) {

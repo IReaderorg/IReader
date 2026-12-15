@@ -154,7 +154,7 @@ sqldelight-android = { module = "app.cash.sqldelight:android-driver", version.re
 sqldelight-native = { module = "app.cash.sqldelight:native-driver", version.ref = "sqldelight" }
 sqldelight-android-paging = { module = "app.cash.sqldelight:androidx-paging3-extensions", version.ref = "sqldelight" }
 
-requerySqlite = "com.github.requery:sqlite-android:3.49.0"
+androidSqliteBundled = "androidx.sqlite:sqlite-bundled:2.7.1"
 androidSqlite = "androidx.sqlite:sqlite-framework:2.7.1"
 
 # Removed Readium library - not used in codebase (using custom EPUB implementation)
@@ -184,8 +184,6 @@ injekt = "com.github.mihonapp:injekt:91edab2317"
 rxjava = "io.reactivex:rxjava:1.3.8"
 jmdns = "org.jmdns:jmdns:3.6.5"
 play-services-auth = "com.google.android.gms:play-services-auth:21.6.0"
-google-api-client-android = "com.google.api-client:google-api-client-android:2.9.4"
-google-api-services-drive = "com.google.apis:google-api-services-drive:v3-rev20261206-2.9.4"
 
 # Desktop android-compat libraries (centralized from android-compat/build.gradle.kts)
 xmlpull = "xmlpull:xmlpull:1.1.3.1"

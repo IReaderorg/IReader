@@ -1,50 +1,28 @@
 package ireader.domain.services.backup
 
 import android.content.Context
-import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import ireader.domain.security.AndroidKeystorePreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Android implementation of Google Drive authentication using OAuth2
- * 
- * This implementation uses:
- * - EncryptedSharedPreferences for secure token storage
- * - Manual OAuth2 flow (browser-based) since GoogleSignInClient requires Activity context
- * 
- * Note: For production use, you need to:
- * 1. Configure OAuth2 credentials in Google Cloud Console
- * 2. Add redirect URI: com.yourapp:/oauth2redirect
- * 3. Enable Google Drive API
- * 4. Set CLIENT_ID and CLIENT_SECRET
+ * Android implementation of Google Drive authentication using OAuth2.
+ * Uses Android Keystore AES-256-GCM ([AndroidKeystorePreferences]) for secure token storage.
  */
 class AndroidGoogleDriveAuthenticator(
     private val context: Context,
     private val clientId: String,
     private val clientSecret: String
 ) : GoogleDriveAuthenticator {
-    
+
     private val json = Json { ignoreUnknownKeys = true }
-    
-    private val encryptedPrefs: SharedPreferences by lazy {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        
-        EncryptedSharedPreferences.create(
-            context,
-            PREFS_NAME,
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
+
+    private val encryptedPrefs: AndroidKeystorePreferences by lazy {
+        AndroidKeystorePreferences(context, PREFS_NAME)
     }
     
     @Serializable
@@ -213,12 +191,12 @@ class AndroidGoogleDriveAuthenticator(
             }
             
             // Clear stored tokens
-            encryptedPrefs.edit()
-                .remove(KEY_ACCESS_TOKEN)
-                .remove(KEY_REFRESH_TOKEN)
-                .remove(KEY_TOKEN_EXPIRY)
-                .remove(KEY_USER_EMAIL)
-                .apply()
+            encryptedPrefs.removeKeys(
+                KEY_ACCESS_TOKEN,
+                KEY_REFRESH_TOKEN,
+                KEY_TOKEN_EXPIRY,
+                KEY_USER_EMAIL,
+            )
             
             Result.success(Unit)
         } catch (e: Exception) {
@@ -243,12 +221,10 @@ class AndroidGoogleDriveAuthenticator(
     
     private fun storeTokens(accessToken: String, refreshToken: String, expiresIn: Int) {
         val expiryTime = System.currentTimeMillis() + (expiresIn * 1000L) - EXPIRY_BUFFER_MS
-        
-        encryptedPrefs.edit()
-            .putString(KEY_ACCESS_TOKEN, accessToken)
-            .putString(KEY_REFRESH_TOKEN, refreshToken)
-            .putLong(KEY_TOKEN_EXPIRY, expiryTime)
-            .apply()
+
+        encryptedPrefs.putString(KEY_ACCESS_TOKEN, accessToken)
+        encryptedPrefs.putString(KEY_REFRESH_TOKEN, refreshToken)
+        encryptedPrefs.putLong(KEY_TOKEN_EXPIRY, expiryTime)
     }
     
     private fun getRefreshToken(): String? {
@@ -266,9 +242,7 @@ class AndroidGoogleDriveAuthenticator(
             val email = userInfo["email"] ?: "unknown@example.com"
             
             // Store email
-            encryptedPrefs.edit()
-                .putString(KEY_USER_EMAIL, email)
-                .apply()
+            encryptedPrefs.putString(KEY_USER_EMAIL, email)
             
             email
         } catch (e: Exception) {
@@ -277,7 +251,7 @@ class AndroidGoogleDriveAuthenticator(
     }
     
     companion object {
-        private const val PREFS_NAME = "google_drive_auth"
+        private const val PREFS_NAME = "google_drive_auth_v2"
         private const val KEY_ACCESS_TOKEN = "access_token"
         private const val KEY_REFRESH_TOKEN = "refresh_token"
         private const val KEY_TOKEN_EXPIRY = "token_expiry"

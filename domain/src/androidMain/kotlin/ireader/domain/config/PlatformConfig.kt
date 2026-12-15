@@ -36,7 +36,10 @@ actual object PlatformConfig {
     actual fun getSupabaseAnalyticsUrl(): String = BuildConfig.SUPABASE_ANALYTICS_URL
     actual fun getSupabaseAnalyticsKey(): String = BuildConfig.SUPABASE_ANALYTICS_KEY
     
-    // Cloudflare D1 + R2 (Community Translations)
+    // Cloudflare Worker Proxy (recommended)
+    actual fun getCommunityProxyUrl(): String = BuildConfig.COMMUNITY_PROXY_URL
+
+    // Cloudflare D1 + R2 (Community Translations - legacy direct mode)
     actual fun getCommunityCloudflareAccountId(): String = BuildConfig.COMMUNITY_CLOUDFLARE_ACCOUNT_ID
     actual fun getCommunityCloudflareApiToken(): String = BuildConfig.COMMUNITY_CLOUDFLARE_API_TOKEN
     actual fun getCommunityD1DatabaseId(): String = BuildConfig.COMMUNITY_D1_DATABASE_ID

@@ -1,0 +1,20 @@
+name = "ireader-community-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# Bind your Cloudflare D1 database directly — no Cloudflare API token needed on clients!
+[[d1_databases]]
+binding = "DB"
+database_name = "ireader-community-translations"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Bind your Cloudflare R2 bucket directly — no S3 keys or API token needed on clients!
+[[r2_buckets]]
+binding = "TRANSLATIONS_BUCKET"
+bucket_name = "ireader-translations"
+
+# Set sensitive secrets via CLI (NEVER commit them):
+#   wrangler secret put DISCORD_CHARACTER_ART_WEBHOOK_URL
+#   wrangler secret put DISCORD_QUOTE_WEBHOOK_URL
+#   wrangler secret put DISCORD_CRASH_WEBHOOK_URL
+#   wrangler secret put SUPABASE_JWT_SECRET   # optional: enforce authenticated writes

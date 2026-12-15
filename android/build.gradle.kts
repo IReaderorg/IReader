@@ -356,8 +356,6 @@ dependencies {
     implementation(androidx.appCompat)
     implementation(androidx.core)
 
-    implementation(androidx.media)
-
     implementation(libs.core.splashscreen)
     implementation(libs.profileinstaller)
     implementation(composeLib.material3)
@@ -389,15 +387,10 @@ dependencies {
     "standardImplementation"(libs.googleTranslator)
     "devImplementation"(libs.googleTranslator)
 
-    // Keep Google Drive sign-in and its Play Services dependencies out of F-Droid.
+    // Keep Google Drive authorization (Identity AuthorizationClient) out of F-Droid.
+    // All Drive API calls use Ktor REST v3 in :data (no google-api-client or google-api-services-drive needed).
     for (flavor in googleFlavors) {
         "${flavor}Implementation"(libs.play.services.auth)
-        "${flavor}Implementation"(libs.google.api.client.android.get().toString()) {
-            exclude(group = "org.apache.httpcomponents")
-        }
-        "${flavor}Implementation"(libs.google.api.services.drive.get().toString()) {
-            exclude(group = "org.apache.httpcomponents")
-        }
     }
     
     /** Coroutine **/

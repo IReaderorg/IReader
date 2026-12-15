@@ -13,6 +13,8 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 
 class MultiSupabaseClientProviderTest {
 
@@ -190,5 +192,46 @@ class MultiSupabaseClientProviderTest {
         val client = provider.analyticsClient
         // client.auth must not throw IllegalStateException
         assertNotNull(client.auth)
+    }
+
+    @Test
+    fun consolidatedSingleProject_reusesSingleSharedSupabaseClient() {
+        val url = "https://unified.supabase.co"
+        val key = "unified-anon-key"
+        val provider = MultiSupabaseClientProvider(
+            authUrl = url,
+            authKey = key,
+            readingUrl = url,
+            readingKey = key,
+            libraryUrl = url,
+            libraryKey = key,
+            bookReviewsUrl = url,
+            bookReviewsKey = key,
+            chapterReviewsUrl = url,
+            chapterReviewsKey = key,
+            badgesUrl = url,
+            badgesKey = key,
+            analyticsUrl = url,
+            analyticsKey = key,
+        )
+
+        assertSame(provider.authClient, provider.readingClient)
+        assertSame(provider.authClient, provider.libraryClient)
+        assertSame(provider.authClient, provider.bookReviewsClient)
+        assertSame(provider.authClient, provider.chapterReviewsClient)
+        assertSame(provider.authClient, provider.badgesClient)
+        assertSame(provider.authClient, provider.analyticsClient)
+    }
+
+    @Test
+    fun distinctProjects_createDistinctClients() {
+        val provider = MultiSupabaseClientProvider(
+            initialAuthUrl = "https://auth.supabase.co",
+            initialAuthKey = "auth-key",
+            initialAnalyticsUrl = "https://analytics.supabase.co",
+            initialAnalyticsKey = "analytics-key",
+        )
+
+        assertNotSame(provider.authClient, provider.analyticsClient)
     }
 }

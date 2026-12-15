@@ -37,7 +37,10 @@ expect object PlatformConfig {
     fun getSupabaseAnalyticsUrl(): String
     fun getSupabaseAnalyticsKey(): String
     
-    // Cloudflare D1 + R2 (Community Translations)
+    // Cloudflare Worker Proxy (keeps D1/R2 credentials & Discord webhooks off the client)
+    fun getCommunityProxyUrl(): String
+
+    // Cloudflare D1 + R2 (Community Translations - legacy direct mode)
     fun getCommunityCloudflareAccountId(): String
     fun getCommunityCloudflareApiToken(): String
     fun getCommunityD1DatabaseId(): String

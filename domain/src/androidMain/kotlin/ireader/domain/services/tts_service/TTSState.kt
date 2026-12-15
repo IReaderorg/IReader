@@ -1,7 +1,6 @@
 package ireader.domain.services.tts_service
 
 import android.speech.tts.Voice
-import android.support.v4.media.MediaMetadataCompat
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -25,7 +24,6 @@ interface AndroidTTSState : ireader.domain.services.tts_service.TTSState {
     var languages: List<Locale>
     var voices: List<Voice>
     val uiVoices: List<IReaderVoice>
-    var meta: MediaMetadataCompat?
 }
 
 class TTSStateImpl() : AndroidTTSState {
@@ -112,8 +110,6 @@ class TTSStateImpl() : AndroidTTSState {
     
     private val _utteranceId = kotlinx.coroutines.flow.MutableStateFlow("")
     override val utteranceId: kotlinx.coroutines.flow.StateFlow<String> = _utteranceId
-    
-    override var meta by mutableStateOf<MediaMetadataCompat?>(null)
     
     private val _isLoading = kotlinx.coroutines.flow.MutableStateFlow(false)
     override val isLoading: kotlinx.coroutines.flow.StateFlow<Boolean> = _isLoading
