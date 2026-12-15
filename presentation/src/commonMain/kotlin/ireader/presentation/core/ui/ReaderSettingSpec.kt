@@ -19,6 +19,7 @@ import ireader.presentation.ui.component.components.Components
 import ireader.presentation.ui.component.components.TitleToolbar
 import ireader.presentation.ui.component.components.setupUiComponent
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.reader.components.ReaderSliderRanges
 import ireader.presentation.ui.settings.reader.ReaderSettingScreenViewModel
 import ireader.presentation.core.safePopBackStack
 class ReaderSettingSpec {
@@ -50,8 +51,7 @@ class ReaderSettingSpec {
                 Components.Slider(
                     preferenceAsInt = vm.fontSize,
                     title = localizeHelper.localize(Res.string.font_size),
-                    trailing = vm.fontSize.value.toInt().toString(),
-                    valueRange = 8.0F..32.0F,
+                    valueRange = ReaderSliderRanges.fontSize,
                 ),
                 Components.Header(
                     localizeHelper.localize(Res.string.paragraph)
@@ -59,14 +59,12 @@ class ReaderSettingSpec {
                 Components.Slider(
                     preferenceAsInt = vm.paragraphsIndent,
                     title = localizeHelper.localize(Res.string.paragraph_indent),
-                    trailing = vm.paragraphsIndent.value.toInt().toString(),
-                    valueRange = 0.0F..32.0F,
+                    valueRange = ReaderSliderRanges.paragraphIndent,
                 ),
                 Components.Slider(
                     preferenceAsInt = vm.distanceBetweenParagraphs,
                     title = localizeHelper.localize(Res.string.paragraph_distance),
-                    trailing = vm.distanceBetweenParagraphs.value.toInt().toString(),
-                    valueRange = 0.0F..8.0F,
+                    valueRange = ReaderSliderRanges.paragraphDistance,
                 ),
                 Components.Header(
                     localizeHelper.localize(Res.string.line)
@@ -74,8 +72,7 @@ class ReaderSettingSpec {
                 Components.Slider(
                     preferenceAsInt = vm.lineHeight,
                     title = localizeHelper.localize(Res.string.line_height),
-                    trailing = vm.lineHeight.value.toInt().toString(),
-                    valueRange = 22.0F..48.0F,
+                    valueRange = ReaderSliderRanges.lineHeight,
                 ),
                 Components.Header(
                     localizeHelper.localize(Res.string.autoscroll)
@@ -83,14 +80,13 @@ class ReaderSettingSpec {
                 Components.Slider(
                     preferenceAsLong = vm.autoScrollInterval,
                     title = localizeHelper.localize(Res.string.interval),
-                    trailing = (vm.autoScrollInterval.value / 1000).toInt().toString(),
+                    valueUnit = "ms",
                     valueRange = 500.0F..10000.0F,
                 ),
                 Components.Slider(
                     preferenceAsInt = vm.autoScrollOffset,
                     title = localizeHelper.localize(Res.string.offset),
-                    trailing = (vm.autoScrollOffset.value / 1000).toInt().toString(),
-                    valueRange = 500.0F..10000F,
+                    valueRange = ReaderSliderRanges.autoScrollOffset,
                 ),
                 Components.Header(
                     localizeHelper.localize(Res.string.scrollIndicator)
@@ -98,13 +94,11 @@ class ReaderSettingSpec {
                 Components.Slider(
                     preferenceAsInt = vm.scrollIndicatorPadding,
                     title = localizeHelper.localize(Res.string.padding),
-                    trailing = vm.scrollIndicatorPadding.value.toString(),
                     valueRange = 0F..32F,
                 ),
                 Components.Slider(
                     preferenceAsInt = vm.scrollIndicatorWith,
                     title = localizeHelper.localize(Res.string.width),
-                    trailing = vm.scrollIndicatorWith.value.toString(),
                     valueRange = 0F..32F,
                 ),
                 Components.Header(
@@ -126,7 +120,7 @@ class ReaderSettingSpec {
                 Components.Slider(
                     preferenceAsInt = vm.readingSpeedWPM,
                     title = localizeHelper.localize(Res.string.reading_speed),
-                    trailing = "${vm.readingSpeedWPM.value} ${localizeHelper.localize(Res.string.reading_speed_wpm)}",
+                    valueUnit = localizeHelper.localize(Res.string.reading_speed_wpm),
                     valueRange = 150.0F..400.0F,
                 ),
             )

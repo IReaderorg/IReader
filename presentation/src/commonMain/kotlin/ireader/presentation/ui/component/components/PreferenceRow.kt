@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,9 +21,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.edit
+import ireader.i18n.resources.ok
 import ireader.presentation.ui.component.reusable_composable.CaptionTextComposable
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.core.modifier.supportDesktopHorizontalLazyListScroll
@@ -390,6 +397,20 @@ fun SwitchPreference(
 //    }
 // }
 
+internal fun formatSliderValue(value: Float, unit: String? = null): String {
+    val number = value.toString().removeSuffix(".0")
+    return if (unit == null) number else "$number $unit"
+}
+
+internal fun parseSliderPreferenceValue(
+        input: String,
+        valueRange: ClosedFloatingPointRange<Float>,
+): Float? {
+    val value = input.trim().replace(',', '.').toFloatOrNull() ?: return null
+    if (!value.isFinite()) return null
+    return value.coerceIn(valueRange.start, valueRange.endInclusive)
+}
+
 @Composable
 fun SliderPreference(
         preferenceAsFloat: PreferenceMutableState<Float>? = null,
@@ -407,24 +428,27 @@ fun SliderPreference(
         steps: Int = 0,
         style: TextStyle = MaterialTheme.typography.labelMedium,
         color: Color = MaterialTheme.colorScheme.primary,
-        isEnable: Boolean = true
+        isEnable: Boolean = true,
+        valueUnit: String? = null,
 ) {
     // Calculate minimum height based on subtitle presence (ensure 48dp minimum for accessibility)
     val minHeight = if (subtitle != null) 96.dp else 80.dp
     
     // Track if slider is being actively dragged for enhanced visual feedback
     var isInteracting by remember { mutableStateOf(false) }
+    var showValueEditor by remember { mutableStateOf(false) }
+    var valueEditorText by remember { mutableStateOf("") }
     
     // Get current value for real-time display
     val currentValue = preferenceAsFloat?.lazyValue ?: preferenceAsInt?.lazyValue?.toFloat()
         ?: preferenceAsLong?.lazyValue?.toFloat() ?: mutablePreferences?.value ?: 0F
     
     // Calculate trailing text with real-time updates
-    val displayTrailing = remember(currentValue, trailing, trailingFormatter) {
+    val displayTrailing = remember(currentValue, trailing, trailingFormatter, valueUnit) {
         when {
             trailingFormatter != null -> trailingFormatter(currentValue)
             trailing != null -> trailing
-            else -> currentValue.toInt().toString()
+            else -> formatSliderValue(currentValue, valueUnit)
         }
     }
     
@@ -507,9 +531,20 @@ fun SliderPreference(
                 }
             }
             
-            // Value display with enhanced styling and real-time updates
+            // Value display with enhanced styling and real-time updates; tap to type an exact value
             Surface(
-                modifier = Modifier.padding(start = 12.dp),
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .clickable(enabled = isEnable, onClickLabel = localize(Res.string.edit)) {
+                        valueEditorText = when {
+                            preferenceAsFloat != null -> preferenceAsFloat.lazyValue.toString()
+                            preferenceAsInt != null -> preferenceAsInt.lazyValue.toString()
+                            preferenceAsLong != null -> preferenceAsLong.lazyValue.toString()
+                            mutablePreferences != null -> mutablePreferences.value.toString()
+                            else -> currentValue.toString()
+                        }
+                        showValueEditor = true
+                    },
                 color = if (isInteracting && isEnable) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -584,6 +619,69 @@ fun SliderPreference(
                 disabledInactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
             )
         )
+
+        if (showValueEditor) {
+            val initialEditorText = remember { valueEditorText }
+            val parsedValueEditorText = parseSliderPreferenceValue(valueEditorText, valueRange)
+
+            AlertDialog(
+                onDismissRequest = { showValueEditor = false },
+                title = { Text(localize(Res.string.edit)) },
+                text = {
+                    OutlinedTextField(
+                        value = valueEditorText,
+                        onValueChange = { valueEditorText = it },
+                        label = { Text(title) },
+                        suffix = valueUnit?.let { unit -> { Text(unit) } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = valueEditorText.isNotBlank() && parsedValueEditorText == null,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = isEnable && parsedValueEditorText != null,
+                        onClick = {
+                            // An untouched value may come from an older, wider preference range.
+                            if (valueEditorText != initialEditorText && parsedValueEditorText != null) {
+                                val newValue = when {
+                                    preferenceAsInt != null -> parsedValueEditorText.toInt().toFloat()
+                                    preferenceAsLong != null -> parsedValueEditorText.toLong().toFloat()
+                                    else -> parsedValueEditorText
+                                }
+
+                                preferenceAsFloat?.lazyValue = newValue
+                                preferenceAsInt?.lazyValue = newValue.toInt()
+                                preferenceAsLong?.lazyValue = newValue.toLong()
+                                mutablePreferences?.value = newValue
+                                onValueChange(newValue)
+
+                                preferenceAsFloat?.commitLazyValue()
+                                preferenceAsInt?.commitLazyValue()
+                                preferenceAsLong?.commitLazyValue()
+
+                                onValueChangeFinished?.invoke(
+                                    preferenceAsFloat?.lazyValue
+                                        ?: preferenceAsInt?.lazyValue?.toFloat()
+                                        ?: preferenceAsLong?.lazyValue?.toFloat()
+                                        ?: mutablePreferences?.value
+                                        ?: newValue
+                                )
+                            }
+                            showValueEditor = false
+                        }
+                    ) {
+                        Text(localize(Res.string.ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showValueEditor = false }) {
+                        Text(localize(Res.string.cancel))
+                    }
+                }
+            )
+        }
     }
 }
 

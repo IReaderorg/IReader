@@ -300,7 +300,7 @@ fun GeneralSettingScreen(
                             icon = Icons.Filled.Timer,
                             valueRange = 1000f..10000f,
                             steps = 17,
-                            trailingFormatter = { value -> "${(value / 1000).toInt()}s" }
+                            valueUnit = "ms",
                         )
                     }
                 },
@@ -401,6 +401,7 @@ fun GeneralSettingScreen(
                     icon = Icons.Filled.Download,
                     valueRange = 0f..100000f,
                     steps = 199,
+                    valueUnit = "ms",
                     trailingFormatter = { value -> vm.formatDownloadDelay(value.toLong()) }
                 ),
 
@@ -742,23 +743,8 @@ class GeneralSettingScreenViewModel(
             }
     }
     
-    /**
-     * Formats download delay value for better readability.
-     * Shows seconds when >= 1000ms, otherwise shows milliseconds.
-     */
     fun formatDownloadDelay(delayMs: Long): String {
-        return when {
-            delayMs == 0L -> localizeHelper.localize(Res.string.no_delay)
-            delayMs >= 1000L -> {
-                val seconds = delayMs / 1000.0
-                if (seconds % 1.0 == 0.0) {
-                    "${seconds.toInt()}s"
-                } else {
-                    "${ireader.domain.utils.formatSeconds(seconds)}"
-                }
-            }
-            else -> "${delayMs}ms"
-        }
+        return if (delayMs == 0L) localizeHelper.localize(Res.string.no_delay) else "$delayMs ms"
     }
     
     /**

@@ -103,7 +103,8 @@ sealed class Components(
         val onValueChangeFinished: ((Float) -> Unit)? = null,
         val steps: Int = 0,
         val isEnabled: Boolean = true,
-        override val visible: Boolean = true
+        override val visible: Boolean = true,
+        val valueUnit: String? = null,
     ) : Components()
 
     /**
@@ -502,6 +503,7 @@ fun Components.Build() {
                     },
                     trailing = this.trailing,
                     trailingFormatter = this.trailingFormatter,
+                    valueUnit = this.valueUnit,
                     valueRange = this.valueRange,
                     onValueChangeFinished = {
                         this.onValueChangeFinished?.invoke(it)
