@@ -112,15 +112,6 @@ kotlin {
                 // Encrypted SharedPreferences for secure token storage
                 implementation(androidx.security.crypto)
                 
-                // Google Sign-In for Google Drive OAuth
-                implementation(libs.play.services.auth)
-                implementation(libs.google.api.client.android.get().toString()) {
-                    exclude(group = "org.apache.httpcomponents")
-                }
-                implementation(libs.google.api.services.drive.get().toString()) {
-                    exclude(group = "org.apache.httpcomponents")
-                }
-                
                 // BouncyCastle for X.509 certificate generation (Task 9.2.2) - Android
                 implementation(libs.bouncycastle.prov)
                 implementation(libs.bouncycastle.pkix)

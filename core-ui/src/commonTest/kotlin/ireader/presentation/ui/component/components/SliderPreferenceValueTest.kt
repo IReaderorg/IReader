@@ -1,6 +1,5 @@
 package ireader.presentation.ui.component.components
 
-import ireader.presentation.ui.reader.components.ReaderSliderRanges
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -8,8 +7,8 @@ import kotlin.test.assertNull
 class SliderPreferenceValueTest {
 
     @Test
-    fun `reader offset accepts the default and the full speed control range`() {
-        val range = ReaderSliderRanges.autoScrollOffset
+    fun `integer slider accepts both endpoints and clamps larger values`() {
+        val range = 1f..20f
         assertEquals(1f, parseSliderPreferenceValue("1", range))
         assertEquals(20f, parseSliderPreferenceValue("20", range))
         assertEquals(20f, parseSliderPreferenceValue("500", range))

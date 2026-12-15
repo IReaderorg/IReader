@@ -2,7 +2,8 @@
 # Updated for detekt 1.23.8 - removed deprecated properties
 
 build:
-  maxIssues: 100
+  # Existing findings are tracked in detekt-baseline.xml.
+  maxIssues: 0
   excludeCorrectable: false
   weights:
     complexity: 2
@@ -24,7 +25,6 @@ output-reports:
   active: true
   exclude:
     - 'TxtOutputReport'
-    - 'XmlOutputReport'
 
 comments:
   active: true

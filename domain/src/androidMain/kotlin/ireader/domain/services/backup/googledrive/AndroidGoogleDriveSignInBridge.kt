@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Intent
 
 /**
- * Android-specific Activity sign-in bridge implemented by `:data`'s `GoogleDriveAuthenticatorAndroid`.
+ * Android-specific Activity sign-in bridge supplied by the app flavor.
  * Keeps `:presentation` decoupled from `:data`.
  */
 interface AndroidGoogleDriveSignInBridge : GoogleDriveAuthenticator {

@@ -1,4 +1,4 @@
-package ireader.data.backup
+package org.ireader.app.backup
 
 import android.app.Activity
 import android.content.Context
@@ -13,10 +13,21 @@ import com.google.android.gms.common.api.Scope
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
 import com.google.api.services.drive.DriveScopes
 import ireader.domain.services.backup.googledrive.AndroidGoogleDriveSignInBridge
+import ireader.domain.services.backup.googledrive.GoogleDriveConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.module
 import kotlin.coroutines.resume
+
+internal val googleDriveModule = module {
+    single<AndroidGoogleDriveSignInBridge> {
+        GoogleDriveAuthenticatorAndroid().apply {
+            initialize(androidContext(), GoogleDriveConfig.clientId.orEmpty())
+        }
+    }
+}
 
 /**
  * Android implementation of Google Drive authenticator using Google Sign-In SDK

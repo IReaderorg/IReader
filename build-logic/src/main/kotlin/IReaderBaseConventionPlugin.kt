@@ -1,5 +1,6 @@
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
@@ -13,6 +14,30 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
  */
 class IReaderBaseConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
+        val module = path
+        val checkArchitecture = tasks.register("checkArchitecture") {
+            group = "verification"
+            description = "Checks declared module boundaries without resolving dependencies."
+            // Capture only diagnostics so the task action is configuration-cache safe.
+            val violations = configurations.filter { it.isCanBeDeclared }.flatMap { config ->
+                config.dependencies.mapNotNull { dependency ->
+                    val id = (dependency as? ProjectDependency)?.path ?: "${dependency.group}:${dependency.name}"
+                    val forbidden = when (id) {
+                        "org.jetbrains.compose.ui:ui", "androidx.compose.ui:ui" ->
+                            module.startsWith(":domain") || module == ":data"
+                        ":data" -> config.name.startsWith("commonMain") &&
+                            (module == ":presentation" || module.startsWith(":feature:"))
+                        "org.jetbrains.compose.material:material-icons-extended",
+                        "androidx.compose.material:material-icons-extended" -> true
+                        else -> false
+                    }
+                    if (forbidden) "$module ${config.name} must not depend on $id" else null
+                }
+            }
+            doLast { check(violations.isEmpty()) { violations.joinToString("\n") } }
+        }
+        tasks.matching { it.name == "check" }.configureEach { dependsOn(checkArchitecture) }
+
         val requestedTaskNames = gradle.startParameter.taskNames
 
         val explicitlyRunningDetekt = requestedTaskNames.any { it.contains("detekt", ignoreCase = true) }

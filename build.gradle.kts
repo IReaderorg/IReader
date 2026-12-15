@@ -10,6 +10,7 @@ buildscript {
 
 @Suppress("DSL_SCOPE_VIOLATION")
 plugins {
+    base
     id("ireader.base")
     alias(kotlinx.plugins.kotlinSerilization) apply false
     alias(kotlinx.plugins.dokka) apply false
@@ -20,8 +21,19 @@ plugins {
     id("com.gradleup.nmcp") version "1.6.2" apply false
 }
 
+// Skip grouping projects such as :feature, which have no build script or verification tasks.
+val modules = subprojects.filter { it.isolated.projectDirectory.file("build.gradle.kts").asFile.isFile }
+tasks.named("checkArchitecture") {
+    dependsOn(modules.map { "${it.path}:checkArchitecture" })
+}
+
 // Detekt configuration (tasks skipped via SKIP_DETEKT env var / property in ireader.base)
 detekt {
+    source.setFrom(modules.map { module ->
+        module.isolated.projectDirectory.dir("src").asFileTree.matching {
+            include("**/*.kt", "**/*.kts")
+        }
+    })
     buildUponDefaultConfig = true
     allRules = false
     config.setFrom(files("$rootDir/config/detekt.yml"))
