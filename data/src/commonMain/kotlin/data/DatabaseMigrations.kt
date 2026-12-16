@@ -384,7 +384,7 @@ object DatabaseMigrations {
                 parameters = 0
             )
         } catch (e: Exception) {
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
         }
     }
     
@@ -443,7 +443,7 @@ object DatabaseMigrations {
             driver.execute(null, "DROP VIEW IF EXISTS updatesView;", 0)
             initializeViews(driver)
         } catch (e: Exception) {
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
         }
     }
     
@@ -477,13 +477,13 @@ object DatabaseMigrations {
             
             if (!hasChapterPageColumn) {
                 driver.execute(null, "ALTER TABLE book ADD COLUMN chapter_page INTEGER NOT NULL DEFAULT 1;", 0)
-                println("[DatabaseMigrations] Added missing chapter_page column to book table")
+                ireader.core.log.Log.debug { "[DatabaseMigrations] Added missing chapter_page column to book table" }
             }
             
             // Ensure category_auto_rules table exists
             ensureCategoryAutoRulesTable(driver)
         } catch (e: Exception) {
-            println("[DatabaseMigrations] Error ensuring required columns: ${e.message}")
+            ireader.core.log.Log.debug { "[DatabaseMigrations] Error ensuring required columns: ${e.message}" }
         }
     }
     
@@ -521,15 +521,15 @@ object DatabaseMigrations {
                 """.trimIndent()
                 
                 driver.execute(null, createCategoryAutoRulesTableSql, 0)
-                println("[DatabaseMigrations] Created missing category_auto_rules table")
+                ireader.core.log.Log.debug { "[DatabaseMigrations] Created missing category_auto_rules table" }
                 
                 // Create indexes
                 driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_category_auto_rules_category_id ON category_auto_rules(category_id);", 0)
                 driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_category_auto_rules_type ON category_auto_rules(rule_type);", 0)
-                println("[DatabaseMigrations] Created category_auto_rules indexes")
+                ireader.core.log.Log.debug { "[DatabaseMigrations] Created category_auto_rules indexes" }
             }
         } catch (e: Exception) {
-            println("[DatabaseMigrations] Error ensuring category_auto_rules table: ${e.message}")
+            ireader.core.log.Log.debug { "[DatabaseMigrations] Error ensuring category_auto_rules table: ${e.message}" }
         }
     }
     

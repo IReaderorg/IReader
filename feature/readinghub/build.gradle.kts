@@ -27,6 +27,12 @@ kotlin {
             }
         }
 
+        commonTest {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
+
         if (BuildTargets.isIosEnabled(project)) {
             val iosArm64Main = getByName("iosArm64Main")
             val iosSimulatorArm64Main = getByName("iosSimulatorArm64Main")

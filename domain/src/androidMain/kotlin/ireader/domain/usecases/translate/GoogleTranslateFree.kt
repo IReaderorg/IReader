@@ -107,8 +107,8 @@ actual class GoogleTranslateFree actual constructor() : TranslateEngine(), KoinC
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            println("[GoogleTranslateFree] Translation error: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[GoogleTranslateFree] Translation error: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
             
             val errorMessage = when {
                 e.message?.contains("429") == true -> 

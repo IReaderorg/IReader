@@ -74,7 +74,7 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
                 
                 isReflectionInitialized = true
             } catch (e: Exception) {
-                println("[$TAG] Failed to initialize ML Kit reflection: ${e.message}")
+                ireader.core.log.Log.debug { "[$TAG] Failed to initialize ML Kit reflection: ${e.message}" }
             }
         }
     }
@@ -191,7 +191,7 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
             ) { _, _, args ->
                 onProgress(0)
                 val exception = args?.get(0) as? Exception
-                println("[$TAG] ML Kit initialization error: ${exception?.message}")
+                ireader.core.log.Log.debug { "[$TAG] ML Kit initialization error: ${exception?.message}" }
                 onError(UiText.ExceptionString(exception ?: Exception("Failed to download language model")))
                 null
             }
@@ -204,7 +204,7 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
             onError(UiText.DynamicString("Google ML Kit is not available in this build. Please use the Play Store version."))
         } catch (e: Exception) {
             onProgress(0)
-            println("[$TAG] ML Kit initialization error: ${e.message}")
+            ireader.core.log.Log.debug { "[$TAG] ML Kit initialization error: ${e.message}" }
             onError(UiText.ExceptionString(e))
         }
     }
@@ -229,7 +229,7 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
             val client = getTranslatorClient(source, target)
             if (client == null) {
                 // Fallback to online GoogleTranslateFree if ML Kit client cannot be built
-                println("[$TAG] ML Kit unavailable, falling back to GoogleTranslateFree")
+                ireader.core.log.Log.debug { "[$TAG] ML Kit unavailable, falling back to GoogleTranslateFree" }
                 googleTranslateFree.translate(texts, source, target, onProgress, onSuccess, onError)
                 return
             }
@@ -239,7 +239,7 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
             val modelReady = ensureModelDownloaded(client)
             if (!modelReady) {
                 // Fallback to online GoogleTranslateFree if language model is not downloaded
-                println("[$TAG] Model download failed/missing, falling back to GoogleTranslateFree")
+                ireader.core.log.Log.debug { "[$TAG] Model download failed/missing, falling back to GoogleTranslateFree" }
                 googleTranslateFree.translate(texts, source, target, onProgress, onSuccess, onError)
                 return
             }
@@ -304,10 +304,10 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
             onSuccess(results.toList())
             
         } catch (e: ClassNotFoundException) {
-            println("[$TAG] ML Kit class not found, falling back to GoogleTranslateFree")
+            ireader.core.log.Log.debug { "[$TAG] ML Kit class not found, falling back to GoogleTranslateFree" }
             googleTranslateFree.translate(texts, source, target, onProgress, onSuccess, onError)
         } catch (e: Exception) {
-            println("[$TAG] ML Kit error: ${e.message}, attempting online fallback...")
+            ireader.core.log.Log.debug { "[$TAG] ML Kit error: ${e.message}, attempting online fallback..." }
             try {
                 googleTranslateFree.translate(texts, source, target, onProgress, onSuccess, onError)
             } catch (fallbackEx: Exception) {
@@ -361,7 +361,7 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
                 try {
                     translated = googleTranslateFree.translateSingleWithRetry(paragraph, source, target)
                 } catch (e: Exception) {
-                    println("[$TAG] Free API fallback failed for paragraph $originalIndex: ${e.message}")
+                    ireader.core.log.Log.debug { "[$TAG] Free API fallback failed for paragraph $originalIndex: ${e.message}" }
                 }
             }
             results[originalIndex] = translated ?: paragraph
@@ -379,7 +379,7 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
             val options = buildMethod?.invoke(builder)
             getClientMethod?.invoke(null, options)
         } catch (e: Exception) {
-            println("[$TAG] Failed to get client: ${e.message}")
+            ireader.core.log.Log.debug { "[$TAG] Failed to get client: ${e.message}" }
             null
         }
     }
@@ -405,7 +405,7 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
                 arrayOf(onFailureListenerClass)
             ) { _, _, args ->
                 val exception = args?.get(0) as? Exception
-                println("[$TAG] Model download failed: ${exception?.message}")
+                ireader.core.log.Log.debug { "[$TAG] Model download failed: ${exception?.message}" }
                 continuation.resume(false)
                 null
             }
@@ -414,7 +414,7 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
             addFailureM.invoke(downloadTask, failureListener)
             
         } catch (e: Exception) {
-            println("[$TAG] Error downloading model: ${e.message}")
+            ireader.core.log.Log.debug { "[$TAG] Error downloading model: ${e.message}" }
             continuation.resume(false)
         }
     }

@@ -52,8 +52,8 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
                         }
                 } ?: InetAddress.getLocalHost()
                 
-                println("[DesktopDiscovery] Using network interface: ${networkInterface?.displayName ?: "default"}")
-                println("[DesktopDiscovery] Using IP address: ${inetAddress.hostAddress}")
+                ireader.core.log.Log.debug { "[DesktopDiscovery] Using network interface: ${networkInterface?.displayName ?: "default"}" }
+                ireader.core.log.Log.debug { "[DesktopDiscovery] Using IP address: ${inetAddress.hostAddress}" }
                 
                 jmdns = if (networkInterface != null) {
                     JmDNS.create(inetAddress, "IReader-${deviceInfo.deviceName}")
@@ -303,7 +303,7 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
                 // Prefer interfaces that support multicast (needed for mDNS)
                 if (iface.supportsMulticast()) score += 30
                 
-                println("[DesktopDiscovery] Interface: ${iface.name} (${iface.displayName}) - Score: $score")
+                ireader.core.log.Log.debug { "[DesktopDiscovery] Interface: ${iface.name} (${iface.displayName}) - Score: $score" }
                 
                 Pair(iface, score)
             }
@@ -312,7 +312,7 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
             val best = scored.maxByOrNull { it.second }
             best?.first
         } catch (e: Exception) {
-            println("[DesktopDiscovery] Error finding network interface: ${e.message}")
+            ireader.core.log.Log.debug { "[DesktopDiscovery] Error finding network interface: ${e.message}" }
             null
         }
     }

@@ -264,7 +264,7 @@ object DesktopTsundokuExtensionLoader {
             allSources.mapNotNull { wrapSource(it) }
         } catch (e: Throwable) {
             Log.error { "TsundokuDesktopLoader: Failed to load $pkgName: ${e::class.simpleName}: ${e.message}" }
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             emptyList()
         }
     }

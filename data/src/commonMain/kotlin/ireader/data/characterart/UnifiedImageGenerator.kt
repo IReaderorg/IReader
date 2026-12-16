@@ -89,13 +89,13 @@ class UnifiedImageGenerator(
         if (isRateLimit) {
             // Fallback to Qwen Fast (free) if not already using it
             if (primaryProvider != ImageProvider.QWEN_FAST) {
-                println("Primary provider rate limited, falling back to Qwen Fast (free)")
+                ireader.core.log.Log.debug { "Primary provider rate limited, falling back to Qwen Fast (free)" }
                 return generateImage(ImageProvider.QWEN_FAST, "", prompt, characterName, bookTitle, style, null)
             }
             
             // If Qwen Fast also fails, try Pollinations
             if (primaryProvider != ImageProvider.POLLINATIONS) {
-                println("Falling back to Pollinations.ai")
+                ireader.core.log.Log.debug { "Falling back to Pollinations.ai" }
                 return generateImage(ImageProvider.POLLINATIONS, "", prompt, characterName, bookTitle, style, "flux")
             }
         }

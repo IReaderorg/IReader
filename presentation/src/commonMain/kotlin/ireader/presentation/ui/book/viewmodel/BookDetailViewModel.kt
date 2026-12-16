@@ -158,17 +158,6 @@ class BookDetailViewModel(
     private var subscriptionJob: Job? = null
     private var getRecommendationsJob: Job? = null
     
-    // ==================== Mass Translation State ====================
-    var showTranslationOptionsDialog by mutableStateOf(false)
-    var showTranslationWarningDialog by mutableStateOf(false)
-    var showTranslationProgressDialog by mutableStateOf(false)
-    var translationWarningChapterCount by mutableStateOf(0)
-    var translationWarningEstimatedTime by mutableStateOf(0L)
-    var translationWarningEngineName by mutableStateOf("")
-    var selectedTranslationEngineId by mutableStateOf(-1L)
-    var translationSourceLanguage by mutableStateOf("en")
-    var translationTargetLanguage by mutableStateOf("en")
-    
     // Preferences - exposed for UI compatibility
     // Chapter filters, sort and display mode are stored per book so one novel's
     // settings never change another novel's chapter list.
@@ -189,7 +178,7 @@ class BookDetailViewModel(
     var searchMode by mutableStateOf(false)
     var query by mutableStateOf<String?>(null)
     
-    // Delegates for chapter actions & EPUB export
+    // Delegates for chapter actions, EPUB export, mass translation & source switching
     val chapterActionsDelegate = BookDetailChapterActionsDelegate(
         scope = scope,
         selection = selection,
@@ -217,9 +206,62 @@ class BookDetailViewModel(
         onMessage = { emitEvent(BookDetailEvent.ShowSnackbar(it)) },
     )
 
+    val massTranslationDelegate = BookDetailMassTranslationDelegate(
+        scope = scope,
+        selection = selection,
+        bookProvider = { book },
+        readerPreferences = readerPreferences,
+        translationService = translationService,
+        onMessage = { emitEvent(BookDetailEvent.ShowSnackbar(it)) },
+    )
+
+    val sourceSwitchingDelegate = BookDetailSourceSwitchingDelegate(
+        scope = scope,
+        bookProvider = { book },
+        catalogsProvider = { catalogStore.catalogs },
+        catalogLookup = { catalogStore.get(it) },
+        checkSourceAvailabilityAction = { checkSourceAvailabilityUseCase(it) },
+        migrateToSourceAction = { bookId, targetSourceId, flags ->
+            migrateToSourceUseCase(bookId, targetSourceId, flags)
+        },
+        onCheckPaginationSupport = { checkPaginationSupport() },
+        onSnackBar = { showSnackBar(it) },
+    )
+
+    // Mass Translation State (forwarded to massTranslationDelegate)
+    var showTranslationOptionsDialog: Boolean
+        get() = massTranslationDelegate.showTranslationOptionsDialog
+        set(value) { massTranslationDelegate.showTranslationOptionsDialog = value }
+    var showTranslationWarningDialog: Boolean
+        get() = massTranslationDelegate.showTranslationWarningDialog
+        set(value) { massTranslationDelegate.showTranslationWarningDialog = value }
+    var showTranslationProgressDialog: Boolean
+        get() = massTranslationDelegate.showTranslationProgressDialog
+        set(value) { massTranslationDelegate.showTranslationProgressDialog = value }
+    var translationWarningChapterCount: Int
+        get() = massTranslationDelegate.translationWarningChapterCount
+        set(value) { massTranslationDelegate.translationWarningChapterCount = value }
+    var translationWarningEstimatedTime: Long
+        get() = massTranslationDelegate.translationWarningEstimatedTime
+        set(value) { massTranslationDelegate.translationWarningEstimatedTime = value }
+    var translationWarningEngineName: String
+        get() = massTranslationDelegate.translationWarningEngineName
+        set(value) { massTranslationDelegate.translationWarningEngineName = value }
+    var selectedTranslationEngineId: Long
+        get() = massTranslationDelegate.selectedTranslationEngineId
+        set(value) { massTranslationDelegate.selectedTranslationEngineId = value }
+    var translationSourceLanguage: String
+        get() = massTranslationDelegate.translationSourceLanguage
+        set(value) { massTranslationDelegate.translationSourceLanguage = value }
+    var translationTargetLanguage: String
+        get() = massTranslationDelegate.translationTargetLanguage
+        set(value) { massTranslationDelegate.translationTargetLanguage = value }
+
     // Dialog states
     var showDialog by mutableStateOf(false)
-    var showMigrationDialog by mutableStateOf(false)
+    var showMigrationDialog: Boolean
+        get() = sourceSwitchingDelegate.showMigrationDialog
+        set(value) { sourceSwitchingDelegate.showMigrationDialog = value }
     var showEpubExportDialog: Boolean
         get() = epubExportDelegate.showEpubExportDialog
         set(value) { epubExportDelegate.showEpubExportDialog = value }
@@ -228,7 +270,9 @@ class BookDetailViewModel(
     var showChapterRangeDownloadDialog: Boolean
         get() = chapterActionsDelegate.showChapterRangeDownloadDialog
         set(value) { chapterActionsDelegate.showChapterRangeDownloadDialog = value }
-    var availableMigrationSources by mutableStateOf<List<CatalogLocal>>(emptyList())
+    var availableMigrationSources: List<CatalogLocal>
+        get() = sourceSwitchingDelegate.availableMigrationSources
+        set(value) { sourceSwitchingDelegate.availableMigrationSources = value }
     
     // Chapter range download state
     val chapterRangeStart: String get() = chapterActionsDelegate.chapterRangeStart
@@ -253,7 +297,7 @@ class BookDetailViewModel(
     val epubExportProgress: StateFlow<EpubExportProgress> get() = epubExportDelegate.epubExportProgress
     
     // Source switching state
-    val sourceSwitchingState = SourceSwitchingState()
+    val sourceSwitchingState: SourceSwitchingState get() = sourceSwitchingDelegate.sourceSwitchingState
     
     // Scroll state persistence
     var savedScrollIndex by mutableStateOf(0)
@@ -1562,276 +1606,33 @@ class BookDetailViewModel(
     fun downloadChapterRange() = chapterActionsDelegate.downloadChapterRange()
 
 
-    // ==================== Mass Translation ====================
-    
-    /**
-     * Shows the mass translation options dialog when user long-presses translate icon
-     */
-    fun showMassTranslationDialog() {
-        val selectedIds = selection.toList()
-        if (selectedIds.isEmpty()) {
-            emitEvent(BookDetailEvent.ShowSnackbar("No chapters selected"))
-            return
-        }
-        
-        if (translationService == null) {
-            emitEvent(BookDetailEvent.ShowSnackbar("Translation service not available"))
-            return
-        }
-        
-        // Load default translation settings from preferences
-        selectedTranslationEngineId = readerPreferences.translatorEngine().get()
-        translationSourceLanguage = readerPreferences.translatorOriginLanguage().get()
-        translationTargetLanguage = readerPreferences.translatorTargetLanguage().get()
-        
-        showTranslationOptionsDialog = true
-    }
-    
-    /**
-     * Quick translate selected chapters with default settings (single tap)
-     */
-    fun quickTranslateSelectedChapters() {
-        val selectedIds = selection.toList()
-        val currentBook = book ?: return
-        
-        if (selectedIds.isEmpty()) {
-            emitEvent(BookDetailEvent.ShowSnackbar("No chapters selected"))
-            return
-        }
-        
-        if (translationService == null) {
-            emitEvent(BookDetailEvent.ShowSnackbar("Translation service not available"))
-            return
-        }
-        
-        // Use saved preferences for quick translation
-        val engineId = readerPreferences.translatorEngine().get()
-        val sourceLang = readerPreferences.translatorOriginLanguage().get()
-        val targetLang = readerPreferences.translatorTargetLanguage().get()
-        
-        if (engineId < 0) {
-            // No engine configured, show options dialog instead
-            showMassTranslationDialog()
-            return
-        }
-        
-        startMassTranslation(
-            engineId = engineId,
-            sourceLang = sourceLang,
-            targetLang = targetLang,
-            bypassWarning = false
-        )
-    }
-    
-    /**
-     * Start mass translation with specified options
-     */
+    // ==================== Mass Translation (delegated to BookDetailMassTranslationDelegate) ====================
+
+    fun showMassTranslationDialog() = massTranslationDelegate.showMassTranslationDialog()
+    fun quickTranslateSelectedChapters() = massTranslationDelegate.quickTranslateSelectedChapters()
     fun startMassTranslation(
         engineId: Long = selectedTranslationEngineId,
         sourceLang: String = translationSourceLanguage,
         targetLang: String = translationTargetLanguage,
-        bypassWarning: Boolean = false
-    ) {
-        val selectedIds = selection.toList()
-        val currentBook = book ?: return
-        
-        if (translationService == null) {
-            emitEvent(BookDetailEvent.ShowSnackbar("Translation service not available"))
-            return
-        }
-        
-        showTranslationOptionsDialog = false
-        
-        // Save preferences
-        readerPreferences.translatorEngine().set(engineId)
-        readerPreferences.translatorOriginLanguage().set(sourceLang)
-        readerPreferences.translatorTargetLanguage().set(targetLang)
-        
-        scope.launch {
-            val result = translationService.queueChapters(
-                bookId = currentBook.id,
-                chapterIds = selectedIds,
-                sourceLanguage = sourceLang,
-                targetLanguage = targetLang,
-                engineId = engineId,
-                bypassWarning = bypassWarning
-            )
-            
-            when (result) {
-                is ServiceResult.Success -> {
-                    when (val queueResult = result.data) {
-                        is TranslationQueueResult.Success -> {
-                            showTranslationProgressDialog = true
-                            selection.clear()
-                            emitEvent(BookDetailEvent.ShowSnackbar("${queueResult.queuedCount} chapters queued for translation"))
-                        }
-                        is TranslationQueueResult.RateLimitWarning -> {
-                            // Show warning dialog
-                            translationWarningChapterCount = queueResult.chapterCount
-                            translationWarningEstimatedTime = queueResult.estimatedTime / 60000 // Convert to minutes
-                            showTranslationWarningDialog = true
-                        }
-                        is TranslationQueueResult.PreviousTranslationCancelled -> {
-                            emitEvent(BookDetailEvent.ShowSnackbar("Previous translation cancelled. Please try again."))
-                        }
-                    }
-                }
-                is ServiceResult.Error -> {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Translation failed: ${result.message ?: "Unknown error"}"))
-                }
-                else -> {}
-            }
-        }
-    }
-    
-    /**
-     * Confirm translation after warning dialog
-     */
-    fun confirmMassTranslation() {
-        showTranslationWarningDialog = false
-        startMassTranslation(bypassWarning = true)
-    }
-    
-    /**
-     * Pause ongoing translation
-     */
-    fun pauseTranslation() {
-        scope.launch {
-            translationService?.pause()
-        }
-    }
-    
-    /**
-     * Resume paused translation
-     */
-    fun resumeTranslation() {
-        scope.launch {
-            translationService?.resume()
-        }
-    }
-    
-    /**
-     * Cancel all ongoing translations
-     */
-    fun cancelTranslation() {
-        scope.launch {
-            translationService?.cancelAll()
-            showTranslationProgressDialog = false
-            emitEvent(BookDetailEvent.ShowSnackbar("Translation cancelled"))
-        }
-    }
-    
-    /**
-     * Get translation service for UI binding
-     */
-    fun getTranslationService(): TranslationService? = translationService
+        bypassWarning: Boolean = false,
+    ) = massTranslationDelegate.startMassTranslation(engineId, sourceLang, targetLang, bypassWarning)
+    fun confirmMassTranslation() = massTranslationDelegate.confirmMassTranslation()
+    fun pauseTranslation() = massTranslationDelegate.pauseTranslation()
+    fun resumeTranslation() = massTranslationDelegate.resumeTranslation()
+    fun cancelTranslation() = massTranslationDelegate.cancelTranslation()
+    fun getTranslationService(): TranslationService? = massTranslationDelegate.getTranslationService()
 
-    // ==================== Source Switching ====================
-    
-    private fun checkSourceAvailability(bookId: Long) {
-        scope.launch {
-            try {
-                val result = checkSourceAvailabilityUseCase(bookId)
-                result.onSuccess { comparison ->
-                    if (comparison != null && comparison.betterSourceId != null) {
-                        sourceSwitchingState.sourceComparison = comparison
-                        sourceSwitchingState.betterSourceName = catalogStore.get(comparison.betterSourceId)?.name
-                        sourceSwitchingState.showBanner = true
-                    }
-                }
-                
-                // Also check if source supports paginated chapters
-                checkPaginationSupport()
-            } catch (e: Exception) {
-                Log.error { "Error checking source availability: ${e.message}" }
-            }
-        }
-    }
-    
-    fun loadMigrationSources() {
-        scope.launch {
-            try {
-                val currentSourceId = book?.sourceId
-                availableMigrationSources = catalogStore.catalogs.filter { catalog ->
-                    val isNotCurrentSource = catalog.sourceId != currentSourceId
-                    val hasSource = catalog.source != null
-                    val isEnabled = when (catalog) {
-                        is ireader.domain.models.entities.CatalogInstalled -> !catalog.isObsolete
-                        else -> true
-                    }
-                    isNotCurrentSource && hasSource && isEnabled
-                }
-                showMigrationDialog = true
-                
-                if (availableMigrationSources.isEmpty()) {
-                    showSnackBar(UiText.DynamicString("No alternative sources available"))
-                }
-            } catch (e: Exception) {
-                Log.error("Error loading migration sources", e)
-                showSnackBar(UiText.DynamicString("Failed to load sources: ${e.message}"))
-            }
-        }
-    }
-    
-    fun startMigration(targetSourceId: Long, flags: ireader.domain.models.migration.MigrationFlags = ireader.domain.models.migration.MigrationFlags()) {
-        val currentBook = book ?: return
-        val targetSourceName = catalogStore.get(targetSourceId)?.name
-        
-        showMigrationDialog = false
-        sourceSwitchingState.showMigrationDialog = true
-        
-        // Store migration details for potential retry
-        sourceSwitchingState.lastMigrationSourceId = targetSourceId
-        sourceSwitchingState.lastMigrationFlags = flags
-        
-        scope.launch {
-            try {
-                migrateToSourceUseCase(currentBook.id, targetSourceId, flags).collect { progress ->
-                    sourceSwitchingState.migrationProgress = progress
-                    
-                    if (progress.isComplete) {
-                        if (progress.error == null) {
-                            // Success - auto-dismiss after short delay
-                            delay(1500)
-                            sourceSwitchingState.showMigrationDialog = false
-                            sourceSwitchingState.resetAll()
-                            showSnackBar(UiText.DynamicString("Successfully migrated to ${targetSourceName ?: "new source"}"))
-                        }
-                        // If there's an error, keep dialog open to show error with retry option
-                    }
-                }
-            } catch (e: Exception) {
-                Log.error("Migration error", e)
-                // Set error progress for UI to display
-                sourceSwitchingState.migrationProgress = MigrateToSourceUseCase.MigrationProgress(
-                    currentStep = "Migration failed",
-                    progress = 0f,
-                    isComplete = true,
-                    error = e.message ?: "Unknown error",
-                    errorType = MigrateToSourceUseCase.MigrationErrorType.UNKNOWN_ERROR,
-                    canRetry = true
-                )
-            }
-        }
-    }
-    
-    fun retryMigration() {
-        val sourceId = sourceSwitchingState.lastMigrationSourceId ?: return
-        val flags = sourceSwitchingState.lastMigrationFlags ?: ireader.domain.models.migration.MigrationFlags()
-        startMigration(sourceId, flags)
-    }
-    
-    fun migrateToSource() {
-        val comparison = sourceSwitchingState.sourceComparison ?: return
-        val betterSourceId = comparison.betterSourceId ?: return
-        
-        sourceSwitchingState.showBanner = false
-        startMigration(betterSourceId)
-    }
-    
-    fun dismissSourceSwitchingBanner() {
-        sourceSwitchingState.showBanner = false
-    }
+    // ==================== Source Switching (delegated to BookDetailSourceSwitchingDelegate) ====================
+
+    private fun checkSourceAvailability(bookId: Long) = sourceSwitchingDelegate.checkSourceAvailability(bookId)
+    fun loadMigrationSources() = sourceSwitchingDelegate.loadMigrationSources()
+    fun startMigration(
+        targetSourceId: Long,
+        flags: ireader.domain.models.migration.MigrationFlags = ireader.domain.models.migration.MigrationFlags(),
+    ) = sourceSwitchingDelegate.startMigration(targetSourceId, flags)
+    fun retryMigration() = sourceSwitchingDelegate.retryMigration()
+    fun migrateToSource() = sourceSwitchingDelegate.migrateToSource()
+    fun dismissSourceSwitchingBanner() = sourceSwitchingDelegate.dismissSourceSwitchingBanner()
 
     // ==================== Share & Clipboard ====================
     

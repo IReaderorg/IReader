@@ -8,6 +8,7 @@
 
 package ireader.core.util
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletionHandler
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -44,3 +45,17 @@ expect fun <E> CoroutineScope.actor(
   onCompletion: CompletionHandler? = null,
   block: suspend ActorScope<E>.() -> Unit
 ): SendChannel<E>
+
+/**
+ * Cancellation-safe equivalent of [runCatching] for suspending code.
+ * Always rethrows [CancellationException] so structured concurrency is never broken.
+ */
+inline fun <R> runSuspendCatching(block: () -> R): Result<R> {
+  return try {
+    Result.success(block())
+  } catch (e: CancellationException) {
+    throw e
+  } catch (e: Throwable) {
+    Result.failure(e)
+  }
+}

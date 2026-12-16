@@ -92,7 +92,7 @@ jobs:
           echo "COMMIT_COUNT=$commit_count" >> $GITHUB_ENV
 
       - name: Build
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx5120m -XX:+UseG1GC -XX:MaxMetaspaceSize=768m"
           # 7-Project Supabase Configuration
@@ -110,13 +110,7 @@ jobs:
           SUPABASE_BADGES_KEY: ${{ secrets.SUPABASE_BADGES_KEY }}
           SUPABASE_ANALYTICS_URL: ${{ secrets.SUPABASE_ANALYTICS_URL }}
           SUPABASE_ANALYTICS_KEY: ${{ secrets.SUPABASE_ANALYTICS_KEY }}
-          # Cloudflare R2 Storage
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
-          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
-          # Community Proxy Worker (replaces client-side Cloudflare API tokens & Discord webhooks)
+          # Community Proxy Worker (replaces client-side Cloudflare API tokens, R2 keys & Discord webhooks)
           COMMUNITY_PROXY_URL: ${{ secrets.COMMUNITY_PROXY_URL }}
           # Google Drive Backup
           GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}

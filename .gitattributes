@@ -1,0 +1,31 @@
+# Enforce consistent line endings across Windows, macOS, and Linux
+* text=auto eol=lf
+
+# Windows scripts must stay CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.jar binary
+*.apk binary
+*.aab binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.onnx binary
+*.so binary
+*.dll binary
+*.dylib binary
+*.keystore binary
+*.jks binary

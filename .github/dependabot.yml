@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    groups:
+      androidx:
+        patterns:
+          - "androidx.*"
+      ktor:
+        patterns:
+          - "io.ktor:*"
+      koin:
+        patterns:
+          - "io.insert-koin:*"
+
+  - package-ecosystem: "npm"
+    directory: "/cloudflare-worker/community-proxy"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

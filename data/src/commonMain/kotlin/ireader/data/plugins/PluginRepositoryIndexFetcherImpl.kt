@@ -22,13 +22,13 @@ class PluginRepositoryIndexFetcherImpl(
     }
 
     override suspend fun fetchIndex(url: String): Result<PluginRepositoryIndex> {
-        println("[PluginRepositoryIndexFetcher] Fetching index from: $url")
+        ireader.core.log.Log.debug { "[PluginRepositoryIndexFetcher] Fetching index from: $url" }
         return try {
             val response = httpClient.get(url)
 
             if (!response.status.isSuccess()) {
                 val errorMsg = "Failed to fetch plugin index: HTTP ${response.status.value} from $url"
-                println("[PluginRepositoryIndexFetcher] $errorMsg")
+                ireader.core.log.Log.debug { "[PluginRepositoryIndexFetcher] $errorMsg" }
                 return Result.failure(Exception(errorMsg))
             }
 
@@ -36,21 +36,21 @@ class PluginRepositoryIndexFetcherImpl(
 
             if (body.isBlank()) {
                 val errorMsg = "Empty response from plugin repository: $url"
-                println("[PluginRepositoryIndexFetcher] $errorMsg")
+                ireader.core.log.Log.debug { "[PluginRepositoryIndexFetcher] $errorMsg" }
                 return Result.failure(Exception(errorMsg))
             }
 
-            println("[PluginRepositoryIndexFetcher] Received ${body.length} bytes, parsing...")
+            ireader.core.log.Log.debug { "[PluginRepositoryIndexFetcher] Received ${body.length} bytes, parsing..." }
             val index = json.decodeFromString<PluginRepositoryIndex>(body)
-            println("[PluginRepositoryIndexFetcher] Parsed ${index.plugins.size} plugins from $url")
+            ireader.core.log.Log.debug { "[PluginRepositoryIndexFetcher] Parsed ${index.plugins.size} plugins from $url" }
             Result.success(index)
         } catch (e: kotlinx.serialization.SerializationException) {
             val errorMsg = "Failed to parse plugin index from $url: ${e.message}"
-            println("[PluginRepositoryIndexFetcher] $errorMsg")
+            ireader.core.log.Log.debug { "[PluginRepositoryIndexFetcher] $errorMsg" }
             Result.failure(Exception(errorMsg, e))
         } catch (e: Exception) {
             val errorMsg = "Network error fetching plugin index from $url: ${e.message}"
-            println("[PluginRepositoryIndexFetcher] $errorMsg")
+            ireader.core.log.Log.debug { "[PluginRepositoryIndexFetcher] $errorMsg" }
             Result.failure(e)
         }
     }

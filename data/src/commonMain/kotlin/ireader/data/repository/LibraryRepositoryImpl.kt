@@ -39,7 +39,7 @@ class LibraryRepositoryImpl(
         includeArchived: Boolean
     ): List<LibraryBook> {
         ScreenProfiler.mark("Library", "db_paginated_query_start_${sort.type.name}")
-        println("[LibraryRepository] findAllPaginated called: sort=${sort.type}, limit=$limit, offset=$offset, includeArchived=$includeArchived")
+        ireader.core.log.Log.debug { "[LibraryRepository] findAllPaginated called: sort=${sort.type}, limit=$limit, offset=$offset, includeArchived=$includeArchived" }
         // Use sorted queries with cached counts - sorting done in SQL for efficiency
         val result = handler.awaitList {
             when (sort.type) {
@@ -73,7 +73,7 @@ class LibraryRepositoryImpl(
                 }
             }
         }.filterArchived(includeArchived)
-        println("[LibraryRepository] findAllPaginated returned ${result.size} books: ${result.map { "id=${it.id},title=${it.title}" }}")
+        ireader.core.log.Log.debug { "[LibraryRepository] findAllPaginated returned ${result.size} books: ${result.map { "id=${it.id},title=${it.title}" }}" }
         ScreenProfiler.mark("Library", "db_paginated_query_complete_${result.size}_books")
         return result
     }
@@ -87,7 +87,7 @@ class LibraryRepositoryImpl(
         val count = handler.awaitOne {
             bookQueries.getLibraryCount()
         }.toInt()
-        println("[LibraryRepository] getLibraryCount returned: $count")
+        ireader.core.log.Log.debug { "[LibraryRepository] getLibraryCount returned: $count" }
         return count
     }
 

@@ -95,8 +95,8 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
             initializeAISession(onProgress, onSuccess, onError)
             
         } catch (e: Exception) {
-            println("[GeminiNano] Initialization error: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[GeminiNano] Initialization error: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
             onError(UiText.DynamicString(
                 "Failed to initialize Gemini Nano: ${e.message ?: "Unknown error"}"
             ))
@@ -149,8 +149,8 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
             onSuccess(results)
             
         } catch (e: Exception) {
-            println("[GeminiNano] Translation error: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[GeminiNano] Translation error: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
             onError(UiText.DynamicString(
                 "Translation failed: ${e.message ?: "Unknown error"}"
             ))
@@ -172,10 +172,10 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
             availabilityMethod.invoke(null) as? Boolean ?: false
             
         } catch (e: ClassNotFoundException) {
-            println("[GeminiNano] AICore not found: ${e.message}")
+            ireader.core.log.Log.debug { "[GeminiNano] AICore not found: ${e.message}" }
             false
         } catch (e: Exception) {
-            println("[GeminiNano] AICore check failed: ${e.message}")
+            ireader.core.log.Log.debug { "[GeminiNano] AICore check failed: ${e.message}" }
             false
         }
     }
@@ -206,8 +206,8 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
             continuation.resume(Unit)
             
         } catch (e: Exception) {
-            println("[GeminiNano] Session initialization failed: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[GeminiNano] Session initialization failed: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
             onError(UiText.DynamicString(
                 "Failed to create AI session: ${e.message ?: "Unknown error"}"
             ))
@@ -265,7 +265,7 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
                 arrayOf(Class.forName("com.google.android.gms.tasks.OnFailureListener"))
             ) { _, _, args ->
                 val exception = args?.get(0) as? Exception
-                println("[GeminiNano] Translation failed: ${exception?.message}")
+                ireader.core.log.Log.debug { "[GeminiNano] Translation failed: ${exception?.message}" }
                 continuation.resume(null)
                 null
             }
@@ -273,7 +273,7 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
             addOnFailureListenerMethod.invoke(resultTask, failureListener)
             
         } catch (e: Exception) {
-            println("[GeminiNano] Translation error: ${e.message}")
+            ireader.core.log.Log.debug { "[GeminiNano] Translation error: ${e.message}" }
             continuation.resume(null)
         }
     }
@@ -306,7 +306,7 @@ Translation:"""
             }
             aiSession = null
         } catch (e: Exception) {
-            println("[GeminiNano] Cleanup error: ${e.message}")
+            ireader.core.log.Log.debug { "[GeminiNano] Cleanup error: ${e.message}" }
         }
     }
 }
