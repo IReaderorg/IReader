@@ -10,7 +10,7 @@ import org.koin.core.component.inject
 
 actual object GoogleDriveOAuthLauncher : KoinComponent {
     private val googleDriveService: GoogleDriveBackupService by inject()
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     actual fun launchOAuthFlow(
         onSuccess: (email: String) -> Unit,

@@ -212,7 +212,11 @@ object StartupBenchmark {
     /**
      * Run a quick async benchmark.
      */
-    fun measureAsync(name: String, scope: CoroutineScope = CoroutineScope(Dispatchers.IO), block: suspend () -> Unit) {
+    fun measureAsync(
+        name: String,
+        scope: CoroutineScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO),
+        block: suspend () -> Unit
+    ) {
         scope.launch {
             val start = currentTimeMillis()
             block()

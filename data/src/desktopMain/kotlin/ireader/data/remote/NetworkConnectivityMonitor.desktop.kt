@@ -18,7 +18,7 @@ import java.net.Socket
 actual class NetworkConnectivityMonitor {
     
     private var monitoringJob: Job? = null
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     
     private val _isConnected = MutableStateFlow(true)
     actual val isConnected: StateFlow<Boolean> = _isConnected

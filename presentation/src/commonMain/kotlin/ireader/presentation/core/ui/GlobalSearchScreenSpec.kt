@@ -2,6 +2,7 @@ package ireader.presentation.core.ui
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import io.ktor.http.decodeURLPart
 import ireader.core.log.Log
 import ireader.presentation.core.LocalNavigator
@@ -39,6 +40,7 @@ data class GlobalSearchScreenSpec(
         { parametersOf(GlobalSearchViewModel.Param(decodedQuery))}
             )
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
+        val scope = rememberCoroutineScope()
 
         IScaffold(
 
@@ -53,7 +55,6 @@ data class GlobalSearchScreenSpec(
                 vm = vm,
                 onBook = { book ->
                     try {
-                        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main)
                         scope.launch {
                             vm.insertUseCases.insertBook(book).let { bookId ->
                                 navController.navigateTo(

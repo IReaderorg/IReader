@@ -27,7 +27,7 @@ class SyncManager(
     private val syncBooksUseCase: SyncBooksUseCase,
     private val getSyncedDataUseCase: GetSyncedDataUseCase
 ) {
-    private val scope = CoroutineScope(Dispatchers.Default)
+    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
     private var autoSyncJob: Job? = null
     private var debounceSyncJob: Job? = null
     

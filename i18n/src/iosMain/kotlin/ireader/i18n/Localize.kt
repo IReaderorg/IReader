@@ -39,8 +39,13 @@ actual fun localizePlural(resource: PluralStringResource, quantity: Int, vararg 
 }
 
 actual class LocalizeHelper {
-    actual fun localize(resource: StringResource): String = runBlocking {
-        org.jetbrains.compose.resources.getString(resource)
+    private val stringCache = mutableMapOf<Pair<String, StringResource>, String>()
+
+    actual fun localize(resource: StringResource): String {
+        val cacheKey = getCurrentLanguageCode() to resource
+        return stringCache.getOrPut(cacheKey) {
+            runBlocking { org.jetbrains.compose.resources.getString(resource) }
+        }
     }
 
     actual fun localize(

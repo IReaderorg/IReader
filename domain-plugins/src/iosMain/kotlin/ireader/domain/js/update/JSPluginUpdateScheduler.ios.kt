@@ -72,14 +72,8 @@ actual class JSPluginUpdateScheduler {
      * Call this from AppDelegate when the task is launched
      */
     fun handleBackgroundTask(task: BGTask) {
-        // Set expiration handler
-        task.setExpirationHandler {
-            // Task expired, mark as incomplete
-            task.setTaskCompletedWithSuccess(false)
-        }
-        
         // Perform update check
-        CoroutineScope(Dispatchers.Default).launch {
+        val job = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default).launch {
             try {
                 val updates = checkForUpdates()
                 
@@ -93,6 +87,8 @@ actual class JSPluginUpdateScheduler {
                 
                 task.setTaskCompletedWithSuccess(true)
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.debug { "[JSPluginUpdateScheduler] Update check failed: ${e.message}" }
                 task.setTaskCompletedWithSuccess(false)
@@ -100,6 +96,12 @@ actual class JSPluginUpdateScheduler {
             
             // Schedule next check
             schedulePeriodicCheck(intervalHours)
+        }
+
+        // Set expiration handler
+        task.setExpirationHandler {
+            job.cancel()
+            task.setTaskCompletedWithSuccess(false)
         }
     }
     

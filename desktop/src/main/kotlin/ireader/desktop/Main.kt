@@ -117,7 +117,9 @@ fun main() {
         // Initialize system fonts
         try {
             val systemFontsInitializer = koinApp.koin.get<ireader.domain.usecases.fonts.SystemFontsInitializer>()
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            kotlinx.coroutines.CoroutineScope(
+                kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+            ).launch {
                 systemFontsInitializer.initializeSystemFonts()
             }
         } catch (_: Exception) {

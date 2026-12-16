@@ -51,7 +51,7 @@ import org.koin.core.logger.Level
 @OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
 class MyApplication : Application(), SingletonImageLoader.Factory, KoinComponent {
     
-    private val backgroundScope = CoroutineScope(Dispatchers.IO)
+    private val backgroundScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     
     // Lazy coil to avoid initialization during startup
     private val _coil: CoilLoaderFactory by lazy { 

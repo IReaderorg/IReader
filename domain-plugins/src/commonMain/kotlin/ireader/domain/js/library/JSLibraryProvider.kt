@@ -33,6 +33,10 @@ class JSLibraryProvider(
     
     // Fetch queue processor for Android/QuickJS
     private var fetchProcessorRunning = false
+    private val processorScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default
+    )
+    private var fetchProcessorJob: kotlinx.coroutines.Job? = null
     
     /**
      * Starts processing fetch requests from the JavaScript fetch queue.
@@ -42,11 +46,13 @@ class JSLibraryProvider(
         if (fetchProcessorRunning) return
         fetchProcessorRunning = true
         
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+        fetchProcessorJob = processorScope.launch {
             while (fetchProcessorRunning) {
                 try {
                     processFetchQueue()
                     processCheerioQueue()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Processor error: ${e.message}" }
                 }
@@ -60,6 +66,8 @@ class JSLibraryProvider(
      */
     fun stopFetchProcessor() {
         fetchProcessorRunning = false
+        fetchProcessorJob?.cancel()
+        fetchProcessorJob = null
     }
     
     /**

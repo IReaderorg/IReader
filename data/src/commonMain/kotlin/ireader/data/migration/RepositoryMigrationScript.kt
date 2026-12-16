@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
  */
 class RepositoryMigrationScript(
     private val handler: DatabaseHandler,
-    private val scope: CoroutineScope = CoroutineScope(ioDispatcher)
+    private val scope: CoroutineScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + ioDispatcher)
 ) {
 
     /**

@@ -42,13 +42,17 @@ actual fun localizePlural(resource: PluralStringResource, quantity: Int, vararg 
 actual class LocalizeHelper(
     private val context: Context
 ) {
+    private val stringCache = java.util.concurrent.ConcurrentHashMap<Pair<String, StringResource>, String>()
 
     actual fun localize(resId: Int): String {
         return context.getString(resId)
     }
     
-    actual fun localize(resource: StringResource): String = runBlocking {
-        org.jetbrains.compose.resources.getString(resource)
+    actual fun localize(resource: StringResource): String {
+        val cacheKey = getCurrentLanguageCode() to resource
+        return stringCache.getOrPut(cacheKey) {
+            runBlocking { org.jetbrains.compose.resources.getString(resource) }
+        }
     }
 
     actual fun localize(

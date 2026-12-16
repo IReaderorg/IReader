@@ -19,7 +19,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 actual class NetworkConnectivityMonitor {
     
     private var pathMonitor: nw_path_monitor_t? = null
-    private val scope = CoroutineScope(Dispatchers.Default)
+    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
     
     private val _isConnected = MutableStateFlow(true)
     actual val isConnected: StateFlow<Boolean> = _isConnected
