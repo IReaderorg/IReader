@@ -336,6 +336,36 @@ class TTSChapterChangeTest {
         assertTrue(shouldAutoNext, "Should trigger auto-next chapter")
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `pause while waiting for a new chapter prevents background playback when it arrives`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val loader = ContentAwareLoader()
+        loader.contentByChapter[1L] = listOf("First chapter")
+        loader.contentByChapter[2L] = listOf("Next chapter")
+        val controller = TTSController(loader, { RecordingEngine() })
+        try {
+            controller.dispatch(TTSCommand.SetAutoNextChapter(true))
+            controller.dispatch(TTSCommand.LoadChapter(1, 1, 0))
+            controller.dispatch(TTSCommand.Play)
+            testScheduler.advanceUntilIdle()
+            controller.dispatch(TTSCommand.NextChapter)
+            testScheduler.advanceTimeBy(500)
+            assertTrue(controller.state.value.isLoading)
+
+            controller.dispatch(TTSCommand.Pause)
+            testScheduler.runCurrent()
+            loader.chaptersFlow.value = listOf(createTestChapter(1, "First"), createTestChapter(2, "Next"))
+            testScheduler.advanceTimeBy(500)
+
+            assertFalse(controller.state.value.isPlaying)
+            assertFalse(controller.state.value.isLoading)
+        } finally {
+            controller.destroy()
+            Dispatchers.resetMain()
+        }
+    }
+
     /**
      * Regression test for issue #236 (and its duplicate #235).
      *
@@ -416,21 +446,31 @@ class TTSChapterChangeTest {
             testScheduler.advanceUntilIdle()
 
             controller.dispatch(TTSCommand.NextChapter)
-            // Process the synchronous part of nextChapter (empty loadChapter + start watch)
-            // without advancing virtual time, so we observe the pre-content-arrival state.
-            testScheduler.runCurrent()
+            // Let the two 150 ms engine-settle delays finish, before the first content poll.
+            testScheduler.advanceTimeBy(500)
 
             // The next chapter has no content yet: must NOT have errored with NoContent.
             val watching = controller.state.value
-            assertFalse(watching.error is TTSError.NoContent, "Must not emit NoContent while content is still being fetched")
-            assertFalse(watching.playbackState == PlaybackState.ERROR, "Must not be in ERROR state while content is being fetched")
-
+            controller.dispatch(TTSCommand.Pause)
+            testScheduler.runCurrent()
+            val paused = controller.state.value
+            controller.dispatch(TTSCommand.Resume)
+            testScheduler.runCurrent()
+            val waitingAgain = controller.state.value
             // Let the content-watch poll run; content arrives on the next poll.
             testScheduler.advanceUntilIdle()
+
+            assertEquals(2L, watching.chapter?.id)
+            assertTrue(watching.isLoading, "Back and media controls must be able to pause pending playback")
+            assertFalse(watching.error is TTSError.NoContent, "Must not emit NoContent while content is still being fetched")
+            assertFalse(watching.playbackState == PlaybackState.ERROR, "Must not be in ERROR state while content is being fetched")
+            assertTrue(paused.isPaused)
+            assertTrue(waitingAgain.isLoading, "Media Play should resume waiting until the text arrives")
 
             val resumed = controller.state.value
             assertEquals(2L, resumed.chapter?.id, "Should have advanced to chapter 2 once content arrived")
             assertTrue(resumed.hasContent, "Chapter 2 content should now be loaded")
+            assertTrue(resumed.isPlaying)
             assertFalse(resumed.error is TTSError.NoContent, "Must never emit NoContent for an auto-advanced chapter")
 
             controller.destroy()

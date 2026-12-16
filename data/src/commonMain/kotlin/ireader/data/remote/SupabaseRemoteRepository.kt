@@ -180,29 +180,23 @@ class SupabaseRemoteRepository(
         }
     
     override suspend fun getCurrentUser(): Result<User?> = RemoteErrorMapper.withErrorMapping {
-        cache.getCachedUser() ?: currentUser ?: run {
-            val authUser = supabaseClient.auth.currentUserOrNull() ?: return@withErrorMapping null
-            
-            try {
-                val queryResult = backendService.query(
-                    table = "users",
-                    filters = mapOf("id" to authUser.id)
-                ).getOrThrow()
-                
-                val userDto = queryResult.firstOrNull()?.let {
-                    json.decodeFromJsonElement(UserDto.serializer(), it)
-                } ?: return@withErrorMapping null
-                
-                val user = userDto.toDomain()
-                currentUser = user
-                cache.cacheUser(user)
-                user
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
+        val auth = supabaseClient.auth
+        auth.awaitInitialization()
+        val authUser = auth.currentUserOrNull() ?: return@withErrorMapping null
+        (currentUser ?: cache.getCachedUser())?.takeIf { it.id == authUser.id }?.let {
+            return@withErrorMapping it
         }
+
+        // A null result selects the anonymous sync destination. Only return it when signed out.
+        val profile = backendService.query(
+            table = "users",
+            filters = mapOf("id" to authUser.id)
+        ).getOrThrow().singleOrNull() ?: error("Signed-in profile unavailable")
+        val user = json.decodeFromJsonElement(UserDto.serializer(), profile).toDomain()
+        check(user.id == authUser.id) { "Unexpected account returned for signed-in profile" }
+        currentUser = user
+        cache.cacheUser(user)
+        user
     }
     
     override suspend fun signOut() {

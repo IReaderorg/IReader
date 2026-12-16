@@ -6,6 +6,7 @@ import ireader.domain.models.entities.Chapter
 import ireader.domain.usecases.tts.TTSTextSanitizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -142,9 +145,13 @@ class TTSController(
      * Commands are processed sequentially using a mutex to prevent race conditions
      */
     fun dispatch(command: TTSCommand) {
+        dispatchAsync(command)
+    }
+
+    internal fun dispatchAsync(command: TTSCommand): Job {
         Log.debug { "$TAG: dispatch($command)" }
-        
-        scope.launch {
+
+        return scope.launch {
             commandMutex.withLock {
                 try {
                     processCommand(command)
@@ -351,6 +358,8 @@ class TTSController(
                     // NextChapter twice and skip a chapter
                     currentUtteranceId = null
                 }
+                // A completion queued before Pause must not auto-start the next chapter.
+                if (_state.value.isPaused) return
                 handleParagraphCompleted()
             }
             is EngineEvent.Error -> {
@@ -406,6 +415,11 @@ class TTSController(
         val currentState = _state.value
         
         if (!currentState.hasContent) {
+            // Resume can arrive before the next chapter's text. Keep the existing fetch alive.
+            if (nextChapterWatchJob?.isActive == true) {
+                _state.update { it.copy(playbackState = PlaybackState.LOADING) }
+                return
+            }
             handleError(TTSError.NoContent)
             return
         }
@@ -571,6 +585,8 @@ class TTSController(
     
     private suspend fun resume() {
         val currentState = _state.value
+        // Media controls can send Play again while the first utterance is still buffering.
+        if (currentState.playWhenReady) return
         
         // Seeking while paused stops the engine. Resume must then speak the new selection.
         if (currentState.isPaused && currentUtteranceId != null) {
@@ -848,43 +864,34 @@ class TTSController(
 
     /**
      * Watch for new chapters appearing in the DB (e.g. from a remote fetch).
-     * When a next chapter becomes available, dispatches LoadChapter and Play through the
-     * commandMutex so all state mutations are serialized with user-initiated commands.
+     * Resolve the next chapter once and recheck playback under the command mutex.
      * Times out after 5 minutes to avoid leaking the coroutine.
      */
     private fun startNextChapterWatch(bookId: Long, currentChapterId: Long, wasPlaying: Boolean) {
         nextChapterWatchJob?.cancel()
-        var found = false
         nextChapterWatchJob = scope.launch {
             try {
-                kotlinx.coroutines.withTimeout(5 * 60 * 1000L) {
-                    contentLoader.subscribeChapters(bookId).collect { chapters ->
-                        if (found) return@collect
+                val nextId = kotlinx.coroutines.withTimeout(CHAPTER_CONTENT_WATCH_TIMEOUT_MS) {
+                    contentLoader.subscribeChapters(bookId).mapNotNull { chapters ->
+                        val index = chapters.indexOfFirst { it.id == currentChapterId }
+                        if (index < 0) null else chapters.getOrNull(index + 1)?.id
+                    }.firstOrNull()
+                } ?: return@launch
 
-                        val currentIdx = chapters.indexOfFirst { it.id == currentChapterId }
-                        if (currentIdx == -1) return@collect
-
-                        val nextIdx = currentIdx + 1
-                        if (nextIdx < chapters.size) {
-                            val nextId = chapters[nextIdx].id
-                            Log.debug { "$TAG: Chapter DB changed, found next chapter: $nextId" }
-                            found = true
-
-                            // Dispatch through commandMutex to serialize with user commands.
-                            // Read wasPlaying at resolution time (not watch-start) to respect
-                            // any pause/stop the user issued while waiting.
-                            dispatch(TTSCommand.LoadChapter(bookId, nextId, 0))
-                            if (_state.value.isPlaying) {
-                                dispatch(TTSCommand.Play)
-                            } else if (wasPlaying) {
-                                dispatch(TTSCommand.Play)
-                            }
-                        }
+                commandMutex.withLock {
+                    val current = _state.value
+                    if (!current.isLoading || current.chapter?.id != currentChapterId || current.book?.id != bookId) {
+                        return@withLock
                     }
+                    loadChapter(bookId, nextId, 0)
+                    if (wasPlaying && _state.value.hasContent) play()
                 }
             } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
                 Log.debug { "$TAG: nextChapterWatch timed out, no new chapter appeared" }
-                _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
+                _state.update {
+                    if (it.isLoading && it.chapter?.id == currentChapterId) it.copy(playbackState = PlaybackState.STOPPED)
+                    else it
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -918,6 +925,7 @@ class TTSController(
      */
     private fun startChapterContentWatch(bookId: Long, chapterId: Long, wasPlaying: Boolean) {
         nextChapterWatchJob?.cancel()
+        if (wasPlaying) _state.update { it.copy(playbackState = PlaybackState.LOADING) }
         nextChapterWatchJob = scope.launch {
             try {
                 kotlinx.coroutines.withTimeout(CHAPTER_CONTENT_WATCH_TIMEOUT_MS) {
@@ -945,16 +953,12 @@ class TTSController(
                         if (content.paragraphs.isNotEmpty()) {
                             Log.debug { "$TAG: Chapter $chapterId content arrived, resuming playback" }
 
-                            // Re-load to pull the now-available content into state, then
-                            // resume only if playback wasn't paused/stopped while waiting.
-                            // Read the live state at resolution time (not watch-start) so a
-                            // pause issued during the wait (e.g. audio-focus loss) is honored.
-                            dispatch(TTSCommand.LoadChapter(bookId, chapterId, 0))
-                            val shouldResume = wasPlaying &&
-                                _state.value.playbackState != PlaybackState.PAUSED &&
-                                _state.value.playbackState != PlaybackState.STOPPED
-                            if (shouldResume) {
-                                dispatch(TTSCommand.Play)
+                            // Honor Pause or Resume received while waiting for the text.
+                            commandMutex.withLock {
+                                val current = _state.value
+                                if (current.chapter?.id != chapterId || current.book?.id != bookId) return@withLock
+                                loadChapter(bookId, chapterId, 0)
+                                if (current.isLoading && _state.value.hasContent) play()
                             }
                             return@withTimeout
                         }

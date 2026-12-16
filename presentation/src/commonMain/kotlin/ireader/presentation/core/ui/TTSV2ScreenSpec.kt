@@ -995,32 +995,8 @@ class TTSV2ScreenSpec(
             }
         }
         
-        // Track reading time - records time spent in TTS screen
-        DisposableEffect(key1 = Unit) {
-            val startTime = currentTimeToLong()
-            
-            onDispose {
-                val endTime = currentTimeToLong()
-                val durationMillis = endTime - startTime
-                
-                // Only track if user spent at least 5 seconds listening (to avoid accidental opens)
-                if (durationMillis >= 5000) {
-                    scope.launch {
-                        try {
-                            trackReadingProgressUseCase.trackReadingTime(durationMillis)
-                            
-                            // Also update reading streak
-                            trackReadingProgressUseCase.updateReadingStreak(endTime)
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Log.error { "Failed to track TTS reading time" }
-                        }
-                    }
-                }
-            }
-        }
-        
+        ReadingTimeEffect(readerPreferences, trackReadingProgressUseCase, active = isPlaying)
+
         // Cleanup on dispose - only cleanup ViewModel resources, NOT the controller
         // The controller state should persist while the service is running
         DisposableEffect(Unit) {

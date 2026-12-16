@@ -562,17 +562,21 @@ class TranslationServiceImpl(
                 }
             }
         } else null) ?: translationEnginesManager.get()
-        val maxChars = engine.maxCharsPerRequest
-        val maxParagraphs = engine.maxParagraphsPerRequest
         val delayMs = if (engine.isOffline) 0L else maxOf(engine.rateLimitDelayMs, 3000L)
         
-        // Chunk content based on engine's max character limit AND max paragraph limit
-        val chunks = chunkContent(content, maxChars, maxParagraphs)
+        // Google Free already batches by UTF-8 size and limits concurrent requests internally.
+        // Splitting again here adds delays and turns one long paragraph into several saved ones.
+        val googleFree = engine.id == TranslateEngine.GOOGLE_FREE
+        val chunks = if (googleFree) {
+            listOf(content)
+        } else {
+            chunkContent(content, engine.maxCharsPerRequest, engine.maxParagraphsPerRequest)
+        }
         val result = mutableListOf<String>()
         val totalChunks = chunks.size
         var translatedParagraphCount = 0
         
-        Log.info { "Translating $totalParagraphs paragraphs in $totalChunks chunks (max $maxChars chars, max $maxParagraphs paragraphs per chunk)" }
+        Log.info { "Translating $totalParagraphs paragraphs in $totalChunks chunks" }
         
         for ((index, chunk) in chunks.withIndex()) {
             // Check circuit breaker before each chunk
@@ -580,36 +584,25 @@ class TranslationServiceImpl(
                 throw Exception("Translation service temporarily unavailable due to repeated failures. Please try again later.")
             }
             
-            // Update progress with chunk info (scaling smoothly across the 0.3 to 0.9 range)
-            val progress = 0.3f + (index.toFloat() / totalChunks.toFloat()) * 0.6f
-            stateHolder.updateChapterProgress(
-                task.chapterId,
-                TranslationProgress(
-                    chapterId = task.chapterId,
-                    chapterName = task.chapterName,
-                    bookName = task.bookName,
-                    status = TranslationStatus.TRANSLATING,
-                    progress = progress,
-                    currentChunk = index + 1,
-                    totalChunks = totalChunks,
-                    translatedParagraphs = translatedParagraphCount,
-                    totalParagraphs = totalParagraphs
-                )
+            val progress = TranslationProgress(
+                chapterId = task.chapterId,
+                chapterName = task.chapterName,
+                bookName = task.bookName,
+                status = TranslationStatus.TRANSLATING,
+                progress = 0.3f + 0.6f * index / totalChunks,
+                currentChunk = index + 1,
+                totalChunks = totalChunks,
+                translatedParagraphs = translatedParagraphCount,
+                totalParagraphs = totalParagraphs
             )
+            stateHolder.updateChapterProgress(task.chapterId, progress)
             
-            // Check cache first for each paragraph in the chunk
-            val cachedResults = mutableListOf<String?>()
-            val uncachedParagraphs = mutableListOf<String>()
-            val uncachedIndices = mutableListOf<Int>()
-            
-            for ((paraIndex, paragraph) in chunk.withIndex()) {
-                val cached = translationCache.get(paragraph, task.sourceLang, task.targetLang)
-                cachedResults.add(cached)
-                if (cached == null) {
-                    uncachedParagraphs.add(paragraph)
-                    uncachedIndices.add(paraIndex)
-                }
+            // Preserve blank separators and only request the missing paragraphs.
+            val cachedResults = chunk.map { paragraph ->
+                if (paragraph.isBlank()) paragraph
+                else translationCache.get(paragraph, task.sourceLang, task.targetLang)
             }
+            val uncachedParagraphs = chunk.filterIndexed { i, _ -> cachedResults[i] == null }
             
             // If all paragraphs are cached, skip translation
             if (uncachedParagraphs.isEmpty()) {
@@ -630,7 +623,11 @@ class TranslationServiceImpl(
             // because local LLMs may need time to load models into memory
             val retryResult = retryHandler.executeWithRetry(
                 config = TranslationRetryHandler.RetryConfig(
-                    maxRetries = if (engine.isOffline) 5 else 3,
+                    maxRetries = when {
+                        googleFree -> 0 // Each HTTP request has already been retried individually.
+                        engine.isOffline -> 5
+                        else -> 3
+                    },
                     initialDelayMs = if (engine.isOffline) 5000L else delayMs,
                     maxDelayMs = if (engine.isOffline) 120000L else 30000L,
                     backoffMultiplier = if (engine.isOffline) 1.5 else 2.0
@@ -639,43 +636,29 @@ class TranslationServiceImpl(
                     Log.warn { "Translation chunk ${index + 1} attempt $attempt failed (${category.name}): ${error.message}" }
                 }
             ) {
-                translateChunkWithTimeout(chunk, task)
+                val translated = translateChunk(uncachedParagraphs, task) { percent ->
+                    val fraction = percent.coerceIn(0, 100) / 100f
+                    val done = translatedParagraphCount + chunk.size - uncachedParagraphs.size
+                    val update = progress.copy(
+                        progress = 0.3f + 0.6f * (index + fraction) / totalChunks,
+                        translatedParagraphs = done + (uncachedParagraphs.size * fraction).toInt()
+                    )
+                    stateHolder.updateChapterProgress(task.chapterId, update)
+                }
+                TranslateEngine.sanitizeTranslatedParagraphs(translated).also {
+                    check(it.size == uncachedParagraphs.size) { "Translation returned an incomplete chapter" }
+                }
             }
             
             when (retryResult) {
                 is TranslationRetryHandler.RetryResult.Success -> {
-                    // Sanitize: remove leftover PARAGRAPH_BREAK markers from dumb AI models
-                    val translatedChunk = TranslateEngine.sanitizeTranslatedParagraphs(retryResult.value)
-                        .map { TranslateEngine.sanitizeParagraphBreakMarkers(it) }
-                    
-                    // Cache the newly translated paragraphs
-                    for ((i, translated) in translatedChunk.withIndex()) {
-                        if (i < uncachedParagraphs.size) {
-                            translationCache.put(uncachedParagraphs[i], task.sourceLang, task.targetLang, translated)
+                    val fresh = retryResult.value.iterator()
+                    cachedResults.forEachIndexed { i, cached ->
+                        val translated = cached ?: fresh.next().also {
+                            translationCache.put(chunk[i], task.sourceLang, task.targetLang, it)
                         }
+                        result.add(translated)
                     }
-                    
-                    // Merge cached and newly translated results
-                    val mergedResult = mutableListOf<String>()
-                    var translatedIndex = 0
-                    for (i in chunk.indices) {
-                        val cachedIndex = uncachedIndices.indexOf(i)
-                        if (cachedIndex == -1) {
-                            // This paragraph was cached
-                            val cached = cachedResults[i]
-                            if (cached != null) {
-                                mergedResult.add(cached)
-                            }
-                        } else {
-                            // This paragraph was just translated
-                            if (translatedIndex < translatedChunk.size) {
-                                mergedResult.add(translatedChunk[translatedIndex])
-                                translatedIndex++
-                            }
-                        }
-                    }
-                    
-                    result.addAll(mergedResult)
                     translatedParagraphCount += chunk.size
                     // Reset consecutive failures on success
                     consecutiveFailures = 0
@@ -697,38 +680,24 @@ class TranslationServiceImpl(
         return result
     }
     
-    /**
-     * Translate a single chunk with timeout protection.
-     */
-    private suspend fun translateChunkWithTimeout(
+    private suspend fun translateChunk(
         chunk: List<String>,
-        task: TranslationTask
+        task: TranslationTask,
+        onProgress: (Int) -> Unit
     ): List<String> {
         var chunkResult: List<String>? = null
         var chunkError: Exception? = null
-        
-        try {
-            translationEnginesManager.translateWithContext(
-                texts = chunk,
-                source = currentSourceLang,
-                target = currentTargetLang,
-                onProgress = { /* Progress tracking */ },
-                onSuccess = { translations ->
-                    chunkResult = translations
-                },
-                onError = { uiText ->
-                    chunkError = Exception(uiText.asString(localizeHelper))
-                }
-            )
-            
-            chunkError?.let { throw it }
-            
-            return chunkResult ?: throw Exception("Translation returned no result")
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw e
-        }
+
+        translationEnginesManager.translateWithContext(
+            texts = chunk,
+            source = task.sourceLang,
+            target = task.targetLang,
+            onProgress = onProgress,
+            onSuccess = { chunkResult = it },
+            onError = { chunkError = Exception(it.asString(localizeHelper)) }
+        )
+        chunkError?.let { throw it }
+        return checkNotNull(chunkResult) { "Translation returned no result" }
     }
     
     /**

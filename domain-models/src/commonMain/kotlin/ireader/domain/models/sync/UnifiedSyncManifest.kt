@@ -41,7 +41,19 @@ data class UnifiedSyncManifest(
     val chapters: List<ChapterSyncData> = emptyList(),
     val tombstones: List<SyncTombstone> = emptyList(),
     val readerSettings: SyncReaderSettings? = null,
-    val tracking: List<SyncTrackItem> = emptyList()
+    val tracking: List<SyncTrackItem> = emptyList(),
+    val readingStats: SyncReadingStats? = null
+)
+
+/** Aggregate progress can predate the oldest chapter still in the library. */
+@Serializable
+data class SyncReadingStats(
+    val minutes: Long,
+    val chapters: Int,
+    val booksCompleted: Int,
+    val streak: Int,
+    val longestStreak: Int = streak,
+    val lastReadDate: Long = 0
 )
 
 /** A tracker link belongs to a book and service, never to another device's account entry. */

@@ -325,6 +325,27 @@ class TTSControllerTest {
     }
     
     @Test
+    fun `repeated media play while buffering keeps the same utterance`() = runTest(testDispatcher) {
+        val engine = MockEngine().apply { startOnSpeak = false }
+        val controller = TTSController(MockContentLoader(), { engine })
+        controller.dispatch(TTSCommand.Initialize)
+        controller.dispatch(TTSCommand.LoadChapter(1, 1, 0))
+        controller.dispatch(TTSCommand.Play)
+        testScheduler.advanceUntilIdle()
+        assertTrue(controller.state.value.isLoading)
+
+        engine.speakCalled = false
+        controller.dispatch(TTSCommand.Resume)
+        testScheduler.advanceUntilIdle()
+        assertFalse(engine.speakCalled)
+
+        engine.emitStarted("p_0")
+        testScheduler.advanceUntilIdle()
+        assertTrue(controller.state.value.isPlaying)
+        controller.destroy()
+    }
+
+    @Test
     fun `pause during buffering survives a late start callback and still resumes`() = runTest(testDispatcher) {
         val engine = MockEngine().apply { startOnSpeak = false }
         val controller = TTSController(MockContentLoader(), { engine })
@@ -344,6 +365,28 @@ class TTSControllerTest {
         testScheduler.advanceUntilIdle()
         assertTrue(engine.resumeCalled)
         assertTrue(controller.state.value.isPlaying)
+        controller.destroy()
+    }
+
+    @Test
+    fun `completion delivered after pause does not start the next chapter`() = runTest(testDispatcher) {
+        val engine = MockEngine()
+        val loader = MockContentLoader().apply { nextChapterId = 2L }
+        val controller = TTSController(loader, { engine })
+        controller.dispatch(TTSCommand.Initialize)
+        controller.dispatch(TTSCommand.SetAutoNextChapter(true))
+        controller.dispatch(TTSCommand.LoadChapter(1, 1, 2))
+        controller.dispatch(TTSCommand.Play)
+        testScheduler.advanceUntilIdle()
+        assertTrue(controller.state.value.isPlaying)
+
+        controller.dispatch(TTSCommand.Pause)
+        testScheduler.advanceUntilIdle()
+        engine.completeUtterance("p_2")
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(controller.state.value.isPaused)
+        assertEquals(1L, controller.state.value.chapter?.id)
         controller.destroy()
     }
 

@@ -3,11 +3,13 @@ package ireader.domain.usecases.translate
 import ireader.domain.http.DomainHttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -36,17 +38,18 @@ internal suspend fun translateGoogleParagraphs(
     }
 
     val limit = Semaphore(4)
+    suspend fun translate(text: String) = limit.withPermit {
+        translateGoogleParagraph(client, text, source, target)
+    }
+
     val results = texts.toMutableList()
     val requests = groups.map { indices ->
         async {
-            limit.withPermit {
-                val joined = indices.joinToString("\n") { texts[it] }
-                val translated = translateGoogleParagraph(client, joined, source, target)
-                val lines = if (indices.size == 1) listOf(translated) else translated.lines()
-                // A translation service can collapse line breaks. Never guess which line belongs where.
-                if (lines.size == indices.size && lines.none { it.isBlank() }) lines
-                else indices.map { translateGoogleParagraph(client, texts[it], source, target) }
-            }
+            val translated = translate(indices.joinToString("\n") { texts[it] })
+            val lines = if (indices.size == 1) listOf(translated) else translated.lines()
+            // If the service collapses line breaks, retry separately using the same request limit.
+            if (lines.size == indices.size && lines.none { it.isBlank() }) lines
+            else indices.map { async { translate(texts[it]) } }.awaitAll()
         }
     }
     var done = texts.count { it.isBlank() }
@@ -67,7 +70,36 @@ internal suspend fun translateGoogleParagraph(
     target: String,
 ): String {
     if (text.isBlank()) return text
+    val bytes = text.encodeToByteArray()
+    if (bytes.size <= MAX_BATCH_BYTES) return translateChunk(client, text, source, target)
 
+    // A single paragraph can exceed the URL budget. Prefer word or sentence boundaries,
+    // keeping whitespace locally because the service may trim the ends of each request.
+    return buildString {
+        var start = 0
+        while (start < bytes.size) {
+            var end = minOf(start + MAX_BATCH_BYTES, bytes.size)
+            while (end < bytes.size && bytes[end].toInt() and 0xc0 == 0x80) end--
+            val chunk = bytes.decodeToString(start, end)
+            val boundary = chunk.indexOfLast { it.isWhitespace() || it in ".!?。！？" } + 1
+            val part = if (end < bytes.size && boundary > chunk.length / 2) chunk.take(boundary) else chunk
+            val content = part.trim()
+            append(part.takeWhile { it.isWhitespace() })
+            if (content.isNotEmpty()) {
+                append(translateChunk(client, content, source, target))
+                append(part.takeLastWhile { it.isWhitespace() })
+            }
+            start += part.encodeToByteArray().size
+        }
+    }
+}
+
+private suspend fun translateChunk(
+    client: DomainHttpClient,
+    text: String,
+    source: String,
+    target: String,
+): String {
     suspend fun request(): String {
         val response = client.getText(
             url = "https://translate.googleapis.com/translate_a/single",
@@ -83,8 +115,12 @@ internal suspend fun translateGoogleParagraph(
 
         val segments = Json.parseToJsonElement(response.bodyText).jsonArray.firstOrNull()?.jsonArray
         val translation = segments.orEmpty().joinToString("") { segment ->
-            val value = segment.jsonArray.first().jsonPrimitive
-            check(value.isString) { "Google Translate returned an incomplete translation" }
+            val fields = segment.jsonArray
+            val value = fields.first().jsonPrimitive
+            val original = fields.getOrNull(1)?.jsonPrimitive?.contentOrNull
+            check(value.isString && (value.content.isNotBlank() || original.isNullOrBlank())) {
+                "Google Translate returned an incomplete translation"
+            }
             value.content
         }
         check(translation.isNotBlank()) { "Google Translate returned an empty translation" }

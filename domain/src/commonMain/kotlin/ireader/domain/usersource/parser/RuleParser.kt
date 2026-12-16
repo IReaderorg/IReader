@@ -3,6 +3,8 @@ package ireader.domain.usersource.parser
 import com.fleeksoft.ksoup.nodes.Document
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.select.Elements
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Parser for Legado-style rules supporting CSS selectors and attribute extraction.
@@ -67,16 +69,13 @@ object RuleParser {
     
     fun getString(element: kotlinx.serialization.json.JsonElement, rule: String?): String {
         if (rule.isNullOrBlank()) return ""
-        val (cleanRule, regexPattern, replacement) = parseRegexRule(rule)
-        val elements = getJsonElements(element, cleanRule)
-        if (elements.isEmpty()) return ""
-        val rawResult = elements.joinToString("\n") { el ->
-            when (el) {
-                is kotlinx.serialization.json.JsonPrimitive -> el.content
-                else -> el.toString()
-            }
-        }
-        return applyRegex(rawResult, regexPattern, replacement).trim()
+        return rule.splitToSequence(FALLBACK_SEPARATOR).map { alternative ->
+            val (selector, pattern, replacement) = parseRegexRule(alternative.trim())
+            val raw = getJsonElements(element, selector)
+                .filterNot { it is JsonNull }
+                .joinToString("\n") { if (it is JsonPrimitive) it.content else it.toString() }
+            applyRegex(raw, pattern, replacement).trim()
+        }.firstOrNull { it.isNotEmpty() }.orEmpty()
     }
     
     fun getStringFromJson(jsonString: String, rule: String?): String {
@@ -98,8 +97,9 @@ object RuleParser {
             .removePrefix("@Json:")
             .removePrefix("$.")
             .removePrefix("$")
-        if (path.isBlank()) return listOf(element)
-        return navigateJson(element, path)
+        val values = if (path.isBlank()) listOf(element) else navigateJson(element, path)
+        val list = values.singleOrNull()
+        return if (list is kotlinx.serialization.json.JsonArray && !path.endsWith("[*]")) list else values
     }
     
     private fun navigateJson(
@@ -217,13 +217,13 @@ object RuleParser {
         }
         
         return when (extractor.lowercase()) {
-            "text" -> targetElements.firstOrNull()?.text() ?: ""
+            "text" -> targetElements.joinToString("\n\n") { it.text() }
             "textnodes" -> {
                 targetElements.flatMap { el ->
                     el.textNodes().map { it.text().trim() }.filter { it.isNotEmpty() }
                 }.joinToString("\n")
             }
-            "owntext" -> targetElements.firstOrNull()?.ownText() ?: ""
+            "owntext" -> targetElements.joinToString("\n\n") { it.ownText() }
             "html", "innerhtml" -> targetElements.firstOrNull()?.html() ?: ""
             "outerhtml", "all" -> targetElements.joinToString("\n") { it.outerHtml() }
             "href" -> targetElements.firstOrNull()?.let {
@@ -761,8 +761,10 @@ data class ParsedRequest(
 object UrlParser {
     
     private val PLACEHOLDER_REGEX = Regex("""\{\{([^{}]+)\}\}""")
+    private val KEY_PLACEHOLDER = Regex("""\{\{\s*(?:key|keyword|searchKey)\s*\}\}""")
+    private val LEGACY_FORM_KEY = Regex("(^|=)searchKey(?=&|$)")
     private val PAGE_PATTERN = Regex("""<([^<>]+)>""")
-    private val OPTION_SEPARATOR_REGEX = Regex("""\s*,\s*(?=\{)""")
+    private val OPTION_SEPARATOR_REGEX = Regex("""\s*,\s*(?=\{(?!\{))""")
     private val json = kotlinx.serialization.json.Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -786,12 +788,11 @@ object UrlParser {
             }
         }
         
-        // 2. Replace placeholders: {{key}}, {{page}}, {{page-1}}, {{searchPage}}, etc.
+        // Search terms need different escaping in URLs, forms and JSON. Resolve those after parsing.
         val encodedKey = key?.let { encodeUrl(it) } ?: ""
         processed = PLACEHOLDER_REGEX.replace(processed) { match ->
             val expr = match.groupValues[1].trim()
             when (expr) {
-                "key", "keyword", "searchKey" -> encodedKey
                 "page", "searchPage" -> page.toString()
                 "pageIndex", "page-1", "page - 1" -> maxOf(0, page - 1).toString()
                 "baseUrl" -> baseUrl.trimEnd('/')
@@ -822,7 +823,7 @@ object UrlParser {
                         if (h is kotlinx.serialization.json.JsonObject) {
                             h.forEach { (k, v) ->
                                 if (v is kotlinx.serialization.json.JsonPrimitive) {
-                                    headers[k] = v.content
+                                    headers[k] = KEY_PLACEHOLDER.replace(v.content) { encodedKey }
                                 }
                             }
                         }
@@ -844,10 +845,17 @@ object UrlParser {
             }
         }
         
-        // If body has literal "searchKey" placeholder, replace it
-        val currentBody = body
-        if (currentBody != null && key != null) {
-            body = currentBody.replace("searchKey", encodeUrl(key))
+        rawUrl = KEY_PLACEHOLDER.replace(rawUrl) { encodedKey }
+        body = body?.let { templateBody ->
+            val first = templateBody.firstOrNull { !it.isWhitespace() }
+            if (first == '{' || first == '[') {
+                val escaped = JsonPrimitive(key.orEmpty()).toString().removeSurrounding("\"")
+                KEY_PLACEHOLDER.replace(templateBody) { escaped }
+            } else {
+                // Legacy forms also allow an unbraced searchKey value. Leave field names intact.
+                val form = KEY_PLACEHOLDER.replace(templateBody) { encodedKey }
+                if (key == null) form else LEGACY_FORM_KEY.replace(form) { it.groupValues[1] + encodedKey }
+            }
         }
         
         // 4. Extract pipe charset if present: url|char=gbk or url|charset=gbk
@@ -889,17 +897,13 @@ object UrlParser {
     
     private fun encodeUrl(value: String): String {
         return buildString {
-            for (char in value) {
+            for (byte in value.encodeToByteArray()) {
+                val code = byte.toInt() and 0xff
+                val char = code.toChar()
                 when {
-                    char.isLetterOrDigit() || char in "-_.~" -> append(char)
+                    code < 128 && (char.isLetterOrDigit() || char in "-_.~") -> append(char)
                     char == ' ' -> append("+")
-                    else -> {
-                        val bytes = char.toString().encodeToByteArray()
-                        for (byte in bytes) {
-                            append('%')
-                            append(byte.toInt().and(0xFF).toString(16).uppercase().padStart(2, '0'))
-                        }
-                    }
+                    else -> append('%').append(code.toString(16).uppercase().padStart(2, '0'))
                 }
             }
         }

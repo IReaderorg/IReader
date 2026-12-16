@@ -18,6 +18,7 @@ import ireader.data.sync.datasource.SyncMetadataEntity
 import ireader.domain.models.sync.BookSyncData
 import ireader.domain.models.sync.ChapterSyncData
 import ireader.domain.models.sync.HistorySyncData
+import ireader.domain.models.sync.SyncReadingStats
 import ireader.domain.models.sync.SyncTrackItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
@@ -42,6 +43,7 @@ class SyncLocalDataSourceImpl(
                 bookQueries.findInLibraryBooks().asFlow().drop(1).map { SyncChange.BOOKS },
                 chapterQueries.findAllLight().asFlow().drop(1).map { SyncChange.CHAPTERS },
                 historyQueries.findHistories().asFlow().drop(1).map { SyncChange.HISTORY },
+                readingStatisticsQueries.getStatistics().asFlow().drop(1).map { SyncChange.HISTORY },
                 trackQueries.getAllTracks().asFlow().drop(1).map { SyncChange.TRACKING }
             )
         }
@@ -220,6 +222,28 @@ class SyncLocalDataSourceImpl(
         }
     }
     
+    override suspend fun mergeReadingStats(remote: SyncReadingStats?): SyncReadingStats =
+        handler.await(inTransaction = true) {
+            readingStatisticsQueries.initializeIfNeeded()
+            if (remote != null) {
+                readingStatisticsQueries.mergeRemoteStatistics(
+                    remote.minutes, remote.chapters.toLong(), remote.booksCompleted.toLong(),
+                    lastReadDate = remote.lastReadDate,
+                    streak = remote.streak.toLong(),
+                    longestStreak = remote.longestStreak.toLong()
+                )
+            }
+            val row = readingStatisticsQueries.getStatistics().executeAsOne()
+            SyncReadingStats(
+                minutes = row.total_reading_time_minutes,
+                chapters = row.total_chapters_read.toInt(),
+                booksCompleted = row.books_completed.toInt(),
+                streak = row.reading_streak.toInt(),
+                longestStreak = row.longest_streak.toInt(),
+                lastReadDate = row.last_read_date ?: 0L
+            )
+        }
+
     override suspend fun applyBooks(books: List<BookSyncData>) {
         handler.await(inTransaction = true) {
             Log.debug { "[SyncLocalDataSource] applyBooks: Received ${books.size} books to apply" }

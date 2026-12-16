@@ -41,6 +41,32 @@ class RuleParserTest {
     """.trimIndent()
 
     @Test
+    fun jsonNullDoesNotHideFallbackValuesOrBecomeANextPageUrl() {
+        val json = Json.parseToJsonElement("""{"title":null,"name":"Novel","next":null,"literal":"null"}""")
+
+        assertEquals("Novel", RuleParser.getString(json, "$.title||$.name"))
+        assertEquals("", RuleParser.getString(json, "$.next"))
+        assertEquals("null", RuleParser.getString(json, "$.literal"))
+    }
+
+    @Test
+    fun jsonListRuleReturnsIndividualBooksWithoutRequiringAWildcard() {
+        val json = Json.parseToJsonElement("""{"books":[{"name":"One"},{"name":"Two"}]}""")
+        val books = RuleParser.getJsonElements(json, "@json:$.books")
+
+        assertEquals(listOf("One", "Two"), books.map { RuleParser.getString(it, "$.name") })
+        assertEquals(books, RuleParser.getJsonElements(json, "$.books[*]"))
+    }
+
+    @Test
+    fun chapterTextIncludesAllMatchingParagraphsInOrder() {
+        val doc = Ksoup.parse(sampleHtml)
+        val content = RuleParser.getString(doc, "@css:#content > p@text")
+
+        assertEquals(listOf("Paragraph 1", "Paragraph 2"), content.lines().filter { it.isNotBlank() })
+    }
+
+    @Test
     fun legadoCssPrefixWorksForListsAndFields() {
         // Adapted from the search rules in Orokapei/BookSource's Legado.json.
         val doc = Ksoup.parse(

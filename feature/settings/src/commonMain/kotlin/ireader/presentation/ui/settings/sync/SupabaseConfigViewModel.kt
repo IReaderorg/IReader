@@ -6,7 +6,8 @@ import ireader.domain.http.DomainHttpClient
 import ireader.domain.preferences.prefs.SupabasePreferences
 import ireader.presentation.ui.core.viewmodel.StateViewModel
 import kotlinx.coroutines.launch
-import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.domain.models.sync.SyncProviderType
+import ireader.domain.services.sync.UnifiedSyncEngine
 
 @Stable
 data class SupabaseConfigState(
@@ -70,8 +71,7 @@ data class SupabaseConfigState(
 class SupabaseConfigViewModel(
     private val supabasePreferences: SupabasePreferences,
     private val remoteRepository: RemoteRepository,
-    private val syncManager: ireader.domain.services.SyncManager? = null,
-    private val bookRepository: ireader.domain.data.repository.BookRepository? = null,
+    private val syncEngine: UnifiedSyncEngine,
     private val supabaseClientProvider: ireader.domain.data.repository.SupabaseClientProvider? = null,
     private val syncPreferences: ireader.domain.preferences.prefs.SyncPreferences? = null,
     private val domainHttpClient: DomainHttpClient? = null,
@@ -786,69 +786,20 @@ GRANT EXECUTE ON FUNCTION public.spend_stones(TEXT, TEXT, INT) TO authenticated;
     
     fun triggerManualSync() {
         scope.launch {
-            updateState { it.copy(isSyncing = true) }
-            
+            updateState { it.copy(isSyncing = true, error = null, testResult = null) }
             try {
-                // Check if sync manager is available
-                if (syncManager == null || bookRepository == null) {
-                    updateState { it.copy(
-                        isSyncing = false,
-                        error = "Sync not available. Please restart the app."
-                    )}
-                    return@launch
-                }
-                
-                // Get current user
-                val userResult = remoteRepository.getCurrentUser()
-                val user = userResult.getOrNull()
-                
-                if (user == null) {
-                    updateState { it.copy(
-                        isSyncing = false,
-                        error = "Please sign in to sync"
-                    )}
-                    return@launch
-                }
-                
-                // Get all books
-                val books = bookRepository.findAllBooks()
-                
-                if (books.isEmpty()) {
-                    updateState { it.copy(
-                        isSyncing = false,
-                        lastSyncTime = currentTimeToLong(),
-                        error = "No books to sync"
-                    )}
-                    return@launch
-                }
-                
-                // Perform full sync
-                val syncResult = syncManager.performFullSync(user.id, books)
-                
-                if (syncResult.isSuccess) {
-                    val currentTime = currentTimeToLong()
-                    supabasePreferences.lastSyncTime().set(currentTime)
-                    
-                    val favoriteCount = books.count { it.favorite }
-                    updateState { it.copy(
-                        isSyncing = false,
-                        lastSyncTime = currentTime,
-                        testResult = "? Synced $favoriteCount favorite books successfully!",
-                        error = null
-                    )}
-                } else {
-                    updateState { it.copy(
-                        isSyncing = false,
-                        error = "Sync failed: ${syncResult.exceptionOrNull()?.message}"
-                    )}
-                }
+                val result = syncEngine.syncNow(
+                    providerType = SyncProviderType.SUPABASE,
+                    wifiOnly = supabasePreferences.syncOnWifiOnly().get()
+                ).getOrThrow()
+                supabasePreferences.lastSyncTime().set(result.lastSyncTimestamp)
+                updateState { it.copy(lastSyncTime = result.lastSyncTimestamp) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                updateState { it.copy(
-                    isSyncing = false,
-                    error = "Sync failed: ${e.message}"
-                )}
+                updateState { it.copy(error = "Sync failed: ${e.message}") }
+            } finally {
+                updateState { it.copy(isSyncing = false) }
             }
         }
     }

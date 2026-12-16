@@ -29,11 +29,20 @@ UPDATE reading_statistics SET
     total_reading_time_minutes = MAX(total_reading_time_minutes, :minutes),
     total_chapters_read = MAX(total_chapters_read, :chapters),
     books_completed = MAX(books_completed, :books),
-    reading_streak = MAX(reading_streak, :streak),
-    longest_streak = MAX(longest_streak, :streak)
+    -- The leaderboard only has a count. Device transfers also have a date,
+    -- so an old streak cannot replace a newer one after a missed day.
+    reading_streak = CASE
+        WHEN :lastReadDate > COALESCE(last_read_date, 0) THEN :streak
+        WHEN :lastReadDate = 0 OR :lastReadDate = last_read_date THEN MAX(reading_streak, :streak)
+        ELSE reading_streak
+    END,
+    last_read_date = CASE WHEN :lastReadDate > COALESCE(last_read_date, 0) THEN :lastReadDate ELSE last_read_date END,
+    longest_streak = MAX(longest_streak, :streak, :longestStreak)
 WHERE _id = 1 AND (
     total_reading_time_minutes < :minutes OR total_chapters_read < :chapters OR
-    books_completed < :books OR reading_streak < :streak OR longest_streak < :streak
+    books_completed < :books OR COALESCE(last_read_date, 0) < :lastReadDate OR
+    ((:lastReadDate = 0 OR :lastReadDate = last_read_date) AND reading_streak < :streak) OR
+    longest_streak < :streak OR longest_streak < :longestStreak
 );
 
 updateStatistics:

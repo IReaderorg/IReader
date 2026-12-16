@@ -786,11 +786,11 @@ Visit.*for more chapters"""
     }
 
     fun ttsPauseOnExit(): Preference<Boolean> {
-        return preferenceStore.getBoolean("tts_pause_on_exit", false)
+        return preferenceStore.getBoolean("tts_pause_on_exit", true)
     }
 
     fun ttsImmersiveMode(): Preference<Boolean> {
-        return preferenceStore.getBoolean("tts_immersive_mode", false)
+        return preferenceStore.getBoolean("tts_immersive_mode", immersiveMode().get())
     }
 
     fun ttsHighlightText(): Preference<Boolean> {

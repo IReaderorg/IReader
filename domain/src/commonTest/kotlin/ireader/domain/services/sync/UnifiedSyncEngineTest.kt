@@ -93,6 +93,7 @@ class UnifiedSyncEngineTest {
         val books = mutableListOf<BookSyncData>()
         val chapters = mutableListOf<ChapterSyncData>()
         val history = mutableListOf<HistorySyncData>()
+        override suspend fun mergeReadingStats(remote: SyncReadingStats?) = remote ?: SyncReadingStats(0, 0, 0, 0)
         val tracks = mutableListOf<SyncTrackItem>()
         override suspend fun getTracking() = tracks.toList()
         override suspend fun applyTracking(tracking: List<SyncTrackItem>) {
@@ -261,6 +262,48 @@ class UnifiedSyncEngineTest {
     }
 
     @Test
+    fun `a cancelled provider read clears the busy state without uploading or recording success`() = runTest {
+        val prefs = SyncPreferences(TestPreferenceStore())
+        val provider = MockSyncProvider()
+        prefs.setSelectedProviderType(provider.type)
+        provider.readFailure = kotlinx.coroutines.CancellationException("cancelled")
+        val engine = UnifiedSyncEngine(prefs, listOf(provider), MockSyncLocalRepository())
+
+        kotlin.test.assertFailsWith<kotlinx.coroutines.CancellationException> { engine.syncNow() }
+        assertFalse(engine.syncState.value.isSyncing)
+        assertEquals(0L, prefs.lastSyncTimestamp().get())
+        assertEquals(0, provider.uploads)
+    }
+
+    @Test
+    fun `manual Supabase sync restores an empty library without changing the selected Drive account`() = runTest {
+        val prefs = SyncPreferences(TestPreferenceStore())
+        val drive = MockSyncProvider()
+        prefs.setSelectedProviderType(drive.type)
+        val personal = MockSyncProvider(SyncProviderType.SUPABASE, "Personal")
+        personal.remoteManifest = UnifiedSyncManifest(
+            books = listOf(SyncBookItem("1|novel", 1, "novel", "Novel")),
+            chapters = listOf(ChapterSyncData("1|one", "1|novel", "one", "One")),
+            progress = listOf(SyncProgressItem("1|novel", "one", progress = 0.75f, lastRead = 1000))
+        )
+        val phone = MockSyncLocalRepository()
+        val engine = UnifiedSyncEngine(prefs, listOf(drive, personal), phone)
+        assertTrue(engine.syncNow(providerType = SyncProviderType.SUPABASE, wifiOnly = true).isFailure)
+        assertTrue(phone.books.isEmpty())
+        assertEquals(0, personal.uploads)
+        val result = engine.syncNow(providerType = SyncProviderType.SUPABASE).getOrThrow()
+        assertEquals(1, result.booksSyncedCount)
+        assertEquals("novel", phone.books.single().key)
+        assertEquals("one", phone.chapters.single().key)
+        assertEquals(0.75, phone.history.single().readingProgress)
+        assertEquals(1, personal.uploads)
+        assertEquals(0, drive.uploads)
+        assertEquals(drive, engine.getActiveProvider())
+        assertEquals(drive.type, engine.syncState.value.provider)
+        assertEquals(0L, prefs.lastSyncTimestamp().get())
+    }
+
+    @Test
     fun `a second device restores history time and position without losing optional remote fields`() = runTest {
         val prefs = SyncPreferences(TestPreferenceStore())
         val provider = MockSyncProvider()
@@ -279,6 +322,25 @@ class UnifiedSyncEngineTest {
         assertEquals(4321L, second.history.single().timeRead)
         assertEquals(0.5, second.history.single().readingProgress)
         assertEquals(categories, provider.lastUploadedManifest?.categories)
+    }
+
+    @Test
+    fun `disabled progress keeps the remote totals without merging local ones`() = runTest {
+        val prefs = SyncPreferences(TestPreferenceStore())
+        val provider = MockSyncProvider()
+        prefs.setSelectedProviderType(provider.type)
+        prefs.syncProgressEnabled().set(false)
+        val remote = SyncReadingStats(150_000, 90_000, 60, 30)
+        provider.remoteManifest = UnifiedSyncManifest(readingStats = remote)
+        val local = object : SyncLocalRepository by MockSyncLocalRepository() {
+            override suspend fun mergeReadingStats(remote: SyncReadingStats?) = error("Unexpected progress sync")
+        }
+        val engine = UnifiedSyncEngine(prefs, listOf(provider), local)
+        assertTrue(engine.syncNow().isSuccess)
+        assertEquals(remote, provider.lastUploadedManifest?.readingStats)
+        provider.remoteManifest = null
+        assertTrue(engine.syncNow().isSuccess)
+        assertEquals(null, provider.lastUploadedManifest?.readingStats)
     }
 
     @Test

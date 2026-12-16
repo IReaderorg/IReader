@@ -172,7 +172,7 @@ fun QuickShareTransferSheet(
                 TransferOptionItem(
                     icon = Icons.Default.Timeline,
                     title = "Reading Progress & History",
-                    subtitle = "Bookmarks, current read position & history",
+                    subtitle = "Bookmarks, position, history, reading totals and streaks",
                     checked = scope.transferReadingProgress,
                     onCheckedChange = {
                         scope = scope.copy(transferReadingProgress = it, preset = TransferPreset.CUSTOM)

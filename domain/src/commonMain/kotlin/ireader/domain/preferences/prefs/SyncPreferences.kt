@@ -129,7 +129,7 @@ class SyncPreferences(private val preferenceStore: PreferenceStore) {
     }
 
     /**
-     * Whether to transfer reading history and chapter progress.
+     * Whether to transfer reading history, chapter progress, totals and streaks.
      */
     fun syncReadingProgress(): Preference<Boolean> {
         return preferenceStore.getBoolean(SYNC_TRANSFER_PROGRESS, true)
@@ -247,7 +247,7 @@ class SyncPreferences(private val preferenceStore: PreferenceStore) {
     }
 
     /**
-     * Whether to sync reading progress (scroll positions, current chapter).
+     * Whether to sync positions, history, cumulative reading totals and streaks.
      */
     fun syncProgressEnabled(): Preference<Boolean> {
         return preferenceStore.getBoolean(SYNC_PROGRESS_ENABLED, true)

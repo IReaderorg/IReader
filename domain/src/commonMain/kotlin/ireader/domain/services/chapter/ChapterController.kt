@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -70,6 +71,7 @@ class ChapterController(
     
     // Active subscriptions
     private var chaptersSubscriptionJob: Job? = null
+    private var chapterRevision = 0L
     private var lastReadSubscriptionJob: Job? = null
     
     // Catalog for remote content loading
@@ -146,6 +148,7 @@ class ChapterController(
      * Requirements: 1.1, 1.2, 1.3, 3.2
      */
     private suspend fun loadBook(bookId: Long) {
+        chapterRevision++
         Log.debug { "$TAG: loadBook(bookId=$bookId)" }
         
         // Cancel existing subscriptions
@@ -205,9 +208,23 @@ class ChapterController(
     /**
      * Update chapters list and apply current filter/sort.
      */
-    private fun updateChapters(chapters: List<Chapter>) {
+    private suspend fun updateChapters(chapters: List<Chapter>) {
+        val revision = ++chapterRevision
+        var filtered: List<Chapter>
+        do {
+            val snapshot = _state.value
+            filtered = withContext(Dispatchers.Default) {
+                val visible = chapters.filter(snapshot.filter.toPredicate())
+                val reused = if (snapshot.sort.type == ChapterSort.Type.NUMBER) {
+                    reuseNumberOrder(snapshot.filteredChapters, visible)
+                } else null
+                reused ?: visible.sortedWith(snapshot.sort.toComparator())
+            }
+            // A refresh or a sort/filter change can arrive while the worker runs.
+            if (revision != chapterRevision) return
+        } while (snapshot.filter != _state.value.filter || snapshot.sort != _state.value.sort)
+
         val currentState = _state.value
-        val filtered = applyFilterAndSort(chapters, currentState.filter, currentState.sort)
         
         // Update current chapter index if we have a current chapter
         val currentChapter = currentState.currentChapter

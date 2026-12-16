@@ -10,6 +10,16 @@ import kotlin.test.assertTrue
 
 class TTSListeningScreenTest {
     @Test
+    fun fullscreenHidesSystemBarsOnlyWhenListeningScreenHasResumed() {
+        val fullscreen = TTSDisplayMode.Fullscreen
+        assertFalse(fullscreen.shouldHideSystemBars(resumed = false, controlsObscured = false))
+        assertTrue(fullscreen.shouldHideSystemBars(resumed = true, controlsObscured = false))
+        assertFalse(fullscreen.shouldHideSystemBars(resumed = true, controlsObscured = true))
+        assertFalse(fullscreen.onCenterTap().shouldHideSystemBars(resumed = true, controlsObscured = false))
+        assertFalse(TTSDisplayMode.Standard.shouldHideSystemBars(resumed = true, controlsObscured = false))
+    }
+
+    @Test
     fun immersiveModeRevealsControlsWithoutChangingNormalParagraphTaps() {
         val normal = TTSDisplayMode.Standard
         assertEquals(normal, normal.onCenterTap())

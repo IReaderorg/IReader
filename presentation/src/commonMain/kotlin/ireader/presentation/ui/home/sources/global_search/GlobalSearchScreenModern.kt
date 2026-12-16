@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import ireader.core.icons.Icons
@@ -493,6 +494,9 @@ private fun SourceHeader(
     }
 }
 
+// A source may repeat a URL or use the same placeholder for several results.
+internal fun globalSearchBookKey(index: Int, book: Book): String = "${book.key}:$index"
+
 @Composable
 private fun BooksRow(
     books: List<Book>,
@@ -501,10 +505,7 @@ private fun BooksRow(
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(
-            items = books,
-            key = { book -> book.key }
-        ) { book ->
+        itemsIndexed(books, key = ::globalSearchBookKey) { _, book ->
             BookImage(
                 modifier = Modifier
                     .height(220.dp)

@@ -126,7 +126,8 @@ class UnifiedSyncEngine(
         _syncState.update { it.copy(isSyncing = false, currentStep = "Cancelled") }
     }
 
-    private fun canUseNetwork() = !syncPreferences.syncOnWifiOnly().get() || network?.isWifi == true
+    private fun canUseNetwork(wifiOnly: Boolean = false) =
+        (!wifiOnly && !syncPreferences.syncOnWifiOnly().get()) || network?.isWifi == true
 
     private fun cloudSelected() = when (syncPreferences.getSelectedProviderType()) {
         SyncProviderType.NONE, SyncProviderType.LOCAL_WIFI -> false
@@ -182,11 +183,17 @@ class UnifiedSyncEngine(
     }
 
     /**
-     * Execute full synchronization with the active provider.
+     * An explicit provider runs once without changing the user's automatic sync destination.
      */
-    suspend fun syncNow(force: Boolean = false): Result<UnifiedSyncState> = withContext(Dispatchers.Default) {
+    suspend fun syncNow(
+        force: Boolean = false,
+        providerType: SyncProviderType? = null,
+        wifiOnly: Boolean = false
+    ): Result<UnifiedSyncState> = withContext(Dispatchers.Default) {
         mutex.withLock {
-            val provider = getActiveProvider()
+            val selected = getActiveProvider()
+            val previousState = _syncState.value
+            val provider = if (providerType == null) selected else providers.firstOrNull { it.type == providerType }
             if (provider == null) {
                 val errorMsg = "No sync provider selected"
                 _syncState.update { it.copy(errorMessage = errorMsg, isSyncing = false) }
@@ -204,7 +211,7 @@ class UnifiedSyncEngine(
             }
 
             try {
-                check(canUseNetwork()) { "Connect to Wi-Fi to synchronize" }
+                check(canUseNetwork(wifiOnly)) { "Connect to Wi-Fi to synchronize" }
                 check(provider.type != SyncProviderType.LOCAL_WIFI) { "Open local device sync to choose a peer" }
                 if (!provider.isAuthenticated()) {
                     val err = "${provider.name} is not authenticated"
@@ -475,16 +482,19 @@ class UnifiedSyncEngine(
                     books = unifiedBooks,
                     chapters = unifiedChapters,
                     progress = unifiedProgress,
+                    readingStats = if (syncProgress) {
+                        localRepository.mergeReadingStats(remoteManifest?.readingStats)
+                    } else remoteManifest?.readingStats,
                     readerSettings = mergedSettings ?: remoteManifest?.readerSettings,
                     tracking = mergeTracking(remoteManifest?.tracking.orEmpty(), cachedBooks + tombstonedBookIds),
                     tombstones = combinedTombstones
                 )
 
 
-                if (isCancelled || getActiveProvider() != provider) throw CancellationException("Sync cancelled")
-                check(canUseNetwork()) { "Connect to Wi-Fi to synchronize" }
+                if (isCancelled || getActiveProvider() != selected) throw CancellationException("Sync cancelled")
+                check(canUseNetwork(wifiOnly)) { "Connect to Wi-Fi to synchronize" }
                 provider.uploadManifest(mergedManifest).getOrThrow()
-                if (mergedSettings != null && getActiveProvider() == provider &&
+                if (mergedSettings != null && getActiveProvider() == selected &&
                     syncPreferences.syncReaderSettingsEnabled().get() && syncPreferences.readerSettings() == localSettings
                 ) {
                     syncPreferences.applyReaderSettings(mergedSettings)
@@ -507,28 +517,24 @@ class UnifiedSyncEngine(
                     errorMessage = null
                 )
 
-                syncPreferences.lastSyncTimestamp().set(now)
-                _syncState.value = finishState
+                if (provider == selected && getActiveProvider() == selected) {
+                    syncPreferences.lastSyncTimestamp().set(now)
+                    _syncState.value = finishState
+                }
                 Log.info { "$TAG: Sync finished successfully. Synced ${booksToApplyLocally.size} books, ${chaptersToApplyLocally.size} chapters, ${historyToApplyLocally.size} progress entries" }
                 Result.success(finishState)
             } catch (e: kotlinx.coroutines.CancellationException) {
+                _syncState.update { it.copy(isSyncing = false, currentStep = "Cancelled") }
                 throw e
             } catch (e: Exception) {
-                if (e is CancellationException) {
-                    Log.info { "$TAG: Sync was cancelled" }
-                    val cancelledState = _syncState.value.copy(isSyncing = false, currentStep = "Cancelled")
-                    _syncState.value = cancelledState
-                    Result.failure(e)
-                } else {
-                    Log.error { "$TAG: Sync failed: ${e.message}" }
-                    val failedState = _syncState.value.copy(
-                        isSyncing = false,
-                        progress = 0f,
-                        currentStep = "Failed",
-                        errorMessage = e.message ?: "Unknown sync error"
-                    )
-                    _syncState.value = failedState
-                    Result.failure(e)
+                Log.error { "$TAG: Sync failed: ${e.message}" }
+                _syncState.update {
+                    it.copy(isSyncing = false, progress = 0f, currentStep = "Failed", errorMessage = e.message)
+                }
+                Result.failure(e)
+            } finally {
+                if (provider != selected && getActiveProvider() == selected) {
+                    _syncState.value = previousState
                 }
             }
         }

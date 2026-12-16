@@ -15,6 +15,20 @@ import kotlin.test.assertEquals
 
 class ReaderPreferencesReadingModeTest {
     @Test
+    fun listeningInheritsReaderFullscreenUntilTheUserChangesThePlayerSetting() {
+        val store = FakePreferenceStore()
+        val preferences = ReaderPreferences(store)
+        assertEquals(false, preferences.ttsImmersiveMode().get())
+
+        preferences.immersiveMode().set(true)
+        assertEquals(true, preferences.ttsImmersiveMode().get())
+        preferences.ttsImmersiveMode().set(false)
+
+        assertEquals(false, ReaderPreferences(store).ttsImmersiveMode().get())
+        assertEquals(true, preferences.immersiveMode().get())
+    }
+
+    @Test
     fun leavingTtsPausesByDefaultAndRemembersBackgroundListening() {
         val store = FakePreferenceStore()
         val preferences = ReaderPreferences(store)

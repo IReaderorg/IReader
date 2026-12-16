@@ -8,7 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.ArrowForward
@@ -178,16 +178,14 @@ fun ModernGlobalSearchCard(
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(book.items.size, key = { book.items[it].key }) { index ->
+                        itemsIndexed(book.items, key = ::globalSearchBookKey) { _, result ->
                             BookImage(
                                 modifier = Modifier
                                     .height(200.dp)
                                     .aspectRatio(3f / 4f)
                                     .clip(RoundedCornerShape(8.dp)),
-                                onClick = {
-                                    onBook(book.items[index])
-                                },
-                                book = book.items[index]
+                                onClick = { onBook(result) },
+                                book = result
                             ) {
                             }
                         }
@@ -279,15 +277,13 @@ fun GlobalSearchBookInfo(
         }
         Spacer(modifier = Modifier.height(20.dp))
         LazyRow(modifier = Modifier) {
-            items(book.items.size, key = { book.items[it].key }) { index ->
+            itemsIndexed(book.items, key = ::globalSearchBookKey) { _, result ->
                 BookImage(
                     modifier = Modifier
                         .height(250.dp)
                         .aspectRatio(3f / 4f),
-                    onClick = {
-                        onBook(book.items[index])
-                    },
-                    book = book.items[index]
+                    onClick = { onBook(result) },
+                    book = result
                 ) {
                 }
             }

@@ -1,6 +1,9 @@
 package ireader.domain.usersource
 
 import ireader.domain.usersource.parser.UrlParser
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -9,6 +12,18 @@ import kotlin.test.assertTrue
 class UrlParserTest {
 
     private val baseUrl = "https://www.example.com"
+
+    @Test
+    fun jsonSearchEscapesKeywordsAsJsonAndUsesFormEncodingOnlyInTheUrl() {
+        val template = """/search?q={{key}},{"method":"POST","body":{"searchKey":"{{key}}","page":{{page}}}}"""
+        val keyword = "书 \"A+B\""
+        val request = UrlParser.parseRequest(template, baseUrl, keyword, page = 2)
+        val body = Json.parseToJsonElement(assertNotNull(request.body)).jsonObject
+
+        assertEquals("$baseUrl/search?q=%E4%B9%A6+%22A%2BB%22", request.url)
+        assertEquals(keyword, body.getValue("searchKey").jsonPrimitive.content)
+        assertEquals("2", body.getValue("page").jsonPrimitive.content)
+    }
 
     @Test
     fun formSearchPreservesFieldNamesAndEncodesTheKeywordOnce() {

@@ -602,6 +602,10 @@ class SyncRepositoryImpl(
                 sent + received
             }
             
+            // Totals can change even when neither peer has chapter updates to send.
+            if (syncPreferences.syncReadingProgress().get()) {
+                remoteManifest.readingStats?.let { localDataSource.mergeReadingStats(it) }
+            }
             val duration = ireader.core.util.currentTimeMillis() - startTime
             
             // Phase 10.4.1: Use IO dispatcher for database update
@@ -740,7 +744,7 @@ class SyncRepositoryImpl(
             }
             
             // Apply history last (after chapters exist)
-            if (data.history.isNotEmpty()) {
+            if (data.history.isNotEmpty() && syncPreferences.syncReadingProgress().get()) {
                 try {
                     localDataSource.applyHistory(data.history)
                     Log.debug { "[SyncRepository] ✓ History applied successfully" }
@@ -871,7 +875,8 @@ class SyncRepositoryImpl(
         return SyncManifest(
             deviceId = currentInfo.deviceId,
             timestamp = ireader.core.util.currentTimeMillis(),
-            items = items
+            items = items,
+            readingStats = if (syncProgress) localDataSource.mergeReadingStats(null) else null
         )
     }
     
@@ -879,10 +884,10 @@ class SyncRepositoryImpl(
         localManifest: SyncManifest,
         remoteManifest: SyncManifest
     ): List<SyncManifestItem> {
-        val remoteItemsById = remoteManifest.items.associateBy { it.itemId }
+        val remoteItemsById = remoteManifest.items.associateBy { it.itemType to it.itemId }
         
         return localManifest.items.filter { localItem ->
-            val remoteItem = remoteItemsById[localItem.itemId]
+            val remoteItem = remoteItemsById[localItem.itemType to localItem.itemId]
             if (remoteItem == null) {
                 !localItem.isDeleted
             } else if (remoteItem.isDeleted) {
@@ -898,10 +903,10 @@ class SyncRepositoryImpl(
         localManifest: SyncManifest,
         remoteManifest: SyncManifest
     ): List<SyncManifestItem> {
-        val localItemsById = localManifest.items.associateBy { it.itemId }
+        val localItemsById = localManifest.items.associateBy { it.itemType to it.itemId }
         
         return remoteManifest.items.filter { remoteItem ->
-            val localItem = localItemsById[remoteItem.itemId]
+            val localItem = localItemsById[remoteItem.itemType to remoteItem.itemId]
             if (localItem == null) {
                 !remoteItem.isDeleted
             } else if (localItem.isDeleted) {
@@ -922,17 +927,18 @@ class SyncRepositoryImpl(
         // Get all local data
         val allBooks = localDataSource.getBooks()
         val allChapters = localDataSource.getChapters(includeDownloadedContent = syncChapters)
-        val allHistory = localDataSource.getHistory()
+        val allHistory = if (syncPreferences.syncReadingProgress().get()) localDataSource.getHistory() else emptyList()
         
         Log.debug { "[SyncRepository] buildSyncData: Total local data: ${allBooks.size} books, ${allChapters.size} chapters, ${allHistory.size} history" }
         
         // Filter based on items to send
-        val itemIds = items.map { it.itemId }.toSet()
+        // Chapters and their reading history share the same URL but transfer independently.
+        val itemIds = items.map { it.itemType to it.itemId }.toSet()
         Log.debug { "[SyncRepository] buildSyncData: Items to send: ${itemIds.size} items" }
         
         // Add chapters that match the items list
         val selectedChapters = allChapters.filter { chapter ->
-            itemIds.contains(chapter.globalId)
+            (SyncItemType.CHAPTER to chapter.globalId) in itemIds
         }
         chapters.addAll(selectedChapters)
         Log.debug { "[SyncRepository] buildSyncData: Selected ${selectedChapters.size} chapters" }
@@ -943,13 +949,13 @@ class SyncRepositoryImpl(
         
         // Add books that match the items list OR are parents of selected chapters
         val selectedBooks = allBooks.filter { book ->
-            val isInManifest = itemIds.contains(book.globalId)
+            val isInManifest = (SyncItemType.BOOK to book.globalId) in itemIds
             val isParentOfChapter = parentBookIds.contains(book.globalId)
             isInManifest || isParentOfChapter
         }
         books.addAll(selectedBooks)
         
-        Log.info { "[SyncRepository] buildSyncData: Including ${books.size} books (${selectedBooks.count { itemIds.contains(it.globalId) }} from manifest, ${selectedBooks.count { parentBookIds.contains(it.globalId) && !itemIds.contains(it.globalId) }} parent books)" }
+        Log.info { "[SyncRepository] buildSyncData: Including ${books.size} books" }
         
         // Log first few books for debugging
         books.take(3).forEach { book ->
@@ -959,7 +965,7 @@ class SyncRepositoryImpl(
         // Add history that matches the items list
         history.addAll(
             allHistory.filter { hist ->
-                itemIds.contains(hist.chapterGlobalId)
+                (SyncItemType.HISTORY to hist.chapterGlobalId) in itemIds
             }
         )
         

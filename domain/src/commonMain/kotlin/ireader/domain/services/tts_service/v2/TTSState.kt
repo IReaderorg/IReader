@@ -66,6 +66,7 @@ data class TTSState(
     val isPlaying: Boolean get() = playbackState == PlaybackState.PLAYING
     val isPaused: Boolean get() = playbackState == PlaybackState.PAUSED
     val isLoading: Boolean get() = playbackState == PlaybackState.LOADING
+    internal val playWhenReady: Boolean get() = isPlaying || isLoading
     val hasContent: Boolean get() = paragraphs.isNotEmpty()
     val canGoNext: Boolean get() = currentParagraphIndex < paragraphs.lastIndex
     val canGoPrevious: Boolean get() = currentParagraphIndex > 0

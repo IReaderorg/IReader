@@ -1,6 +1,9 @@
 package ireader.domain.services.bookdetail
 
 import ireader.core.log.Log
+import ireader.domain.services.chapter.reuseNumberOrder
+import ireader.domain.services.chapter.reuseSourceOrder
+import kotlinx.coroutines.withContext
 import ireader.domain.data.repository.BookRepository
 import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.models.entities.Book
@@ -161,7 +164,7 @@ class BookDetailController(
             val history = historyUseCase.findHistoryByBookId(bookId)
             
             // Apply initial filtering and sorting
-            val filteredChapters = applyFilterAndSort(chapters, _state.value.filter, _state.value.sort, _state.value.searchQuery)
+            val filteredChapters = prepareChapters(chapters)
             
             _state.update { 
                 it.copy(
@@ -203,13 +206,7 @@ class BookDetailController(
                 Triple(book, chapters, history)
             }.collect { (book, chapters, history) ->
                 if (book != null) {
-                    val currentState = _state.value
-                    val filteredChapters = applyFilterAndSort(
-                        chapters, 
-                        currentState.filter, 
-                        currentState.sort, 
-                        currentState.searchQuery
-                    )
+                    val filteredChapters = prepareChapters(chapters)
                     
                     _state.update { state ->
                         state.copy(
@@ -447,13 +444,7 @@ class BookDetailController(
         if (bookId != null) {
             try {
                 val chapters = chapterRepository.findChaptersByBookId(bookId)
-                val currentState = _state.value
-                val filteredChapters = applyFilterAndSort(
-                    chapters,
-                    currentState.filter,
-                    currentState.sort,
-                    currentState.searchQuery
-                )
+                val filteredChapters = prepareChapters(chapters)
                 
                 _state.update { state ->
                     state.copy(
@@ -585,6 +576,21 @@ class BookDetailController(
     
     // ========== Utility Functions ==========
     
+    private suspend fun prepareChapters(chapters: List<Chapter>): List<Chapter> {
+        while (true) {
+            val snapshot = _state.value
+            val result = withContext(Dispatchers.Default) {
+                applyFilterAndSort(
+                    chapters, snapshot.filter, snapshot.sort, snapshot.searchQuery, snapshot.filteredChapters
+                )
+            }
+            val latest = _state.value
+            if (snapshot.filter == latest.filter && snapshot.sort == latest.sort &&
+                snapshot.searchQuery == latest.searchQuery
+            ) return result
+        }
+    }
+
     /**
      * Apply filter, sort, and search to chapters.
      */
@@ -592,7 +598,8 @@ class BookDetailController(
         chapters: List<Chapter>,
         filter: ChapterFilter,
         sort: ChapterSortOrder,
-        searchQuery: String?
+        searchQuery: String?,
+        previous: List<Chapter>? = null,
     ): List<Chapter> {
         var result = chapters
         
@@ -625,6 +632,15 @@ class BookDetailController(
             }
         }
         
+        if (previous != null) {
+            val reused = when (sort.type) {
+                ChapterSortOrder.Type.SOURCE -> reuseSourceOrder(previous, result)
+                ChapterSortOrder.Type.CHAPTER_NUMBER -> reuseNumberOrder(previous, result)
+                else -> null
+            }
+            if (reused != null) return reused
+        }
+
         // Apply sort
         result = when (sort.type) {
             ChapterSortOrder.Type.SOURCE -> {

@@ -3194,7 +3194,7 @@
     <string name="sync_chapter_content_full_text">Sync Chapter Content (Full Text)</string>
     <string name="upload_full_downloaded_chapter_bodies_default_of">Upload full downloaded chapter bodies. Default: Off (saves bandwidth and storage)</string>
     <string name="sync_reading_progress">Sync Reading Progress</string>
-    <string name="sync_active_reading_positions_and_last_read_time">Sync active reading positions and last read timestamps</string>
+    <string name="sync_active_reading_positions_and_last_read_time">Sync reading positions, last read dates, reading totals and streaks</string>
     <string name="community_leaderboard_backend">Community &amp; Leaderboard Backend</string>
     <string name="used_for_community_sources_translations_leaderbo">Used for community sources, translations, leaderboard, and badges</string>
     <string name="use_custom_community_server">Use Custom Community Server</string>
@@ -3351,7 +3351,7 @@
     <string name="device_type">Device Type</string>
     <string name="transfer_options">Transfer Options</string>
     <string name="sync_books_and_categories">Sync books and categories</string>
-    <string name="sync_where_you_left_off_reading">Sync where you left off reading</string>
+    <string name="sync_where_you_left_off_reading">Sync reading positions, history, totals and streaks</string>
     <string name="sync_downloaded_chapter_content">Sync downloaded chapter content</string>
     <string name="sync_app_preferences">Sync app preferences</string>
     <string name="device_discovery">Device Discovery</string>
@@ -3384,7 +3384,7 @@
     <string name="verify_that_this_pin_matches_the_one_displayed_o">Verify that this PIN matches the one displayed on</string>
     <string name="only_confirm_if_the_pin_matches_exactly_on_both">Only confirm if the PIN matches exactly on both devices.</string>
     <string name="pair_with_device">Pair with device?</string>
-    <string name="this_will_sync_your_reading_progress_bookmarks_a">This will sync your reading progress, bookmarks, and library with this device.</string>
+    <string name="this_will_sync_your_reading_progress_bookmarks_a">This will sync your selected reading data with this device. Reading progress includes reading totals and streaks.</string>
     <string name="pair">Pair</string>
     <string name="choose_what_to_transfer">Choose What to Transfer</string>
     <string name="everything">Everything</string>

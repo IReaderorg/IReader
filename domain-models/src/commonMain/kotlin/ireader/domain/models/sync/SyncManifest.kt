@@ -16,7 +16,8 @@ import kotlinx.serialization.Serializable
 data class SyncManifest(
     val deviceId: String,
     val timestamp: Long,
-    val items: List<SyncManifestItem>
+    val items: List<SyncManifestItem>,
+    val readingStats: SyncReadingStats? = null
 ) {
     init {
         require(deviceId.isNotBlank()) { "Device ID cannot be empty or blank" }

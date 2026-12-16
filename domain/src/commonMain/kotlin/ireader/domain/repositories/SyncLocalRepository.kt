@@ -3,6 +3,7 @@ package ireader.domain.repositories
 import ireader.domain.models.sync.BookSyncData
 import ireader.domain.models.sync.ChapterSyncData
 import ireader.domain.models.sync.HistorySyncData
+import ireader.domain.models.sync.SyncReadingStats
 import ireader.domain.models.sync.SyncTrackItem
 import kotlinx.coroutines.flow.Flow
 
@@ -30,6 +31,9 @@ interface SyncLocalRepository {
      * Get all history records for synchronization.
      */
     suspend fun getHistory(): List<HistorySyncData>
+
+    /** Read the local totals, optionally merging a remote snapshot in the same transaction. */
+    suspend fun mergeReadingStats(remote: SyncReadingStats?): SyncReadingStats
 
     /**
      * Apply synced books to local database.

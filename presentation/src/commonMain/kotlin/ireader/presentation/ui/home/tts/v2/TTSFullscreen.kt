@@ -6,12 +6,16 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.exit_fullscreen
@@ -26,7 +30,10 @@ internal fun ttsFullscreenModifier(
     onModeChange: (TTSDisplayMode) -> Unit,
 ): Modifier {
     val systemUi = LocalISystemUIController.current
-    val hideBars = mode == TTSDisplayMode.Fullscreen && !controlsObscured
+    // The outgoing reader restores bars on disposal. Wait until this destination owns the window.
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val resumed = lifecycleState == Lifecycle.State.RESUMED
+    val hideBars = mode.shouldHideSystemBars(resumed, controlsObscured)
     DisposableEffect(systemUi, hideBars) {
         if (hideBars) systemUi?.enableImmersiveModel()
         onDispose {
@@ -34,7 +41,7 @@ internal fun ttsFullscreenModifier(
         }
     }
 
-    val autoHide = mode.shouldAutoHide(playing, controlsObscured)
+    val autoHide = resumed && mode.shouldAutoHide(playing, controlsObscured)
     LaunchedEffect(autoHide) {
         if (autoHide) {
             delay(4_000)

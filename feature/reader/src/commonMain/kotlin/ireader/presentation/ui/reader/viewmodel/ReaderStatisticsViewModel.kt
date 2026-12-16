@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import ireader.core.log.Log
 import ireader.domain.models.entities.Chapter
 import ireader.domain.preferences.prefs.ReaderPreferences
+import ireader.domain.services.ForegroundReadingTime
 import ireader.domain.services.ReadingTimerManager
 import ireader.domain.usecases.statistics.TrackReadingProgressUseCase
 import ireader.domain.usecases.quote.ReadingBuddyUseCases
@@ -33,12 +34,16 @@ class ReaderStatisticsViewModel(
     
     // Reading session tracking
     private var chapterOpenTimestamp: Long? = null
-    private var sessionStartTime: Long? = null
+    private val readingTime = ForegroundReadingTime()
+    private var sessionStartTime by mutableStateOf<Long?>(null)
+    private var resumed by mutableStateOf(false)
     private var totalReadingTimeMs: Long = 0
     
     // Public accessor for session start time (for UI display)
     val currentSessionStartTime: Long?
-        get() = sessionStartTime
+        get() = if (resumed) sessionStartTime?.let {
+            currentTimeToLong() - (readingTime.elapsedMillis - it)
+        } else null
     
     // Current chapter info
     var currentChapterId by mutableStateOf<Long?>(null)
@@ -85,13 +90,19 @@ class ReaderStatisticsViewModel(
     // Session statistics
     private var _sessionStats by mutableStateOf(ReadingSessionStats())
     
-    init {
-        // Start reading timer if enabled
-        if (readingBreakReminderEnabled.value) {
-            startReadingTimer()
-        }
+    fun resumeReading() {
+        if (resumed) return
+        resumed = true
+        readingTime.resume()
+        if (readingBreakReminderEnabled.value) startReadingTimer()
     }
-    
+
+    fun pauseReading() {
+        resumed = false
+        readingTime.pause()
+        readingTimerManager.pauseTimer()
+    }
+
     // ==================== Chapter Tracking ====================
     
     /**
@@ -100,7 +111,7 @@ class ReaderStatisticsViewModel(
      * @param isLast Whether this is the last chapter of the book
      */
     fun onChapterOpened(chapter: Chapter, isLast: Boolean = false) {
-        chapterOpenTimestamp = currentTimeToLong()
+        chapterOpenTimestamp = readingTime.elapsedMillis
         currentChapterId = chapter.id
         currentBookId = chapter.bookId
         currentProgress = 0f
@@ -108,7 +119,7 @@ class ReaderStatisticsViewModel(
         
         // Start session if not already started
         if (sessionStartTime == null) {
-            sessionStartTime = currentTimeToLong()
+            sessionStartTime = readingTime.elapsedMillis
         }
         
         // Sync with Reading Buddy - notify reading started
@@ -121,12 +132,12 @@ class ReaderStatisticsViewModel(
     
     /**
      * Called when a chapter is closed
-     * Note: Reading time tracking is handled by ReaderScreenSpec's DisposableEffect
+     * Note: Reading time tracking is handled by ReadingTimeEffect
      * to avoid double counting. This method only tracks chapter completion and streak.
      */
     fun onChapterClosed() {
         val openTime = chapterOpenTimestamp ?: return
-        val closeTime = currentTimeToLong()
+        val closeTime = readingTime.elapsedMillis
         val readingTime = closeTime - openTime
         
         // Track reading time locally for session stats
@@ -147,7 +158,7 @@ class ReaderStatisticsViewModel(
                 val currentChapters = readerPreferences.chaptersCompleted().get()
                 readerPreferences.chaptersCompleted().set(currentChapters + 1)
                 
-                // Note: Reading time to database is tracked by ReaderScreenSpec's DisposableEffect
+                // Note: Reading time to database is tracked by ReadingTimeEffect
                 // to avoid double counting. We only track streak here.
                 
                 // Track chapter completion if user read at least 80% of the chapter
@@ -207,7 +218,7 @@ class ReaderStatisticsViewModel(
      */
     private fun calculateReadingSpeed() {
         val openTime = chapterOpenTimestamp ?: return
-        val currentTime = currentTimeToLong()
+        val currentTime = readingTime.elapsedMillis
         val elapsedMinutes = (currentTime - openTime) / 60000.0
         
         if (elapsedMinutes > 0 && wordsRead > 0) {
@@ -251,7 +262,7 @@ class ReaderStatisticsViewModel(
      */
     fun startReadingTimer() {
         val intervalMinutes = readingBreakInterval.value
-        if (intervalMinutes > 0) {
+        if (resumed && intervalMinutes > 0) {
             readingTimerManager.startTimer(intervalMinutes)
             Log.debug("Reading timer started: $intervalMinutes minutes")
         }
@@ -324,7 +335,7 @@ class ReaderStatisticsViewModel(
      */
     fun getSessionStats(): ReadingSessionStats {
         val sessionTime = sessionStartTime?.let {
-            currentTimeToLong() - it
+            readingTime.elapsedMillis - it
         } ?: 0
         
         return _sessionStats.copy(
@@ -337,7 +348,7 @@ class ReaderStatisticsViewModel(
      * Reset session statistics
      */
     fun resetSessionStats() {
-        sessionStartTime = currentTimeToLong()
+        sessionStartTime = readingTime.elapsedMillis
         totalReadingTimeMs = 0
         _sessionStats = ReadingSessionStats()
         wordsRead = 0
@@ -350,7 +361,7 @@ class ReaderStatisticsViewModel(
      */
     fun getFormattedSessionDuration(): String {
         val sessionTime = sessionStartTime?.let {
-            currentTimeToLong() - it
+            readingTime.elapsedMillis - it
         } ?: 0
         
         val hours = sessionTime / 3600000

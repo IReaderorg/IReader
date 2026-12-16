@@ -41,6 +41,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaStyleNotificationHelper
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import java.io.ByteArrayOutputStream
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -326,22 +327,15 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
     
     // ========== Media3 Session ==========
 
-    private fun handlePlayCommand() {
+    private fun handlePlayCommand(): Job? {
         resumeOnFocusGain = false
-        if (controller.state.value.isPlaying) return
-        if (requestAudioFocus()) {
-            val state = controller.state.value
-            if (state.isPaused) {
-                controller.dispatch(TTSCommand.Resume)
-            } else {
-                controller.dispatch(TTSCommand.Play)
-            }
-        }
+        if (!requestAudioFocus()) return null
+        return controller.dispatchAsync(TTSCommand.Resume)
     }
 
-    private fun handlePauseCommand() {
+    private fun handlePauseCommand(): Job {
         resumeOnFocusGain = false
-        controller.dispatch(TTSCommand.Pause)
+        return controller.dispatchAsync(TTSCommand.Pause)
     }
 
     private fun handleStopCommand() {
@@ -373,7 +367,7 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
             KeyEvent.KEYCODE_HEADSETHOOK -> {
                 val currentState = controller.state.value
-                if (currentState.isPlaying || currentState.isLoading) {
+                if (currentState.playWhenReady) {
                     handlePauseCommand()
                 } else {
                     handlePlayCommand()
@@ -459,7 +453,7 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
 
             return State.Builder()
                 .setAvailableCommands(supportedCommands)
-                .setPlayWhenReady(state.isPlaying, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                .setPlayWhenReady(state.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
                 .setPlaybackState(playbackState)
                 .setPlaybackParameters(PlaybackParameters(state.speed.coerceAtLeast(0.1f)))
                 .setPlaylist(listOf(itemData))
@@ -469,8 +463,14 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
         }
 
         override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-            if (playWhenReady) handlePlayCommand() else handlePauseCommand()
-            return Futures.immediateVoidFuture()
+            // Media3 re-reads getState() as soon as this future completes.
+            val job = (if (playWhenReady) handlePlayCommand() else handlePauseCommand())
+                ?: return Futures.immediateVoidFuture()
+            val completion = SettableFuture.create<Void>()
+            job.invokeOnCompletion { failure ->
+                if (failure == null) completion.set(null) else completion.setException(failure)
+            }
+            return completion
         }
 
         override fun handleStop(): ListenableFuture<*> {
@@ -581,7 +581,7 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
             createActionPendingIntent(ACTION_PREVIOUS)
         )
         
-        val playPauseAction = if (state.isPlaying || state.isLoading) {
+        val playPauseAction = if (state.playWhenReady) {
             NotificationCompat.Action(
                 DrawableResources.ic_baseline_pause,
                 "Pause",

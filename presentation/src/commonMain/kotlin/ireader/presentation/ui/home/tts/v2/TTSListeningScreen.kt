@@ -18,4 +18,7 @@ internal enum class TTSDisplayMode {
 
     fun shouldAutoHide(playing: Boolean, controlsObscured: Boolean): Boolean =
         this == Controls && playing && !controlsObscured
+
+    fun shouldHideSystemBars(resumed: Boolean, controlsObscured: Boolean): Boolean =
+        this == Fullscreen && resumed && !controlsObscured
 }
