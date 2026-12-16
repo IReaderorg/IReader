@@ -35,9 +35,9 @@ Use [Android's profiling guide](https://developer.android.com/build/profile-your
 
 ## Common Kotlin edits
 
-IReader uses Kotlin 2.5's [experimental incremental compilation of common sources](https://kotlinlang.org/docs/whatsnew25.html#incremental-compilation-of-common-code-for-jvm-targets) for Android and JVM. Ordinary incremental compilation can still rebuild an entire module after a `commonMain` change (KT-62686). Changing this setting requires a first rebuild to initialize the compiler caches.
+Keep ordinary Kotlin incremental compilation enabled. Leave Kotlin 2.5.0's [experimental incremental compilation of common sources](https://kotlinlang.org/docs/whatsnew25.html#incremental-compilation-of-common-code-for-jvm-targets) at its default (off). With it enabled, desktop builds can report `EXPECT_ACTUAL_IR_MISMATCH` in `:domain-plugins` and `:domain` after shared-code changes. The default can recompile the affected module when `commonMain` changes.
 
-If an incremental build disagrees with a fresh build, compare the same tasks with `--rerun-tasks` and then with `'-Pkotlin.jvm.enableIncrementalCompilationOfCommonSources=false'`. The latter restores Kotlin's default behavior for that invocation.
+If the error persists, check for `kotlin.jvm.enableIncrementalCompilationOfCommonSources=true` in your Gradle user home or command-line options. Remove the override and run `./gradlew :desktop:compileKotlin`. When testing a future Kotlin upgrade, verify an incremental build after changing a shared declaration as well as a fresh build.
 
 ## Adding new dependencies
 

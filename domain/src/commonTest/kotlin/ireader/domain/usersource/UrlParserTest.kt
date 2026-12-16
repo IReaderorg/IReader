@@ -11,6 +11,14 @@ class UrlParserTest {
     private val baseUrl = "https://www.example.com"
 
     @Test
+    fun formSearchPreservesFieldNamesAndEncodesTheKeywordOnce() {
+        val template = """/search,{"method":"POST","body":"searchKey={{key}}&page={{page}}"}"""
+        val request = UrlParser.parseRequest(template, baseUrl, key = "书 & +📚", page = 2)
+
+        assertEquals("searchKey=%E4%B9%A6+%26+%2B%F0%9F%93%9A&page=2", request.body)
+    }
+
+    @Test
     fun testStandardGetUrl() {
         val template = "/search?keyword={{key}}&p={{page}}"
         val request = UrlParser.parseRequest(template, baseUrl, key = "test novel", page = 2)

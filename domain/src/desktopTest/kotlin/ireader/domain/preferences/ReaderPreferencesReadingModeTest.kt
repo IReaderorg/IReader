@@ -15,6 +15,17 @@ import kotlin.test.assertEquals
 
 class ReaderPreferencesReadingModeTest {
     @Test
+    fun leavingTtsPausesByDefaultAndRemembersBackgroundListening() {
+        val store = FakePreferenceStore()
+        val preferences = ReaderPreferences(store)
+        assertEquals(true, preferences.ttsPauseOnExit().get())
+
+        preferences.ttsPauseOnExit().set(false)
+
+        assertEquals(false, ReaderPreferences(store).ttsPauseOnExit().get())
+    }
+
+    @Test
     fun readerAppearanceDefaultsAreOptInAndPersist() {
         val store = FakePreferenceStore()
         val prefs = ReaderPreferences(store)
