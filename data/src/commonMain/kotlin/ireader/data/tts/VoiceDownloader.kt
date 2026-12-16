@@ -1,4 +1,6 @@
-package ireader.domain.services.tts_service
+package ireader.data.tts
+
+import ireader.domain.services.tts_service.VoiceStorage
 import ireader.domain.utils.extensions.ioDispatcher
 
 import io.ktor.client.HttpClient

@@ -481,7 +481,7 @@ class TranslationSettingsViewModel(
                 
                 val openRouterEngine = when (openRouterEngineSource) {
                     is ireader.domain.usecases.translate.TranslationEngineSource.BuiltIn ->
-                        openRouterEngineSource.engine as? ireader.domain.usecases.translate.OpenRouterTranslateEngine
+                        openRouterEngineSource.engine as? ireader.domain.usecases.translate.DynamicModelTranslateEngine
                     else -> null
                 }
                 
@@ -514,12 +514,8 @@ class TranslationSettingsViewModel(
                         openRouterModels = emptyList()
                     }
                 } else {
-                    // Use static models if engine not available
-                    openRouterModels = ireader.domain.usecases.translate.OpenRouterTranslateEngine(
-                        httpClient,
-                        readerPreferences
-                    ).availableModels
-                    modelRefreshMessage = "Using default model list"
+                    openRouterModels = emptyList()
+                    modelRefreshMessage = "OpenRouter engine unavailable"
                 }
             } catch (e: Exception) {
                 modelRefreshMessage = "Error: ${e.message ?: "Unknown error occurred"}"
@@ -534,10 +530,10 @@ class TranslationSettingsViewModel(
      * Load cached OpenRouter models (static list)
      */
     fun loadCachedOpenRouterModels() {
-        openRouterModels = ireader.domain.usecases.translate.OpenRouterTranslateEngine(
-            httpClient,
-            readerPreferences
-        ).availableModels
+        val source = translationEnginesManager.getEngineById("9")
+        val engine = (source as? ireader.domain.usecases.translate.TranslationEngineSource.BuiltIn)?.engine
+            as? ireader.domain.usecases.translate.DynamicModelTranslateEngine
+        openRouterModels = engine?.availableModels ?: emptyList()
     }
     
     /**
@@ -572,10 +568,10 @@ class TranslationSettingsViewModel(
                     return@launch
                 }
                 
-                // Cast to get the engine
+                // Cast to dynamic model engine capability interface
                 val nvidiaEngine = when (nvidiaEngineSource) {
                     is ireader.domain.usecases.translate.TranslationEngineSource.BuiltIn -> 
-                        nvidiaEngineSource.engine as? ireader.domain.usecases.translate.NvidiaTranslateEngine
+                        nvidiaEngineSource.engine as? ireader.domain.usecases.translate.DynamicModelTranslateEngine
                     else -> null
                 }
                 
@@ -627,10 +623,10 @@ class TranslationSettingsViewModel(
      * Load cached NVIDIA models (static list)
      */
     fun loadCachedNvidiaModels() {
-        nvidiaModels = ireader.domain.usecases.translate.NvidiaTranslateEngine(
-            httpClient,
-            readerPreferences
-        ).availableModels
+        val source = translationEnginesManager.getEngineById("10")
+        val engine = (source as? ireader.domain.usecases.translate.TranslationEngineSource.BuiltIn)?.engine
+            as? ireader.domain.usecases.translate.DynamicModelTranslateEngine
+        nvidiaModels = engine?.availableModels ?: emptyList()
     }
     
     fun resetModelRefreshMessage() {

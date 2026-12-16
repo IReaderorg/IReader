@@ -1,4 +1,4 @@
-package ireader.domain.usecases.opds
+package ireader.data.opds
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareGet
@@ -13,12 +13,19 @@ import ireader.core.io.FileSystem
 import ireader.core.io.VirtualFile
 import ireader.domain.di.getPlatformType
 import ireader.domain.services.platform.PlatformType
+import ireader.domain.usecases.opds.OpdsAction
+import ireader.domain.usecases.opds.OpdsEntry
+import ireader.domain.usecases.opds.OpdsLibrary
+import ireader.domain.usecases.opds.OpdsPage
 import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import okio.Buffer
 
-class OpdsLibrary(
+/**
+ * Ktor-backed implementation of [OpdsLibrary] living in `:data`.
+ */
+class OpdsLibraryImpl(
     private val client: HttpClient,
     private val files: FileSystem,
     private val formats: Set<OpdsAction> = when (getPlatformType()) {
@@ -26,14 +33,15 @@ class OpdsLibrary(
         PlatformType.ANDROID -> setOf(OpdsAction.EPUB)
         else -> setOf(OpdsAction.PDF)
     }
-) {
-    suspend fun browse(url: String): OpdsPage = withContext(ioDispatcher) {
+) : OpdsLibrary {
+
+    override suspend fun browse(url: String): OpdsPage = withContext(ioDispatcher) {
         val data = Buffer()
         val location = fetch(url, 4 * 1024 * 1024, true) { bytes, count -> data.write(bytes, 0, count) }
         parseOpds(location, data.readUtf8().removePrefix("\uFEFF"), formats)
     }
 
-    suspend fun download(book: OpdsEntry, importFile: suspend (VirtualFile) -> Unit) = withContext(ioDispatcher) {
+    override suspend fun download(book: OpdsEntry, importFile: suspend (VirtualFile) -> Unit) = withContext(ioDispatcher) {
         require(book.action in formats) { "Unsupported book format" }
         val suffix = when (book.action) {
             OpdsAction.EPUB -> ".epub"
@@ -66,7 +74,6 @@ class OpdsLibrary(
         val target = Url(url)
         require(target.user == null && target.password == null && target.host.isNotBlank()) { "Enter a public catalog URL" }
         return client.prepareGet(target) {
-            // Keep the cache plugin from buffering the response before we enforce the stream limit.
             noCache()
             if (catalog) headers.append(HttpHeaders.Accept, "application/opds+json, application/atom+xml, application/xml, application/json")
         }.execute { response ->

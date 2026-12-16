@@ -1,4 +1,6 @@
-package ireader.domain.usersource.autodetect
+package ireader.data.usersource
+
+import ireader.domain.usersource.autodetect.SelectorAutoDetector
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get

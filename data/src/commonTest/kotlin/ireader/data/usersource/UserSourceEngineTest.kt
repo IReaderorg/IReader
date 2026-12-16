@@ -1,10 +1,9 @@
-package ireader.domain.usersource
+package ireader.data.usersource
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import ireader.core.source.model.MangaInfo
-import ireader.domain.usersource.engine.UserSourceEngine
 import ireader.domain.usersource.importer.SourceImporter
 import ireader.domain.usersource.model.UserSource
 import kotlinx.coroutines.test.runTest

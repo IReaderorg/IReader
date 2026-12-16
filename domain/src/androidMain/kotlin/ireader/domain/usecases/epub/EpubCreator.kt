@@ -5,11 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.epub.EpubBuilder
+import ireader.domain.epub.RemoteBytesFetcher
 import ireader.domain.image.CoverCache
 import ireader.domain.models.BookCover
 import ireader.domain.models.entities.Book
 import ireader.domain.models.epub.ExportOptions
-import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.FileSystem
@@ -19,10 +19,10 @@ actual class EpubCreator(
     private val coverCache: CoverCache,
     private val chapterRepository: ChapterRepository,
     context: Context,
-    private val httpClient: HttpClient
+    private val remoteBytesFetcher: RemoteBytesFetcher
 ) {
     private val appContext: Context = context.applicationContext
-    private val epubBuilder = EpubBuilder(httpClient, FileSystem.SYSTEM)
+    private val epubBuilder = EpubBuilder(remoteBytesFetcher, FileSystem.SYSTEM)
 
     actual suspend operator fun invoke(
         book: Book,

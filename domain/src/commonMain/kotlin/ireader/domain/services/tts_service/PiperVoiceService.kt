@@ -1,8 +1,5 @@
 package ireader.domain.services.tts_service
 
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
 import ireader.core.log.Log
 import ireader.domain.data.repository.PiperVoiceRepository
 import ireader.domain.models.tts.PiperVoice
@@ -23,18 +20,19 @@ import kotlinx.serialization.json.longOrNull
 import ireader.domain.utils.extensions.currentTimeToLong
 
 /**
+ * Pure domain contract for fetching the raw Piper `voices.json` catalog text.
+ * Ktor implementation lives in `:data` (`ireader.data.tts.KtorPiperVoicesJsonFetcher`).
+ */
+fun interface PiperVoicesJsonFetcher {
+    suspend fun fetchVoicesJson(url: String): String
+}
+
+/**
  * Unified service for managing Piper TTS voices.
- * 
- * Features:
- * - Fetches voice catalog from https://rhasspy.github.io/piper-samples/voices.json
- * - Stores voices in local database for offline access
- * - Provides reactive updates via Flow
- * - Supports manual refresh
- * - Desktop-only: handles voice model downloads
  */
 class PiperVoiceService(
     private val repository: PiperVoiceRepository,
-    private val httpClient: HttpClient
+    private val voicesJsonFetcher: PiperVoicesJsonFetcher
 ) {
     companion object {
         private const val VOICES_JSON_URL = "https://rhasspy.github.io/piper-samples/voices.json"
@@ -159,8 +157,7 @@ class PiperVoiceService(
     private suspend fun fetchAndStoreVoices(): Int {
         Log.info { "[PiperVoiceService] Fetching voices from $VOICES_JSON_URL" }
         
-        val response = httpClient.get(VOICES_JSON_URL)
-        val jsonText = response.bodyAsText()
+        val jsonText = voicesJsonFetcher.fetchVoicesJson(VOICES_JSON_URL)
         
         val voices = parseVoicesJson(jsonText)
         Log.info { "[PiperVoiceService] Parsed ${voices.size} voices" }

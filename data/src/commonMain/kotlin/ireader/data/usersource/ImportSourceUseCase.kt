@@ -1,4 +1,6 @@
-package ireader.domain.usersource.importer
+package ireader.data.usersource
+
+import ireader.domain.usersource.importer.SourceImporter
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get

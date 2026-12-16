@@ -1,9 +1,8 @@
-package ireader.domain.usersource.catalog
+package ireader.data.usersource
 
 import io.ktor.client.HttpClient
 import ireader.core.source.CatalogSource
 import ireader.core.source.model.*
-import ireader.domain.usersource.engine.UserSourceEngine
 import ireader.domain.usersource.model.UserSource
 
 /**

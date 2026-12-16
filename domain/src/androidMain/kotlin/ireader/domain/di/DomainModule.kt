@@ -138,7 +138,6 @@ actual val DomainModule = module {
         )
     }
     single <TTSStateImpl> { ireader.domain.services.tts_service.TTSStateImpl() }
-    factory  { ireader.domain.services.update_service.UpdateApi(get()) }
 
     factory  { ireader.domain.usecases.services.StartDownloadServicesUseCase(get()) }
     factory  { ireader.domain.usecases.services.StartLibraryUpdateServicesUseCase(get()) }
@@ -203,7 +202,7 @@ actual val DomainModule = module {
     single<PlatformUiPreferences> {
         AndroidUiPreferences(get())
     }
-    factory<EpubCreator> { EpubCreator(get(), get(), get(), get<HttpClients>().default) }
+    factory<EpubCreator> { EpubCreator(get(), get(), get(), get()) }
     single<ServiceUseCases> {
         ServiceUseCases(
             startDownloadServicesUseCase = StartDownloadServicesUseCase(get()),

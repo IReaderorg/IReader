@@ -1,9 +1,10 @@
-package ireader.domain.usecases.opds
+package ireader.data.opds
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import ireader.core.io.FakeFileSystem
+import ireader.domain.usecases.opds.OpdsAction
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,15 +16,17 @@ class OpdsCatalogTest {
     @Test
     fun preferEpubAndHideUnsupportedImports() = runTest {
         val engine = MockEngine {
-            respond("""<feed><entry><title>Both</title>
+            respond(
+                """<feed><entry><title>Both</title>
                 <link rel="http://opds-spec.org/acquisition" type="application/pdf" href="/book.pdf"/>
                 <link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="/book.epub"/>
                 </entry><entry><title>PDF only</title>
                 <link rel="http://opds-spec.org/acquisition" type="application/pdf" href="/paper.pdf"/>
-                </entry></feed>""")
+                </entry></feed>"""
+            )
         }
         HttpClient(engine).use { client ->
-            val page = OpdsLibrary(client, FakeFileSystem(), setOf(OpdsAction.EPUB)).browse("https://books.example/feed")
+            val page = OpdsLibraryImpl(client, FakeFileSystem(), setOf(OpdsAction.EPUB)).browse("https://books.example/feed")
             assertEquals("https://books.example/book.epub", page.entries.single().url)
         }
     }
@@ -33,13 +36,15 @@ class OpdsCatalogTest {
         val files = FakeFileSystem()
         val engine = MockEngine { request ->
             if (request.url.encodedPath == "/feed") {
-                respond("""<feed><entry><title>Book</title>
+                respond(
+                    """<feed><entry><title>Book</title>
                     <link rel="http://opds-spec.org/acquisition" type="application/pdf" href="/book"/>
-                </entry></feed>""")
+                </entry></feed>"""
+                )
             } else respond("%PDF-sample")
         }
         HttpClient(engine).use { client ->
-            val library = OpdsLibrary(client, files, setOf(OpdsAction.PDF))
+            val library = OpdsLibraryImpl(client, files, setOf(OpdsAction.PDF))
             val book = library.browse("https://books.example/feed").entries.single()
             assertEquals(1, engine.requestHistory.size)
             var temp = ""
@@ -59,14 +64,17 @@ class OpdsCatalogTest {
 
     @Test
     fun jsonCatalogIncludesSectionsAndGroupedBooks() {
-        val page = parseOpds("https://books.example/opds/", """
+        val page = parseOpds(
+            "https://books.example/opds/",
+            """
             {"metadata":{"title":"Shelf"},
              "navigation":[{"title":"New","href":"new"}],
              "groups":[{"publications":[
                 {"metadata":{"title":"Sun","author":{"name":"A"}},
                  "links":[{"type":"application/pdf","rel":["http://opds-spec.org/acquisition"],"href":"/sun.pdf"}]}
              ]}],"links":[{"rel":"next","href":"more"}]}
-        """.trimIndent())
+            """.trimIndent()
+        )
         assertEquals("Shelf", page.title)
         assertEquals("https://books.example/opds/more", page.next)
         assertEquals(listOf("New", "Sun"), page.entries.map { it.title })
@@ -76,7 +84,9 @@ class OpdsCatalogTest {
 
     @Test
     fun atomCatalogResolvesNavigationPaginationAndFreeEpubOnly() {
-        val page = parseOpds("https://books.example/opds/list?q=1", """
+        val page = parseOpds(
+            "https://books.example/opds/list?q=1",
+            """
             <feed xmlns="http://www.w3.org/2005/Atom">
               <title>Library</title>
               <link rel="next" href="?page=2"/>
@@ -87,7 +97,8 @@ class OpdsCatalogTest {
               </entry>
               <entry><title>Blocked</title><link type="application/atom+xml" href="file:///tmp/file"/></entry>
             </feed>
-        """.trimIndent())
+            """.trimIndent()
+        )
         assertEquals("Library", page.title)
         assertEquals("https://books.example/opds/list?page=2", page.next)
         assertEquals(listOf("Recent", "Story & Sun"), page.entries.map { it.title })

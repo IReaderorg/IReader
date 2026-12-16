@@ -15,11 +15,13 @@ class DataTranslationEngineProvider(
 ) : TranslationEngineProvider {
 
     override fun createEngines(): List<TranslateEngine> = listOf(
-        ClaudeTranslateEngine(httpClients, readerPreferences),   // id=13, Claude AI (Anthropic)
-        OpenAITranslateEngine(httpClients, readerPreferences),   // id=2, OpenAI (ChatGPT)
-        DeepSeekTranslateEngine(httpClients, readerPreferences), // id=3, DeepSeek AI
-        OllamaTranslateEngine(httpClients, readerPreferences),   // id=5, Ollama Local LLM
-        LibreTranslateEngine(httpClients),                       // id=4, LibreTranslate
-        FreeAITranslateEngine(httpClients),                      // id=7, AI Webscraping / HF Inference
+        ClaudeTranslateEngine(httpClients, readerPreferences),     // id=13, Claude AI (Anthropic)
+        OpenAITranslateEngine(httpClients, readerPreferences),     // id=2, OpenAI (ChatGPT)
+        DeepSeekTranslateEngine(httpClients, readerPreferences),   // id=3, DeepSeek AI
+        OpenRouterTranslateEngine(httpClients, readerPreferences), // id=9, OpenRouter AI
+        NvidiaTranslateEngine(httpClients, readerPreferences),     // id=10, NVIDIA NIM
+        OllamaTranslateEngine(httpClients, readerPreferences),     // id=5, Ollama Local LLM
+        LibreTranslateEngine(httpClients),                         // id=4, LibreTranslate
+        FreeAITranslateEngine(httpClients),                        // id=7, AI Webscraping / HF Inference
     )
 }

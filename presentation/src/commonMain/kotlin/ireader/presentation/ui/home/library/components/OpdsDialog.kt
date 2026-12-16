@@ -13,8 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ireader.core.http.HttpClients
-import ireader.core.io.FileSystem
 import ireader.domain.usecases.opds.OpdsAction
 import ireader.domain.usecases.opds.OpdsEntry
 import ireader.domain.usecases.opds.OpdsLibrary
@@ -30,9 +28,7 @@ internal fun OpdsDialog(
     onImport: suspend (OpdsLibrary, OpdsEntry) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val clients = koinInject<HttpClients>()
-    val files = koinInject<FileSystem>()
-    val library = remember(clients, files) { OpdsLibrary(clients.default, files) }
+    val library = koinInject<OpdsLibrary>()
     val scope = rememberCoroutineScope()
     var address by rememberSaveable { mutableStateOf("") }
     var current by remember { mutableStateOf<OpdsPage?>(null) }

@@ -2,10 +2,10 @@ package ireader.domain.usecases.epub
 
 import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.epub.EpubBuilder
+import ireader.domain.epub.RemoteBytesFetcher
 import ireader.domain.models.common.Uri
 import ireader.domain.models.entities.Book
 import ireader.domain.models.epub.ExportOptions
-import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.FileSystem
@@ -15,10 +15,10 @@ import okio.FileSystem
  */
 actual class EpubCreator(
     private val chapterRepository: ChapterRepository,
-    private val httpClient: HttpClient,
+    private val remoteBytesFetcher: RemoteBytesFetcher,
     private val fileSystem: FileSystem = FileSystem.SYSTEM
 ) {
-    private val epubBuilder = EpubBuilder(httpClient, fileSystem)
+    private val epubBuilder = EpubBuilder(remoteBytesFetcher, fileSystem)
     
     actual suspend operator fun invoke(book: Book, uri: Uri, currentEvent: (String) -> Unit) {
         withContext(Dispatchers.IO) {

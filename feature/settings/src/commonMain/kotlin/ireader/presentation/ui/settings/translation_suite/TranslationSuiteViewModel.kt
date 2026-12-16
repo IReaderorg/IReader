@@ -15,9 +15,8 @@ import ireader.domain.usecases.reader.TextReplacementUseCase
 import ireader.domain.usecases.translate.TranslationEngineSource
 import ireader.domain.usecases.translate.TranslationEnginesManager
 import ireader.domain.usecases.translate.PluginTranslateEngineAdapter
+import ireader.domain.usecases.translate.DynamicModelTranslateEngine
 import ireader.domain.usecases.translate.WebscrapingTranslateEngine
-import ireader.domain.usecases.translate.OpenRouterTranslateEngine
-import ireader.domain.usecases.translate.NvidiaTranslateEngine
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.asString
 import ireader.presentation.ui.core.viewmodel.StateViewModel
@@ -442,7 +441,7 @@ class TranslationSuiteViewModel(
                         else -> false
                     }
                 }
-                val openRouterEngine = (openRouterSource as? TranslationEngineSource.BuiltIn)?.engine as? OpenRouterTranslateEngine
+                val openRouterEngine = (openRouterSource as? TranslationEngineSource.BuiltIn)?.engine as? DynamicModelTranslateEngine
                 if (openRouterEngine != null && state.value.openRouterApiKey.isNotBlank()) {
                     val result = openRouterEngine.fetchAvailableModels()
                     if (result.isSuccess) {
@@ -476,7 +475,7 @@ class TranslationSuiteViewModel(
                         else -> false
                     }
                 }
-                val nvidiaEngine = (nvidiaSource as? TranslationEngineSource.BuiltIn)?.engine as? NvidiaTranslateEngine
+                val nvidiaEngine = (nvidiaSource as? TranslationEngineSource.BuiltIn)?.engine as? DynamicModelTranslateEngine
                 if (nvidiaEngine != null && state.value.nvidiaApiKey.isNotBlank()) {
                     val result = nvidiaEngine.fetchAvailableModels()
                     if (result.isSuccess) {

@@ -48,4 +48,5 @@ actual val dataPlatformModule: Module = module {
     single<BiometricAuthenticator> { BiometricAuthenticatorImpl() }
     single<MemoryTracker> { DesktopMemoryTracker() }
     single<NotificationRepository> { NotificationRepositoryImpl() }
+    single<ireader.domain.usecases.fonts.GoogleFontsDownloader> { ireader.data.fonts.GoogleFontsDownloaderImpl(get()) }
 }

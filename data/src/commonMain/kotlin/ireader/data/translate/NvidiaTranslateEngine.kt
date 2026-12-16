@@ -1,4 +1,6 @@
-package ireader.domain.usecases.translate
+package ireader.data.translate
+
+import ireader.domain.usecases.translate.DynamicModelTranslateEngine
 
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
@@ -11,54 +13,50 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import ireader.core.http.HttpClients
 import ireader.core.log.Log
+import ireader.domain.data.engines.ContentType as TranslationContentType
 import ireader.domain.data.engines.ToneType
 import ireader.domain.data.engines.TranslateEngine
 import ireader.domain.data.engines.TranslationContext
 import ireader.domain.preferences.prefs.ReaderPreferences
 import ireader.i18n.UiText
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.api_rate_limit_exceeded
-import ireader.i18n.resources.empty_response
-import ireader.i18n.resources.no_text_to_translate
-import ireader.i18n.resources.openrouter_api_key_invalid
-import ireader.i18n.resources.openrouter_api_key_not_set
-import ireader.i18n.resources.openrouter_insufficient_credits
+import ireader.i18n.resources.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import ireader.domain.data.engines.ContentType as TranslationContentType
+import kotlinx.serialization.json.Json
 
 /**
- * OpenRouterTranslateEngine
+ * NvidiaTranslateEngine
  * 
- * Uses OpenRouter API to access multiple AI models for translation.
- * OpenRouter provides a unified API to access various LLM providers
- * including OpenAI, Anthropic, Google, Meta, Mistral, and more.
+ * Uses NVIDIA NIM (NVIDIA Inference Microservices) API to access multiple AI models for translation.
+ * NVIDIA NIM provides access to various open-source and NVIDIA-optimized models through a unified API.
  * 
  * Features:
- * - Dynamic model fetching from OpenRouter API
- * - Support for multiple AI models (GPT-4, Claude, Llama, etc.)
- * - Cost-effective routing across providers
- * - Fallback model support
+ * - Dynamic model fetching from NVIDIA API
+ * - Support for multiple AI models (Llama, Mistral, Gemma, etc.)
+ * - NVIDIA-optimized inference with fast response times
+ * - Enterprise-grade reliability
  * 
- * @see https://openrouter.ai/docs
+ * @see https://build.nvidia.com/docs
  */
-class OpenRouterTranslateEngine(
+class NvidiaTranslateEngine(
     private val client: HttpClients,
     private val readerPreferences: ReaderPreferences,
-) : TranslateEngine() {
+) : TranslateEngine(), DynamicModelTranslateEngine {
 
-    override val id: Long = OPENROUTER
-    override val engineName: String = "OpenRouter AI"
+    override val id: Long = NVIDIA
+    override val engineName: String = "NVIDIA NIM"
     override val supportsAI: Boolean = true
     override val supportsContextAwareTranslation: Boolean = true
     override val supportsStylePreservation: Boolean = true
     override val requiresApiKey: Boolean = true
     
-    // OpenRouter supports larger context windows
-    override val defaultMaxCharsPerRequest: Int = 6000
+    // NVIDIA - reduced chunk size for better reliability
+    // Many models have token limits, and 4000 chars is safer
+    override val defaultMaxCharsPerRequest: Int = 4000
     override val maxCharsPerRequest: Int
         get() = readerPreferences.getEffectiveContextSize(id, defaultMaxCharsPerRequest)
     override val maxParagraphsPerRequest: Int
@@ -70,7 +68,7 @@ class OpenRouterTranslateEngine(
     override val isOffline: Boolean = false
     
     /**
-     * Generate content using OpenRouter API
+     * Generate content using NVIDIA NIM API
      */
     override suspend fun generateContent(
         systemPrompt: String,
@@ -78,86 +76,91 @@ class OpenRouterTranslateEngine(
         temperature: Float,
         maxTokens: Int
     ): Result<String> {
-        val apiKey = readerPreferences.openRouterApiKey().get()
+        val apiKey = readerPreferences.nvidiaApiKey().get()
         if (apiKey.isBlank()) {
-            return Result.failure(Exception("OpenRouter API key not configured"))
+            return Result.failure(Exception("NVIDIA API key not configured"))
         }
         
-        val selectedModel = readerPreferences.openRouterModel().get().ifBlank { defaultModel }
+        val selectedModel = readerPreferences.nvidiaModel().get().ifBlank { defaultModel }
         
         return try {
             val response = client.default.post("$baseUrl/chat/completions") {
                 headers {
                     append(HttpHeaders.Authorization, "Bearer $apiKey")
-                    append("HTTP-Referer", "https://ireader.app")
-                    append("X-Title", "IReader")
+                    append("Accept", "application/json")
                 }
                 contentType(ContentType.Application.Json)
                 timeout {
                     requestTimeoutMillis = 120000
                     connectTimeoutMillis = 30000
                 }
-                setBody(OpenRouterRequest(
+                setBody(NvidiaRequest(
                     model = selectedModel,
                     messages = listOf(
                         Message(role = "system", content = systemPrompt),
                         Message(role = "user", content = userPrompt)
                     ),
                     temperature = temperature.toDouble(),
-                    max_tokens = maxTokens
+                    max_tokens = maxTokens,
+                    top_p = 1.0,
+                    stream = false
                 ))
             }
             
             if (response.status.value !in 200..299) {
-                return Result.failure(Exception("OpenRouter API error: HTTP ${response.status.value}"))
+                return Result.failure(Exception("NVIDIA API error: HTTP ${response.status.value}"))
             }
             
-            val result = response.body<OpenRouterResponse>()
+            val result = response.body<NvidiaResponse>()
             val generatedText = result.choices?.firstOrNull()?.message?.content
             
             if (generatedText.isNullOrBlank()) {
-                Result.failure(Exception("Empty response from OpenRouter API"))
+                Result.failure(Exception("Empty response from NVIDIA API"))
             } else {
                 Result.success(generatedText.trim())
             }
         } catch (e: Exception) {
-            Result.failure(Exception("OpenRouter API error: ${e.message}"))
+            Result.failure(Exception("NVIDIA API error: ${e.message}"))
         }
     }
     
-    // OpenRouter API base URL
-    private val baseUrl = "https://openrouter.ai/api/v1"
+    // NVIDIA NIM API base URL
+    private val baseUrl = "https://integrate.api.nvidia.com/v1"
     
-    // Default model if none selected
-    private val defaultModel = "openrouter/auto"
+    // Default model if none selected - using a good translation model
+    private val defaultModel = "meta/llama-3.1-8b-instruct"
     
     // Cached available models
     private var cachedModels: List<Pair<String, String>>? = null
     
     /**
-     * Available models for OpenRouter translation
+     * Available models for NVIDIA NIM translation
      * Format: Pair<model_id, display_name>
      * 
      * These are curated models good for translation tasks.
      * Use fetchAvailableModels() to get the full dynamic list.
      */
-    val availableModels: List<Pair<String, String>> = listOf(
-        "openrouter/auto" to "Auto (Best Value)",
-        "openai/gpt-4o" to "GPT-4o",
-        "openai/gpt-4o-mini" to "GPT-4o Mini",
-        "openai/gpt-4-turbo" to "GPT-4 Turbo",
-        "openai/gpt-3.5-turbo" to "GPT-3.5 Turbo",
-        "anthropic/claude-3.5-sonnet" to "Claude 3.5 Sonnet",
-        "anthropic/claude-3-opus" to "Claude 3 Opus",
-        "anthropic/claude-3-haiku" to "Claude 3 Haiku",
-        "google/gemini-pro-1.5" to "Gemini Pro 1.5",
-        "google/gemini-flash-1.5" to "Gemini Flash 1.5",
-        "meta-llama/llama-3.1-70b-instruct" to "Llama 3.1 70B",
-        "meta-llama/llama-3.1-8b-instruct" to "Llama 3.1 8B",
+    override val availableModels: List<Pair<String, String>> = listOf(
+        "meta/llama-3.1-8b-instruct" to "Llama 3.1 8B",
+        "meta/llama-3.1-70b-instruct" to "Llama 3.1 70B",
+        "meta/llama-3.1-405b-instruct" to "Llama 3.1 405B",
+        "meta/llama-3.2-1b-instruct" to "Llama 3.2 1B",
+        "meta/llama-3.2-3b-instruct" to "Llama 3.2 3B",
+        "meta/llama-3.2-11b-vision-instruct" to "Llama 3.2 11B Vision",
+        "meta/llama-3.2-90b-vision-instruct" to "Llama 3.2 90B Vision",
         "mistralai/mistral-large" to "Mistral Large",
         "mistralai/mixtral-8x7b-instruct" to "Mixtral 8x7B",
-        "qwen/qwen-2.5-72b-instruct" to "Qwen 2.5 72B",
-        "deepseek/deepseek-chat" to "DeepSeek Chat",
+        "mistralai/mistral-7b-instruct" to "Mistral 7B",
+        "google/gemma-2-9b-it" to "Gemma 2 9B",
+        "google/gemma-2-27b-it" to "Gemma 2 27B",
+        "microsoft/phi-3-medium-128k-instruct" to "Phi-3 Medium",
+        "microsoft/phi-3-mini-128k-instruct" to "Phi-3 Mini",
+        "nvidia/nemotron-4-340b-instruct" to "Nemotron 4 340B",
+        "qwen/qwen2.5-7b-instruct" to "Qwen 2.5 7B",
+        "qwen/qwen2.5-72b-instruct" to "Qwen 2.5 72B",
+        "qwen/qwen2-7b-instruct" to "Qwen 2 7B",
+        "deepseek-ai/deepseek-coder" to "DeepSeek Coder",
+        "moonshotai/kimi-k2.5" to "Kimi K2.5",
     )
     
     override val supportedLanguages: List<Pair<String, String>> = listOf(
@@ -300,14 +303,14 @@ class OpenRouterTranslateEngine(
             return
         }
         
-        val apiKey = readerPreferences.openRouterApiKey().get()
+        val apiKey = readerPreferences.nvidiaApiKey().get()
         
         if (apiKey.isBlank()) {
-            onError(UiText.MStringResource(Res.string.openrouter_api_key_not_set))
+            onError(UiText.MStringResource(Res.string.nvidia_api_key_not_set))
             return
         }
         
-        val selectedModel = readerPreferences.openRouterModel().get().ifBlank { defaultModel }
+        val selectedModel = readerPreferences.nvidiaModel().get().ifBlank { defaultModel }
         
         try {
             onProgress(0)
@@ -319,7 +322,7 @@ class OpenRouterTranslateEngine(
             val allResults = mutableListOf<String>()
             val totalChunks = chunks.size
             
-            Log.debug { "OpenRouter: Starting translation with model $selectedModel, $totalChunks chunks" }
+            Log.debug { "NVIDIA NIM: Starting translation with model $selectedModel, $totalChunks chunks" }
 
             for ((chunkIndex, chunk) in chunks.withIndex()) {
                 val startProgress = (chunkIndex * 100) / totalChunks
@@ -333,52 +336,53 @@ class OpenRouterTranslateEngine(
                 val response = client.default.post("$baseUrl/chat/completions") {
                     headers {
                         append(HttpHeaders.Authorization, "Bearer $apiKey")
-                        append("HTTP-Referer", "https://ireader.app")
-                        append("X-Title", "IReader")
+                        append("Accept", "application/json")
                     }
                     contentType(ContentType.Application.Json)
                     timeout {
                         requestTimeoutMillis = 120000 // 2 minutes
                         connectTimeoutMillis = 30000
                     }
-                    setBody(OpenRouterRequest(
+                    setBody(NvidiaRequest(
                         model = selectedModel,
                         messages = listOf(
                             Message(role = "system", content = getSystemPrompt()),
                             Message(role = "user", content = prompt)
                         ),
                         temperature = 0.3,
-                        max_tokens = maxOutputTokens
+                        max_tokens = maxOutputTokens,
+                        top_p = 1.0,
+                        stream = false
                     ))
                 }
                 
                 // Handle HTTP errors
                 when (response.status.value) {
                     401 -> {
-                        Log.error { "OpenRouter API error: HTTP 401 - Invalid API key" }
-                        onError(UiText.MStringResource(Res.string.openrouter_api_key_invalid))
+                        Log.error { "NVIDIA API error: HTTP 401 - Invalid API key" }
+                        onError(UiText.MStringResource(Res.string.nvidia_api_key_invalid))
                         return
                     }
                     402 -> {
-                        Log.error { "OpenRouter API error: HTTP 402 - Insufficient credits" }
-                        onError(UiText.MStringResource(Res.string.openrouter_insufficient_credits))
+                        Log.error { "NVIDIA API error: HTTP 402 - Insufficient credits" }
+                        onError(UiText.MStringResource(Res.string.nvidia_insufficient_credits))
                         return
                     }
                     429 -> {
-                        Log.error { "OpenRouter API error: HTTP 429 - Rate limited" }
+                        Log.error { "NVIDIA API error: HTTP 429 - Rate limited" }
                         onError(UiText.MStringResource(Res.string.api_rate_limit_exceeded))
                         return
                     }
                 }
                 
                 onProgress(startProgress + 80 / totalChunks)
-                val result = response.body<OpenRouterResponse>()
+                val result = response.body<NvidiaResponse>()
                 
                 val choice = result.choices?.firstOrNull()
                 val messageContent = choice?.message?.content
                 
                 if (messageContent.isNullOrBlank()) {
-                    Log.error { "OpenRouter API returned empty message content" }
+                    Log.error { "NVIDIA API returned empty message content" }
                     onError(UiText.MStringResource(Res.string.empty_response))
                     return
                 }
@@ -402,13 +406,13 @@ class OpenRouterTranslateEngine(
             onProgress(100)
             onSuccess(finalTexts)
         } catch (e: Exception) {
-            Log.error { "OpenRouter translation error: ${e.message}" }
+            Log.error { "NVIDIA translation error: ${e.message}" }
             
             val errorMessage = when {
                 e.message?.contains("401") == true || 
                 e.message?.contains("unauthorized") == true ||
                 e.message?.contains("invalid_api_key") == true -> 
-                    UiText.MStringResource(Res.string.openrouter_api_key_invalid)
+                    UiText.MStringResource(Res.string.nvidia_api_key_invalid)
                 
                 e.message?.contains("429") == true || 
                 e.message?.contains("rate limit") == true ->
@@ -416,7 +420,7 @@ class OpenRouterTranslateEngine(
                     
                 e.message?.contains("402") == true || 
                 e.message?.contains("insufficient") == true ->
-                    UiText.MStringResource(Res.string.openrouter_insufficient_credits)
+                    UiText.MStringResource(Res.string.nvidia_insufficient_credits)
                     
                 e.message?.contains("timeout") == true ->
                     UiText.DynamicString("Request timed out. Please try again.")
@@ -430,13 +434,13 @@ class OpenRouterTranslateEngine(
     }
     
     /**
-     * Fetch available models from OpenRouter API dynamically
+     * Fetch available models from NVIDIA NIM API dynamically
      * Returns a list of model ID to display name pairs
      */
-    suspend fun fetchAvailableModels(): Result<List<Pair<String, String>>> {
-        val apiKey = readerPreferences.openRouterApiKey().get()
+    override suspend fun fetchAvailableModels(): Result<List<Pair<String, String>>> {
+        val apiKey = readerPreferences.nvidiaApiKey().get()
         if (apiKey.isBlank()) {
-            return Result.failure(Exception("OpenRouter API key not set"))
+            return Result.failure(Exception("NVIDIA API key not set"))
         }
         
         return try {
@@ -454,22 +458,22 @@ class OpenRouterTranslateEngine(
                     return@withContext Result.failure(Exception("Failed to fetch models: HTTP ${response.status.value}"))
                 }
                 
-                val modelsResponse = response.body<OpenRouterModelsResponse>()
+                val modelsResponse = response.body<NvidiaModelsResponse>()
                 
                 val models = modelsResponse.data
                     .filter { it.id != null }
                     .sortedBy { it.id }
                     .map { model ->
-                        val displayName = model.name ?: model.id ?: "Unknown"
+                        val displayName = model.id?.substringAfterLast("/") ?: model.id ?: "Unknown"
                         (model.id ?: "") to displayName
                     }
                 
                 cachedModels = models
-                Log.debug { "OpenRouter: Fetched ${models.size} models" }
+                Log.debug { "NVIDIA NIM: Fetched ${models.size} models" }
                 Result.success(models)
             }
         } catch (e: Exception) {
-            Log.error { "OpenRouter: Failed to fetch models" }
+            Log.error { "NVIDIA NIM: Failed to fetch models" }
             Result.failure(e)
         }
     }
@@ -547,12 +551,15 @@ Do not add any explanations, notes, or commentary - only provide the translation
     // Request/Response data classes
     
     @Serializable
-    private data class OpenRouterRequest(
+    private data class NvidiaRequest(
         val model: String,
         val messages: List<Message>,
         val temperature: Double = 0.3,
         @SerialName("max_tokens")
-        val max_tokens: Int = 4096
+        val max_tokens: Int = 16384,
+        @SerialName("top_p")
+        val top_p: Double = 1.0,
+        val stream: Boolean = false
     )
 
     @Serializable
@@ -562,7 +569,7 @@ Do not add any explanations, notes, or commentary - only provide the translation
     )
 
     @Serializable
-    private data class OpenRouterResponse(
+    private data class NvidiaResponse(
         val id: String = "",
         val choices: List<Choice>? = null,
         val usage: Usage? = null
@@ -588,26 +595,22 @@ Do not add any explanations, notes, or commentary - only provide the translation
     
     // Models API response
     @Serializable
-    private data class OpenRouterModelsResponse(
+    private data class NvidiaModelsResponse(
         val data: List<ModelInfo> = emptyList()
     )
     
     @Serializable
     private data class ModelInfo(
         val id: String? = null,
-        val name: String? = null,
-        val description: String? = null,
-        val context_length: Int? = null,
-        val pricing: Pricing? = null
-    )
-    
-    @Serializable
-    private data class Pricing(
-        val prompt: String? = null,
-        val completion: String? = null
+        val `object`: String? = null,
+        val created: Long? = null,
+        val owned_by: String? = null
     )
     
     companion object {
-        const val OPENROUTER = 9L
+        /**
+         * Engine ID for NVIDIA NIM
+         */
+        const val NVIDIA: Long = 10L
     }
 }

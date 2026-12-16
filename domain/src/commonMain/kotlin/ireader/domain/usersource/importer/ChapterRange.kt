@@ -1,6 +1,6 @@
 package ireader.domain.usersource.importer
 
-import io.ktor.http.Url
+import ireader.domain.usecases.local.book_usecases.getBaseUrl
 
 class ChapterRange private constructor(
     private val pattern: String,
@@ -17,7 +17,7 @@ class ChapterRange private constructor(
             val normalized = pattern.trim().replace("%s", "{n}")
             if (!httpUrl.matches(normalized) || normalized.split("{n}").size != 2) return null
             val range = ChapterRange(normalized, start..end)
-            if (runCatching { Url(range.url(start)).host }.getOrNull().isNullOrBlank()) return null
+            if (getBaseUrl(range.url(start)).isBlank()) return null
             return range
         }
     }

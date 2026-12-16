@@ -72,6 +72,29 @@ val repositoryInjectModule = module {
             readerPreferences = get(),
         )
     }
+
+    // OPDS catalog browser & downloader (Ktor backed)
+    factory<ireader.domain.usecases.opds.OpdsLibrary> {
+        ireader.data.opds.OpdsLibraryImpl(
+            client = get<ireader.core.http.HttpClients>().default,
+            files = get(),
+        )
+    }
+
+    // Remote Google Fonts directory fetcher (Ktor backed)
+    single<ireader.domain.usecases.fonts.RemoteFontCatalog> {
+        ireader.data.fonts.KtorRemoteFontCatalog(get())
+    }
+
+    // Remote byte fetcher for EPUB covers & chapter images (Ktor backed)
+    single<ireader.domain.epub.RemoteBytesFetcher> {
+        ireader.data.epub.KtorRemoteBytesFetcher(get<ireader.core.http.HttpClients>().default)
+    }
+
+    // Piper voices.json fetcher for PiperVoiceService (Ktor backed)
+    single<ireader.domain.services.tts_service.PiperVoicesJsonFetcher> {
+        ireader.data.tts.KtorPiperVoicesJsonFetcher(get<ireader.core.http.HttpClients>().default)
+    }
     
     // Unified Character Art Image Generator (bound to domain interface so presentation never depends on data)
     single<ireader.domain.services.characterart.CharacterArtImageGenerator> {
@@ -255,9 +278,22 @@ val repositoryInjectModule = module {
         ireader.data.textreplacement.TextReplacementRepositoryImpl(get())
     }
     
-    // User Source repository - for user-defined sources
+    // User Source repository, catalog loader, and chapter range importer
     single<ireader.domain.usersource.repository.UserSourceRepository> {
         ireader.data.usersource.UserSourceRepositoryImpl(get())
+    }
+    single<ireader.domain.usersource.catalog.UserSourceCatalogLoader> {
+        ireader.data.usersource.UserSourceCatalogLoaderImpl(
+            userSourceRepository = get(),
+            httpClient = get<ireader.core.http.HttpClients>().default,
+        )
+    }
+    single<ireader.domain.usersource.importer.ImportChapterRange> {
+        ireader.data.usersource.ImportChapterRangeImpl(
+            client = get<ireader.core.http.HttpClients>().cloudflareClient,
+            books = get(),
+            chapters = get(),
+        )
     }
     
     // Global Glossary repository - for glossaries independent of library with Supabase sync

@@ -96,4 +96,5 @@ actual val dataPlatformModule = module {
     single<BiometricAuthenticator>(createdAtStart = false) { BiometricAuthenticatorImpl(get()) }
     single<MemoryTracker>(createdAtStart = false) { AndroidMemoryTracker(get()) }
     single<NotificationRepository>(createdAtStart = false) { NotificationRepositoryImpl(get()) }
+    factory<ireader.domain.services.update_service.UpdateApi> { ireader.data.update.UpdateApiImpl(get()) }
 }

@@ -1,4 +1,4 @@
-package ireader.domain.usersource.engine
+package ireader.data.usersource
 
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Document
@@ -400,11 +400,12 @@ class UserSourceEngine(
                     parsed.headers.forEach { (key, value) -> append(key, value) }
                 }
             }
-            if (parsed.body != null) {
-                setBody(parsed.body)
+            val body = parsed.body
+            if (body != null) {
+                setBody(body)
                 val hasContentType = parsed.headers.keys.any { it.equals("Content-Type", ignoreCase = true) }
                 if (!hasContentType) {
-                    val trimmedBody = parsed.body.trim()
+                    val trimmedBody = body.trim()
                     if (trimmedBody.startsWith("{") || trimmedBody.startsWith("[")) {
                         contentType(io.ktor.http.ContentType.Application.Json)
                     } else {

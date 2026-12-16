@@ -1,4 +1,4 @@
-package ireader.domain.usersource
+package ireader.data.usersource
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -39,7 +39,7 @@ class ImportChapterRangeTest {
         coEvery { books.upsert(capture(book)) } returns 42L
         coEvery { chapters.insertChapters(capture(batch)) } returns listOf(1L, 2L)
         HttpClient(engine).use { client ->
-            val importer = ImportChapterRange(client, books, chapters)
+            val importer = ImportChapterRangeImpl(client, books, chapters)
             val progress = mutableListOf<Int>()
             assertEquals(ImportChapterRange.Result.SAVED, importer("Novel", range, "article", "Chapter") { progress.add(it) })
             assertEquals(listOf(800, 801), progress)
@@ -61,7 +61,7 @@ class ImportChapterRangeTest {
         }
         coEvery { books.find(any(), LocalSource.SOURCE_ID) } returns null
         HttpClient(engine).use { client ->
-            val importer = ImportChapterRange(client, books, chapters)
+            val importer = ImportChapterRangeImpl(client, books, chapters)
             assertEquals(ImportChapterRange.Result.NO_CONTENT, importer("Novel", range, "article", "Chapter") {})
             assertEquals(ImportChapterRange.Result.REQUEST_FAILED, importer("Novel", range, "", "Chapter") {})
             coVerify(exactly = 0) { books.upsert(any()) }
@@ -77,7 +77,7 @@ class ImportChapterRangeTest {
         coEvery { books.deleteBookById(43L) } returns Unit
         coEvery { chapters.insertChapters(capture(batch)) } throws IllegalStateException()
         HttpClient(engine).use { client ->
-            val importer = ImportChapterRange(client, books, chapters)
+            val importer = ImportChapterRangeImpl(client, books, chapters)
             assertFailsWith<IllegalStateException> { importer("Novel", range, "", "Chapter") {} }
             assertEquals(listOf("One", "Two"), batch.captured.first().content.map { (it as Text).text })
             coVerify { books.deleteBookById(43L) }

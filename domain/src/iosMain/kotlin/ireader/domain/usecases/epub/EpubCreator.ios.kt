@@ -3,10 +3,10 @@ package ireader.domain.usecases.epub
 import ireader.domain.models.common.Uri
 import ireader.domain.models.entities.Book
 import ireader.domain.epub.EpubBuilder
+import ireader.domain.epub.RemoteBytesFetcher
 import ireader.domain.models.epub.ExportOptions
 import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.models.entities.Chapter
-import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.FileSystem
@@ -40,7 +40,7 @@ actual class EpubCreator : KoinComponent {
     private val fileSystem = FileSystem.SYSTEM
     
     // Dependencies injected via Koin Service Locator
-    private val httpClient: HttpClient by inject()
+    private val remoteBytesFetcher: RemoteBytesFetcher by inject()
     private val chapterRepository: ChapterRepository by inject()
     
     actual suspend operator fun invoke(book: Book, uri: Uri, currentEvent: (String) -> Unit) {
@@ -78,7 +78,7 @@ actual class EpubCreator : KoinComponent {
             )
             
             currentEvent("Creating EPUB structure...")
-            val epubBuilder = EpubBuilder(httpClient, fileSystem)
+            val epubBuilder = EpubBuilder(remoteBytesFetcher, fileSystem)
             val outputPath = resolveOutputPath(uri, book)
             
             currentEvent("Building EPUB file...")

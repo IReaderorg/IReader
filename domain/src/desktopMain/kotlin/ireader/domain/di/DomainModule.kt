@@ -209,7 +209,7 @@ actual val DomainModule: Module = module {
     single<PiperVoiceService> {
         PiperVoiceService(
             repository = get(),
-            httpClient = get<HttpClients>().default
+            voicesJsonFetcher = get()
         )
     }
     
@@ -303,11 +303,8 @@ actual val DomainModule: Module = module {
         )
     }
     
-    single<EpubCreator> { EpubCreator(get(), get<HttpClients>().default) }
-    
-    // Google Fonts Downloader for desktop
-    single { ireader.domain.usecases.fonts.GoogleFontsDownloader(get()) }
-    
+    single<EpubCreator> { EpubCreator(get(), get()) }
+
     single<ireader.domain.usecases.backup.ScheduleAutomaticBackup> {
         ireader.domain.usecases.backup.ScheduleAutomaticBackupImpl(
             get<ireader.domain.usecases.backup.v2.BackupOrchestrator>(),

@@ -1,9 +1,6 @@
 package ireader.domain.epub
 import ireader.domain.utils.extensions.ioDispatcher
 
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.statement.readBytes
 import ireader.core.log.Log
 import ireader.core.source.model.ImageBase64
 import ireader.core.source.model.ImageUrl
@@ -37,7 +34,7 @@ import okio.use
  * Uses Okio for KMP-compatible file operations.
  */
 class EpubBuilder(
-    private val httpClient: HttpClient,
+    private val remoteBytesFetcher: RemoteBytesFetcher,
     private val fileSystem: FileSystem
 ) {
     
@@ -198,8 +195,7 @@ class EpubBuilder(
                             imageCounter++
                             val fileName = "chapter${index}_img${imageCounter}"
                             try {
-                                val response = httpClient.get(page.url)
-                                val imageBytes = response.readBytes()
+                                val imageBytes = remoteBytesFetcher.fetchBytes(page.url)
                                 val (extension, mediaType) = detectImageFormat(imageBytes)
                                 val actualFileName = "$fileName.$extension"
                                 images.add(EmbeddedImage(actualFileName, mediaType, imageBytes))
@@ -697,9 +693,8 @@ img {
                 return null
             }
             
-            // Download the cover image with timeout
-            val response = httpClient.get(coverUrl)
-            val imageBytes = response.readBytes()
+            // Download the cover image
+            val imageBytes = remoteBytesFetcher.fetchBytes(coverUrl)
             
             // Validate image size (max 10MB for compatibility)
             if (imageBytes.size > 10 * 1024 * 1024) {

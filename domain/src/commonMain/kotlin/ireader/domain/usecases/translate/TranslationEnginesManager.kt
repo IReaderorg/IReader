@@ -39,15 +39,13 @@ class TranslationEnginesManager(
 ) {
 
     // Built-in translation engines / AI models:
-    // Remote Ktor REST engines (Claude, OpenAI, DeepSeek, Ollama, LibreTranslate, FreeAI)
+    // Remote Ktor REST engines (Claude, OpenAI, DeepSeek, OpenRouter, NVIDIA, Ollama, LibreTranslate, FreeAI)
     // are supplied from `:data` via [TranslationEngineProvider].
     val builtInEngines: List<TranslateEngine> = buildList {
         add(GoogleTranslateML())                                    // id=0, offline
         add(GoogleTranslateFree())                                  // id=11, online free, no setup required
         add(GeminiNano())                                           // id=12, offline AI, Android 14+
         add(GeminiTranslateEngine(httpClients, readerPreferences))  // id=8, Google Gemini API
-        add(OpenRouterTranslateEngine(httpClients, readerPreferences)) // id=9, OpenRouter AI
-        add(NvidiaTranslateEngine(httpClients, readerPreferences))  // id=10, NVIDIA NIM
         engineProvider?.createEngines()?.let { addAll(it) }
     }
 
