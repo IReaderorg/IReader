@@ -213,6 +213,6 @@ buildkonfig = { id = "com.codingfeline.buildkonfig", version.ref = "buildkonfig"
 # Utility
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 # Benchmark
-androidTest = { id = "com.android.test", version = "9.4.1" }
+androidTest = { id = "com.android.test", version = "9.5.3" }
 baselineprofile = { id = "androidx.baselineprofile", version = "1.5.0" }
 # moko plugin removed - using Compose Multiplatform Resources instead
