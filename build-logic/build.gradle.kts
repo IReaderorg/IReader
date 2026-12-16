@@ -9,7 +9,7 @@ dependencies {
     implementation("org.jetbrains.compose:compose-gradle-plugin:${libs.versions.composeGradle.get()}")
     implementation("org.jetbrains.kotlinx:kover-gradle-plugin:${libs.versions.kover.get()}")
     implementation(libs.gradle.tools)
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     testImplementation(libs.test.junit4)
 }
