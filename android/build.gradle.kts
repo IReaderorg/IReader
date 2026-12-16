@@ -1,7 +1,6 @@
 
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Properties
 import java.util.TimeZone
 
 plugins {
@@ -51,22 +50,9 @@ val currentBuildTime: String by lazy {
     }
 }
 
-// Load local.properties via Configuration-Cache-safe provider
-val localProperties = Properties().apply {
-    val content = providers.fileContents(isolated.rootProject.projectDirectory.file("local.properties")).asText.orNull
-    if (!content.isNullOrEmpty()) {
-        load(content.reader())
-    }
-}
-
-// Helper function to get property with fallback chain (Configuration Cache safe):
-// 1. Environment variable
-// 2. local.properties (for local dev)
-// 3. gradle.properties (for CI/CD if needed)
-// 4. Empty string
 fun getConfigProperty(envVar: String, propertyKey: String): String {
     return providers.environmentVariable(envVar).orNull
-        ?: localProperties.getProperty(propertyKey)
+        ?: rootFileProperty("local.properties", propertyKey)
         ?: providers.gradleProperty(propertyKey).orNull
         ?: ""
 }
@@ -364,6 +350,7 @@ dependencies {
     implementation(libs.coil.core)
     implementation(composeLib.compose.googlFonts)
     implementation(composeLib.material3.windowsizeclass)
+    implementation(libs.compose.ui.tooling.preview)
     implementation(libs.navigation.compose)
     implementation(project(Modules.coreApi))
     implementation(project(Modules.sourceApi))
@@ -372,6 +359,8 @@ dependencies {
     implementation(project(Modules.domain))
 
     implementation(project(Modules.presentation))
+    implementation(project(Modules.featureReader))
+    implementation(project(Modules.featurePlugins))
     implementation(project(Modules.commonResources))
 
 

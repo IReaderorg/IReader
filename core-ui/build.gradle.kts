@@ -36,12 +36,14 @@ kotlin {
 
                 api(libs.koin.core)
                 api(libs.koin.compose)
-                api(libs.koin.compose.viewmodel)
+                implementation(libs.koin.compose.viewmodel)
                 api(libs.kotlinx.collections.immutable)
                 api(libs.coil.core)
                 api(libs.coil.compose)
                 api(libs.navigation.compose)
-                api(libs.bundles.filekit)
+                api(libs.filekit.core)
+                implementation(libs.filekit.dialogs)
+                implementation(libs.filekit.dialogs.compose)
             }
         }
 
@@ -53,10 +55,10 @@ kotlin {
             dependencies {
                 implementation(androidx.core)
                 api(composeLib.compose.activity)
-                api(composeLib.compose.googlFonts)
+                implementation(composeLib.compose.googlFonts)
                 implementation(composeLib.compose.ui.util)
                 implementation(composeLib.compose.constraintlayout)
-                api(libs.compose.ui.tooling.preview)
+                implementation(libs.compose.ui.tooling.preview)
             }
         }
 

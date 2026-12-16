@@ -1,6 +1,6 @@
-# gradle.properties.local.template
-# Copy this file to gradle.properties.local and customize for your machine
-# gradle.properties.local is gitignored and will override settings in gradle.properties
+# Copy selected overrides into GRADLE_USER_HOME/gradle.properties (usually ~/.gradle/gradle.properties).
+# They take precedence over project settings and apply to all builds using that Gradle home.
+# Keep IReader options such as -PdevTarget=android on the command line.
 
 # ============================================
 # MACHINE-SPECIFIC OPTIMIZATIONS
@@ -25,16 +25,8 @@
 #   kotlin.daemon.jvmargs=-Xmx3072m -XX:+UseG1GC
 #   org.gradle.workers.max=8
 
-# Worker count (set to CPU cores - 2 for background builds)
-# Check your cores with: nproc (Linux/Mac) or WMIC (Windows)
+# Compare worker limits with --max-workers before setting a machine-wide limit.
 # org.gradle.workers.max=6
 
 # File system watching (enable for faster incremental builds)
 # org.gradle.vfs.watch=true
-
-# ============================================
-# OPTIONAL: SKIP EXPENSIVE TASKS DURING DEV
-# ============================================
-
-# Skip i18n git commands (avoids slow git rev-list on every config)
-# skipI18n=true

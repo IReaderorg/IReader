@@ -127,10 +127,4 @@ buildkonfig {
 compose.resources {
     publicResClass = true
     packageOfResClass = "ireader.i18n.resources"
-    // Only generate resource accessors when needed (skip during fast development builds)
-    generateResClass = when {
-        providers.gradleProperty("skipI18n").orNull.equals("true", ignoreCase = true) ->
-            org.jetbrains.compose.resources.ResourcesExtension.ResourceClassGeneration.Never
-        else -> org.jetbrains.compose.resources.ResourcesExtension.ResourceClassGeneration.Auto
-    }
 }

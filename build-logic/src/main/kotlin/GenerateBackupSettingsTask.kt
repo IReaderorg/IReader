@@ -1,13 +1,19 @@
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.ProjectLayout
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.work.ChangeType
+import org.gradle.work.Incremental
+import org.gradle.work.InputChanges
 import java.io.File
+import javax.inject.Inject
 
 /**
  * Generates `GeneratedBackupSettings.kt` — the compile-time allow-list for portable settings.
@@ -18,8 +24,10 @@ import java.io.File
  * its generated contents actually change.
  */
 @CacheableTask
-abstract class GenerateBackupSettingsTask : DefaultTask() {
+abstract class GenerateBackupSettingsTask @Inject constructor(layout: ProjectLayout) : DefaultTask() {
+    private val projectDir = layout.projectDirectory.asFile
 
+    @get:Incremental
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sourceFiles: ConfigurableFileCollection
@@ -27,29 +35,22 @@ abstract class GenerateBackupSettingsTask : DefaultTask() {
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
-    @TaskAction
-    fun generate() {
-        val sortedFiles = sourceFiles.files
-            .filter { it.isFile && it.extension == "kt" }
-            .sortedBy { it.absolutePath }
+    @get:OutputFile
+    val sourceIndex = layout.buildDirectory.file("generated/backup-settings/sources.txt")
 
-        val sources = sortedFiles.mapNotNull { file ->
-            val text = runCatching { file.readText() }.getOrElse {
-                logger.warn("Cannot read source file for settings scan: ${file.absolutePath}")
-                null
-            } ?: return@mapNotNull null
-            file to text
-        }
+    @TaskAction
+    fun generate(changes: InputChanges) {
+        val sources = settingsSources(changes) ?: return
 
         val annotated = mutableListOf<GeneratedSetting>()
         val noBackupFunctions = mutableSetOf<String>()
         val noBackupClasses = mutableSetOf<String>()
 
-        sources.forEach { (_, source) ->
+        sources.forEach { source ->
             collectAnnotations(source, annotated, noBackupFunctions, noBackupClasses)
         }
 
-        val localConstants = sources.associate { (_, source) ->
+        val localConstants = sources.associate { source ->
             source to buildMap {
                 CONST_REGEX.findAll(source).forEach { match ->
                     put(match.groupValues[1], match.groupValues[2])
@@ -58,7 +59,7 @@ abstract class GenerateBackupSettingsTask : DefaultTask() {
         }
 
         val qualifiedConstants = buildMap {
-            sources.forEach { (_, source) ->
+            sources.forEach { source ->
                 CONST_REGEX.findAll(source).forEach { match ->
                     val owner = DECLARATION_REGEX.findAll(source.take(match.range.first))
                         .lastOrNull()?.groupValues?.get(1)
@@ -74,7 +75,7 @@ abstract class GenerateBackupSettingsTask : DefaultTask() {
             .mapValues { it.value.first() }
 
         val discovered = buildList {
-            sources.forEach { (_, source) ->
+            sources.forEach { source ->
                 val resolveConstant: (String) -> String? = { token ->
                     val locals = localConstants.getValue(source)
                     locals[token]
@@ -114,6 +115,37 @@ abstract class GenerateBackupSettingsTask : DefaultTask() {
         }
 
         logger.info("[backup-settings] generated ${entries.size} portable settings")
+    }
+
+    // Constants and @NoBackup declarations can affect getters in other files. Recompute
+    // those relationships only when a potential contributor is added, changed or removed.
+    private fun settingsSources(changes: InputChanges): List<String>? {
+        fun key(file: File) = file.relativeTo(projectDir).invariantSeparatorsPath
+        val index = sourceIndex.get().asFile
+        val paths = if (changes.isIncremental) index.readLines().toMutableSet() else mutableSetOf()
+        val updated = mutableMapOf<File, String>()
+        var regenerate = !changes.isIncremental
+        for (change in changes.getFileChanges(sourceFiles)) {
+            val file = change.file
+            if (paths.remove(key(file))) regenerate = true
+            if (change.changeType == ChangeType.REMOVED || !file.isFile) continue
+            val source = file.readText()
+            if ("@BackupSetting" in source || "@NoBackup" in source ||
+                CONST_REGEX.containsMatchIn(source) || GETTER_REGEX.containsMatchIn(source)
+            ) {
+                paths.add(key(file))
+                updated[file] = source
+                regenerate = true
+            }
+        }
+        if (!regenerate) {
+            logger.info("[backup-settings] no settings sources changed")
+            return null
+        }
+        index.writeText(paths.sorted().joinToString("\n"))
+        return sourceFiles.files.filter { key(it) in paths }
+            .sortedBy { it.absolutePath }
+            .map { updated[it] ?: it.readText() }
     }
 
     private fun collectAnnotations(

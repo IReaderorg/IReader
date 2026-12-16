@@ -34,18 +34,10 @@ kotlin {
                 api(kotlinx.datetime)
                 api(kotlinx.serialization.json)
                 api(libs.ktor.core)
-                api(libs.ktor.contentNegotiation)
-                api(libs.ktor.contentNegotiation.kotlinx)
                 api(libs.okio)
-                api(libs.koin.core)
                 api(libs.androidx.datastore.core)
                 api(libs.androidx.datastore.preferences.core)
-                
-                // Immutable Collections - Critical for Compose performance (Mihon pattern)
-                api(libs.kotlinx.collections.immutable)
-                
-                // Kermit logging - explicitly included for direct usage in core module
-                api(libs.kermit)
+                implementation(libs.kermit)
             }
         }
         commonTest {
@@ -62,15 +54,11 @@ kotlin {
                 api(androidx.activity) // PlatformFilePicker.setActivity takes a ComponentActivity.
                 implementation(androidx.core)
                 implementation(androidx.dataStore)
-                api(libs.ktor.okhttp)
             }
         }
         
         getByName("desktopMain") {
             kotlin.srcDir("./src/jvmMain/kotlin")
-            dependencies {
-                api(libs.ktor.okhttp)
-            }
         }
         
         getByName("desktopTest") {

@@ -1,5 +1,4 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import java.util.Properties
 
 plugins {
     id("ireader.base")
@@ -14,23 +13,10 @@ composeCompiler {
     stabilityConfigurationFiles.add(isolated.rootProject.projectDirectory.file("compose_stability_config.conf"))
 }
 
-// Load local.properties / config.properties via Configuration-Cache-safe providers
-fun loadPropertiesProvider(fileName: String): Properties {
-    val content = providers.fileContents(isolated.rootProject.projectDirectory.file(fileName)).asText.orNull
-    return Properties().apply {
-        if (!content.isNullOrEmpty()) {
-            load(content.reader())
-        }
-    }
-}
-
-val localProperties = loadPropertiesProvider("local.properties")
-val configProperties = loadPropertiesProvider("config.properties")
-
 fun getConfigProperty(envVar: String, propertyKey: String): String {
     return providers.environmentVariable(envVar).orNull
-        ?: localProperties.getProperty(propertyKey)
-        ?: configProperties.getProperty(propertyKey)
+        ?: rootFileProperty("local.properties", propertyKey)
+        ?: rootFileProperty("config.properties", propertyKey)
         ?: providers.gradleProperty(propertyKey).orNull
         ?: ""
 }
@@ -47,6 +33,7 @@ dependencies {
     implementation(project(Modules.data))
     implementation(project(Modules.domain))
     implementation(project(Modules.presentation))
+    implementation(project(Modules.featurePlugins))
     implementation(project(Modules.commonResources))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)

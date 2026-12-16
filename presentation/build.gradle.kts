@@ -31,16 +31,17 @@ kotlin {
                 implementation(project(Modules.coreApi))
                 api(project(Modules.coreIcons))
                 api(project(Modules.coreUi))
-                api(project(Modules.featureSourceCreator))
-                api(project(Modules.featureSync))
-                api(project(Modules.featureDeveloperPortal))
-                api(project(Modules.featurePluginRepository))
-                api(project(Modules.featureReadingBuddy))
-                api(project(Modules.featurePlugins))
-                api(project(Modules.featureLeaderboard))
-                api(project(Modules.featureCharacterArt))
-                api(project(Modules.featureReadingHub))
-                api(project(Modules.featureReader))
+                implementation(project(Modules.featureSourceCreator))
+                implementation(project(Modules.featureSync))
+                implementation(project(Modules.featureDeveloperPortal))
+                implementation(project(Modules.featurePluginRepository))
+                implementation(project(Modules.featureReadingBuddy))
+                implementation(project(Modules.featurePlugins))
+                implementation(project(Modules.featureLeaderboard))
+                implementation(project(Modules.featureCharacterArt))
+                implementation(project(Modules.featureReadingHub))
+                implementation(project(Modules.featureReader))
+                // Public OAuth helpers and settings screens accept types from this feature.
                 api(project(Modules.featureSettings))
                 implementation(project(Modules.sourceApi))
                 api(project(Modules.commonResources))
@@ -57,7 +58,7 @@ kotlin {
                 implementation(libs.navigation.compose)
                 api(libs.koin.core)
                 api(libs.koin.compose)
-                api(libs.koin.compose.viewmodel)
+                implementation(libs.koin.compose.viewmodel)
                 
                 // Immutable Collections - Critical for Compose performance (Mihon pattern)
                 api(libs.kotlinx.collections.immutable)
@@ -85,21 +86,21 @@ kotlin {
             dependencies {
                 api(libs.koin.android)
                 implementation(androidx.biometric)
-                api(libs.core.splashscreen)
-                api(composeLib.compose.googlFonts)
+                implementation(libs.core.splashscreen)
+                implementation(composeLib.compose.googlFonts)
                 api(composeLib.compose.activity)
 
-                api(composeLib.material3.windowsizeclass)
+                implementation(composeLib.material3.windowsizeclass)
 
                 implementation(composeLib.compose.ui.util)
-                api(androidx.appCompat)
+                implementation(androidx.appCompat)
                 api(androidx.activity)
                 implementation(androidx.webkit)
-                api(androidx.emoji)
+                implementation(androidx.emoji)
                 implementation(androidx.work.runtime)
                 
                 // Preview only available on Android/Desktop
-                api(libs.compose.ui.tooling.preview)
+                implementation(libs.compose.ui.tooling.preview)
             }
         }
         getByName("desktopMain") {
@@ -108,9 +109,9 @@ kotlin {
                 api(libs.compose.ui)
                 api(libs.compose.foundation)
                 api(libs.compose.material3)
-                api(libs.kotlinx.coroutines.swing)
+                implementation(libs.kotlinx.coroutines.swing)
                 // Preview only available on Android/Desktop
-                api(libs.compose.ui.tooling.preview)
+                implementation(libs.compose.ui.tooling.preview)
             }
         }
         

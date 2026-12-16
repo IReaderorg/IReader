@@ -21,8 +21,7 @@ plugins {
 enableFeaturePreview("STABLE_CONFIGURATION_CACHE")
 rootProject.name = "Infinity"
 
-// Optional local dev filter: set `-PdevTarget=desktop` or `-PdevTarget=android` (e.g. in gradle.properties.local)
-// to skip configuring the unused app entry modules during focused development.
+// Use -PdevTarget=desktop or -PdevTarget=android to skip the other app's configuration.
 val devTarget = providers.gradleProperty("devTarget").orNull?.lowercase() ?: "all"
 val includeAndroidApps = devTarget == "all" || devTarget == "android"
 val includeDesktopApp = devTarget == "all" || devTarget == "desktop"
