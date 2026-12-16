@@ -58,11 +58,11 @@ jobs:
       run:
         shell: ${{ matrix.shell }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           java-version: 21
           distribution: temurin
@@ -139,7 +139,7 @@ jobs:
       # Upload Linux artifacts (deb, rpm, tar)
       - name: Publish Linux Artifact
         if: ${{ matrix.runtime == 'linux-x64' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: runner-package-${{ matrix.runtime }}
           path: |
@@ -151,7 +151,7 @@ jobs:
       # Upload Windows artifacts (msi, exe)
       - name: Publish Windows Artifact
         if: ${{ matrix.runtime == 'win-x64' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: runner-package-${{ matrix.runtime }}
           path: |
@@ -162,7 +162,7 @@ jobs:
       # Upload macOS artifacts (dmg)
       - name: Publish macOS Artifact
         if: ${{ matrix.runtime == 'macos-x64' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: runner-package-${{ matrix.runtime }}
           path: |
@@ -171,7 +171,7 @@ jobs:
 
       - name: Publish Android Artifact
         if: ${{ matrix.runtime == 'android' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: runner-package-${{ matrix.runtime }}
           path: |
@@ -179,7 +179,7 @@ jobs:
 
         # Upload runner errors
       - name: Upload error logs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:
           name: runner-errors-${{ matrix.runtime }}
@@ -190,12 +190,12 @@ jobs:
     needs: [ BuildBinaries ]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Download Build Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
 
       - name: Fix deb java dependency
         run: ./.github/scripts/DebDependencyFix.sh

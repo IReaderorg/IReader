@@ -24,7 +24,7 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       
@@ -157,7 +157,7 @@ jobs:
           echo "$DB_VERSION" > test-databases/previous-version.txt
       
       - name: Upload test database artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-database-info
           path: test-databases/
@@ -171,18 +171,18 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       
       - name: Download test database info
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: test-database-info
           path: test-databases/
       
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -211,7 +211,7 @@ jobs:
       
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: migration-test-results
           path: |
@@ -220,7 +220,7 @@ jobs:
       
       - name: Comment on PR with results
         if: github.event_name == 'pull_request' && failure()
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         with:
           script: |
             const prevVersion = '${{ needs.prepare-previous-database.outputs.previous-db-version }}';
@@ -234,7 +234,7 @@ jobs:
       
       - name: Comment on PR with success
         if: github.event_name == 'pull_request' && success()
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         with:
           script: |
             const prevVersion = '${{ needs.prepare-previous-database.outputs.previous-db-version }}';
@@ -255,10 +255,10 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -332,7 +332,7 @@ jobs:
       
       - name: Upload Android test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android-migration-test-results
           path: |
@@ -352,10 +352,10 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -373,7 +373,7 @@ jobs:
       
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: migration-test-v${{ matrix.from-version }}-results
           path: |
@@ -409,7 +409,7 @@ jobs:
       
       - name: Create status check
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v6
+        uses: actions/github-script@v9
         with:
           script: |
             const testResult = '${{ needs.test-migration.result }}';
