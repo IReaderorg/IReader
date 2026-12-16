@@ -9,6 +9,7 @@ import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.CatalogBundled
 import ireader.domain.models.entities.Chapter
 import ireader.i18n.UiText
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,6 +19,7 @@ class GetRemoteChaptersOrderingTest {
 
     private class FakeSource(
         private val fetched: List<ChapterInfo>,
+        private val beforeFetch: () -> Unit = {},
     ) : Source {
         override val id: Long = 100L
         override val name: String = "FakeSource"
@@ -31,7 +33,10 @@ class GetRemoteChaptersOrderingTest {
         override suspend fun getChapterList(
             manga: MangaInfo,
             commands: List<Command<*>>,
-        ): List<ChapterInfo> = fetched
+        ): List<ChapterInfo> {
+            beforeFetch()
+            return fetched
+        }
 
         override suspend fun getPageList(
             chapter: ChapterInfo,
@@ -40,6 +45,45 @@ class GetRemoteChaptersOrderingTest {
     }
 
     private val book = Book(id = 7L, key = "book", sourceId = 100L, title = "Book")
+
+    @Test
+    fun persistentHtmlReportsOneErrorWithoutSaving() = runTest {
+        var calls = 0
+        val source = FakeSource(emptyList()) {
+            calls++
+            Json.parseToJsonElement("<!DOCTYPE html><html>")
+        }
+        var errors = 0
+        GetRemoteChapters()(
+            book = book,
+            catalog = CatalogBundled(source),
+            oldChapters = emptyList(),
+            onSuccess = { error("Unexpected save") },
+            onError = { errors++ },
+        )
+        assertEquals(3, calls)
+        assertEquals(1, errors)
+    }
+
+    @Test
+    fun firstOpenRecoversFromHtmlInsteadOfChapterJson() = runTest {
+        var calls = 0
+        val source = FakeSource(listOf(ChapterInfo(key = "1", name = "Chapter 1"))) {
+            if (++calls == 1) Json.parseToJsonElement("<!DOCTYPE html><html lang=\"en-US\">")
+        }
+        val saved = mutableListOf<String>()
+        var errors = 0
+        GetRemoteChapters()(
+            book = book,
+            catalog = CatalogBundled(source),
+            oldChapters = emptyList(),
+            onSuccess = { saved.addAll(it.map { chapter -> chapter.key }) },
+            onError = { errors++ },
+        )
+        assertEquals(2, calls)
+        assertEquals(listOf("1"), saved)
+        assertEquals(0, errors)
+    }
 
     private suspend fun fetch(
         fetched: List<ChapterInfo>,

@@ -1,7 +1,9 @@
 package ireader.data.sync
 
 import app.cash.sqldelight.coroutines.asFlow
+import data.Reading_statistics
 import ireader.domain.repositories.SyncChange
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -36,14 +38,18 @@ class SyncLocalDataSourceImpl(
     private val handler: DatabaseHandler
 ) : SyncLocalDataSource {
 
-    // Observe SQLDelight invalidations only. No chapter or history rows are materialized here.
+    // Only the single statistics row needs to be read. Other lists use invalidations.
     override fun observeSyncChanges(): Flow<SyncChange> = flow {
         val changes = handler.await {
             merge(
                 bookQueries.findInLibraryBooks().asFlow().drop(1).map { SyncChange.BOOKS },
                 chapterQueries.findAllLight().asFlow().drop(1).map { SyncChange.CHAPTERS },
                 historyQueries.findHistories().asFlow().drop(1).map { SyncChange.HISTORY },
-                readingStatisticsQueries.getStatistics().asFlow().drop(1).map { SyncChange.HISTORY },
+                handler.subscribeToOneOrNull { readingStatisticsQueries.getStatistics() }
+                    .map { it?.toSyncReadingStats() }
+                    .distinctUntilChanged()
+                    .drop(1)
+                    .map { SyncChange.HISTORY },
                 trackQueries.getAllTracks().asFlow().drop(1).map { SyncChange.TRACKING }
             )
         }
@@ -233,16 +239,17 @@ class SyncLocalDataSourceImpl(
                     longestStreak = remote.longestStreak.toLong()
                 )
             }
-            val row = readingStatisticsQueries.getStatistics().executeAsOne()
-            SyncReadingStats(
-                minutes = row.total_reading_time_minutes,
-                chapters = row.total_chapters_read.toInt(),
-                booksCompleted = row.books_completed.toInt(),
-                streak = row.reading_streak.toInt(),
-                longestStreak = row.longest_streak.toInt(),
-                lastReadDate = row.last_read_date ?: 0L
-            )
+            readingStatisticsQueries.getStatistics().executeAsOne().toSyncReadingStats()
         }
+
+    private fun Reading_statistics.toSyncReadingStats() = SyncReadingStats(
+        minutes = total_reading_time_minutes,
+        chapters = total_chapters_read.toInt(),
+        booksCompleted = books_completed.toInt(),
+        streak = reading_streak.toInt(),
+        longestStreak = longest_streak.toInt(),
+        lastReadDate = last_read_date ?: 0L
+    )
 
     override suspend fun applyBooks(books: List<BookSyncData>) {
         handler.await(inTransaction = true) {

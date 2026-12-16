@@ -84,7 +84,7 @@ class TTSControllerTest {
         var lastText: String? = null
         var lastUtteranceId: String? = null
         var stopCalled = false
-        var pauseCalled = false
+        var pauseCount = 0
         var resumeCalled = false
         var speedTTS = 1.0f
         var ttsPitch = 1.0f
@@ -99,7 +99,7 @@ class TTSControllerTest {
         }
         
         override fun stop() { stopCalled = true }
-        override fun pause() { pauseCalled = true }
+        override fun pause() { pauseCount++ }
         override fun resume() { resumeCalled = true }
         override fun setSpeed(speed: Float) { this.speedTTS = speed }
         override fun setPitch(pitch: Float) { this.ttsPitch = pitch }
@@ -342,6 +342,24 @@ class TTSControllerTest {
         engine.emitStarted("p_0")
         testScheduler.advanceUntilIdle()
         assertTrue(controller.state.value.isPlaying)
+        controller.destroy()
+    }
+
+    @Test
+    fun `repeated notification and focus pauses only pause the engine once`() = runTest(testDispatcher) {
+        val engine = MockEngine().apply { startOnSpeak = false }
+        val controller = TTSController(MockContentLoader(), { engine })
+        controller.dispatch(TTSCommand.Initialize)
+        controller.dispatch(TTSCommand.LoadChapter(1, 1, 0))
+        controller.dispatch(TTSCommand.Play)
+        testScheduler.advanceUntilIdle()
+        assertTrue(controller.state.value.isLoading)
+
+        controller.dispatch(TTSCommand.Pause)
+        controller.dispatch(TTSCommand.Pause)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, engine.pauseCount)
+        assertTrue(controller.state.value.isPaused)
         controller.destroy()
     }
 

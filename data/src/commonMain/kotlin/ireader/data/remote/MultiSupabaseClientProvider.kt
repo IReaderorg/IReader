@@ -360,7 +360,9 @@ class MultiSupabaseClientProvider(
      */
     suspend fun getCurrentUserId(): String? {
         return try {
-            authClient.auth.currentUserOrNull()?.id
+            val auth = authClient.auth
+            auth.awaitInitialization()
+            auth.currentUserOrNull()?.id
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {

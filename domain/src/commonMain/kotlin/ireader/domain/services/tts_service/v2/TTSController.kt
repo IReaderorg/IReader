@@ -564,6 +564,7 @@ class TTSController(
     
     private suspend fun pause() {
         pendingPlay = false
+        if (_state.value.isPaused) return
         engine?.pause()
         _state.update { it.copy(playbackState = PlaybackState.PAUSED) }
         _events.emit(TTSEvent.PlaybackPaused)
@@ -953,13 +954,7 @@ class TTSController(
                         if (content.paragraphs.isNotEmpty()) {
                             Log.debug { "$TAG: Chapter $chapterId content arrived, resuming playback" }
 
-                            // Honor Pause or Resume received while waiting for the text.
-                            commandMutex.withLock {
-                                val current = _state.value
-                                if (current.chapter?.id != chapterId || current.book?.id != bookId) return@withLock
-                                loadChapter(bookId, chapterId, 0)
-                                if (current.isLoading && _state.value.hasContent) play()
-                            }
+                            loadWatchedChapter(bookId, chapterId)
                             return@withTimeout
                         }
 
@@ -986,6 +981,16 @@ class TTSController(
             } finally {
                 nextChapterWatchJob = null
             }
+        }
+    }
+
+    // Pause, Resume and navigation can arrive while the chapter is being fetched.
+    private suspend fun loadWatchedChapter(bookId: Long, chapterId: Long) {
+        commandMutex.withLock {
+            val current = _state.value
+            if (current.chapter?.id != chapterId || current.book?.id != bookId) return@withLock
+            loadChapter(bookId, chapterId, 0)
+            if (current.isLoading && _state.value.hasContent) play()
         }
     }
 

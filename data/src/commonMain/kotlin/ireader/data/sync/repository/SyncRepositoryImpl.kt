@@ -602,10 +602,7 @@ class SyncRepositoryImpl(
                 sent + received
             }
             
-            // Totals can change even when neither peer has chapter updates to send.
-            if (syncPreferences.syncReadingProgress().get()) {
-                remoteManifest.readingStats?.let { localDataSource.mergeReadingStats(it) }
-            }
+            mergeReadingTotals(remoteManifest)
             val duration = ireader.core.util.currentTimeMillis() - startTime
             
             // Phase 10.4.1: Use IO dispatcher for database update
@@ -651,6 +648,12 @@ class SyncRepositoryImpl(
         }
     }
     
+    // Totals can change even when neither peer has chapter updates to send.
+    private suspend fun mergeReadingTotals(manifest: SyncManifest) {
+        val stats = manifest.readingStats ?: return
+        if (syncPreferences.syncReadingProgress().get()) localDataSource.mergeReadingStats(stats)
+    }
+
     // ========== Status Operations ==========
     
     override fun observeSyncStatus(): Flow<SyncStatus> {

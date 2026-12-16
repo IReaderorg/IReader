@@ -6,6 +6,7 @@ import io.github.jan.supabase.auth.user.UserInfo
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
 import ireader.data.backend.BackendService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
@@ -25,7 +26,7 @@ class SupabaseSessionTest {
     private val account = mockk<UserInfo> { every { id } returns "reader" }
 
     @Test
-    fun `cold start waits for the stored account before choosing a sync destination`() = runTest {
+    fun coldStartWaitsForStoredAccountBeforeSelectingSyncDestination() = runTest {
         var loaded = false
         coEvery { auth.awaitInitialization() } coAnswers {
             delay(100)
@@ -44,7 +45,21 @@ class SupabaseSessionTest {
     }
 
     @Test
-    fun `a failed signed-in profile read must not select the anonymous library`() = runTest {
+    fun backgroundStatisticsSyncWaitsForStoredAccountOnStartup() = runTest {
+        val provider = spyk(MultiSupabaseClientProvider())
+        every { provider.authClient } returns client
+        var loaded = false
+        coEvery { auth.awaitInitialization() } coAnswers {
+            delay(100)
+            loaded = true
+        }
+        every { auth.currentUserOrNull() } answers { if (loaded) account else null }
+
+        assertEquals("reader", provider.getCurrentUserId())
+    }
+
+    @Test
+    fun failedProfileReadDoesNotSelectAnonymousLibrary() = runTest {
         coEvery { auth.awaitInitialization() } returns Unit
         every { auth.currentUserOrNull() } returns account
         coEvery { backend.query("users", mapOf("id" to "reader")) } returns Result.failure(Exception("offline"))

@@ -354,8 +354,8 @@ data class BookDetailScreenSpec constructor(
             {
                 scope.launch {
                     // Refresh book details first, then chapters
-                    vm.getRemoteBookDetail(state.book, state.catalogSource)
-                    vm.getRemoteChapterDetail(state.book, state.catalogSource)
+                    val refreshed = vm.getRemoteBookDetail(state.book, state.catalogSource)
+                    vm.getRemoteChapterDetail(refreshed, state.catalogSource)
                 }
                 Unit
             }
@@ -423,12 +423,7 @@ data class BookDetailScreenSpec constructor(
                         topBar = { scrollBehavior ->
                             BookDetailTopAppBar(
                                 scrollBehavior = scrollBehavior,
-                                onRefresh = {
-                                    scope.launch {
-                                        vm.getRemoteBookDetail(state.book, state.catalogSource)
-                                        vm.getRemoteChapterDetail(state.book, state.catalogSource)
-                                    }
-                                },
+                                onRefresh = onRefresh,
                                 onPopBackStack = navigationCallbacks.onPopBackStack,
                                 source = state.source,
                                 onCommand = {

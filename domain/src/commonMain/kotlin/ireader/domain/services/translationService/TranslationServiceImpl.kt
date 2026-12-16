@@ -21,6 +21,8 @@ import ireader.domain.services.common.TranslationService
 import ireader.domain.services.common.TranslationServiceConstants
 import ireader.domain.services.common.TranslationStatus
 import ireader.domain.usecases.remote.RemoteUseCases
+import ireader.domain.usecases.translate.PluginTranslateEngineAdapter
+import ireader.domain.usecases.translate.TranslationEngineSource
 import ireader.domain.usecases.translate.TranslationEnginesManager
 import ireader.domain.usecases.translate.TranslationPriority
 import ireader.domain.usecases.translate.TranslationQueueManager
@@ -340,7 +342,7 @@ class TranslationServiceImpl(
             
             try {
                 // Apply rate limiting for web-based engines
-                if (requiresRateLimiting(currentEngineId)) {
+                if (requiresRateLimiting(task.engineId)) {
                     applyRateLimit(delayMs, burstSize)
                 }
                 
@@ -448,18 +450,16 @@ class TranslationServiceImpl(
         saveTranslatedChapter.execute(
             chapter = chapter,
             translatedContent = translatedContent.map { Text(it) },
-            sourceLanguage = currentSourceLang,
-            targetLanguage = currentTargetLang,
-            engineId = currentEngineId
+            sourceLanguage = task.sourceLang,
+            targetLanguage = task.targetLang,
+            engineId = task.engineId
         )
         
         // Submit to community if auto-share is enabled
         submitToCommunityIfEnabled(
-            bookId = task.bookId,
+            task = task,
             chapter = chapter,
-            translatedContent = translatedContent.joinToString("\n\n"),
-            sourceLanguage = currentSourceLang,
-            targetLanguage = currentTargetLang
+            translatedContent = translatedContent.joinToString("\n\n")
         )
         
         // Mark as completed
@@ -553,15 +553,11 @@ class TranslationServiceImpl(
         task: TranslationTask,
         totalParagraphs: Int
     ): List<String> {
-        val engine = (if (task.engineId > 0) {
-            translationEnginesManager.getEngineById(task.engineId.toString())?.let {
-                when (it) {
-                    is ireader.domain.usecases.translate.TranslationEngineSource.BuiltIn -> it.engine
-                    is ireader.domain.usecases.translate.TranslationEngineSource.Plugin -> 
-                        ireader.domain.usecases.translate.PluginTranslateEngineAdapter(it.plugin, translationEnginesManager)
-                }
-            }
-        } else null) ?: translationEnginesManager.get()
+        val engine = when (val source = translationEnginesManager.getEngineById(task.engineId.toString())) {
+            is TranslationEngineSource.BuiltIn -> source.engine
+            is TranslationEngineSource.Plugin -> PluginTranslateEngineAdapter(source.plugin, translationEnginesManager)
+            null -> translationEnginesManager.get()
+        }
         val delayMs = if (engine.isOffline) 0L else maxOf(engine.rateLimitDelayMs, 3000L)
         
         // Google Free already batches by UTF-8 size and limits concurrent requests internally.
@@ -600,7 +596,7 @@ class TranslationServiceImpl(
             // Preserve blank separators and only request the missing paragraphs.
             val cachedResults = chunk.map { paragraph ->
                 if (paragraph.isBlank()) paragraph
-                else translationCache.get(paragraph, task.sourceLang, task.targetLang)
+                else translationCache.get(paragraph, task.sourceLang, task.targetLang, engine.id)
             }
             val uncachedParagraphs = chunk.filterIndexed { i, _ -> cachedResults[i] == null }
             
@@ -636,7 +632,7 @@ class TranslationServiceImpl(
                     Log.warn { "Translation chunk ${index + 1} attempt $attempt failed (${category.name}): ${error.message}" }
                 }
             ) {
-                val translated = translateChunk(uncachedParagraphs, task) { percent ->
+                val translated = translateChunk(uncachedParagraphs, task, engine) { percent ->
                     val fraction = percent.coerceIn(0, 100) / 100f
                     val done = translatedParagraphCount + chunk.size - uncachedParagraphs.size
                     val update = progress.copy(
@@ -655,7 +651,7 @@ class TranslationServiceImpl(
                     val fresh = retryResult.value.iterator()
                     cachedResults.forEachIndexed { i, cached ->
                         val translated = cached ?: fresh.next().also {
-                            translationCache.put(chunk[i], task.sourceLang, task.targetLang, it)
+                            translationCache.put(chunk[i], task.sourceLang, task.targetLang, engine.id, it)
                         }
                         result.add(translated)
                     }
@@ -683,6 +679,7 @@ class TranslationServiceImpl(
     private suspend fun translateChunk(
         chunk: List<String>,
         task: TranslationTask,
+        engine: TranslateEngine,
         onProgress: (Int) -> Unit
     ): List<String> {
         var chunkResult: List<String>? = null
@@ -692,6 +689,7 @@ class TranslationServiceImpl(
             texts = chunk,
             source = task.sourceLang,
             target = task.targetLang,
+            selectedEngine = engine,
             onProgress = onProgress,
             onSuccess = { chunkResult = it },
             onError = { chunkError = Exception(it.asString(localizeHelper)) }
@@ -905,7 +903,8 @@ class TranslationServiceImpl(
             bookName = progress.bookName,
             needsDownload = false,
             sourceLang = currentSourceLang,
-            targetLang = currentTargetLang
+            targetLang = currentTargetLang,
+            engineId = currentEngineId
         )
         
         synchronized(queueLock) {
@@ -944,20 +943,18 @@ class TranslationServiceImpl(
      * This is a fire-and-forget operation - failures are logged but don't affect the main translation flow.
      */
     private suspend fun submitToCommunityIfEnabled(
-        bookId: Long,
+        task: TranslationTask,
         chapter: ireader.domain.models.entities.Chapter,
-        translatedContent: String,
-        sourceLanguage: String,
-        targetLanguage: String
+        translatedContent: String
     ) {
         // Check if we have the use case
         val useCase = autoShareTranslationUseCase ?: return
         
         // Check if auto-share should be triggered
-        if (!useCase.shouldAutoShare(currentEngineId)) return
+        if (!useCase.shouldAutoShare(task.engineId)) return
         
         try {
-            val book = bookRepository.findBookById(bookId) ?: return
+            val book = bookRepository.findBookById(task.bookId) ?: return
             
             // Get original content for hash calculation
             val originalContent = chapter.content
@@ -969,9 +966,9 @@ class TranslationServiceImpl(
                 chapter = chapter,
                 originalContent = originalContent,
                 translatedContent = translatedContent,
-                sourceLanguage = sourceLanguage,
-                targetLanguage = targetLanguage,
-                engineId = currentEngineId
+                sourceLanguage = task.sourceLang,
+                targetLanguage = task.targetLang,
+                engineId = task.engineId
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -992,5 +989,5 @@ private data class TranslationTask(
     val needsDownload: Boolean,
     val sourceLang: String = "en",
     val targetLang: String = "en",
-    val engineId: Long = 0L
+    val engineId: Long
 )

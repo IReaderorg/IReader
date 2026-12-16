@@ -590,6 +590,7 @@ class TranslationEnginesManager(
         contentType: ContentType = ContentType.GENERAL,
         toneType: ToneType = ToneType.NEUTRAL,
         preserveStyle: Boolean = true,
+        selectedEngine: TranslateEngine? = null,
         onProgress: (Int) -> Unit = {},
         onSuccess: (List<String>) -> Unit,
         onError: (UiText) -> Unit
@@ -602,8 +603,7 @@ class TranslationEnginesManager(
         }
         
         try {
-            // Get the active translation engine
-            val engine = get()
+            val engine = selectedEngine ?: get()
             
             // Log which engine is being used
             Log.debug { "Using translation engine: ${engine.engineName} (ID: ${engine.id})" }
@@ -635,20 +635,10 @@ class TranslationEnginesManager(
             } catch (e: Exception) {
                 Log.error(e, "Translation error")
                 
-                // Try fallback to another engine if available
-                // Requirements: 4.4
-                val fallbackEngine = builtInEngines.firstOrNull { it.id != engine.id }
-                if (fallbackEngine != null) {
-                    Log.info { "Attempting fallback to ${fallbackEngine.engineName}" }
-                    try {
-                        fallbackEngine.translate(texts, source, target, onProgress, onSuccess, onError)
-                        return
-                    } catch (fallbackError: CancellationException) {
-                        throw fallbackError
-                    } catch (fallbackError: Exception) {
-                        Log.warn(fallbackError, "Fallback translation engine failed")
-                    }
+                val recovered = tryFallback(engine) {
+                    it.translate(texts, source, target, onProgress, onSuccess, onError)
                 }
+                if (recovered) return
                 
                 // Use TranslationError for user-friendly error messages
                 val translationError = TranslationError.fromException(
@@ -667,9 +657,23 @@ class TranslationEnginesManager(
             // Use TranslationError for consistent error handling
             val translationError = TranslationError.fromException(
                 exception = e,
-                engineName = get().engineName
+                engineName = (selectedEngine ?: get()).engineName
             )
             onError(translationError.toUiText())
+        }
+    }
+
+    private suspend fun tryFallback(engine: TranslateEngine, translate: suspend (TranslateEngine) -> Unit): Boolean {
+        val fallback = builtInEngines.firstOrNull { it.id != engine.id } ?: return false
+        return try {
+            Log.info { "Attempting fallback to ${fallback.engineName}" }
+            translate(fallback)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.warn(e, "Fallback translation engine failed")
+            false
         }
     }
     

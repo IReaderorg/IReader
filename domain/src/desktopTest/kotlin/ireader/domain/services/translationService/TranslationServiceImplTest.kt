@@ -5,13 +5,13 @@ import io.mockk.every
 import io.mockk.mockk
 import ireader.core.source.model.Page
 import ireader.core.source.model.Text
+import ireader.domain.data.engines.TranslateEngine
 import ireader.domain.data.repository.BookRepository
 import ireader.domain.data.repository.ChapterRepository
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
 import ireader.domain.preferences.prefs.TranslationPreferences
 import ireader.domain.services.common.ServiceState
-import ireader.domain.usecases.translate.GoogleTranslateFree
 import ireader.domain.usecases.translate.TranslationEngineSource
 import ireader.domain.usecases.translate.TranslationEnginesManager
 import ireader.domain.usecases.translation.SaveTranslatedChapterUseCase
@@ -23,6 +23,7 @@ import kotlin.test.assertEquals
 class TranslationServiceImplTest {
     private val requests = mutableListOf<List<String>>()
     private val saved = mutableListOf<List<String>>()
+    private val savedEngineIds = mutableListOf<Long>()
     private val state = TranslationStateHolder()
     private var halfwayCount = 0
 
@@ -55,7 +56,25 @@ class TranslationServiceImplTest {
         assertEquals(listOf(listOf("Repeat"), listOf("New", "Last")), requests)
     }
 
-    private suspend fun translateChapters(vararg content: List<String>, incomplete: Boolean = false) {
+    @Test
+    fun changingThePreferredEngineDoesNotRedirectQueuedChapters() = runTest {
+        translateChapters(listOf("First"), preferenceChanged = true)
+        assertEquals(listOf(listOf("FIRST")), saved)
+    }
+
+    @Test
+    fun priorityTranslationUsesItsOwnEngineAndCache() = runTest {
+        translateChapters(listOf("First"), queueOtherEngine = true)
+        assertEquals(listOf(listOf("FIRST"), listOf("Different engine")), saved)
+        assertEquals(listOf(TranslateEngine.GOOGLE_FREE, 0L), savedEngineIds)
+    }
+
+    private suspend fun translateChapters(
+        vararg content: List<String>,
+        incomplete: Boolean = false,
+        preferenceChanged: Boolean = false,
+        queueOtherEngine: Boolean = false,
+    ) {
         val chapters = content.mapIndexed { index, lines ->
             Chapter(index + 1L, 1L, "/$index", "Chapter $index", content = lines.map { Text(it) })
         }
@@ -68,24 +87,41 @@ class TranslationServiceImplTest {
         every { preferences.translationWarningThreshold().get() } returns 10
         every { preferences.translationRateLimitDelayMs().get() } returns 0L
         val engines = mockk<TranslationEnginesManager>()
-        val engine = GoogleTranslateFree()
-        every { engines.getEngineById(engine.id.toString()) } returns TranslationEngineSource.BuiltIn(engine)
+        val engine = mockk<TranslateEngine>(relaxed = true)
+        every { engine.id } returns TranslateEngine.GOOGLE_FREE
+        val other = mockk<TranslateEngine>(relaxed = true)
+        every { other.id } returns 0L
+        every { other.maxCharsPerRequest } returns 200
+        every { other.maxParagraphsPerRequest } returns 10
+        every { engines.getEngineById("0") } returns TranslationEngineSource.BuiltIn(other)
+        coEvery { other.translate(any(), any(), any(), any(), any(), any()) } coAnswers {
+            arg<(List<String>) -> Unit>(4)(listOf("Different engine"))
+        }
+        every { engines.get() } returns if (preferenceChanged) other else engine
+        every { engines.getEngineById(TranslateEngine.GOOGLE_FREE.toString()) } returns
+            TranslationEngineSource.BuiltIn(engine)
         coEvery {
-            engines.translateWithContext(any(), any(), any(), any(), any(), any(), any(), any(), any())
-        } coAnswers {
+            engines.translateWithContext(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } coAnswers { callOriginal() }
+        lateinit var service: TranslationServiceImpl
+        coEvery { engine.translate(any(), any(), any(), any(), any(), any()) } coAnswers {
             val lines = firstArg<List<String>>()
             requests.add(lines)
-            arg<(Int) -> Unit>(6)(50)
+            if (queueOtherEngine && requests.size == 1) {
+                service.queueChapters(1L, listOf(1L), "en", "es", 0L, bypassWarning = true, priority = true)
+            }
+            arg<(Int) -> Unit>(3)(50)
             halfwayCount = state.translationProgress.value.getValue(1L).translatedParagraphs
             val reply = if (incomplete) lines.dropLast(1) else lines
-            arg<(List<String>) -> Unit>(7)(reply.map { it.uppercase() })
+            arg<(List<String>) -> Unit>(4)(reply.map { it.uppercase() })
         }
         val save = mockk<SaveTranslatedChapterUseCase>()
-        coEvery { save.execute(any(), any(), "en", "es", engine.id) } coAnswers {
+        coEvery { save.execute(any(), any(), "en", "es", any()) } coAnswers {
             saved.add(secondArg<List<Page>>().filterIsInstance<Text>().map { it.text })
+            savedEngineIds.add(arg<Long>(4))
             firstArg<Chapter>().id
         }
-        val service = TranslationServiceImpl(
+        service = TranslationServiceImpl(
             repository, books, engines, save, mockk(), preferences, mockk(), mockk(), mockk(),
             stateHolder = state, localizeHelper = mockk(),
         )

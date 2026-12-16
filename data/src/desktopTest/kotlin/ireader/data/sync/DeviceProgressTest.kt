@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 
 class DeviceProgressTest {
     @Test
-    fun `wifi does not send history or reading totals when only chapter metadata is selected`() = runTest {
+    fun wifiChapterMetadataExcludesHistoryAndReadingTotals() = runTest {
         val chapter = ChapterSyncData("1|one", "1|novel", "one", "One", dateFetch = 100)
         val local = mockk<SyncLocalDataSource>(relaxed = true) {
             coEvery { getChapters(false) } returns listOf(chapter)
@@ -60,7 +60,7 @@ class DeviceProgressTest {
     }
 
     @Test
-    fun `wifi transfers reading totals even when both libraries already match`() = runTest {
+    fun wifiTransfersReadingTotalsWhenLibrariesMatch() = runTest {
         val stats = SyncReadingStats(150_000, 90_000, 60, 30, 41, 1000)
         val local = mockk<SyncLocalDataSource>(relaxed = true) {
             coEvery { mergeReadingStats(null) } returns stats

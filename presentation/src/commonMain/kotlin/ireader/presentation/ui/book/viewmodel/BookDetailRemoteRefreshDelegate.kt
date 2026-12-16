@@ -12,6 +12,7 @@ import ireader.i18n.UiText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /**
@@ -61,10 +62,11 @@ class BookDetailRemoteRefreshDelegate(
         )
     }
 
-    suspend fun getRemoteBookDetailSilent(book: Book, catalog: CatalogLocal?) {
+    suspend fun getRemoteBookDetail(book: Book, catalog: CatalogLocal?): Book {
         updateSuccessState { it.copy(isRefreshingBook = true) }
         getBookDetailJob?.cancel()
-        val job = scope.launch {
+        val job = scope.async {
+            var resolved = book
             remoteUseCases.getBookDetail(
                 book = book,
                 catalog = catalog,
@@ -75,18 +77,20 @@ class BookDetailRemoteRefreshDelegate(
                 onSuccess = { resultBook ->
                     withUIContext { updateSuccessState { it.copy(isRefreshingBook = false) } }
                     val translatedBook = translateBookMetadata(resultBook)
+                    resolved = translatedBook
                     updateBookAction(translatedBook)
                 },
             )
+            resolved
         }
         getBookDetailJob = job
-        job.join()
+        return job.await()
     }
 
     suspend fun getRemoteChapterDetailSilent(book: Book, catalog: CatalogLocal?) {
         withUIContext { updateSuccessState { it.copy(isRefreshingChapters = true) } }
         getChapterDetailJob?.cancel()
-        getChapterDetailJob = scope.launch {
+        val job = scope.async {
             remoteUseCases.getRemoteChapters(
                 book = book,
                 catalog = catalog,
@@ -102,30 +106,8 @@ class BookDetailRemoteRefreshDelegate(
                 oldChapters = chaptersProvider(),
             )
         }
-    }
-
-    suspend fun getRemoteBookDetail(book: Book?, catalog: CatalogLocal?) {
-        if (book == null) return
-        updateSuccessState { it.copy(isRefreshingBook = true) }
-
-        getBookDetailJob?.cancel()
-        getBookDetailJob = scope.launch {
-            remoteUseCases.getBookDetail(
-                book = book,
-                catalog = catalog,
-                onError = { message ->
-                    withUIContext {
-                        updateSuccessState { it.copy(isRefreshingBook = false) }
-                        message?.let { onSnackBar(it) }
-                    }
-                },
-                onSuccess = { resultBook ->
-                    withUIContext { updateSuccessState { it.copy(isRefreshingBook = false) } }
-                    val translatedBook = translateBookMetadata(resultBook)
-                    updateBookAction(translatedBook)
-                },
-            )
-        }
+        getChapterDetailJob = job
+        job.await()
     }
 
     fun refreshBookFromSource(book: Book? = null, catalog: CatalogLocal? = null) {

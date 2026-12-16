@@ -37,9 +37,9 @@ class TTSMediaControlsTest : KoinComponent {
         val original = getKoin().get<TTSController>()
         val engine = BufferingEngine()
         val controller = TTSController(contentLoader = getKoin().get(), nativeEngineFactory = { engine })
-        getKoin().declare(controller, allowOverride = true)
         try {
             ActivityScenario.launch(ComponentActivity::class.java).use { activity ->
+                getKoin().declare(controller, allowOverride = true)
                 controller.dispatch(TTSCommand.SetContent(listOf("Sample paragraph")))
                 controller.dispatch(TTSCommand.Play)
                 activity.onActivity { it.startService(service) }
@@ -56,12 +56,12 @@ class TTSMediaControlsTest : KoinComponent {
                     MediaController(context, token)
                 }
                 activity.moveToState(Lifecycle.State.CREATED)
-                session.awaitState(PlaybackState.STATE_BUFFERING)
+                session.awaitState(PlaybackState.STATE_BUFFERING) { controller.state.value.isLoading }
                 session.transportControls.pause()
-                session.awaitState(PlaybackState.STATE_PAUSED)
+                session.awaitState(PlaybackState.STATE_PAUSED) { controller.state.value.isPaused }
                 assertEquals(1, engine.pauses)
                 session.transportControls.play()
-                session.awaitState(PlaybackState.STATE_PLAYING)
+                session.awaitState(PlaybackState.STATE_PLAYING) { controller.state.value.isPlaying }
                 assertEquals(1, engine.resumes)
             }
         } finally {
@@ -71,8 +71,12 @@ class TTSMediaControlsTest : KoinComponent {
         }
     }
 
-    private suspend fun MediaController.awaitState(expected: Int) = withTimeout(10_000L) {
-        while (playbackState?.state != expected) delay(50)
+    // Media3 can publish the requested state before the controller has run the command.
+    private suspend fun MediaController.awaitState(
+        expected: Int,
+        controllerReady: () -> Boolean
+    ) = withTimeout(10_000L) {
+        while (playbackState?.state != expected || !controllerReady()) delay(50)
     }
 
     // Hold the first utterance in buffering without a network request or an installed voice.

@@ -613,23 +613,11 @@ class BookDetailViewModel(
                     }
                     
                     // Trigger remote fetch if book needs updating or has no chapters
-                    if (needsRemoteFetch) {
-                        scope.launch(ioDispatcher) {
-                            if (book.lastUpdate < 1L) {
-                                getRemoteBookDetailSilent(book, catalogSource)
-                            }
-                            getRemoteChapterDetailSilent(book, catalogSource)
-                        }
-                    }
+                    startInitialLoad(book, catalogSource, needsRemoteFetch)
                     
                     // Check source availability in background
                     scope.launch(ioDispatcher) {
                         checkSourceAvailability(bookId)
-                    }
-                    
-                    // Load source recommendations in background
-                    scope.launch(ioDispatcher) {
-                        loadSourceRecommendations(book, catalogSource)
                     }
                     
                     return@launch
@@ -740,16 +728,7 @@ class BookDetailViewModel(
                         }
                     }
                     
-                    if (needsRemoteFetch) {
-                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            // Fetch book details if never updated
-                            if (book.lastUpdate < 1L) {
-                                getRemoteBookDetailSilent(book, catalogSource)
-                            }
-                            // Always fetch chapters if empty or book never updated
-                            getRemoteChapterDetailSilent(book, catalogSource)
-                        }
-                    }
+                    startInitialLoad(book, catalogSource, needsRemoteFetch)
                 } else {
                     // Book not found - subscribe and wait
                     val catalogSource = catalogSourceDeferred?.await()
@@ -761,13 +740,6 @@ class BookDetailViewModel(
                     checkSourceAvailability(bookId)
                 }
                 
-                // Load source recommendations in background
-                if (book != null) {
-                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        loadSourceRecommendations(book, catalogSourceDeferred?.await())
-                    }
-                }
-                
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -777,16 +749,18 @@ class BookDetailViewModel(
         }
     }
     
-    // Fetch functions for initial load (delegated to BookDetailRemoteRefreshDelegate)
-    private suspend fun getRemoteBookDetailSilent(book: Book, catalog: CatalogLocal?) =
-        remoteRefreshDelegate.getRemoteBookDetailSilent(book, catalog)
+    private fun startInitialLoad(book: Book, catalog: CatalogLocal?, needsRemoteFetch: Boolean) {
+        scope.launch(ioDispatcher) {
+            loadInitialBookContent(
+                book = book,
+                needsRemoteFetch = needsRemoteFetch,
+                fetchDetails = { remoteRefreshDelegate.getRemoteBookDetail(it, catalog) },
+                fetchChapters = { remoteRefreshDelegate.getRemoteChapterDetailSilent(it, catalog) },
+                loadRecommendations = { recommendationsDelegate.loadSourceRecommendations(it, catalog) },
+            )
+        }
+    }
 
-    private suspend fun getRemoteChapterDetailSilent(book: Book, catalog: CatalogLocal?) =
-        remoteRefreshDelegate.getRemoteChapterDetailSilent(book, catalog)
-    
-    private fun loadSourceRecommendations(book: Book, catalog: CatalogLocal?) =
-        recommendationsDelegate.loadSourceRecommendations(book, catalog)
-    
     private fun subscribeToBookAndChapters(bookId: Long, initialCatalog: CatalogLocal?) {
         // Cancel previous subscription if any
         subscriptionJob?.cancel()
@@ -934,7 +908,7 @@ class BookDetailViewModel(
     // ==================== Remote Data Fetching (delegated to BookDetailRemoteRefreshDelegate) ====================
 
     suspend fun getRemoteBookDetail(book: Book?, catalog: CatalogLocal?) =
-        remoteRefreshDelegate.getRemoteBookDetail(book, catalog)
+        book?.let { remoteRefreshDelegate.getRemoteBookDetail(it, catalog) }
 
     fun refreshBookFromSource(book: Book? = null, catalog: CatalogLocal? = null) =
         remoteRefreshDelegate.refreshBookFromSource(book, catalog)
