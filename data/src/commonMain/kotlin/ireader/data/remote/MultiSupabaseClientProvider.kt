@@ -3,6 +3,7 @@ package ireader.data.remote
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.AuthConfig
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -52,7 +53,8 @@ class MultiSupabaseClientProvider(
     private var initialBadgesKey: String = "",
     // Project 7 - Analytics
     private var initialAnalyticsUrl: String = "",
-    private var initialAnalyticsKey: String = ""
+    private var initialAnalyticsKey: String = "",
+    private val configureAuth: AuthConfig.() -> Unit = {},
 ) : SupabaseClientProvider {
 
     constructor(
@@ -257,7 +259,7 @@ class MultiSupabaseClientProvider(
                 supabaseUrl = effectiveUrl,
                 supabaseKey = effectiveKey,
             ) {
-                install(Auth)
+                install(Auth) { configureAuth() }
                 install(Postgrest)
                 install(Realtime)
             }

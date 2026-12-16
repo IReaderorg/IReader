@@ -1,7 +1,7 @@
 package ireader.domain.services.sync
 
-import android.util.Base64
 import java.security.SecureRandom
+import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -47,7 +47,7 @@ actual class CommonEncryptionService actual constructor() : EncryptionService {
         val plaintextBytes = plaintext.encodeToByteArray()
         val encryptedBytes = encryptBytes(plaintextBytes, key)
         
-        return Base64.encodeToString(encryptedBytes, Base64.NO_WRAP)
+        return Base64.getEncoder().encodeToString(encryptedBytes)
     }
     
     /**
@@ -58,7 +58,7 @@ actual class CommonEncryptionService actual constructor() : EncryptionService {
             "Key must be $KEY_SIZE_BYTES bytes (256 bits), got ${key.size} bytes"
         }
         
-        val encryptedBytes = Base64.decode(ciphertext, Base64.NO_WRAP)
+        val encryptedBytes = Base64.getDecoder().decode(ciphertext)
         val decryptedBytes = decryptBytes(encryptedBytes, key)
         
         return decryptedBytes.decodeToString()
