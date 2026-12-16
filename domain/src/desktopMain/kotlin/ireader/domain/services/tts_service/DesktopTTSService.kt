@@ -92,7 +92,44 @@ class DesktopTTSService : KoinComponent {
     
     // Process tracker for managing child processes
     private val processTracker = ProcessTracker()
-    private var cleanupJob: Job? = null
+    private val gradioCache = DesktopTTSGradioCache()
+    private val processMonitor = DesktopTTSProcessMonitor(
+        processTracker = processTracker,
+        isKokoroAvailable = { kokoroAvailable },
+        kokoroProcessCount = { kokoroAdapter.getActiveProcessCount() },
+        maxConcurrentProcesses = { appPrefs.maxConcurrentTTSProcesses().get() },
+    )
+    private val voiceModelDelegate by lazy {
+        DesktopTTSVoiceModelDelegate(
+            appPrefs = appPrefs,
+            modelManager = modelManager,
+            piperVoiceService = piperVoiceService,
+            synthesizer = synthesizer,
+            usageAnalytics = usageAnalytics,
+            stateProvider = { state },
+            onSimulationMode = { reason -> enableSimulationMode(reason) },
+            onApplySavedSettings = { applySavedTTSSettings() },
+            onPiperReady = { isSimulationMode = false },
+            onPauseReading = { pauseReading() },
+            onStopReading = { stopReading() },
+            onPlayReading = { playReading() },
+        )
+    }
+    private val chapterAudioDelegate by lazy {
+        DesktopTTSChapterAudioDelegate(
+            chapterRepo = chapterRepo,
+            appPrefs = appPrefs,
+            audioCache = audioCache,
+            chapterDownloader = chapterDownloader,
+            synthesizer = synthesizer,
+            kokoroAdapterProvider = { kokoroAdapter },
+            stateProvider = { state },
+            currentEngineProvider = { currentEngine },
+            isKokoroAvailable = { kokoroAvailable },
+            isGradioReady = { gradioAvailable && gradioPlayer != null },
+            loadChapter = { chapterId -> loadChapter(chapterId) },
+        )
+    }
     
     // Track the paragraph index when speechJob started to detect manual navigation
     @Volatile
@@ -209,72 +246,9 @@ class DesktopTTSService : KoinComponent {
     var gradioAvailable = false
     var activeGradioConfig: GradioTTSConfig? = null
     
-    private suspend fun loadAvailableModels() {
-        Log.info { "DesktopTTSService.loadAvailableModels() - START" }
-        try {
-            // Get all available models
-            Log.info { "Calling modelManager.getAvailableModels()..." }
-            val allModels = modelManager.getAvailableModels()
-            Log.info { "modelManager returned ${allModels.size} models" }
-            
-            if (allModels.isEmpty()) {
-                Log.warn { "No models returned from modelManager! Voice selection will be empty." }
-            } else {
-                Log.info { "First 3 models: ${allModels.take(3).map { it.id }}" }
-            }
-            
-            // Get downloaded models from preferences (for quick lookup)
-            val downloadedModelIds = appPrefs.downloadedModels().get()
-            Log.info { "Downloaded model IDs from prefs: $downloadedModelIds" }
-            
-            // Mark models as downloaded based on preferences
-            state.availableVoiceModels = allModels.map { model ->
-                model.copy(isDownloaded = downloadedModelIds.contains(model.id))
-            }
-            Log.info { "Set state.availableVoiceModels to ${state.availableVoiceModels.size} models" }
-            
-            // Update selected model in state
-            val selectedModelId = appPrefs.selectedPiperModel().get()
-            if (selectedModelId.isNotEmpty()) {
-                state.selectedVoiceModel = state.availableVoiceModels.find { it.id == selectedModelId }
-                Log.info { "Selected model: ${state.selectedVoiceModel?.name ?: "not found"}" }
-            }
-            
-            Log.info { "DesktopTTSService.loadAvailableModels() - END (success)" }
-        } catch (e: Exception) {
-            Log.error { "Failed to load available models: ${e.message}" }
-            Log.error { "Exception type: ${e::class.simpleName}" }
-            ireader.core.log.Log.error(e, "Unexpected error")
-            Log.info { "DesktopTTSService.loadAvailableModels() - END (error)" }
-        }
-    }
-    
-    private suspend fun loadSelectedVoiceModel() {
-        try {
-            val selectedModelId = appPrefs.selectedPiperModel().get()
-            if (selectedModelId.isNotEmpty()) {
-                val paths = modelManager.getModelPaths(selectedModelId)
-                if (paths != null) {
-                    val result = synthesizer.initialize(paths.modelPath, paths.configPath)
-                    
-                    result.onSuccess {
-                        isSimulationMode = false
-                        applySavedTTSSettings()
-                    }.onFailure { error ->
-                        Log.error { "Failed to load Piper voice model: ${error.message}" }
-                        enableSimulationMode("Failed to initialize Piper TTS: ${error.message}")
-                    }
-                } else {
-                    enableSimulationMode("Voice model not found. Please download a voice model.")
-                }
-            } else {
-                enableSimulationMode("No voice model selected. Using simulation mode.")
-            }
-        } catch (e: Exception) {
-            Log.error { "Error loading voice model: ${e.message}" }
-            enableSimulationMode("Error loading voice model: ${e.message}")
-        }
-    }
+    private suspend fun loadAvailableModels() = voiceModelDelegate.loadAvailableModels()
+
+    private suspend fun loadSelectedVoiceModel() = voiceModelDelegate.loadSelectedVoiceModel()
     
     private fun applySavedTTSSettings() {
         try {
@@ -310,123 +284,11 @@ class DesktopTTSService : KoinComponent {
      * This task runs every 5 minutes to detect and clean up zombie processes
      * from Piper and Kokoro TTS engines.
      */
-    private fun startProcessCleanupTask() {
-        cleanupJob = serviceScope.launch {
-            Log.info { "Starting process cleanup task (runs every 5 minutes)" }
-            
-            while (true) {
-                try {
-                    // Wait 5 minutes before next cleanup
-                    delay(5.minutes)
-                    
-                    // Log current process status from engines
-                    logEngineProcessStatus()
-                    
-                    // Log ProcessTracker status
-                    processTracker.logStatus()
-                    
-                    // Detect and clean up zombie processes
-                    val zombieCount = processTracker.cleanupZombieProcesses()
-                    
-                    if (zombieCount > 0) {
-                        Log.warn { "Cleaned up $zombieCount zombie processes during periodic cleanup" }
-                    }
-                    
-                    // Enforce process limits for Kokoro
-                    enforceProcessLimits()
-                    
-                } catch (e: CancellationException) {
-                    Log.info { "Process cleanup task cancelled" }
-                    break
-                } catch (e: Exception) {
-                    Log.error { "Error during process cleanup: ${e.message}" }
-                }
-            }
-        }
-    }
-    
-    /**
-     * Log process status from all TTS engines
-     */
-    private fun logEngineProcessStatus() {
-        try {
-            val kokoroCount = if (kokoroAvailable) kokoroAdapter.getActiveProcessCount() else 0
-            
-            if (kokoroCount > 0) {
-                Log.info { "TTS Engine processes: Kokoro=$kokoroCount" }
-            }
-        } catch (e: Exception) {
-            Log.error { "Error logging engine process status: ${e.message}" }
-        }
-    }
-    
-    /**
-     * Enforce process limits for Kokoro engine
-     * 
-     * Kokoro has a configurable max concurrent process limit from preferences.
-     * This ensures the limit is respected.
-     */
-    private fun enforceProcessLimits() {
-        try {
-            if (kokoroAvailable) {
-                val maxProcesses = appPrefs.maxConcurrentTTSProcesses().get()
-                val currentCount = kokoroAdapter.getActiveProcessCount()
-                
-                if (currentCount > maxProcesses) {
-                    Log.warn { "Kokoro process count ($currentCount) exceeds limit ($maxProcesses)" }
-                    // The Kokoro engine itself handles queuing, so just log the warning
-                }
-            }
-        } catch (e: Exception) {
-            Log.error { "Error enforcing process limits: ${e.message}" }
-        }
-    }
-    
-    /**
-     * Get total active process count across all TTS engines
-     * 
-     * @return Total number of active processes
-     */
-    fun getTotalActiveProcessCount(): Int {
-        var total = 0
-        
-        try {
-            if (kokoroAvailable) {
-                total += kokoroAdapter.getActiveProcessCount()
-            }
-            // Add ProcessTracker count for any directly tracked processes
-            total += processTracker.getActiveProcessCount()
-        } catch (e: Exception) {
-            Log.error { "Error getting total process count: ${e.message}" }
-        }
-        
-        return total
-    }
-    
-    /**
-     * Get detailed process statistics
-     * 
-     * @return Map of engine name to process count
-     */
-    fun getProcessStatistics(): Map<String, Int> {
-        val stats = mutableMapOf<String, Int>()
-        
-        try {
-            if (kokoroAvailable) {
-                stats["Kokoro"] = kokoroAdapter.getActiveProcessCount()
-            }
-            
-            // Add ProcessTracker statistics
-            val trackerStats = processTracker.getProcessStatistics()
-            trackerStats.forEach { (engine, count) ->
-                stats[engine] = stats.getOrDefault(engine, 0) + count
-            }
-        } catch (e: Exception) {
-            Log.error { "Error getting process statistics: ${e.message}" }
-        }
-        
-        return stats
-    }
+    private fun startProcessCleanupTask() = processMonitor.startPeriodicCleanup(serviceScope)
+
+    fun getTotalActiveProcessCount(): Int = processMonitor.getTotalActiveProcessCount()
+
+    fun getProcessStatistics(): Map<String, Int> = processMonitor.getProcessStatistics()
     
     private fun startWordBoundaryTracking(text: String) {
         // Cancel any existing word boundary tracking
@@ -1198,7 +1060,7 @@ class DesktopTTSService : KoinComponent {
             
             if (audioData != null) {
                 Log.info { "CACHE HIT: Using cached audio for paragraph $currentParagraph" }
-                gradioAudioCache.remove(currentParagraph)
+                gradioCache.remove(currentParagraph)
             } else {
                 Log.info { "CACHE MISS: Generating audio for paragraph $currentParagraph" }
                 audioData = activeAdapter.generateAudio(text)
@@ -1258,75 +1120,17 @@ class DesktopTTSService : KoinComponent {
      */
     private fun startPrefetchingNextParagraphs(currentParagraph: Int, content: List<String>) {
         val adapter = gradioAdapter ?: return
-        val prefetchCount = 3
-        
-        Log.info { "Starting prefetch from paragraph ${currentParagraph + 1}, cache size: ${gradioAudioCache.size}, cache bytes: ${getGradioCacheSizeBytes() / 1024}KB" }
-        
-        // Update state with current cache info
-        updateCacheState()
-        
-        for (i in 1..prefetchCount) {
-            val nextParagraph = currentParagraph + i
-            if (nextParagraph >= content.size) continue
-            
-            // Skip if already cached
-            if (gradioAudioCache.containsKey(nextParagraph)) {
-                Log.debug { "Paragraph $nextParagraph already cached, skipping" }
-                continue
-            }
-            
-            // Skip if already being prefetched
-            if (!prefetchingParagraphs.add(nextParagraph)) {
-                Log.debug { "Paragraph $nextParagraph already being prefetched, skipping" }
-                continue
-            }
-            
-            // Update loading state
-            updateCacheState()
-            
-            val text = content.getOrNull(nextParagraph)
-            if (text.isNullOrBlank()) {
-                prefetchingParagraphs.remove(nextParagraph)
-                updateCacheState()
-                continue
-            }
-            
-            // Launch prefetch in background
-            serviceScope.launch {
-                try {
-                    if (!state.isPlaying.value) {
-                        prefetchingParagraphs.remove(nextParagraph)
-                        updateCacheState()
-                        return@launch
-                    }
-                    
-                    Log.info { "PREFETCH START: paragraph $nextParagraph" }
-                    val audioData = adapter.generateAudio(text)
-                    
-                    if (audioData != null) {
-                        addToGradioCache(nextParagraph, audioData)
-                        Log.info { "PREFETCH DONE: paragraph $nextParagraph (${audioData.size} bytes)" }
-                    } else {
-                        Log.warn { "PREFETCH FAILED: paragraph $nextParagraph returned null" }
-                    }
-                } catch (e: Exception) {
-                    Log.warn { "PREFETCH ERROR: paragraph $nextParagraph - ${e.message}" }
-                } finally {
-                    prefetchingParagraphs.remove(nextParagraph)
-                    updateCacheState()
-                }
-            }
-        }
+        gradioCache.startPrefetching(
+            currentParagraph = currentParagraph,
+            content = content,
+            scope = serviceScope,
+            isPlaying = { state.isPlaying.value },
+            generateAudio = { text -> adapter.generateAudio(text) },
+            onStateChanged = { updateCacheState() },
+        )
     }
-    
-    /**
-     * Update the cache state in the TTS state for UI observation
-     */
-    private fun updateCacheState() {
-        state.setCachedParagraphs(gradioAudioCache.keys().toList().toSet())
-        state.setLoadingParagraphs(prefetchingParagraphs.toSet())
-        state.setCacheSizeBytes(getGradioCacheSizeBytes())
-    }
+
+    private fun updateCacheState() = gradioCache.syncToState(state)
     
     private suspend fun advanceToNextParagraph() {
         // Check if the paragraph was manually changed by user (next/prev button)
@@ -1371,144 +1175,31 @@ class DesktopTTSService : KoinComponent {
         }
     }
     
-    // Cache for pre-generated Gradio audio (thread-safe)
-    // Key: paragraph index, Value: audio data
-    private val gradioAudioCache = java.util.concurrent.ConcurrentHashMap<Int, ByteArray>()
-    // Track paragraphs currently being prefetched to avoid duplicate requests
-    private val prefetchingParagraphs = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
-    // Max cache size in bytes (50MB default)
-    private val maxGradioCacheSizeBytes = 50 * 1024 * 1024L
-    
-    /**
-     * Get current cache size in bytes
-     */
-    private fun getGradioCacheSizeBytes(): Long {
-        return gradioAudioCache.values.sumOf { it.size.toLong() }
-    }
-    
-    /**
-     * Add audio to cache, evicting newest entries (highest paragraph numbers) if max size exceeded
-     * This keeps older paragraphs cached so user can go back without re-generating
-     */
-    private fun addToGradioCache(paragraph: Int, audioData: ByteArray) {
-        gradioAudioCache[paragraph] = audioData
-        
-        // Check if we need to evict entries
-        var currentSize = getGradioCacheSizeBytes()
-        if (currentSize > maxGradioCacheSizeBytes) {
-            // Evict newest entries first (highest paragraph numbers) - keep old ones for going back
-            val sortedKeys = gradioAudioCache.keys().toList().sortedDescending()
-            for (key in sortedKeys) {
-                if (key == paragraph) continue // Don't evict the one we just added
-                if (currentSize <= maxGradioCacheSizeBytes * 0.8) break // Keep 80% of max
-                val removed = gradioAudioCache.remove(key)
-                if (removed != null) {
-                    currentSize -= removed.size
-                    Log.debug { "Evicted paragraph $key from cache (${removed.size} bytes)" }
-                }
-            }
-        }
-        
-        // Update state for UI
-        updateCacheState()
-    }
-    
-    /**
-     * Ensure the next paragraph is cached before advancing
-     * Waits for prefetch to complete if necessary
-     */
     private suspend fun ensureNextParagraphCached(nextParagraph: Int, content: List<String>): Boolean {
-        if (nextParagraph >= content.size) return true
-        
-        val text = content.getOrNull(nextParagraph) ?: return true
-        if (text.isBlank()) return true
-        
-        // Already cached
-        if (gradioAudioCache.containsKey(nextParagraph)) return true
-        
-        // Wait for prefetch to complete (with timeout)
-        var attempts = 0
-        while (attempts < 50) { // 5 seconds max
-            if (gradioAudioCache.containsKey(nextParagraph)) return true
-            if (!prefetchingParagraphs.contains(nextParagraph)) break
-            delay(100)
-            attempts++
-        }
-        
-        // Still not cached - fetch it now
-        if (!gradioAudioCache.containsKey(nextParagraph)) {
-            val adapter = gradioAdapter ?: return false
-            try {
-                Log.info { "Urgently fetching paragraph $nextParagraph" }
-                val audioData = adapter.generateAudio(text)
-                if (audioData != null) {
-                    gradioAudioCache[nextParagraph] = audioData
-                    return true
-                }
-            } catch (e: Exception) {
-                Log.error { "Failed to fetch paragraph $nextParagraph: ${e.message}" }
-            }
-        }
-        
-        return gradioAudioCache.containsKey(nextParagraph)
+        val adapter = gradioAdapter
+        return gradioCache.ensureParagraphCached(
+            paragraph = nextParagraph,
+            content = content,
+            generateAudio = adapter?.let { { text -> it.generateAudio(text) } },
+            onStateChanged = { updateCacheState() },
+        )
     }
-    
-    /**
-     * Get cached audio for a paragraph, or null if not cached
-     */
-    fun getCachedGradioAudio(paragraph: Int): ByteArray? {
-        return gradioAudioCache[paragraph]
-    }
-    
-    /**
-     * Clear the Gradio audio cache
-     */
-    fun clearGradioAudioCache() {
-        gradioAudioCache.clear()
-        prefetchingParagraphs.clear()
-    }
-    
-    /**
-     * Get the number of cached paragraphs
-     */
-    fun getCachedParagraphCount(): Int {
-        return gradioAudioCache.size
-    }
-    
-    /**
-     * Get the set of cached paragraph indices
-     */
-    fun getCachedParagraphIndices(): Set<Int> {
-        return gradioAudioCache.keys().toList().toSet()
-    }
-    
-    /**
-     * Get the set of paragraphs currently being prefetched
-     */
-    fun getPrefetchingParagraphIndices(): Set<Int> {
-        return prefetchingParagraphs.toSet()
-    }
-    
-    /**
-     * Get cache size in bytes
-     */
-    fun getGradioCacheSize(): Long {
-        return getGradioCacheSizeBytes()
-    }
-    
-    /**
-     * Check if a paragraph is cached
-     */
-    fun isParagraphCached(paragraph: Int): Boolean {
-        return gradioAudioCache.containsKey(paragraph)
-    }
-    
-    /**
-     * Check if a paragraph is currently being prefetched
-     */
-    fun isParagraphPrefetching(paragraph: Int): Boolean {
-        return prefetchingParagraphs.contains(paragraph)
-    }
+
+    fun getCachedGradioAudio(paragraph: Int): ByteArray? = gradioCache.get(paragraph)
+
+    fun clearGradioAudioCache() = gradioCache.clear()
+
+    fun getCachedParagraphCount(): Int = gradioCache.count()
+
+    fun getCachedParagraphIndices(): Set<Int> = gradioCache.cachedIndices()
+
+    fun getPrefetchingParagraphIndices(): Set<Int> = gradioCache.prefetchingIndices()
+
+    fun getGradioCacheSize(): Long = gradioCache.getSizeBytes()
+
+    fun isParagraphCached(paragraph: Int): Boolean = gradioCache.isCached(paragraph)
+
+    fun isParagraphPrefetching(paragraph: Int): Boolean = gradioCache.isPrefetching(paragraph)
 
     private suspend fun loadChapter(chapterId: Long) {
         val localChapter = chapterRepo.findChapterById(chapterId)
@@ -1547,257 +1238,17 @@ class DesktopTTSService : KoinComponent {
      * Select and persist a Piper voice model
      * This will save the selection to preferences and reload the model
      */
-    suspend fun selectVoiceModel(modelId: String) {
-        try {
-            Log.info { "Selecting voice model: $modelId" }
-            
-            // Check if model is downloaded - first try state, then model manager
-            var model = state.availableVoiceModels.find { it.id == modelId }
-            
-            if (model == null) {
-                // State might be empty, try loading from model manager
-                Log.info { "Model not found in state, checking model manager..." }
-                val allModels = modelManager.getAvailableModels()
-                model = allModels.find { it.id == modelId }
-                
-                if (model != null) {
-                    // Update state with all models
-                    val downloadedIds = appPrefs.downloadedModels().get()
-                    state.availableVoiceModels = allModels.map { m ->
-                        m.copy(isDownloaded = downloadedIds.contains(m.id) || modelManager.getModelPaths(m.id) != null)
-                    }
-                    // Re-find the model with updated download status
-                    model = state.availableVoiceModels.find { it.id == modelId }
-                }
-            }
-            
-            // If still not found, try PiperVoiceService (unified voice database)
-            if (model == null) {
-                Log.info { "Model not found in catalog, checking PiperVoiceService..." }
-                val piperVoice = piperVoiceService.getById(modelId)
-                if (piperVoice != null) {
-                    // Convert PiperVoice to VoiceModel
-                    model = ireader.domain.services.tts_service.piper.VoiceModel(
-                        id = piperVoice.id,
-                        name = piperVoice.name,
-                        language = piperVoice.locale,
-                        quality = when (piperVoice.quality) {
-                            ireader.domain.models.tts.VoiceQuality.LOW -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.LOW
-                            ireader.domain.models.tts.VoiceQuality.MEDIUM -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.MEDIUM
-                            ireader.domain.models.tts.VoiceQuality.HIGH -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.HIGH
-                            ireader.domain.models.tts.VoiceQuality.PREMIUM -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.HIGH
-                        },
-                        gender = when (piperVoice.gender) {
-                            ireader.domain.models.tts.VoiceGender.MALE -> ireader.domain.services.tts_service.piper.VoiceModel.Gender.MALE
-                            ireader.domain.models.tts.VoiceGender.FEMALE -> ireader.domain.services.tts_service.piper.VoiceModel.Gender.FEMALE
-                            ireader.domain.models.tts.VoiceGender.NEUTRAL -> ireader.domain.services.tts_service.piper.VoiceModel.Gender.NEUTRAL
-                        },
-                        sizeBytes = piperVoice.modelSize,
-                        modelUrl = piperVoice.downloadUrl,
-                        configUrl = piperVoice.configUrl,
-                        modelChecksum = piperVoice.checksum.takeIf { it.isNotEmpty() },
-                        configChecksum = null,
-                        isDownloaded = piperVoice.isDownloaded || modelManager.getModelPaths(modelId) != null
-                    )
-                    Log.info { "Found voice in PiperVoiceService: ${model.name}, downloaded: ${model.isDownloaded}" }
-                }
-            }
-            
-            if (model == null) {
-                Log.error { "Voice model not found in catalog: $modelId" }
-                throw IllegalArgumentException("Voice model not found: $modelId")
-            }
-            
-            // Check if model files exist (might be downloaded but not in prefs)
-            val modelPaths = modelManager.getModelPaths(modelId)
-            val isActuallyDownloaded = model.isDownloaded || modelPaths != null
-            
-            if (!isActuallyDownloaded) {
-                throw IllegalStateException("Voice model not downloaded: $modelId. Please download it first.")
-            }
-            
-            // Persist model selection immediately
-            appPrefs.selectedPiperModel().set(modelId)
-            
-            // Update state
-            state.selectedVoiceModel = model.copy(isDownloaded = true)
-            
-            // Load the voice model
-            loadSelectedVoiceModel()
-            
-            Log.info { "Voice model selection saved: $modelId" }
-        } catch (e: Exception) {
-            Log.error { "Failed to select voice model: ${e.message}" }
-            throw e
-        }
-    }
-    
-    /**
-     * Switch to a different voice model during playback
-     * This will pause playback, reload the model, and resume if requested
-     */
-    suspend fun switchVoiceModel(modelId: String, resumePlayback: Boolean = false) {
-        try {
-            Log.info { "Switching voice model to: $modelId" }
-            
-            // Save current playback state
-            val wasPlaying = state.isPlaying.value
-            val currentParagraph = state.currentReadingParagraph.value
-            
-            // Pause playback if active
-            if (wasPlaying) {
-                pauseReading()
-            }
-            
-            // Select and load new voice model
-            selectVoiceModel(modelId)
-            
-            // Record feature usage
-            usageAnalytics.recordFeatureUsage("switch_voice_model")
-            
-            // Wait for model to load (triggered by preference change)
-            // In a real implementation, we might want to wait for a callback or event
-            delay(500) // Give time for model to load
-            
-            // Resume playback if requested and was playing
-            if (resumePlayback && wasPlaying) {
-                state.setCurrentReadingParagraph(currentParagraph)
-                playReading()
-            }
-            
-            Log.info { "Voice model switched successfully to: $modelId" }
-        } catch (e: Exception) {
-            Log.error { "Failed to switch voice model: ${e.message}" }
-            throw e
-        }
-    }
-    
-    /**
-     * Download a voice model
-     */
-    suspend fun downloadVoiceModel(modelId: String, onProgress: (Float) -> Unit = {}) {
-        try {
-            Log.info { "Downloading voice model: $modelId" }
-            
-            // Check state first, then model manager
-            var model = state.availableVoiceModels.find { it.id == modelId }
-            
-            if (model == null) {
-                // State might be empty, try loading from model manager
-                Log.info { "Model not found in state for download, checking model manager..." }
-                val allModels = modelManager.getAvailableModels()
-                model = allModels.find { it.id == modelId }
-                
-                if (model != null) {
-                    // Update state with all models
-                    val downloadedIds = appPrefs.downloadedModels().get()
-                    state.availableVoiceModels = allModels.map { m ->
-                        m.copy(isDownloaded = downloadedIds.contains(m.id) || modelManager.getModelPaths(m.id) != null)
-                    }
-                }
-            }
-            
-            if (model == null) {
-                throw IllegalArgumentException("Voice model not found: $modelId")
-            }
-            
-            // Download the model using model manager
-            modelManager.downloadModel(model).collect { progress ->
-                val progressPercent = if (progress.total > 0) {
-                    progress.downloaded.toFloat() / progress.total.toFloat()
-                } else {
-                    0f
-                }
-                onProgress(progressPercent)
-                
-                // Check if download is complete
-                if (progress.status == "Complete") {
-                    Log.info { "Voice model downloaded successfully: $modelId" }
-                    
-                    // Update downloaded models list
-                    updateDownloadedModels()
-                    
-                    // Record feature usage
-                    usageAnalytics.recordFeatureUsage("download_voice_model")
-                    
-                    // If no model is currently selected, select this one
-                    if (appPrefs.selectedPiperModel().get().isEmpty()) {
-                        selectVoiceModel(modelId)
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Log.error { "Error downloading voice model: ${e.message}" }
-            throw e
-        }
-    }
-    
-    /**
-     * Delete a voice model
-     */
-    suspend fun deleteVoiceModel(modelId: String) {
-        try {
-            Log.info { "Deleting voice model: $modelId" }
-            
-            // Check if this is the currently selected model
-            val currentModelId = appPrefs.selectedPiperModel().get()
-            if (currentModelId == modelId) {
-                // Stop playback if active
-                if (state.isPlaying.value) {
-                    stopReading()
-                }
-                
-                // Shutdown synthesizer
-                synthesizer.shutdown()
-                
-                // Clear selection
-                appPrefs.selectedPiperModel().set("")
-                state.selectedVoiceModel = null
-                
-                // Enable simulation mode
-                enableSimulationMode("Voice model deleted")
-            }
-            
-            // Delete the model files
-            val result = modelManager.deleteModel(modelId)
-            
-            result.onSuccess {
-                Log.info { "Voice model deleted successfully: $modelId" }
-                
-                // Update downloaded models list
-                updateDownloadedModels()
-            }.onFailure { error ->
-                Log.error { "Failed to delete voice model: ${error.message}" }
-                throw error
-            }
-        } catch (e: Exception) {
-            Log.error { "Error deleting voice model: ${e.message}" }
-            throw e
-        }
-    }
-    
-    /**
-     * Update the list of downloaded models in preferences
-     * Should be called after downloading or deleting a model
-     */
-    suspend fun updateDownloadedModels() {
-        try {
-            val downloadedModels = modelManager.getDownloadedModels()
-            val modelIds = downloadedModels.map { it.id }.toSet()
-            
-            // Persist downloaded models list
-            appPrefs.downloadedModels().set(modelIds)
-            
-            // Update state
-            state.availableVoiceModels = modelManager.getAvailableModels().map { model ->
-                model.copy(isDownloaded = modelIds.contains(model.id))
-            }
-            
-            Log.debug { "Downloaded models list updated: ${modelIds.size} models" }
-        } catch (e: Exception) {
-            Log.error { "Failed to update downloaded models list: ${e.message}" }
-        }
-    }
+    suspend fun selectVoiceModel(modelId: String) = voiceModelDelegate.selectVoiceModel(modelId)
+
+    suspend fun switchVoiceModel(modelId: String, resumePlayback: Boolean = false) =
+        voiceModelDelegate.switchVoiceModel(modelId, resumePlayback)
+
+    suspend fun downloadVoiceModel(modelId: String, onProgress: (Float) -> Unit = {}) =
+        voiceModelDelegate.downloadVoiceModel(modelId, onProgress)
+
+    suspend fun deleteVoiceModel(modelId: String) = voiceModelDelegate.deleteVoiceModel(modelId)
+
+    suspend fun updateDownloadedModels() = voiceModelDelegate.updateDownloadedModels()
     
     /**
      * Save TTS settings to preferences
@@ -2120,147 +1571,23 @@ class DesktopTTSService : KoinComponent {
      * Pre-generate audio for upcoming paragraphs
      * This speeds up playback by generating audio in advance
      */
-    suspend fun preGenerateParagraphs(count: Int = 5) {
-        // Use translated content if available, otherwise use original content
-        val translatedContent = state.translatedTTSContent.value
-        val content = if (translatedContent != null && translatedContent.isNotEmpty()) {
-            translatedContent
-        } else {
-            state.ttsContent.value
-        } ?: return
-        
-        val currentIndex = state.currentReadingParagraph.value
-        
-        // Get next N paragraphs
-        val upcomingParagraphs = content
-            .drop(currentIndex + 1)
-            .take(count)
-            .filter { it.isNotBlank() }
-        
-        if (upcomingParagraphs.isEmpty()) return
-        
-        Log.info { "Pre-generating ${upcomingParagraphs.size} paragraphs..." }
-        
-        val voice = when (currentEngine) {
-            TTSEngine.KOKORO -> appPrefs.selectedKokoroVoice().get()
-            else -> return // Only Kokoro benefits from pre-generation currently
-        }
-        
-        audioCache.preGenerate(
-            paragraphs = upcomingParagraphs,
-            voice = voice,
-            speed = state.speechSpeed.value,
-            synthesizer = { text ->
-                when (currentEngine) {
-                    TTSEngine.KOKORO -> kokoroAdapter.synthesize(text, voice, state.speechSpeed.value)
-                    else -> Result.failure(Exception("Engine not supported"))
-                }
-            }
-        )
-    }
-    
-    /**
-     * Download entire chapter audio for offline listening
-     * 
-     * @param chapterId Chapter to download
-     * @param onProgress Progress callback (current, total)
-     * @return Path to saved audio file
-     */
+    suspend fun preGenerateParagraphs(count: Int = 5) =
+        chapterAudioDelegate.preGenerateParagraphs(count)
+
     suspend fun downloadChapterAudio(
         chapterId: Long,
-        onProgress: (Int, Int) -> Unit = { _, _ -> }
-    ): Result<java.io.File> {
-        val chapter = chapterRepo.findChapterById(chapterId)
-            ?: return Result.failure(Exception("Chapter not found"))
-        
-        // Load chapter content if empty
-        if (chapter.isEmpty()) {
-            loadChapter(chapterId)
-            delay(1000) // Wait for content to load
-        }
-        
-        val updatedChapter = state.ttsChapter.value
-            ?: return Result.failure(Exception("Failed to load chapter content"))
-        
-        Log.info { "Downloading chapter audio: ${updatedChapter.name}" }
-        
-        // Verify TTS engine is ready
-        when (currentEngine) {
-            TTSEngine.PIPER -> {
-                if (!synthesizer.isInitialized()) {
-                    return Result.failure(Exception("Piper TTS not initialized. Please select a voice model first."))
-                }
-            }
-            TTSEngine.KOKORO -> {
-                if (!kokoroAvailable) {
-                    return Result.failure(Exception("Kokoro TTS not available. Please initialize it first."))
-                }
-            }
-            TTSEngine.GRADIO -> {
-                if (!gradioAvailable || gradioPlayer == null) {
-                    return Result.failure(Exception("Gradio TTS not available. Please configure it first."))
-                }
-            }
-            TTSEngine.SIMULATION -> {
-                return Result.failure(Exception("Cannot download in simulation mode"))
-            }
-        }
-        
-        // Create synthesizer function based on current engine
-        val synthesizerFn: suspend (String) -> Result<ireader.domain.services.tts_service.piper.AudioData> = { text ->
-            try {
-                when (currentEngine) {
-                    TTSEngine.PIPER -> this.synthesizer.synthesize(text)
-                    TTSEngine.KOKORO -> {
-                        val voice = appPrefs.selectedKokoroVoice().get()
-                        kokoroAdapter.synthesize(text, voice, state.speechSpeed.value)
-                    }
-                    TTSEngine.GRADIO -> {
-                        // Gradio TTS doesn't support direct synthesis to AudioData for chapter download
-                        Result.failure(Exception("Gradio TTS doesn't support chapter download"))
-                    }
-                    TTSEngine.SIMULATION -> Result.failure(Exception("Cannot download in simulation mode"))
-                }
-            } catch (e: Exception) {
-                Log.error { "Synthesis error during chapter download: ${e.message}" }
-                Result.failure<ireader.domain.services.tts_service.piper.AudioData>(e)
-            }
-        }
-        
-        return chapterDownloader.downloadChapter(
-            chapter = updatedChapter,
-            synthesizer = synthesizerFn,
-            onProgress = onProgress
-        )
-    }
-    
-    /**
-     * Get list of downloaded chapter audio files
-     */
-    fun getDownloadedChapters(): List<ChapterAudioDownloader.ChapterAudioInfo> {
-        return chapterDownloader.getDownloadedChapters()
-    }
-    
-    /**
-     * Delete downloaded chapter audio
-     */
-    fun deleteChapterAudio(chapterId: Long): Boolean {
-        return chapterDownloader.deleteChapterAudio(chapterId)
-    }
-    
-    /**
-     * Get audio cache statistics
-     */
-    suspend fun getCacheStats(): TTSAudioCache.CacheStats {
-        return audioCache.getStats()
-    }
-    
-    /**
-     * Clear audio cache
-     */
-    suspend fun clearCache() {
-        audioCache.clear()
-    }
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
+    ): Result<java.io.File> = chapterAudioDelegate.downloadChapterAudio(chapterId, onProgress)
+
+    fun getDownloadedChapters(): List<ChapterAudioDownloader.ChapterAudioInfo> =
+        chapterAudioDelegate.getDownloadedChapters()
+
+    fun deleteChapterAudio(chapterId: Long): Boolean =
+        chapterAudioDelegate.deleteChapterAudio(chapterId)
+
+    suspend fun getCacheStats(): TTSAudioCache.CacheStats = chapterAudioDelegate.getCacheStats()
+
+    suspend fun clearCache() = chapterAudioDelegate.clearCache()
     
     /**
      * Get maximum concurrent TTS processes setting
@@ -2301,7 +1628,7 @@ class DesktopTTSService : KoinComponent {
         wordBoundaryJob?.cancel()
         
         // Cancel cleanup job
-        cleanupJob?.cancel()
+        processMonitor.stop()
         
         // Terminate all tracked processes before shutting down engines
         val terminatedCount = processTracker.terminateAllProcesses()

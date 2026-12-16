@@ -46,6 +46,7 @@ jobs:
             :data:verifyCommonMainDatabaseMigration
             :core-utils:desktopTest
             :source-api:desktopTest
+            :domain-plugins:desktopTest
             :domain:desktopTest
             :data:desktopTest
             :feature:characterart:desktopTest

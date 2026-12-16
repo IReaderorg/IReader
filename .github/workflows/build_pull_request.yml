@@ -47,7 +47,7 @@ jobs:
         run: ./.github/scripts/SetupClUnix.sh
 
       - name: Run unit tests, ABI checks, coverage and static analysis
-        run: ./gradlew -PSKIP_DETEKT=false checkArchitecture detekt :source-api:checkKotlinAbi :plugin-api:checkKotlinAbi :data:verifyCommonMainDatabaseMigration :core-utils:desktopTest :source-api:desktopTest :domain:desktopTest :data:desktopTest :feature:characterart:desktopTest :feature:developerportal:desktopTest :feature:leaderboard:desktopTest :feature:pluginrepository:desktopTest :feature:plugins:desktopTest :feature:reader:desktopTest :feature:readingbuddy:desktopTest :feature:readinghub:desktopTest :feature:settings:desktopTest :feature:sourcecreator:desktopTest :feature:sync:desktopTest :presentation:desktopTest :core-utils:koverXmlReport :domain:koverXmlReport :data:koverXmlReport --continue
+        run: ./gradlew -PSKIP_DETEKT=false checkArchitecture detekt :source-api:checkKotlinAbi :plugin-api:checkKotlinAbi :data:verifyCommonMainDatabaseMigration :core-utils:desktopTest :source-api:desktopTest :domain-plugins:desktopTest :domain:desktopTest :data:desktopTest :feature:characterart:desktopTest :feature:developerportal:desktopTest :feature:leaderboard:desktopTest :feature:pluginrepository:desktopTest :feature:plugins:desktopTest :feature:reader:desktopTest :feature:readingbuddy:desktopTest :feature:readinghub:desktopTest :feature:settings:desktopTest :feature:sourcecreator:desktopTest :feature:sync:desktopTest :presentation:desktopTest :core-utils:koverXmlReport :domain:koverXmlReport :data:koverXmlReport --continue
 
       - name: Upload Coverage Reports
         if: always()
