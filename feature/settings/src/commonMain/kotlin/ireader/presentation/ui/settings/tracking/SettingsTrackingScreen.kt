@@ -519,7 +519,7 @@ private fun AniListLoginDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Login to AniList") },
+        title = { Text(localize(Res.string.login_to_anilist)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -528,7 +528,7 @@ private fun AniListLoginDialog(
                 if (!showManualEntry) {
                     // Primary flow: Open browser
                     Text(
-                        text = "Click the button below to login to AniList. After authorizing, you'll be redirected back to the app automatically.",
+                        text = localize(Res.string.click_the_button_below_to_login_to_anilist_after),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     
@@ -555,7 +555,7 @@ private fun AniListLoginDialog(
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Open AniList in Browser")
+                        Text(localize(Res.string.open_anilist_in_browser))
                     }
                     
                     Spacer(modifier = Modifier.height(8.dp))
@@ -566,14 +566,14 @@ private fun AniListLoginDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Having trouble? Enter token manually",
+                            text = localize(Res.string.having_trouble_enter_token_manually),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 } else {
                     // Manual entry flow (fallback)
                     Text(
-                        text = "To login to AniList manually:",
+                        text = localize(Res.string.to_login_to_anilist_manually),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     
@@ -615,15 +615,15 @@ private fun AniListLoginDialog(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Copy URL")
+                            Text(localize(Res.string.copy_url))
                         }
                     }
                     
                     OutlinedTextField(
                         value = tokenInput,
                         onValueChange = { tokenInput = it },
-                        label = { Text("Access Token or URL") },
-                        placeholder = { Text("Paste the full URL or access token") },
+                        label = { Text(localize(Res.string.access_token_or_url)) },
+                        placeholder = { Text(localize(Res.string.paste_the_full_url_or_access_token)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = false,
                         maxLines = 3,
@@ -685,14 +685,14 @@ private fun MalLoginDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Login to MyAnimeList") },
+        title = { Text(localize(Res.string.login_to_myanimelist)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "To login to MyAnimeList:",
+                    text = localize(Res.string.to_login_to_myanimelist),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 
@@ -724,8 +724,8 @@ private fun MalLoginDialog(
                 OutlinedTextField(
                     value = codeInput,
                     onValueChange = { codeInput = it },
-                    label = { Text("Authorization Code") },
-                    placeholder = { Text("Paste your authorization code here") },
+                    label = { Text(localize(Res.string.authorization_code)) },
+                    placeholder = { Text(localize(Res.string.paste_your_authorization_code_here)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     isError = error != null
@@ -772,22 +772,22 @@ private fun KitsuLoginDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Login to Kitsu") },
+        title = { Text(localize(Res.string.login_to_kitsu)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Enter your Kitsu credentials:",
+                    text = localize(Res.string.enter_your_kitsu_credentials),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Email or Username") },
-                    placeholder = { Text("Enter your email or username") },
+                    label = { Text(localize(Res.string.email_or_username)) },
+                    placeholder = { Text(localize(Res.string.enter_your_email_or_username)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     isError = error != null
@@ -797,7 +797,7 @@ private fun KitsuLoginDialog(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text(localize(Res.string.password)) },
-                    placeholder = { Text("Enter your password") },
+                    placeholder = { Text(localize(Res.string.enter_your_password)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     visualTransformation = if (passwordVisible) {
@@ -857,14 +857,14 @@ private fun MangaUpdatesLoginDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Login to MangaUpdates") },
+        title = { Text(localize(Res.string.login_to_mangaupdates)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Enter your MangaUpdates credentials:",
+                    text = localize(Res.string.enter_your_mangaupdates_credentials),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 
@@ -872,7 +872,7 @@ private fun MangaUpdatesLoginDialog(
                     value = username,
                     onValueChange = { username = it },
                     label = { Text(localize(Res.string.username)) },
-                    placeholder = { Text("Enter your username") },
+                    placeholder = { Text(localize(Res.string.enter_your_username)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     isError = error != null
@@ -882,7 +882,7 @@ private fun MangaUpdatesLoginDialog(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text(localize(Res.string.password)) },
-                    placeholder = { Text("Enter your password") },
+                    placeholder = { Text(localize(Res.string.enter_your_password)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     visualTransformation = if (passwordVisible) {
@@ -944,19 +944,19 @@ private fun MyNovelListLoginDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Login to MyNovelList") },
+        title = { Text(localize(Res.string.login_to_mynovellist)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Enter your MyNovelList API key:",
+                    text = localize(Res.string.enter_your_mynovellist_api_key),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 
                 Text(
-                    text = "You can generate an API key from your MyNovelList account settings at Settings → API Keys.",
+                    text = localize(Res.string.you_can_generate_an_api_key_from_your_mynovellis),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1009,13 +1009,13 @@ private fun MyNovelListLoginDialog(
                     OutlinedTextField(
                         value = customUrl,
                         onValueChange = { customUrl = it },
-                        label = { Text("Server URL") },
+                        label = { Text(localize(Res.string.server_url)) },
                         placeholder = { Text("https://mynoveltracker.netlify.app") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         supportingText = {
                             Text(
-                                text = "For self-hosted instances. Leave default for official server.",
+                                text = localize(Res.string.for_self_hosted_instances_leave_default_for_offi),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -1187,7 +1187,7 @@ private fun SyncHistoryDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Tracked Books",
+                        text = localize(Res.string.tracked_books),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
@@ -1216,7 +1216,7 @@ private fun SyncHistoryDialog(
                 
                 // Services section
                 Text(
-                    text = "Connected Services",
+                    text = localize(Res.string.connected_services),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )

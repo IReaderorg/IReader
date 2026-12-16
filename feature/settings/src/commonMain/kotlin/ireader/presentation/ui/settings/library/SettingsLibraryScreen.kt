@@ -527,7 +527,7 @@ fun SettingsLibraryScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Default (no category)",
+                            text = localize(Res.string.default_no_category),
                             modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)
                         )
                     }

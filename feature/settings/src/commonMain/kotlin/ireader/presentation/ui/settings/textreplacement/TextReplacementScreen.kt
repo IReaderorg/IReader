@@ -35,6 +35,24 @@ import ireader.i18n.resources.name
 import ireader.i18n.resources.paste_json_here
 import ireader.i18n.resources.retry
 import ireader.i18n.resources.system_default
+import ireader.i18n.resources.case_sensitive
+import ireader.i18n.resources.case_sensitive_2
+import ireader.i18n.resources.copy_this_json_data_to_share_or_backup_your_text
+import ireader.i18n.resources.e_g_fix_khan
+import ireader.i18n.resources.e_g_khaaan
+import ireader.i18n.resources.e_g_khan_or_regex_pattern
+import ireader.i18n.resources.export_text_replacements
+import ireader.i18n.resources.find_text
+import ireader.i18n.resources.import_text_replacements
+import ireader.i18n.resources.leave_empty_to_remove_the_matched_text
+import ireader.i18n.resources.match_exact_letter_case
+import ireader.i18n.resources.no_text_replacements_yet
+import ireader.i18n.resources.paste_json_data_to_import_text_replacements
+import ireader.i18n.resources.regex_pattern_help
+import ireader.i18n.resources.replace_with
+import ireader.i18n.resources.tap_to_add_a_replacement_rule
+import ireader.i18n.resources.text_replacement
+import ireader.i18n.resources.text_to_search_for_supports_regex_patterns
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,7 +72,7 @@ fun TextReplacementScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Text Replacement") },
+                title = { Text(localize(Res.string.text_replacement)) },
                 navigationIcon = {
                     TopAppBarBackButton(onClick = { navController?.safePopBackStack() })
                 },
@@ -136,11 +154,11 @@ fun TextReplacementScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Text(
-                                "No text replacements yet",
+                                localize(Res.string.no_text_replacements_yet),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                "Tap + to add a replacement rule",
+                                localize(Res.string.tap_to_add_a_replacement_rule),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -313,7 +331,7 @@ fun TextReplacementItem(
                 if (replacement.caseSensitive) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Case sensitive",
+                        text = localize(Res.string.case_sensitive),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -403,15 +421,15 @@ fun TextReplacementDialog(
                     label = { Text(localize(Res.string.name)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text("e.g., Fix Khan") }
+                    placeholder = { Text(localize(Res.string.e_g_fix_khan)) }
                 )
                 
                 OutlinedTextField(
                     value = findText,
                     onValueChange = { findText = it },
-                    label = { Text("Find Text") },
+                    label = { Text(localize(Res.string.find_text)) },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("e.g., khan or regex pattern") },
+                    placeholder = { Text(localize(Res.string.e_g_khan_or_regex_pattern)) },
                     isError = findTextError != null,
                     supportingText = {
                         Column {
@@ -428,7 +446,7 @@ fun TextReplacementDialog(
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             } else {
-                                Text("Text to search for (supports regex patterns)")
+                                Text(localize(Res.string.text_to_search_for_supports_regex_patterns))
                             }
                         }
                     },
@@ -452,10 +470,10 @@ fun TextReplacementDialog(
                 OutlinedTextField(
                     value = replaceText,
                     onValueChange = { replaceText = it },
-                    label = { Text("Replace With") },
+                    label = { Text(localize(Res.string.replace_with)) },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("e.g., khaaan") },
-                    supportingText = { Text("Leave empty to remove the matched text") }
+                    placeholder = { Text(localize(Res.string.e_g_khaaan)) },
+                    supportingText = { Text(localize(Res.string.leave_empty_to_remove_the_matched_text)) }
                 )
                 
                 Row(
@@ -464,9 +482,9 @@ fun TextReplacementDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Case Sensitive", style = MaterialTheme.typography.bodyMedium)
+                        Text(localize(Res.string.case_sensitive_2), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "Match exact letter case",
+                            localize(Res.string.match_exact_letter_case),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -489,7 +507,7 @@ fun TextReplacementDialog(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Regex Pattern Help:",
+                                text = localize(Res.string.regex_pattern_help),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -543,13 +561,13 @@ fun ImportDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Import Text Replacements") },
+        title = { Text(localize(Res.string.import_text_replacements)) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "Paste JSON data to import text replacements:",
+                    localize(Res.string.paste_json_data_to_import_text_replacements),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 OutlinedTextField(
@@ -588,13 +606,13 @@ fun ExportDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Export Text Replacements") },
+        title = { Text(localize(Res.string.export_text_replacements)) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "Copy this JSON data to share or backup your text replacements:",
+                    localize(Res.string.copy_this_json_data_to_share_or_backup_your_text),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 OutlinedTextField(

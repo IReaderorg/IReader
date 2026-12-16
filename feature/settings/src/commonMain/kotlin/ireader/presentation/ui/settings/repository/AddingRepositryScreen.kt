@@ -28,6 +28,7 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.remember.rememberMutableString
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.localize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,7 +97,7 @@ fun AddingRepositoryScreen(
                         Column(Modifier.weight(1f)) {
                             Text(localizeHelper.localize(Res.string.quick_add_popular_repositories),
                                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text("Add popular repositories with one tap",
+                            Text(localize(Res.string.add_popular_repositories_with_one_tap),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -227,7 +228,7 @@ fun AddingRepositoryScreen(
                 }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)) {
                     Icon(Icons.Default.Save, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Save Repository", style = MaterialTheme.typography.titleMedium)
+                    Text(localize(Res.string.save_repository), style = MaterialTheme.typography.titleMedium)
                 }
             }
 

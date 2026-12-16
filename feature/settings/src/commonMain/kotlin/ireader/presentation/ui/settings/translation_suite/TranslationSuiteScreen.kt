@@ -44,6 +44,58 @@ import ireader.i18n.resources.cancel
 import ireader.i18n.resources.content_type
 import ireader.i18n.resources.deepseek_configuration
 import ireader.i18n.resources.tone_type
+import ireader.i18n.resources.active_translation_engine_configured_and_ready
+import ireader.i18n.resources.add_custom_regex_or_plain_text_find_replace_patt
+import ireader.i18n.resources.add_glossary_term
+import ireader.i18n.resources.add_names_locations_and_special_terms_to_ensure
+import ireader.i18n.resources.add_replacement_rule
+import ireader.i18n.resources.add_term
+import ireader.i18n.resources.api_base_url
+import ireader.i18n.resources.auto_translate_next_chapters
+import ireader.i18n.resources.auto_translate_novel_titles
+import ireader.i18n.resources.automatically_strips_recurring_noise_aggregator
+import ireader.i18n.resources.automation
+import ireader.i18n.resources.claude_ai_anthropic_configuration
+import ireader.i18n.resources.connection_test
+import ireader.i18n.resources.custom_replacement_rules
+import ireader.i18n.resources.custom_system_prompt_optional
+import ireader.i18n.resources.custom_translation_engine
+import ireader.i18n.resources.downloads_language_models_directly_onto_the_devi
+import ireader.i18n.resources.find_pattern
+import ireader.i18n.resources.force_exact_translations_for_names_and_world_bui
+import ireader.i18n.resources.glossary_dictionary
+import ireader.i18n.resources.google_gemini_configuration
+import ireader.i18n.resources.google_ml_kit_offline_translation
+import ireader.i18n.resources.gpt_3_5_turbo
+import ireader.i18n.resources.login_with_chatgpt_web_session
+import ireader.i18n.resources.login_with_deepseek_web_session
+import ireader.i18n.resources.maintains_line_breaks_quotes_and_punctuation_cad
+import ireader.i18n.resources.model_name
+import ireader.i18n.resources.model_name_e_g_claude_3_5_sonnet_20241022_claude
+import ireader.i18n.resources.model_name_e_g_llama3_qwen
+import ireader.i18n.resources.no_custom_replacement_rules
+import ireader.i18n.resources.no_glossary_terms_yet
+import ireader.i18n.resources.notes_optional_2
+import ireader.i18n.resources.nvidia_nim_configuration
+import ireader.i18n.resources.ollama_local_llm_configuration
+import ireader.i18n.resources.ollama_server_url
+import ireader.i18n.resources.one_click_cleanup_presets
+import ireader.i18n.resources.online_free_translation
+import ireader.i18n.resources.openai_compatible_configuration
+import ireader.i18n.resources.openrouter_configuration
+import ireader.i18n.resources.plugin_engine
+import ireader.i18n.resources.pre_translate_chapters_in_background_while_readi
+import ireader.i18n.resources.preserve_novel_style
+import ireader.i18n.resources.ready_to_use_out_of_the_box_with_zero_setup_or_a
+import ireader.i18n.resources.regex_plain_text_find_replace_rules
+import ireader.i18n.resources.replace_with
+import ireader.i18n.resources.search_glossary_terms
+import ireader.i18n.resources.source_term_e_g
+import ireader.i18n.resources.supports_openai_groq_vllm_ollama_lm_studio_local
+import ireader.i18n.resources.target_translation_e_g_xiao_yan
+import ireader.i18n.resources.translate_untranslated_novel_names_in_explore_li
+import ireader.i18n.resources.translation_context_tone
+import ireader.i18n.resources.treat_as_regular_expression_regex
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -247,12 +299,12 @@ fun TranslationSuiteScreen(
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        "No glossary terms yet",
+                                        localize(Res.string.no_glossary_terms_yet),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        "Add names, locations, and special terms to ensure consistent translation across chapters.",
+                                        localize(Res.string.add_names_locations_and_special_terms_to_ensure),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -303,12 +355,12 @@ fun TranslationSuiteScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    "No custom replacement rules",
+                                    localize(Res.string.no_custom_replacement_rules),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    "Add custom regex or plain text find & replace patterns to clean up novel text before reading or translating.",
+                                    localize(Res.string.add_custom_regex_or_plain_text_find_replace_patt),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -445,7 +497,7 @@ private fun ActiveEngineDetailCard(
             when (state.selectedEngineId) {
                 13L -> {
                     // Claude AI (Anthropic)
-                    Text("Claude AI (Anthropic) Configuration", style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.claude_ai_anthropic_configuration), style = MaterialTheme.typography.titleSmall)
                     ApiKeyField(
                         value = state.claudeApiKey,
                         onValueChange = onClaudeApiKeyChange,
@@ -454,13 +506,13 @@ private fun ActiveEngineDetailCard(
                     OutlinedTextField(
                         value = if (state.claudeModel.isNotBlank()) state.claudeModel else "claude-3-5-sonnet-20241022",
                         onValueChange = onClaudeModelChange,
-                        label = { Text("Model Name (e.g. claude-3-5-sonnet-20241022, claude-3-haiku-20240307)") },
+                        label = { Text(localize(Res.string.model_name_e_g_claude_3_5_sonnet_20241022_claude)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
                 8L -> {
                     // Gemini AI
-                    Text("Google Gemini Configuration", style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.google_gemini_configuration), style = MaterialTheme.typography.titleSmall)
                     ApiKeyField(
                         value = state.geminiApiKey,
                         onValueChange = onGeminiApiKeyChange,
@@ -471,7 +523,7 @@ private fun ActiveEngineDetailCard(
                         OutlinedTextField(
                             value = if (state.geminiModel.isNotBlank()) state.geminiModel else "gemini-2.0-flash",
                             onValueChange = onGeminiModelChange,
-                            label = { Text("Model Name") },
+                            label = { Text(localize(Res.string.model_name)) },
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -492,17 +544,17 @@ private fun ActiveEngineDetailCard(
                         OutlinedButton(onClick = { onLogin("deepseek") }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Login with DeepSeek Web Session")
+                            Text(localize(Res.string.login_with_deepseek_web_session))
                         }
                     }
                 }
                 2L -> {
                     // OpenAI
-                    Text("OpenAI & Compatible Configuration", style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.openai_compatible_configuration), style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(
                         value = state.openAIBaseUrl,
                         onValueChange = onOpenAIBaseUrlChange,
-                        label = { Text("API Base URL") },
+                        label = { Text(localize(Res.string.api_base_url)) },
                         placeholder = { Text("https://api.openai.com/v1") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -510,8 +562,8 @@ private fun ActiveEngineDetailCard(
                     OutlinedTextField(
                         value = state.openAIModel,
                         onValueChange = onOpenAIModelChange,
-                        label = { Text("Model Name") },
-                        placeholder = { Text("gpt-3.5-turbo") },
+                        label = { Text(localize(Res.string.model_name)) },
+                        placeholder = { Text(localize(Res.string.gpt_3_5_turbo)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -521,7 +573,7 @@ private fun ActiveEngineDetailCard(
                         label = "OpenAI API Key (Optional for local)"
                     )
                     Text(
-                        text = "Supports OpenAI, Groq, vLLM, Ollama, LM Studio, LocalAI, etc.",
+                        text = localize(Res.string.supports_openai_groq_vllm_ollama_lm_studio_local),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -529,13 +581,13 @@ private fun ActiveEngineDetailCard(
                         OutlinedButton(onClick = { onLogin("chatgpt") }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Login with ChatGPT Web Session")
+                            Text(localize(Res.string.login_with_chatgpt_web_session))
                         }
                     }
                 }
                 9L -> {
                     // OpenRouter
-                    Text("OpenRouter Configuration", style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.openrouter_configuration), style = MaterialTheme.typography.titleSmall)
                     ApiKeyField(
                         value = state.openRouterApiKey,
                         onValueChange = onOpenRouterApiKeyChange,
@@ -545,7 +597,7 @@ private fun ActiveEngineDetailCard(
                         OutlinedTextField(
                             value = if (state.openRouterModel.isNotBlank()) state.openRouterModel else "google/gemini-2.0-flash-exp:free",
                             onValueChange = onOpenRouterModelChange,
-                            label = { Text("Model Name") },
+                            label = { Text(localize(Res.string.model_name)) },
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -556,7 +608,7 @@ private fun ActiveEngineDetailCard(
                 }
                 10L -> {
                     // NVIDIA NIM
-                    Text("NVIDIA NIM Configuration", style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.nvidia_nim_configuration), style = MaterialTheme.typography.titleSmall)
                     ApiKeyField(
                         value = state.nvidiaApiKey,
                         onValueChange = onNvidiaApiKeyChange,
@@ -566,7 +618,7 @@ private fun ActiveEngineDetailCard(
                         OutlinedTextField(
                             value = if (state.nvidiaModel.isNotBlank()) state.nvidiaModel else "meta/llama-3.1-70b-instruct",
                             onValueChange = onNvidiaModelChange,
-                            label = { Text("Model Name") },
+                            label = { Text(localize(Res.string.model_name)) },
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -577,24 +629,24 @@ private fun ActiveEngineDetailCard(
                 }
                 5L -> {
                     // Ollama
-                    Text("Ollama (Local LLM) Configuration", style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.ollama_local_llm_configuration), style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(
                         value = state.ollamaUrl,
                         onValueChange = onOllamaUrlChange,
-                        label = { Text("Ollama Server URL") },
+                        label = { Text(localize(Res.string.ollama_server_url)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = state.ollamaModel,
                         onValueChange = onOllamaModelChange,
-                        label = { Text("Model Name (e.g. llama3, qwen)") },
+                        label = { Text(localize(Res.string.model_name_e_g_llama3_qwen)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
                 0L -> {
                     // Google ML Kit
-                    Text("Google ML Kit (Offline Translation)", style = MaterialTheme.typography.titleSmall)
-                    Text("Downloads language models directly onto the device for fast, private offline translation.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localize(Res.string.google_ml_kit_offline_translation), style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.downloads_language_models_directly_onto_the_devi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(
                         onClick = { onInitializeGoogleMlKit("en", "es") },
                         modifier = Modifier.fillMaxWidth()
@@ -606,8 +658,8 @@ private fun ActiveEngineDetailCard(
                 }
                 11L -> {
                     // Google Translate Free / Default
-                    Text("Online Free Translation", style = MaterialTheme.typography.titleSmall)
-                    Text("Ready to use out of the box with zero setup or API keys required.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localize(Res.string.online_free_translation), style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.ready_to_use_out_of_the_box_with_zero_setup_or_a), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 else -> {
                     val pluginEngine = state.availableEngines.find { it.id == state.selectedEngineId }
@@ -629,7 +681,7 @@ private fun ActiveEngineDetailCard(
                                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                                     ) {
                                         Text(
-                                            text = "Plugin Engine",
+                                            text = localize(Res.string.plugin_engine),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -644,8 +696,8 @@ private fun ActiveEngineDetailCard(
                             }
                         }
                     } else {
-                        Text("Custom Translation Engine", style = MaterialTheme.typography.titleSmall)
-                        Text("Active translation engine configured and ready.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(localize(Res.string.custom_translation_engine), style = MaterialTheme.typography.titleSmall)
+                        Text(localize(Res.string.active_translation_engine_configured_and_ready), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -665,7 +717,7 @@ private fun ActiveEngineDetailCard(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Connection Test",
+                    text = localize(Res.string.connection_test),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Button(onClick = {
@@ -732,7 +784,7 @@ private fun ContextAndStyleSection(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Translation Context & Tone", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(localize(Res.string.translation_context_tone), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
 
             // Content Type
             Text(localize(Res.string.content_type), style = MaterialTheme.typography.titleSmall)
@@ -771,8 +823,8 @@ private fun ContextAndStyleSection(
             // Preserve Style
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Preserve Novel Style", style = MaterialTheme.typography.bodyLarge)
-                    Text("Maintains line breaks, quotes, and punctuation cadence", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localize(Res.string.preserve_novel_style), style = MaterialTheme.typography.bodyLarge)
+                    Text(localize(Res.string.maintains_line_breaks_quotes_and_punctuation_cad), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.preserveStyle, onCheckedChange = onPreserveStyleChange)
             }
@@ -781,7 +833,7 @@ private fun ContextAndStyleSection(
             OutlinedTextField(
                 value = state.customPrompt,
                 onValueChange = onCustomPromptChange,
-                label = { Text("Custom System Prompt (Optional)") },
+                label = { Text(localize(Res.string.custom_system_prompt_optional)) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2
             )
@@ -801,19 +853,19 @@ private fun ContextAndStyleSection(
             HorizontalDivider()
 
             // Automation
-            Text("Automation", style = MaterialTheme.typography.titleSmall)
+            Text(localize(Res.string.automation), style = MaterialTheme.typography.titleSmall)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Auto-Translate Novel Titles", style = MaterialTheme.typography.bodyLarge)
-                    Text("Translate untranslated novel names in explore & library", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localize(Res.string.auto_translate_novel_titles), style = MaterialTheme.typography.bodyLarge)
+                    Text(localize(Res.string.translate_untranslated_novel_names_in_explore_li), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.autoTranslateNovelNames, onCheckedChange = onToggleAutoTranslateNovelNames)
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Auto-Translate Next Chapters", style = MaterialTheme.typography.bodyLarge)
-                    Text("Pre-translate chapters in background while reading", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localize(Res.string.auto_translate_next_chapters), style = MaterialTheme.typography.bodyLarge)
+                    Text(localize(Res.string.pre_translate_chapters_in_background_while_readi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.autoTranslateChapters, onCheckedChange = onToggleAutoTranslateChapters)
             }
@@ -838,8 +890,8 @@ private fun GlossaryHeaderSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                Text("Glossary Dictionary", style = MaterialTheme.typography.titleMedium)
-                Text("Force exact translations for names and world-building terms", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(localize(Res.string.glossary_dictionary), style = MaterialTheme.typography.titleMedium)
+                Text(localize(Res.string.force_exact_translations_for_names_and_world_bui), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FilledTonalButton(
                 onClick = onAddClick,
@@ -847,14 +899,14 @@ private fun GlossaryHeaderSection(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Add Term")
+                Text(localize(Res.string.add_term))
             }
         }
 
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchChange,
-            placeholder = { Text("Search glossary terms...") },
+            placeholder = { Text(localize(Res.string.search_glossary_terms)) },
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
@@ -906,8 +958,8 @@ private fun TextCleanupPresetsSection(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("One-Click Cleanup Presets", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Automatically strips recurring noise, aggregator watermarks, and ads from novels.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(localize(Res.string.one_click_cleanup_presets), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(localize(Res.string.automatically_strips_recurring_noise_aggregator), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             presets.forEach { preset ->
                 Row(
@@ -936,8 +988,8 @@ private fun CustomReplacementRulesHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column {
-            Text("Custom Replacement Rules", style = MaterialTheme.typography.titleMedium)
-            Text("Regex & plain text find/replace rules", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(localize(Res.string.custom_replacement_rules), style = MaterialTheme.typography.titleMedium)
+            Text(localize(Res.string.regex_plain_text_find_replace_rules), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Button(onClick = onAddRuleClick) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -985,25 +1037,25 @@ private fun AddGlossaryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Glossary Term") },
+        title = { Text(localize(Res.string.add_glossary_term)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = source,
                     onValueChange = { source = it },
-                    label = { Text("Source Term (e.g. 萧炎)") },
+                    label = { Text(localize(Res.string.source_term_e_g)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = target,
                     onValueChange = { target = it },
-                    label = { Text("Target Translation (e.g. Xiao Yan)") },
+                    label = { Text(localize(Res.string.target_translation_e_g_xiao_yan)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notes (Optional)") },
+                    label = { Text(localize(Res.string.notes_optional_2)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1037,24 +1089,24 @@ private fun AddReplacementRuleDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Replacement Rule") },
+        title = { Text(localize(Res.string.add_replacement_rule)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = findText,
                     onValueChange = { findText = it },
-                    label = { Text("Find Pattern") },
+                    label = { Text(localize(Res.string.find_pattern)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = replaceText,
                     onValueChange = { replaceText = it },
-                    label = { Text("Replace With") },
+                    label = { Text(localize(Res.string.replace_with)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = isRegex, onCheckedChange = { isRegex = it })
-                    Text("Treat as Regular Expression (Regex)")
+                    Text(localize(Res.string.treat_as_regular_expression_regex))
                 }
             }
         },

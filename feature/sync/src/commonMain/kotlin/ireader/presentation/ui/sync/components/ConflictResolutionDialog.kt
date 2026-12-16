@@ -17,6 +17,11 @@ import ireader.presentation.ui.component.components.IAlertDialog
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
+import ireader.i18n.resources.choose_resolution_strategy
+import ireader.i18n.resources.local_2
+import ireader.i18n.resources.remote
+import ireader.i18n.resources.resolve
+import ireader.i18n.resources.resolve_conflicts
 
 /**
  * Dialog for resolving data conflicts during sync.
@@ -49,7 +54,7 @@ fun ConflictResolutionDialog(
             )
         },
         title = {
-            Text("Resolve Conflicts")
+            Text(localize(Res.string.resolve_conflicts))
         },
         text = {
             Column(
@@ -80,7 +85,7 @@ fun ConflictResolutionDialog(
                 Spacer(modifier = Modifier.height(16.dp))
                 
                 Text(
-                    text = "Choose resolution strategy:",
+                    text = localize(Res.string.choose_resolution_strategy),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -127,7 +132,7 @@ fun ConflictResolutionDialog(
         },
         confirmButton = {
             Button(onClick = { onResolve(selectedStrategy) }) {
-                Text("Resolve")
+                Text(localize(Res.string.resolve))
             }
         },
         dismissButton = {
@@ -180,7 +185,7 @@ private fun ConflictDetails(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Local",
+                        text = localize(Res.string.local_2),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -195,7 +200,7 @@ private fun ConflictDetails(
                 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Remote",
+                        text = localize(Res.string.remote),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary
                     )

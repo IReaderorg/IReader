@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 /**
  * Dialog for configuring custom Google Drive OAuth credentials & viewing instructions
@@ -36,7 +37,7 @@ fun GoogleDriveCredentialsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Google Drive Setup & Credentials")
+            Text(localize(Res.string.google_drive_setup_credentials))
         },
         text = {
             Column(
@@ -46,7 +47,7 @@ fun GoogleDriveCredentialsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Configure your Google Cloud OAuth 2.0 credentials to enable cloud backup & delta sync.",
+                    text = localize(Res.string.configure_your_google_cloud_oauth_2_0_credential),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -54,7 +55,7 @@ fun GoogleDriveCredentialsDialog(
                 OutlinedTextField(
                     value = clientId,
                     onValueChange = { clientId = it },
-                    label = { Text("OAuth Client ID") },
+                    label = { Text(localize(Res.string.oauth_client_id)) },
                     placeholder = { Text("e.g. 123456...apps.googleusercontent.com") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -63,8 +64,8 @@ fun GoogleDriveCredentialsDialog(
                 OutlinedTextField(
                     value = clientSecret,
                     onValueChange = { clientSecret = it },
-                    label = { Text("Client Secret (optional on Android)") },
-                    placeholder = { Text("e.g. GOCSPX-...") },
+                    label = { Text(localize(Res.string.client_secret_optional_on_android)) },
+                    placeholder = { Text(localize(Res.string.e_g_gocspx)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -100,7 +101,7 @@ fun GoogleDriveCredentialsDialog(
                     onConnect()
                 }
             ) {
-                Text("Save & Connect")
+                Text(localize(Res.string.save_connect))
             }
         },
         dismissButton = {

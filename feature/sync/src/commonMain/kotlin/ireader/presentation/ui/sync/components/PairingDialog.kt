@@ -13,6 +13,9 @@ import ireader.presentation.ui.component.components.IAlertDialog
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
+import ireader.i18n.resources.pair
+import ireader.i18n.resources.pair_with_device
+import ireader.i18n.resources.this_will_sync_your_reading_progress_bookmarks_a
 
 /**
  * Dialog for confirming device pairing before sync.
@@ -42,7 +45,7 @@ fun PairingDialog(
             )
         },
         title = {
-            Text("Pair with device?")
+            Text(localize(Res.string.pair_with_device))
         },
         text = {
             Column(
@@ -77,7 +80,7 @@ fun PairingDialog(
                 Spacer(modifier = Modifier.height(16.dp))
                 
                 Text(
-                    text = "This will sync your reading progress, bookmarks, and library with this device.",
+                    text = localize(Res.string.this_will_sync_your_reading_progress_bookmarks_a),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -85,7 +88,7 @@ fun PairingDialog(
         },
         confirmButton = {
             Button(onClick = onPair) {
-                Text("Pair")
+                Text(localize(Res.string.pair))
             }
         },
         dismissButton = {

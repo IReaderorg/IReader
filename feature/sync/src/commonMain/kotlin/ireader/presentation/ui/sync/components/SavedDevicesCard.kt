@@ -22,6 +22,12 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
 import ireader.i18n.resources.save
+import ireader.i18n.resources.connect
+import ireader.i18n.resources.custom_nickname
+import ireader.i18n.resources.device_nickname
+import ireader.i18n.resources.no_saved_devices_yet_tap_the_bookmark_icon_on_an
+import ireader.i18n.resources.saved_trusted_devices_for_1_tap_quick_connection
+import ireader.i18n.resources.your_devices
 
 /**
  * Section displaying the user's saved/trusted devices ("Your Devices")
@@ -60,12 +66,12 @@ fun SavedDevicesCard(
                 )
                 Column {
                     Text(
-                        text = "Your Devices",
+                        text = localize(Res.string.your_devices),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Saved & trusted devices for 1-tap quick connection",
+                        text = localize(Res.string.saved_trusted_devices_for_1_tap_quick_connection),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -80,7 +86,7 @@ fun SavedDevicesCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No saved devices yet. Tap the bookmark icon on any nearby device to save it here.",
+                        text = localize(Res.string.no_saved_devices_yet_tap_the_bookmark_icon_on_an),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -174,7 +180,7 @@ fun SavedDevicesCard(
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Connect", style = MaterialTheme.typography.labelMedium)
+                            Text(localize(Res.string.connect), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -188,7 +194,7 @@ fun SavedDevicesCard(
 
         IAlertDialog(
             onDismissRequest = { deviceToEdit = null },
-            title = { Text("Device Nickname") },
+            title = { Text(localize(Res.string.device_nickname)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -199,7 +205,7 @@ fun SavedDevicesCard(
                         value = newAlias,
                         onValueChange = { newAlias = it },
                         placeholder = { Text(device.deviceName) },
-                        label = { Text("Custom Nickname") },
+                        label = { Text(localize(Res.string.custom_nickname)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )

@@ -58,7 +58,7 @@ fun ApiKeyConfigSection(
                 value = apiKey,
                 onValueChange = onApiKeyChange,
                 label = { Text(getApiKeyLabel(engineId), maxLines = 1) },
-                placeholder = { Text("Enter API key", maxLines = 1) },
+                placeholder = { Text(localize(Res.string.enter_api_key), maxLines = 1) },
                 visualTransformation = if (isKeyVisible) {
                     VisualTransformation.None
                 } else {
@@ -100,7 +100,7 @@ fun ApiKeyConfigSection(
                             strokeWidth = 2.dp
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Testing...", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.testing), style = MaterialTheme.typography.labelMedium)
                     } else {
                         Icon(
                             imageVector = Icons.Default.NetworkCheck,

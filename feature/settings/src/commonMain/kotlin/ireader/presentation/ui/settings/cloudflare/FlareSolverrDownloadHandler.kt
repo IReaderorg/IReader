@@ -16,6 +16,10 @@ import ireader.presentation.ui.component.ExternalResourceRequiredBanner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.start_server
+import ireader.i18n.resources.stop_server
 
 /**
  * State holder for FlareSolverr download
@@ -221,7 +225,7 @@ fun FlareSolverrStatusCard(
                             onClick = onStartServer,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Start Server")
+                            Text(localize(Res.string.start_server))
                         }
                     }
                     isServerRunning -> {
@@ -229,7 +233,7 @@ fun FlareSolverrStatusCard(
                             onClick = onStopServer,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Stop Server")
+                            Text(localize(Res.string.stop_server))
                         }
                     }
                 }

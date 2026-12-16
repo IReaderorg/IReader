@@ -94,6 +94,17 @@ import ireader.presentation.ui.component.reorderable.detectReorder
 import ireader.presentation.ui.component.reorderable.draggedItem
 import ireader.presentation.ui.component.reorderable.rememberReorderLazyListState
 import ireader.presentation.ui.component.reorderable.reorderable
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.chapters_queued_for_offline_reading_will_appear
+import ireader.i18n.resources.download_only_on_wi_fi
+import ireader.i18n.resources.free_up_storage_to_continue_downloading
+import ireader.i18n.resources.low_disk_space
+import ireader.i18n.resources.no_downloads_in_queue
+import ireader.i18n.resources.now_downloading
+import ireader.i18n.resources.use_data
+import ireader.i18n.resources.waiting_for_wi_fi
+import ireader.i18n.resources.wi_fi_only_mode_is_active
 
 /**
  * Modern Downloader Screen with Spotify-style bottom player bar, borderless cards,
@@ -489,7 +500,7 @@ private fun FullPlayerSheetContent(
                 Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Close")
             }
             Text(
-                text = "NOW DOWNLOADING",
+                text = localize(Res.string.now_downloading),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -654,7 +665,7 @@ private fun FullPlayerSheetContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(Icons.Outlined.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Download only on Wi-Fi", style = MaterialTheme.typography.bodyMedium)
+                Text(localize(Res.string.download_only_on_wi_fi), style = MaterialTheme.typography.bodyMedium)
             }
             Switch(
                 checked = isWifiOnly,
@@ -1009,13 +1020,13 @@ private fun EmptyDownloadState(modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "No Downloads in Queue",
+                text = localize(Res.string.no_downloads_in_queue),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Chapters queued for offline reading will appear here with live progress.",
+                text = localize(Res.string.chapters_queued_for_offline_reading_will_appear),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -1050,13 +1061,13 @@ private fun NetworkWarningBanner(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Waiting for Wi-Fi",
+                    text = localize(Res.string.waiting_for_wi_fi),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
                 Text(
-                    text = "Wi-Fi only mode is active",
+                    text = localize(Res.string.wi_fi_only_mode_is_active),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
                 )
@@ -1065,7 +1076,7 @@ private fun NetworkWarningBanner(
                 onClick = onAllowMobileData,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)
             ) {
-                Text("Use Data")
+                Text(localize(Res.string.use_data))
             }
         }
     }
@@ -1091,13 +1102,13 @@ private fun DiskSpaceWarningBanner() {
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Low Disk Space",
+                    text = localize(Res.string.low_disk_space),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
                 Text(
-                    text = "Free up storage to continue downloading",
+                    text = localize(Res.string.free_up_storage_to_continue_downloading),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
                 )

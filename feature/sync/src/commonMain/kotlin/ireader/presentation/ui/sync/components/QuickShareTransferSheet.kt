@@ -31,6 +31,9 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
 import ireader.i18n.resources.library
 import ireader.i18n.resources.progress
+import ireader.i18n.resources.choose_what_to_transfer
+import ireader.i18n.resources.everything
+import ireader.i18n.resources.send_via_quick_share
 
 /**
  * Quick Share / ShareMe style modal sheet for choosing exactly what to transfer
@@ -104,7 +107,7 @@ fun QuickShareTransferSheet(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Choose What to Transfer",
+                    text = localize(Res.string.choose_what_to_transfer),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -119,7 +122,7 @@ fun QuickShareTransferSheet(
                         onClick = {
                             scope = SyncTransferScope.Everything
                         },
-                        label = { Text("Everything") },
+                        label = { Text(localize(Res.string.everything)) },
                         modifier = Modifier.weight(1f)
                     )
 
@@ -198,7 +201,7 @@ fun QuickShareTransferSheet(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Send via Quick Share")
+                Text(localize(Res.string.send_via_quick_share))
             }
         },
         dismissButton = {

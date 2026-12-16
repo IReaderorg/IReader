@@ -16,6 +16,7 @@ import ireader.domain.models.security.AuthMethod
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 @Composable
 fun SetupAuthDialog(
@@ -103,7 +104,7 @@ fun SetupAuthDialog(
                             ),
                             isError = confirmInput.isNotEmpty() && input != confirmInput,
                             supportingText = if (confirmInput.isNotEmpty() && input != confirmInput) {
-                                { Text("PINs do not match", color = MaterialTheme.colorScheme.error) }
+                                { Text(localize(Res.string.pins_do_not_match), color = MaterialTheme.colorScheme.error) }
                             } else null,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -146,7 +147,7 @@ fun SetupAuthDialog(
                             ),
                             isError = confirmInput.isNotEmpty() && input != confirmInput,
                             supportingText = if (confirmInput.isNotEmpty() && input != confirmInput) {
-                                { Text("Passwords do not match", color = MaterialTheme.colorScheme.error) }
+                                { Text(localize(Res.string.passwords_do_not_match), color = MaterialTheme.colorScheme.error) }
                             } else null,
                             modifier = Modifier.fillMaxWidth()
                         )

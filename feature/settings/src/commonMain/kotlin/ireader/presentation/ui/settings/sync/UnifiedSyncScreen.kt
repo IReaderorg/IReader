@@ -170,7 +170,7 @@ fun UnifiedSyncScreen(
             }
             item {
                 Text(
-                    text = "Sync Provider",
+                    text = localize(Res.string.sync_provider),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -255,7 +255,7 @@ fun UnifiedSyncScreen(
             // 3. Sync Content Settings
             item {
                 Text(
-                    text = "Sync Content",
+                    text = localize(Res.string.sync_content),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 8.dp)
@@ -275,8 +275,8 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Sync Books Library", style = MaterialTheme.typography.bodyLarge)
-                                Text("Save and sync book details & metadata", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(localize(Res.string.sync_books_library), style = MaterialTheme.typography.bodyLarge)
+                                Text(localize(Res.string.save_and_sync_book_details_metadata), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = state.syncBooksEnabled, onCheckedChange = onToggleSyncBooks)
                         }
@@ -290,8 +290,8 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Sync Chapters Status", style = MaterialTheme.typography.bodyLarge)
-                                Text("Sync chapter numbers, read status, bookmarks, and last page read", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(localize(Res.string.sync_chapters_status), style = MaterialTheme.typography.bodyLarge)
+                                Text(localize(Res.string.sync_chapter_numbers_read_status_bookmarks_and_l), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = state.syncChaptersEnabled, onCheckedChange = onToggleSyncChapters)
                         }
@@ -305,8 +305,8 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Sync Chapter Content (Full Text)", style = MaterialTheme.typography.bodyLarge)
-                                Text("Upload downloaded chapter bodies to self-hosted database. Default: Off (saves storage)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(localize(Res.string.sync_chapter_content_full_text), style = MaterialTheme.typography.bodyLarge)
+                                Text(localize(Res.string.upload_downloaded_chapter_bodies_to_self_hosted), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = state.syncChapterContentEnabled, onCheckedChange = onToggleSyncChapterContent)
                         }
@@ -362,8 +362,8 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Auto-sync on app launch", style = MaterialTheme.typography.bodyLarge)
-                                Text("Check for cloud updates when opening app", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(localize(Res.string.auto_sync_on_app_launch), style = MaterialTheme.typography.bodyLarge)
+                                Text(localize(Res.string.check_for_cloud_updates_when_opening_app), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = state.autoSyncOnLaunch, onCheckedChange = onToggleAutoSyncOnLaunch)
                         }
@@ -392,8 +392,8 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Sync on Wi-Fi only", style = MaterialTheme.typography.bodyLarge)
-                                Text("Prevent background mobile data usage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(localize(Res.string.sync_on_wi_fi_only), style = MaterialTheme.typography.bodyLarge)
+                                Text(localize(Res.string.prevent_background_mobile_data_usage), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = state.syncOnWifiOnly, onCheckedChange = onToggleSyncOnWifiOnly)
                         }
@@ -677,7 +677,7 @@ fun CustomCloudCredentialsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Custom Cloud (WebDAV) Setup")
+            Text(localize(Res.string.custom_cloud_webdav_setup))
         },
         text = {
             Column(
@@ -687,7 +687,7 @@ fun CustomCloudCredentialsDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Connect your private cloud or NAS storage (Nextcloud, TrueNAS, Apache, ownCloud) using WebDAV.",
+                    text = localize(Res.string.connect_your_private_cloud_or_nas_storage_nextcl),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -716,7 +716,7 @@ fun CustomCloudCredentialsDialog(
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text("Server WebDAV URL") },
+                    label = { Text(localize(Res.string.server_webdav_url)) },
                     placeholder = { Text("https://example.com/remote.php/webdav") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -726,7 +726,7 @@ fun CustomCloudCredentialsDialog(
                     value = username,
                     onValueChange = { username = it },
                     label = { Text(localize(Res.string.username)) },
-                    placeholder = { Text("admin / username") },
+                    placeholder = { Text(localize(Res.string.admin_username)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -734,8 +734,8 @@ fun CustomCloudCredentialsDialog(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("App Password / Token") },
-                    placeholder = { Text("Password or generated app token") },
+                    label = { Text(localize(Res.string.app_password_token)) },
+                    placeholder = { Text(localize(Res.string.password_or_generated_app_token)) },
                     singleLine = true,
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
@@ -752,7 +752,7 @@ fun CustomCloudCredentialsDialog(
                 OutlinedTextField(
                     value = path,
                     onValueChange = { path = it },
-                    label = { Text("Sync Directory Path") },
+                    label = { Text(localize(Res.string.sync_directory_path)) },
                     placeholder = { Text("/IReader") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -767,7 +767,7 @@ fun CustomCloudCredentialsDialog(
                 },
                 enabled = url.isNotBlank()
             ) {
-                Text("Save & Connect")
+                Text(localize(Res.string.save_connect))
             }
         },
         dismissButton = {

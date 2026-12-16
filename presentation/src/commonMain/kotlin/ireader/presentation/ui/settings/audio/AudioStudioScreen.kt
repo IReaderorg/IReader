@@ -323,7 +323,7 @@ fun AudioStudioScreen(
     if (showPiperCatalogDialog) {
         AlertDialog(
             onDismissRequest = { showPiperCatalogDialog = false },
-            title = { Text("Piper Neural Voice Catalog") },
+            title = { Text(localize(Res.string.piper_neural_voice_catalog)) },
             text = {
                 Box(modifier = Modifier.fillMaxWidth().height(450.dp)) {
                     PiperVoiceSelectionContent(
@@ -385,7 +385,7 @@ private fun VoiceTestBenchCard(
 
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Voice Test Bench",
+                        text = localize(Res.string.voice_test_bench),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -463,7 +463,7 @@ private fun EngineSelectionSection(
     onSelectEngine: (AudioEngineType) -> Unit
 ) {
     Text(
-        text = "Synthesis Engine",
+        text = localize(Res.string.synthesis_engine),
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary
     )
@@ -526,10 +526,10 @@ private fun CloudVoiceSelectionCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Cloud, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Active Cloud Model", style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.active_cloud_model), style = MaterialTheme.typography.titleSmall)
                 }
                 TextButton(onClick = onOpenCloudManager) {
-                    Text("Manage Spaces")
+                    Text(localize(Res.string.manage_spaces))
                 }
             }
 
@@ -570,12 +570,12 @@ private fun DesktopPiperSelectionCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Psychology, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Piper Neural Voices (Desktop)", style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.piper_neural_voices_desktop), style = MaterialTheme.typography.titleSmall)
                 }
                 Button(onClick = onOpenCatalog) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Browse Catalog")
+                    Text(localize(Res.string.browse_catalog))
                 }
             }
 
@@ -598,7 +598,7 @@ private fun DesktopPiperSelectionCard(
                 }
             } else {
                 Text(
-                    "No Piper models downloaded yet. Click Browse Catalog to download high-quality offline voices.",
+                    localize(Res.string.no_piper_models_downloaded_yet_click_browse_cata),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -651,13 +651,13 @@ private fun KokoroNeuralCard() {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.Psychology, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(
-                    text = "Kokoro ONNX Neural Engine",
+                    text = localize(Res.string.kokoro_onnx_neural_engine),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
             Text(
-                text = "Next-generation 82M open weights neural text-to-speech engine running locally on desktop ONNX runtime.",
+                text = localize(Res.string.next_generation_82m_open_weights_neural_text_to),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
             )
@@ -679,7 +679,7 @@ private fun VoiceAndSpeedSection(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Voice Selector
-            Text("Selected Voice / Model", style = MaterialTheme.typography.titleSmall)
+            Text(localize(Res.string.selected_voice_model), style = MaterialTheme.typography.titleSmall)
             Spacer(modifier = Modifier.height(6.dp))
             Surface(
                 shape = RoundedCornerShape(8.dp),
@@ -704,7 +704,7 @@ private fun VoiceAndSpeedSection(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Speech Speed", style = MaterialTheme.typography.titleSmall)
+                Text(localize(Res.string.speech_speed), style = MaterialTheme.typography.titleSmall)
                 Text("${((state.speechRate * 10).toInt() / 10f)}x", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             Slider(
@@ -739,7 +739,7 @@ private fun VoiceAndSpeedSection(
             ) {
                 Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Reset Speed & Pitch (1.0x)")
+                Text(localize(Res.string.reset_speed_pitch_1_0x))
             }
         }
     }
@@ -766,8 +766,8 @@ private fun PlaybackControlsSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Auto-Next Chapter", style = MaterialTheme.typography.bodyLarge)
-                    Text("Seamlessly continue playback into next chapter", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localize(Res.string.auto_next_chapter_2), style = MaterialTheme.typography.bodyLarge)
+                    Text(localize(Res.string.seamlessly_continue_playback_into_next_chapter), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.autoNextChapter, onCheckedChange = onToggleAutoNext)
             }
@@ -782,8 +782,8 @@ private fun PlaybackControlsSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Auto-Scroll with Speech", style = MaterialTheme.typography.bodyLarge)
-                    Text("Keep currently spoken paragraph centered in reader", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localize(Res.string.auto_scroll_with_speech), style = MaterialTheme.typography.bodyLarge)
+                    Text(localize(Res.string.keep_currently_spoken_paragraph_centered_in_read), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.autoScrollWithSpeech, onCheckedChange = onToggleAutoScroll)
             }
@@ -798,8 +798,8 @@ private fun PlaybackControlsSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Skip Blank Paragraphs", style = MaterialTheme.typography.bodyLarge)
-                    Text("Instantly jump over empty lines without pauses", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localize(Res.string.skip_blank_paragraphs), style = MaterialTheme.typography.bodyLarge)
+                    Text(localize(Res.string.instantly_jump_over_empty_lines_without_pauses), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.skipBlankLines, onCheckedChange = onToggleSkipBlankLines)
             }
@@ -832,10 +832,10 @@ private fun HighlightingPreviewSection(state: AudioStudioState) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Paragraph Highlighting Preview", style = MaterialTheme.typography.titleMedium)
+            Text(localize(Res.string.paragraph_highlighting_preview), style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "When TTS reads chapters, the active paragraph is highlighted with a smooth background glow.",
+                localize(Res.string.when_tts_reads_chapters_the_active_paragraph_is),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -849,7 +849,7 @@ private fun HighlightingPreviewSection(state: AudioStudioState) {
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        text = "Previous non-active paragraph in the novel...",
+                        text = localize(Res.string.previous_non_active_paragraph_in_the_novel),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                     )
@@ -870,7 +870,7 @@ private fun HighlightingPreviewSection(state: AudioStudioState) {
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Next non-active paragraph waiting to be read...",
+                        text = localize(Res.string.next_non_active_paragraph_waiting_to_be_read),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                     )
@@ -901,7 +901,7 @@ private fun FeatureStoreTTSPluginsCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Outlined.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Voice Plugins", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(localize(Res.string.voice_plugins), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 FilledTonalIconButton(
                     onClick = onOpenFeatureStore
@@ -912,7 +912,7 @@ private fun FeatureStoreTTSPluginsCard(
 
             if (plugins.isEmpty()) {
                 Text(
-                    text = "Install cloud TTS voice models and neural engines directly from the Feature Store to expand your studio.",
+                    text = localize(Res.string.install_cloud_tts_voice_models_and_neural_engine),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                 )
@@ -997,12 +997,12 @@ private fun LocalServerTTSCard(
                     )
                     Column {
                         Text(
-                            "Local Server TTS (Chatterbox)",
+                            localize(Res.string.local_server_tts_chatterbox),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "Self-hosted AI voice synthesis (Persian & Multilingual)",
+                            localize(Res.string.self_hosted_ai_voice_synthesis_persian_multiling),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1016,7 +1016,7 @@ private fun LocalServerTTSCard(
                         color = Color(0xFF2E7D32).copy(alpha = 0.15f)
                     ) {
                         Text(
-                            "Online",
+                            localize(Res.string.online),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFF2E7D32),
                             fontWeight = FontWeight.Bold,
@@ -1029,7 +1029,7 @@ private fun LocalServerTTSCard(
                         color = MaterialTheme.colorScheme.errorContainer
                     ) {
                         Text(
-                            "Offline",
+                            localize(Res.string.offline),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error,
                             fontWeight = FontWeight.Bold,
@@ -1043,7 +1043,7 @@ private fun LocalServerTTSCard(
             OutlinedTextField(
                 value = state.localServerUrl,
                 onValueChange = onUrlChange,
-                label = { Text("Server URL") },
+                label = { Text(localize(Res.string.server_url)) },
                 placeholder = { Text("http://127.0.0.1:8000") },
                 leadingIcon = {
                     Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -1059,7 +1059,7 @@ private fun LocalServerTTSCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "Protocol:",
+                    localize(Res.string.protocol),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -1071,7 +1071,7 @@ private fun LocalServerTTSCard(
                 FilterChip(
                     selected = state.localServerApiFormat == LocalTTSApiFormat.OPENAI_SPEECH,
                     onClick = { onApiFormatChange(LocalTTSApiFormat.OPENAI_SPEECH) },
-                    label = { Text("OpenAI Audio") }
+                    label = { Text(localize(Res.string.openai_audio)) }
                 )
             }
 
@@ -1079,8 +1079,8 @@ private fun LocalServerTTSCard(
             OutlinedTextField(
                 value = state.localServerApiKey,
                 onValueChange = onApiKeyChange,
-                label = { Text("API Key (Optional)") },
-                placeholder = { Text("Bearer token if authentication is required") },
+                label = { Text(localize(Res.string.api_key_optional_2)) },
+                placeholder = { Text(localize(Res.string.bearer_token_if_authentication_is_required)) },
                 leadingIcon = {
                     Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                 },
@@ -1105,7 +1105,7 @@ private fun LocalServerTTSCard(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Connecting...")
+                        Text(localize(Res.string.connecting_2))
                     } else {
                         Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -1119,7 +1119,7 @@ private fun LocalServerTTSCard(
                 ) {
                     Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Fetch Voices")
+                    Text(localize(Res.string.fetch_voices))
                 }
             }
 
@@ -1177,7 +1177,7 @@ private fun LocalServerTTSCard(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    "Connection Failed",
+                                    localize(Res.string.connection_failed),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onErrorContainer
@@ -1195,7 +1195,7 @@ private fun LocalServerTTSCard(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "Make sure your local server is running: python server.py inside chatterbox-tts-server/",
+                            localize(Res.string.make_sure_your_local_server_is_running_python_se),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
                         )
@@ -1207,7 +1207,7 @@ private fun LocalServerTTSCard(
             if (state.localServerVoices.isNotEmpty()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "Available Server Voices:",
+                        localize(Res.string.available_server_voices),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )

@@ -22,6 +22,8 @@ import ireader.presentation.ui.core.modifier.supportDesktopScroll
 import ireader.presentation.ui.settings.general.TranslationSettingsViewModel
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Platform-specific check for Android version.
@@ -397,13 +399,13 @@ private fun GeminiNanoWarningBanner() {
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Android 14+ Required",
+                        text = localize(Res.string.android_14_required),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
                     Text(
-                        text = "Gemini Nano requires Android 14 or higher. Please use Google Translate (Free) or GoogleML instead.",
+                        text = localize(Res.string.gemini_nano_requires_android_14_or_higher_please),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )

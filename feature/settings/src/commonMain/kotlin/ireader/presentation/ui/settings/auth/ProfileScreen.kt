@@ -38,6 +38,12 @@ import ireader.i18n.resources.dismiss
 import ireader.i18n.resources.ok
 import ireader.i18n.resources.save
 import ireader.i18n.resources.something_went_wrong
+import ireader.i18n.resources.avatar_image_url
+import ireader.i18n.resources.bio
+import ireader.i18n.resources.cover_image_url
+import ireader.i18n.resources.edit_profile
+import ireader.i18n.resources.password_updated_2
+import ireader.i18n.resources.your_password_was_changed_successfully
 
 /**
  * Profile entry point. The visual screen is fully custom (WebnovelProfileScreen);
@@ -113,8 +119,8 @@ class ProfileScreen {
                     TextButton(onClick = { viewModel.clearPasswordUpdateSuccess() }) { Text(localize(Res.string.ok)) }
                 },
                 icon = { Icon(Icons.Filled.Security, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp)) },
-                title = { Text("Password updated", fontWeight = FontWeight.Bold) },
-                text = { Text("Your password was changed successfully.") },
+                title = { Text(localize(Res.string.password_updated_2), fontWeight = FontWeight.Bold) },
+                text = { Text(localize(Res.string.your_password_was_changed_successfully)) },
             )
         }
 
@@ -162,17 +168,17 @@ private fun EditProfileDialog(
         onDismissRequest = onDismiss,
         confirmButton = { Button(onClick = { onSave(bio, avatar, cover) }) { Text(localize(Res.string.save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(localize(Res.string.cancel)) } },
-        title = { Text("Edit profile", fontWeight = FontWeight.Bold) },
+        title = { Text(localize(Res.string.edit_profile), fontWeight = FontWeight.Bold) },
         text = {
             androidx.compose.foundation.layout.Column {
                 OutlinedTextField(value = bio, onValueChange = { bio = it.take(200) },
-                    label = { Text("Bio") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    label = { Text(localize(Res.string.bio)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = avatar, onValueChange = { avatar = it },
-                    label = { Text("Avatar image URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    label = { Text(localize(Res.string.avatar_image_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = cover, onValueChange = { cover = it },
-                    label = { Text("Cover image URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    label = { Text(localize(Res.string.cover_image_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },
     )

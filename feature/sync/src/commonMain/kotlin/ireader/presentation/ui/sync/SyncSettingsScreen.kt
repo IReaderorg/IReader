@@ -24,6 +24,14 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
 import ireader.i18n.resources.sync_settings
+import ireader.i18n.resources.all_sync_operations_occur_entirely_on_your_local
+import ireader.i18n.resources.conflict_resolution
+import ireader.i18n.resources.no_trusted_devices
+import ireader.i18n.resources.only_sync_when_device_is_charging_to_save_batter
+import ireader.i18n.resources.privacy_policy
+import ireader.i18n.resources.select_conflict_resolution_strategy
+import ireader.i18n.resources.sync_on_charger_only
+import ireader.i18n.resources.trusted_devices
 
 /**
  * Settings screen for configuring sync preferences.
@@ -98,7 +106,7 @@ fun SyncSettingsScreen(
             // Trusted Devices Section
             item {
                 Text(
-                    text = "Trusted Devices",
+                    text = localize(Res.string.trusted_devices),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -159,7 +167,7 @@ private fun ConflictResolutionSection(
 ) {
     Column(modifier = modifier) {
         Text(
-            text = "Conflict Resolution",
+            text = localize(Res.string.conflict_resolution),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -205,7 +213,7 @@ private fun EmptyTrustedDevices(
     modifier: Modifier = Modifier
 ) {
     Text(
-        text = "No trusted devices",
+        text = localize(Res.string.no_trusted_devices),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
@@ -289,7 +297,7 @@ private fun SyncOnChargerToggle(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Sync on Charger Only",
+                    text = localize(Res.string.sync_on_charger_only),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -297,7 +305,7 @@ private fun SyncOnChargerToggle(
                 Spacer(modifier = Modifier.height(4.dp))
                 
                 Text(
-                    text = "Only sync when device is charging to save battery",
+                    text = localize(Res.string.only_sync_when_device_is_charging_to_save_batter),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -330,7 +338,7 @@ private fun PrivacyPolicyLink(
                 .padding(16.dp)
         ) {
             Text(
-                text = "Privacy Policy",
+                text = localize(Res.string.privacy_policy),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -338,7 +346,7 @@ private fun PrivacyPolicyLink(
             Spacer(modifier = Modifier.height(8.dp))
             
             Text(
-                text = "All sync operations occur entirely on your local network. " +
+                text = localize(Res.string.all_sync_operations_occur_entirely_on_your_local) +
                     "No data is sent to external servers or cloud services. " +
                     "Your reading data remains private and under your control.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -361,7 +369,7 @@ private fun ConflictStrategyDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Select Conflict Resolution Strategy")
+            Text(localize(Res.string.select_conflict_resolution_strategy))
         },
         text = {
             Column(

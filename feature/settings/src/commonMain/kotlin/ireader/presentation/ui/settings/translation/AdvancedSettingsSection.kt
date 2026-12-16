@@ -13,6 +13,8 @@ import ireader.domain.data.engines.ContentType
 import ireader.domain.data.engines.ToneType
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Compact advanced AI translation settings
@@ -143,12 +145,12 @@ fun AdvancedSettingsSection(
             // Custom Prompt Text Field
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Custom Prompt",
+                    text = localize(Res.string.custom_prompt),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Add custom instructions to append to translation prompts",
+                    text = localize(Res.string.add_custom_instructions_to_append_to_translation),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -158,7 +160,7 @@ fun AdvancedSettingsSection(
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { 
                         Text(
-                            "e.g., Use British English spelling, Keep honorifics in Japanese",
+                            localize(Res.string.e_g_use_british_english_spelling_keep_honorifics),
                             style = MaterialTheme.typography.bodySmall
                         ) 
                     },

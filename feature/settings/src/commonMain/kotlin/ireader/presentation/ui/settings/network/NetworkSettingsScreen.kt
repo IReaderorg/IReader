@@ -21,6 +21,12 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.advanced_network
 import ireader.i18n.resources.cancel
 import ireader.i18n.resources.clear_1
+import ireader.i18n.resources.are_you_sure_you_want_to_clear_all_cookies_this
+import ireader.i18n.resources.clear_cookies
+import ireader.i18n.resources.custom_user_agent
+import ireader.i18n.resources.e_g_8080
+import ireader.i18n.resources.proxy_host
+import ireader.i18n.resources.proxy_port
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,7 +77,7 @@ fun NetworkSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    label = { Text("Custom User Agent") },
+                    label = { Text(localize(Res.string.custom_user_agent)) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium
                 )
@@ -120,7 +126,7 @@ fun NetworkSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    label = { Text("Proxy Host") },
+                    label = { Text(localize(Res.string.proxy_host)) },
                     placeholder = { Text("e.g., proxy.example.com") },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium
@@ -135,8 +141,8 @@ fun NetworkSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    label = { Text("Proxy Port") },
-                    placeholder = { Text("e.g., 8080") },
+                    label = { Text(localize(Res.string.proxy_port)) },
+                    placeholder = { Text(localize(Res.string.e_g_8080)) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium
                 )
@@ -151,8 +157,8 @@ fun NetworkSettingsScreen(
     if (state.showClearCookiesDialog) {
         AlertDialog(
             onDismissRequest = viewModel::hideClearCookiesDialog,
-            title = { Text("Clear Cookies") },
-            text = { Text("Are you sure you want to clear all cookies? This may log you out of some sources.") },
+            title = { Text(localize(Res.string.clear_cookies)) },
+            text = { Text(localize(Res.string.are_you_sure_you_want_to_clear_all_cookies_this)) },
             confirmButton = {
                 TextButton(onClick = viewModel::clearCookies) {
                     Text(localize(Res.string.clear_1))

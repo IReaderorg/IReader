@@ -47,6 +47,19 @@ import ireader.i18n.resources.edit
 import ireader.i18n.resources.failed
 import ireader.i18n.resources.refresh
 import ireader.i18n.resources.wifi_sync
+import ireader.i18n.resources.cancel_sync
+import ireader.i18n.resources.client
+import ireader.i18n.resources.connect
+import ireader.i18n.resources.connect_directly_using_ip_address
+import ireader.i18n.resources.connecting
+import ireader.i18n.resources.connection_role
+import ireader.i18n.resources.device_discovery
+import ireader.i18n.resources.discovering
+import ireader.i18n.resources.ip_address
+import ireader.i18n.resources.manual_connection
+import ireader.i18n.resources.nearby_devices
+import ireader.i18n.resources.select_this_devices_role
+import ireader.i18n.resources.server
 
 /**
  * Main screen for WiFi sync functionality.
@@ -225,7 +238,7 @@ fun SyncScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Device Discovery",
+                            text = localize(Res.string.device_discovery),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -274,12 +287,12 @@ fun SyncScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Connection Role",
+                            text = localize(Res.string.connection_role),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Select this device's role",
+                            text = localize(Res.string.select_this_devices_role),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -291,13 +304,13 @@ fun SyncScreen(
                             FilterChip(
                                 selected = state.serverMode == "server",
                                 onClick = { onSetServerMode("server") },
-                                label = { Text("Server") },
+                                label = { Text(localize(Res.string.server)) },
                                 modifier = Modifier.weight(1f)
                             )
                             FilterChip(
                                 selected = state.serverMode == "client",
                                 onClick = { onSetServerMode("client") },
-                                label = { Text("Client") },
+                                label = { Text(localize(Res.string.client)) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -315,12 +328,12 @@ fun SyncScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Manual Connection",
+                            text = localize(Res.string.manual_connection),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Connect directly using IP address",
+                            text = localize(Res.string.connect_directly_using_ip_address),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -333,7 +346,7 @@ fun SyncScreen(
                             OutlinedTextField(
                                 value = state.manualIp,
                                 onValueChange = onUpdateManualIp,
-                                label = { Text("IP Address") },
+                                label = { Text(localize(Res.string.ip_address)) },
                                 placeholder = { Text("192.168.1.100") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
@@ -342,7 +355,7 @@ fun SyncScreen(
                                 onClick = { onConnectManualIp(state.manualIp) },
                                 enabled = state.manualIp.isNotEmpty()
                             ) {
-                                Text("Connect")
+                                Text(localize(Res.string.connect))
                             }
                         }
                     }
@@ -368,7 +381,7 @@ fun SyncScreen(
                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                         )
                     ) {
-                        Text("Cancel Sync")
+                        Text(localize(Res.string.cancel_sync))
                     }
                 }
             }
@@ -376,7 +389,7 @@ fun SyncScreen(
             // Device list header
             item {
                 Text(
-                    text = "Nearby Devices",
+                    text = localize(Res.string.nearby_devices),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 8.dp)
@@ -555,7 +568,7 @@ private fun SyncStatusIndicator(
                         strokeWidth = 2.dp
                     )
                     Text(
-                        text = "Discovering",
+                        text = localize(Res.string.discovering),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -575,7 +588,7 @@ private fun SyncStatusIndicator(
                     strokeWidth = 2.dp
                 )
                 Text(
-                    text = "Discovering",
+                    text = localize(Res.string.discovering),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -587,7 +600,7 @@ private fun SyncStatusIndicator(
                     strokeWidth = 2.dp
                 )
                 Text(
-                    text = "Connecting",
+                    text = localize(Res.string.connecting),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

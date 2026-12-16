@@ -19,6 +19,15 @@ import ireader.i18n.resources.library
 import ireader.i18n.resources.reading_progress
 import ireader.i18n.resources.save
 import ireader.i18n.resources.settings
+import ireader.i18n.resources.device_name
+import ireader.i18n.resources.device_settings
+import ireader.i18n.resources.device_type
+import ireader.i18n.resources.my_device
+import ireader.i18n.resources.sync_app_preferences
+import ireader.i18n.resources.sync_books_and_categories
+import ireader.i18n.resources.sync_downloaded_chapter_content
+import ireader.i18n.resources.sync_where_you_left_off_reading
+import ireader.i18n.resources.transfer_options
 
 /**
  * Dialog for configuring device settings for WiFi sync.
@@ -49,7 +58,7 @@ fun DeviceSettingsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Device Settings")
+            Text(localize(Res.string.device_settings))
         },
         text = {
             Column(
@@ -60,15 +69,15 @@ fun DeviceSettingsDialog(
                 OutlinedTextField(
                     value = currentDeviceName,
                     onValueChange = onDeviceNameChange,
-                    label = { Text("Device Name") },
-                    placeholder = { Text("My Device") },
+                    label = { Text(localize(Res.string.device_name)) },
+                    placeholder = { Text(localize(Res.string.my_device)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 
                 // Device type selection
                 Text(
-                    text = "Device Type",
+                    text = localize(Res.string.device_type),
                     style = MaterialTheme.typography.labelLarge
                 )
                 
@@ -102,7 +111,7 @@ fun DeviceSettingsDialog(
                 
                 // Transfer options
                 Text(
-                    text = "Transfer Options",
+                    text = localize(Res.string.transfer_options),
                     style = MaterialTheme.typography.labelLarge
                 )
                 
@@ -119,7 +128,7 @@ fun DeviceSettingsDialog(
                     Column {
                         Text(localize(Res.string.library), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "Sync books and categories",
+                            localize(Res.string.sync_books_and_categories),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -139,7 +148,7 @@ fun DeviceSettingsDialog(
                     Column {
                         Text(localize(Res.string.reading_progress), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "Sync where you left off reading",
+                            localize(Res.string.sync_where_you_left_off_reading),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -159,7 +168,7 @@ fun DeviceSettingsDialog(
                     Column {
                         Text(localize(Res.string.downloaded_chapters_1), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "Sync downloaded chapter content",
+                            localize(Res.string.sync_downloaded_chapter_content),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -179,7 +188,7 @@ fun DeviceSettingsDialog(
                     Column {
                         Text(localize(Res.string.settings), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "Sync app preferences",
+                            localize(Res.string.sync_app_preferences),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

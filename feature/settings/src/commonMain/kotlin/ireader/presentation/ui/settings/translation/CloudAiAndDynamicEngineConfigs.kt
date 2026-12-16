@@ -121,6 +121,11 @@ import ireader.presentation.ui.settings.general.TestConnectionState
 import ireader.presentation.ui.settings.general.TranslationSettingsViewModel
 import org.koin.compose.koinInject
 import ireader.presentation.core.PerformanceExposedDropdownMenu
+import ireader.i18n.localize
+import ireader.i18n.resources.google_gemini
+import ireader.i18n.resources.loading_models
+import ireader.i18n.resources.openrouter_ai
+import ireader.i18n.resources.ready_to_use_no_configuration_needed
 
 /**
  * Gemini API configuration
@@ -169,7 +174,7 @@ internal fun GeminiConfig(
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "Google Gemini",
+                    text = localize(Res.string.google_gemini),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -242,7 +247,7 @@ internal fun GeminiConfig(
                         strokeWidth = 2.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Loading models...")
+                    Text(localize(Res.string.loading_models))
                 } else {
                     Icon(
                         imageVector = Icons.Default.Refresh,
@@ -322,7 +327,7 @@ internal fun OpenRouterConfig(
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "OpenRouter AI",
+                    text = localize(Res.string.openrouter_ai),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -376,7 +381,7 @@ internal fun OpenRouterConfig(
                         strokeWidth = 2.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Loading models...")
+                    Text(localize(Res.string.loading_models))
                 } else {
                     Icon(
                         imageVector = Icons.Default.Refresh,
@@ -510,7 +515,7 @@ internal fun NvidiaConfig(
                         strokeWidth = 2.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Loading models...")
+                    Text(localize(Res.string.loading_models))
                 } else {
                     Icon(
                         imageVector = Icons.Default.Refresh,
@@ -584,7 +589,7 @@ internal fun DynamicPluginConfigRenderer(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Ready to use - no configuration needed",
+                    text = localize(Res.string.ready_to_use_no_configuration_needed),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }

@@ -125,6 +125,13 @@ import ireader.i18n.localize
 import ireader.i18n.resources.downloading_1
 import ireader.i18n.resources.initialize
 import ireader.i18n.resources.model
+import ireader.i18n.resources.gpt_3_5_turbo
+import ireader.i18n.resources.mistral_llama2_gemma
+import ireader.i18n.resources.openai_compatible_endpoints
+import ireader.i18n.resources.server_url
+import ireader.i18n.resources.sign_in_2
+import ireader.i18n.resources.supports_openai_groq_vllm_ollama_lm_studio_etc
+import ireader.i18n.resources.testing
 
 @Composable
 internal fun OllamaConfig(
@@ -157,7 +164,7 @@ internal fun OllamaConfig(
             OutlinedTextField(
                 value = ollamaUrl,
                 onValueChange = onUrlChange,
-                label = { Text("Server URL", maxLines = 1) },
+                label = { Text(localize(Res.string.server_url), maxLines = 1) },
                 placeholder = { Text("http://localhost:11434", maxLines = 1) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -170,7 +177,7 @@ internal fun OllamaConfig(
                 value = ollamaModel,
                 onValueChange = onModelChange,
                 label = { Text(localize(Res.string.model), maxLines = 1) },
-                placeholder = { Text("mistral, llama2, gemma", maxLines = 1) },
+                placeholder = { Text(localize(Res.string.mistral_llama2_gemma), maxLines = 1) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium
@@ -206,7 +213,7 @@ internal fun OllamaConfig(
                             strokeWidth = 2.dp
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Testing...", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.testing), style = MaterialTheme.typography.labelMedium)
                     } else {
                         Icon(
                             imageVector = Icons.Default.NetworkCheck,
@@ -324,7 +331,7 @@ internal fun OpenAIConfig(
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "OpenAI & Compatible Endpoints",
+                    text = localize(Res.string.openai_compatible_endpoints),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -346,7 +353,7 @@ internal fun OpenAIConfig(
                 value = model,
                 onValueChange = onModelChange,
                 label = { Text(localizeHelper.localize(Res.string.openai_model), maxLines = 1) },
-                placeholder = { Text("gpt-3.5-turbo", maxLines = 1) },
+                placeholder = { Text(localize(Res.string.gpt_3_5_turbo), maxLines = 1) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium
@@ -391,7 +398,7 @@ internal fun OpenAIConfig(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Supports OpenAI, Groq, vLLM, Ollama, LM Studio, etc.",
+                    text = localize(Res.string.supports_openai_groq_vllm_ollama_lm_studio_etc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
@@ -512,7 +519,7 @@ internal fun WebViewLoginConfig(
                 )
 
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Sign in", style = MaterialTheme.typography.labelMedium)
+                Text(localize(Res.string.sign_in_2), style = MaterialTheme.typography.labelMedium)
             }
         }
     }

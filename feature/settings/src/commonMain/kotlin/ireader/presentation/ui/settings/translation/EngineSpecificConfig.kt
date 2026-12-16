@@ -123,6 +123,12 @@ import org.koin.compose.koinInject
 import ireader.presentation.core.PerformanceExposedDropdownMenu
 import ireader.i18n.localize
 import ireader.i18n.resources.custom
+import ireader.i18n.resources.character_limit_per_ai_request_larger_chunks_red
+import ireader.i18n.resources.characters_per_request_e_g_25000
+import ireader.i18n.resources.maximum_paragraphs_per_ai_request_smaller_chunks
+import ireader.i18n.resources.paragraphs_per_request_1_100
+import ireader.i18n.resources.recommended_5_15_paragraphs_per_chunk_for_fast_r
+import ireader.i18n.resources.recommended_8_000_64_000_characters_depending_on
 
 /**
  * Compact engine-specific configuration sections
@@ -274,7 +280,7 @@ fun ContextSizeSelector(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Character limit per AI request. Larger chunks reduce round-trips and translate much faster.",
+            text = localize(Res.string.character_limit_per_ai_request_larger_chunks_red),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -313,12 +319,12 @@ fun ContextSizeSelector(
                         onContextSizeChange(parsed)
                     }
                 },
-                label = { Text("Characters per request (e.g. 25000)") },
+                label = { Text(localize(Res.string.characters_per_request_e_g_25000)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 supportingText = {
-                    Text("Recommended: 8,000 - 64,000 characters depending on model context window")
+                    Text(localize(Res.string.recommended_8_000_64_000_characters_depending_on))
                 }
             )
         }
@@ -359,7 +365,7 @@ fun ParagraphChunkSizeSelector(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Maximum paragraphs per AI request. Smaller chunks (5-12) prevent timeouts, avoid rate limits, and keep paragraph breaks intact on free models.",
+            text = localize(Res.string.maximum_paragraphs_per_ai_request_smaller_chunks),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -398,12 +404,12 @@ fun ParagraphChunkSizeSelector(
                         onParagraphSizeChange(parsed)
                     }
                 },
-                label = { Text("Paragraphs per request (1-100)") },
+                label = { Text(localize(Res.string.paragraphs_per_request_1_100)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 supportingText = {
-                    Text("Recommended: 5 - 15 paragraphs per chunk for fast, reliable responses")
+                    Text(localize(Res.string.recommended_5_15_paragraphs_per_chunk_for_fast_r))
                 }
             )
         }

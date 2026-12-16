@@ -33,6 +33,15 @@ import ireader.i18n.resources.clear_1
 import ireader.i18n.resources.configure
 import ireader.i18n.resources.save
 import ireader.i18n.resources.test_connection
+import ireader.i18n.resources.cached_bypass_cookies_are_reused_to_avoid_repeat
+import ireader.i18n.resources.cloudflare_bypass_allows_accessing_sources_prote
+import ireader.i18n.resources.cookie_cache
+import ireader.i18n.resources.enter_the_url_of_your_flaresolverr_server
+import ireader.i18n.resources.flaresolverr_server
+import ireader.i18n.resources.flaresolverr_server_url
+import ireader.i18n.resources.no_bypass_providers_installed
+import ireader.i18n.resources.server_url
+import ireader.i18n.resources.the_built_in_flaresolverr_provider_will_be_used
 
 /**
  * Settings screen for Cloudflare bypass configuration.
@@ -261,7 +270,7 @@ private fun InfoCard() {
             Spacer(modifier = Modifier.width(16.dp))
             
             Text(
-                text = "Cloudflare bypass allows accessing sources protected by Cloudflare. " +
+                text = localize(Res.string.cloudflare_bypass_allows_accessing_sources_prote) +
                        "The recommended solution is FlareSolverr, which runs a browser to solve challenges automatically.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -301,7 +310,7 @@ private fun FlareSolverrConfigCard(
                 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "FlareSolverr Server",
+                        text = localize(Res.string.flaresolverr_server),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -415,13 +424,13 @@ private fun EmptyProvidersCard() {
             Spacer(modifier = Modifier.height(16.dp))
             
             Text(
-                text = "No bypass providers installed",
+                text = localize(Res.string.no_bypass_providers_installed),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium
             )
             
             Text(
-                text = "The built-in FlareSolverr provider will be used if the service is available",
+                text = localize(Res.string.the_built_in_flaresolverr_provider_will_be_used),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -492,12 +501,12 @@ private fun CacheCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Cookie Cache",
+                    text = localize(Res.string.cookie_cache),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Cached bypass cookies are reused to avoid repeated challenges",
+                    text = localize(Res.string.cached_bypass_cookies_are_reused_to_avoid_repeat),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -520,11 +529,11 @@ private fun FlareSolverrUrlDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("FlareSolverr Server URL") },
+        title = { Text(localize(Res.string.flaresolverr_server_url)) },
         text = {
             Column {
                 Text(
-                    text = "Enter the URL of your FlareSolverr server:",
+                    text = localize(Res.string.enter_the_url_of_your_flaresolverr_server),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 
@@ -533,7 +542,7 @@ private fun FlareSolverrUrlDialog(
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text("Server URL") },
+                    label = { Text(localize(Res.string.server_url)) },
                     placeholder = { Text("http://localhost:8191/v1") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()

@@ -18,6 +18,9 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
 import ireader.i18n.resources.confirm
+import ireader.i18n.resources.device_pairing
+import ireader.i18n.resources.only_confirm_if_the_pin_matches_exactly_on_both
+import ireader.i18n.resources.verify_that_this_pin_matches_the_one_displayed_o
 
 /**
  * Dialog for device pairing with PIN code verification.
@@ -56,7 +59,7 @@ fun DevicePairingDialog(
         },
         title = {
             Text(
-                text = "Device Pairing",
+                text = localize(Res.string.device_pairing),
                 style = MaterialTheme.typography.headlineSmall
             )
         },
@@ -67,7 +70,7 @@ fun DevicePairingDialog(
             ) {
                 // Instructions
                 Text(
-                    text = "Verify that this PIN matches the one displayed on",
+                    text = localize(Res.string.verify_that_this_pin_matches_the_one_displayed_o),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -98,7 +101,7 @@ fun DevicePairingDialog(
                 
                 // Security notice
                 Text(
-                    text = "Only confirm if the PIN matches exactly on both devices.",
+                    text = localize(Res.string.only_confirm_if_the_pin_matches_exactly_on_both),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

@@ -474,7 +474,7 @@ private fun GoogleDriveConnectionCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Configure Credentials / Setup Guide")
+                    Text(localize(Res.string.configure_credentials_setup_guide))
                 }
             }
 
@@ -748,7 +748,7 @@ private fun RestoreConfirmationDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "This will replace all current data with the backup from:",
+                    text = localize(Res.string.this_will_replace_all_current_data_with_the_back),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
@@ -836,7 +836,7 @@ private fun DeleteConfirmationDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Are you sure you want to delete this backup?",
+                    text = localize(Res.string.are_you_sure_you_want_to_delete_this_backup),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )

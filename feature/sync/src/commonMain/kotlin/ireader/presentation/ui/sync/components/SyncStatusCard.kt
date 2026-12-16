@@ -8,6 +8,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.sync.SyncStatus
 import ireader.presentation.ui.sync.SyncErrorMapper
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.connecting_2
+import ireader.i18n.resources.discovering_devices
+import ireader.i18n.resources.ready_to_sync
+import ireader.i18n.resources.start_discovery_to_find_nearby_devices_and_begin
+import ireader.i18n.resources.sync_completed
+import ireader.i18n.resources.sync_failed
 
 /**
  * Composable that displays the current sync status.
@@ -72,7 +80,7 @@ fun SyncStatusCard(
 private fun SyncStatusIdle() {
     Column {
         Text(
-            text = "Ready to sync",
+            text = localize(Res.string.ready_to_sync),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -80,7 +88,7 @@ private fun SyncStatusIdle() {
         Spacer(modifier = Modifier.height(8.dp))
         
         Text(
-            text = "Start discovery to find nearby devices and begin syncing your books",
+            text = localize(Res.string.start_discovery_to_find_nearby_devices_and_begin),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -99,7 +107,7 @@ private fun SyncStatusDiscovering() {
         Spacer(modifier = Modifier.width(16.dp))
         
         Text(
-            text = "Discovering devices...",
+            text = localize(Res.string.discovering_devices),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -119,7 +127,7 @@ private fun SyncStatusConnecting(status: SyncStatus.Connecting) {
         
         Column {
             Text(
-                text = "Connecting...",
+                text = localize(Res.string.connecting_2),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -175,7 +183,7 @@ private fun SyncStatusSyncing(status: SyncStatus.Syncing) {
 private fun SyncStatusCompleted(status: SyncStatus.Completed) {
     Column {
         Text(
-            text = "Sync completed",
+            text = localize(Res.string.sync_completed),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onPrimaryContainer
         )
@@ -196,7 +204,7 @@ private fun SyncStatusFailed(status: SyncStatus.Failed) {
     
     Column {
         Text(
-            text = "Sync failed",
+            text = localize(Res.string.sync_failed),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onErrorContainer
         )

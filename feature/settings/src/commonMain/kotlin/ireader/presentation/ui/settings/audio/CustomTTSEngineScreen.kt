@@ -31,6 +31,32 @@ import ireader.i18n.resources.display_name
 import ireader.i18n.resources.name
 import ireader.i18n.resources.sample_text
 import ireader.i18n.resources.type
+import ireader.i18n.resources.advanced_endpoint_mappings
+import ireader.i18n.resources.af_heart_af_bella_am_michael
+import ireader.i18n.resources.api_name_path
+import ireader.i18n.resources.audio_output_component_index
+import ireader.i18n.resources.auto_detect_schema_parameters
+import ireader.i18n.resources.choose_a_pre_configured_architecture_to_auto_pop
+import ireader.i18n.resources.description_optional
+import ireader.i18n.resources.direct_endpoint_url
+import ireader.i18n.resources.e_g_kokoro_82m_space
+import ireader.i18n.resources.engine_identity_access
+import ireader.i18n.resources.enter_text_to_synthesize
+import ireader.i18n.resources.gradio_endpoint_type
+import ireader.i18n.resources.hugging_face_access_token_optional
+import ireader.i18n.resources.hugging_face_space_gradio_studio
+import ireader.i18n.resources.hugging_face_space_url
+import ireader.i18n.resources.inspecting_space_endpoints
+import ireader.i18n.resources.live_voice_test_bench
+import ireader.i18n.resources.mapped_in_sequential_order_of_api_arguments
+import ireader.i18n.resources.no_parameters_mapped_yet_auto_detect_or_select_a
+import ireader.i18n.resources.options_comma_separated
+import ireader.i18n.resources.paste_any_hugging_face_space_url_or_repository_i
+import ireader.i18n.resources.save_engine
+import ireader.i18n.resources.starter_community_templates
+import ireader.i18n.resources.synthesizing_audio
+import ireader.i18n.resources.test_voice_synthesis
+import ireader.i18n.resources.voice_characteristics_quality_notes_etc
 
 /**
  * Dedicated full-screen Custom TTS Engine Studio.
@@ -102,7 +128,7 @@ fun CustomTTSEngineScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Hugging Face Space & Gradio Studio",
+                            text = localize(Res.string.hugging_face_space_gradio_studio),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -130,7 +156,7 @@ fun CustomTTSEngineScreen(
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Save Engine")
+                        Text(localize(Res.string.save_engine))
                     }
                 },
                 scrollBehavior = scrollBehavior
@@ -179,7 +205,7 @@ fun CustomTTSEngineScreen(
                         }
 
                         Text(
-                            text = "Paste any Hugging Face space URL or repository ID (e.g. hexgrad/Kokoro-82M). IReader will inspect its API endpoints, parameters, and audio stream format automatically.",
+                            text = localize(Res.string.paste_any_hugging_face_space_url_or_repository_i),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -190,7 +216,7 @@ fun CustomTTSEngineScreen(
                                 rawInputUrl = it
                                 spaceUrl = GradioSpaceDetector.normalizeSpaceUrl(it)
                             },
-                            label = { Text("Hugging Face Space / URL") },
+                            label = { Text(localize(Res.string.hugging_face_space_url)) },
                             placeholder = { Text("e.g. hexgrad/Kokoro-82M or https://....hf.space") },
                             leadingIcon = {
                                 Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -262,11 +288,11 @@ fun CustomTTSEngineScreen(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Inspecting Space Endpoints...")
+                                Text(localize(Res.string.inspecting_space_endpoints))
                             } else {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Auto-Detect Schema & Parameters")
+                                Text(localize(Res.string.auto_detect_schema_parameters))
                             }
                         }
 
@@ -321,14 +347,14 @@ fun CustomTTSEngineScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Starter Community Templates",
+                                text = localize(Res.string.starter_community_templates),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
 
                         Text(
-                            text = "Choose a pre-configured architecture to auto-populate parameter mappings, speed multiplier, and voice selectors instantly:",
+                            text = localize(Res.string.choose_a_pre_configured_architecture_to_auto_pop),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -396,7 +422,7 @@ fun CustomTTSEngineScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Engine Identity & Access",
+                            text = localize(Res.string.engine_identity_access),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -405,7 +431,7 @@ fun CustomTTSEngineScreen(
                             value = name,
                             onValueChange = { name = it },
                             label = { Text(localize(Res.string.display_name)) },
-                            placeholder = { Text("e.g. Kokoro 82M Space") },
+                            placeholder = { Text(localize(Res.string.e_g_kokoro_82m_space)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             shape = RoundedCornerShape(10.dp)
@@ -414,7 +440,7 @@ fun CustomTTSEngineScreen(
                         OutlinedTextField(
                             value = spaceUrl,
                             onValueChange = { spaceUrl = it },
-                            label = { Text("Direct Endpoint URL") },
+                            label = { Text(localize(Res.string.direct_endpoint_url)) },
                             placeholder = { Text("https://username-space.hf.space") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
@@ -424,7 +450,7 @@ fun CustomTTSEngineScreen(
                         OutlinedTextField(
                             value = apiKey,
                             onValueChange = { apiKey = it },
-                            label = { Text("Hugging Face Access Token (Optional)") },
+                            label = { Text(localize(Res.string.hugging_face_access_token_optional)) },
                             placeholder = { Text("Required only for private spaces (hf_...)") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
@@ -434,8 +460,8 @@ fun CustomTTSEngineScreen(
                         OutlinedTextField(
                             value = description,
                             onValueChange = { description = it },
-                            label = { Text("Description (Optional)") },
-                            placeholder = { Text("Voice characteristics, quality notes, etc.") },
+                            label = { Text(localize(Res.string.description_optional)) },
+                            placeholder = { Text(localize(Res.string.voice_characteristics_quality_notes_etc)) },
                             modifier = Modifier.fillMaxWidth(),
                             maxLines = 2,
                             shape = RoundedCornerShape(10.dp)
@@ -469,7 +495,7 @@ fun CustomTTSEngineScreen(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Live Voice Test Bench",
+                                text = localize(Res.string.live_voice_test_bench),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -480,7 +506,7 @@ fun CustomTTSEngineScreen(
                             value = testSentence,
                             onValueChange = { testSentence = it },
                             label = { Text(localize(Res.string.sample_text)) },
-                            placeholder = { Text("Enter text to synthesize...") },
+                            placeholder = { Text(localize(Res.string.enter_text_to_synthesize)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             maxLines = 1,
@@ -523,11 +549,11 @@ fun CustomTTSEngineScreen(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Synthesizing Audio...")
+                                Text(localize(Res.string.synthesizing_audio))
                             } else {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Test Voice Synthesis")
+                                Text(localize(Res.string.test_voice_synthesis))
                             }
                         }
 
@@ -589,7 +615,7 @@ fun CustomTTSEngineScreen(
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = "Mapped in sequential order of API arguments",
+                                    text = localize(Res.string.mapped_in_sequential_order_of_api_arguments),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
@@ -620,7 +646,7 @@ fun CustomTTSEngineScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "No parameters mapped yet. Auto-detect or select a starter template above.",
+                                    text = localize(Res.string.no_parameters_mapped_yet_auto_detect_or_select_a),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(16.dp)
@@ -675,7 +701,7 @@ fun CustomTTSEngineScreen(
                             ) {
                                 Icon(Icons.Default.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Text(
-                                    text = "Advanced Endpoint Mappings",
+                                    text = localize(Res.string.advanced_endpoint_mappings),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -723,7 +749,7 @@ fun CustomTTSEngineScreen(
                             OutlinedTextField(
                                 value = apiName,
                                 onValueChange = { apiName = it },
-                                label = { Text("API Name / Path") },
+                                label = { Text(localize(Res.string.api_name_path)) },
                                 placeholder = { Text("/predict or /generate") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
@@ -733,7 +759,7 @@ fun CustomTTSEngineScreen(
                             OutlinedTextField(
                                 value = audioOutputIndex,
                                 onValueChange = { audioOutputIndex = it.filter { c -> c.isDigit() } },
-                                label = { Text("Audio Output Component Index") },
+                                label = { Text(localize(Res.string.audio_output_component_index)) },
                                 placeholder = { Text("0") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
@@ -749,7 +775,7 @@ fun CustomTTSEngineScreen(
                                     value = apiType.name,
                                     onValueChange = {},
                                     readOnly = true,
-                                    label = { Text("Gradio Endpoint Type") },
+                                    label = { Text(localize(Res.string.gradio_endpoint_type)) },
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = apiTypeExpanded) },
                                     modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                                     shape = RoundedCornerShape(10.dp)
@@ -940,8 +966,8 @@ private fun ParameterEditorCard(
                         val list = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
                         onUpdate(param.copy(choices = list))
                     },
-                    label = { Text("Options (comma-separated)") },
-                    placeholder = { Text("af_heart, af_bella, am_michael") },
+                    label = { Text(localize(Res.string.options_comma_separated)) },
+                    placeholder = { Text(localize(Res.string.af_heart_af_bella_am_michael)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(8.dp)

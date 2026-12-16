@@ -103,7 +103,7 @@ fun GradioConfigEditDialog(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Quick Starter Templates",
+                            text = localize(Res.string.quick_starter_templates),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
@@ -163,7 +163,7 @@ fun GradioConfigEditDialog(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Paste any Hugging Face space URL or ID (e.g. hexgrad/Kokoro-TTS). We will inspect its API endpoints, parameters, and audio stream automatically.",
+                                text = localize(Res.string.paste_any_hugging_face_space_url_or_id_e_g_hexgr),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -179,7 +179,7 @@ fun GradioConfigEditDialog(
                                         rawInputUrl = it
                                         spaceUrl = GradioSpaceDetector.normalizeSpaceUrl(it)
                                     },
-                                    label = { Text("Hugging Face Space / URL") },
+                                    label = { Text(localize(Res.string.hugging_face_space_url)) },
                                     placeholder = { Text("username/space-name") },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true
@@ -245,7 +245,7 @@ fun GradioConfigEditDialog(
                                             color = MaterialTheme.colorScheme.onPrimary
                                         )
                                     } else {
-                                        Text("Auto Detect")
+                                        Text(localize(Res.string.auto_detect))
                                     }
                                 }
                             }
@@ -291,7 +291,7 @@ fun GradioConfigEditDialog(
                     OutlinedTextField(
                         value = spaceUrl,
                         onValueChange = { spaceUrl = it },
-                        label = { Text("Direct Endpoint URL") },
+                        label = { Text(localize(Res.string.direct_endpoint_url)) },
                         placeholder = { Text("https://username-space.hf.space") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -302,7 +302,7 @@ fun GradioConfigEditDialog(
                     OutlinedTextField(
                         value = apiKey,
                         onValueChange = { apiKey = it },
-                        label = { Text("Hugging Face Token / API Key (Optional)") },
+                        label = { Text(localize(Res.string.hugging_face_token_api_key_optional)) },
                         placeholder = { Text("For private spaces (hf_...)") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -389,7 +389,7 @@ fun GradioConfigEditDialog(
                                     } else {
                                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Test Voice")
+                                        Text(localize(Res.string.test_voice))
                                     }
                                 }
                             }
@@ -471,7 +471,7 @@ fun GradioConfigEditDialog(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Default.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text("Advanced Endpoint Settings", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(localize(Res.string.advanced_endpoint_settings), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             }
                             Icon(
                                 if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -513,7 +513,7 @@ fun GradioConfigEditDialog(
                         OutlinedTextField(
                             value = apiName,
                             onValueChange = { apiName = it },
-                            label = { Text("API Name / Endpoint") },
+                            label = { Text(localize(Res.string.api_name_endpoint)) },
                             placeholder = { Text("/predict or /text_to_speech") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
@@ -524,7 +524,7 @@ fun GradioConfigEditDialog(
                         OutlinedTextField(
                             value = audioOutputIndex,
                             onValueChange = { audioOutputIndex = it.filter { c -> c.isDigit() } },
-                            label = { Text("Audio Output Component Index") },
+                            label = { Text(localize(Res.string.audio_output_component_index)) },
                             placeholder = { Text("0") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
@@ -541,7 +541,7 @@ fun GradioConfigEditDialog(
                                 value = apiType.name,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("API Protocol Type") },
+                                label = { Text(localize(Res.string.api_protocol_type)) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = apiTypeExpanded) },
                                 modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             )
@@ -584,7 +584,7 @@ fun GradioConfigEditDialog(
                 },
                 enabled = spaceUrl.isNotBlank()
             ) {
-                Text("Save Voice Engine")
+                Text(localize(Res.string.save_voice_engine))
             }
         },
         dismissButton = {
@@ -625,7 +625,7 @@ private fun ParameterEditor(
                 OutlinedTextField(
                     value = param.name,
                     onValueChange = { onUpdate(param.copy(name = it)) },
-                    label = { Text("Param Name") },
+                    label = { Text(localize(Res.string.param_name)) },
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
@@ -650,7 +650,7 @@ private fun ParameterEditor(
                     value = param.type.name,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Parameter Type") },
+                    label = { Text(localize(Res.string.parameter_type)) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -704,7 +704,7 @@ private fun ParameterEditor(
                             isSpeedInput = if (!param.isTextInput) false else param.isSpeedInput
                         ))
                     },
-                    label = { Text("Receives Text") },
+                    label = { Text(localize(Res.string.receives_text)) },
                     leadingIcon = {
                         if (param.isTextInput) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -720,7 +720,7 @@ private fun ParameterEditor(
                             isTextInput = if (!param.isSpeedInput) false else param.isTextInput
                         ))
                     },
-                    label = { Text("Receives Speed") },
+                    label = { Text(localize(Res.string.receives_speed)) },
                     leadingIcon = {
                         if (param.isSpeedInput) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))

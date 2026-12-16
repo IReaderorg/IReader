@@ -25,6 +25,9 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
 import ireader.i18n.resources.deselect_all
 import ireader.i18n.resources.select_all
+import ireader.i18n.resources.choose_which_items_to_include_in_your_backup_by
+import ireader.i18n.resources.full_backup_options
+import ireader.i18n.resources.proceed_to_save
 
 @Composable
 fun BackupOptionsDialog(
@@ -39,7 +42,7 @@ fun BackupOptionsDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Full Backup Options",
+                text = localize(Res.string.full_backup_options),
                 style = MaterialTheme.typography.titleLarge
             )
         },
@@ -51,7 +54,7 @@ fun BackupOptionsDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Choose which items to include in your backup. By default, everything is selected to fully duplicate your app state.",
+                    text = localize(Res.string.choose_which_items_to_include_in_your_backup_by),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -143,7 +146,7 @@ fun BackupOptionsDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("Proceed to Save")
+                Text(localize(Res.string.proceed_to_save))
             }
         },
         dismissButton = {

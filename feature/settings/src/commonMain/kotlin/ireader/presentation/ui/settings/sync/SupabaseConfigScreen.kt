@@ -283,11 +283,11 @@ class SupabaseConfigScreen  {
         if (state.showImportDialog) {
             AlertDialog(
                 onDismissRequest = { viewModel.setShowImportDialog(false) },
-                title = { Text("Import Supabase Configuration") },
+                title = { Text(localize(Res.string.import_supabase_configuration)) },
                 text = {
                     Column {
                         Text(
-                            "Paste the exported configuration JSON below:",
+                            localize(Res.string.paste_the_exported_configuration_json_below),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -375,14 +375,14 @@ internal fun SingleProjectCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Personal Supabase Database",
+                        text = localize(Res.string.personal_supabase_database),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (isConfigured) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Sync library, progress, & categories to your own Supabase",
+                        text = localize(Res.string.sync_library_progress_categories_to_your_own_sup),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isConfigured) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                     )
@@ -415,7 +415,7 @@ internal fun SingleProjectCard(
                 ) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Copy SQL", style = MaterialTheme.typography.labelSmall)
+                    Text(localize(Res.string.copy_sql), style = MaterialTheme.typography.labelSmall)
                 }
 
                 OutlinedButton(
@@ -453,7 +453,7 @@ internal fun SingleProjectCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "How to setup your free Supabase",
+                            text = localize(Res.string.how_to_setup_your_free_supabase),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -484,7 +484,7 @@ internal fun SingleProjectCard(
             OutlinedTextField(
                 value = url,
                 onValueChange = onUrlChanged,
-                label = { Text("Project URL") },
+                label = { Text(localize(Res.string.project_url)) },
                 placeholder = { Text("https://xyzcompany.supabase.co") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
@@ -495,7 +495,7 @@ internal fun SingleProjectCard(
             OutlinedTextField(
                 value = apiKey,
                 onValueChange = onApiKeyChanged,
-                label = { Text("API Anon Key") },
+                label = { Text(localize(Res.string.api_anon_key)) },
                 placeholder = { Text("eyJhbGciOiJIUzI1NiIsIn...") },
                 modifier = Modifier.fillMaxWidth(),
                 trailingIcon = {
@@ -559,7 +559,7 @@ internal fun SingleProjectCard(
                 ) {
                     Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Save Config")
+                    Text(localize(Res.string.save_config))
                 }
 
                 if (isConfigured) {
@@ -597,13 +597,13 @@ internal fun AdvancedArchitectureCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Advanced: 7-Project Architecture",
+                        text = localize(Res.string.advanced_7_project_architecture),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Configure separate Supabase microservices per feature",
+                        text = localize(Res.string.configure_separate_supabase_microservices_per_fe),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

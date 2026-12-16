@@ -59,6 +59,8 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import org.koin.compose.koinInject
 import ireader.presentation.core.safePopBackStack
 import ireader.i18n.resources.*
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 class CommunitySourceConfigScreen {
     
     @OptIn(ExperimentalMaterial3Api::class)
@@ -199,7 +201,7 @@ private fun UrlConfigCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Community Backend Server",
+                        text = localize(Res.string.community_backend_server),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -214,7 +216,7 @@ private fun UrlConfigCard(
             Spacer(modifier = Modifier.height(4.dp))
             
             Text(
-                text = "Used exclusively for community novel catalogs, shared translations, and leaderboards. If you self-host your own community instance, enter your credentials below. Otherwise, the app uses its pre-configured default server.",
+                text = localize(Res.string.used_exclusively_for_community_novel_catalogs_sh),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -224,7 +226,7 @@ private fun UrlConfigCard(
             OutlinedTextField(
                 value = url,
                 onValueChange = onUrlChanged,
-                label = { Text("Community Server URL (Optional)") },
+                label = { Text(localize(Res.string.community_server_url_optional)) },
                 placeholder = { Text("https://your-community.supabase.co") },
                 leadingIcon = { Icon(Icons.Default.Link, contentDescription = null) },
                 modifier = Modifier.fillMaxWidth(),
@@ -236,8 +238,8 @@ private fun UrlConfigCard(
             OutlinedTextField(
                 value = apiKey,
                 onValueChange = onApiKeyChanged,
-                label = { Text("Community Server API Key (Optional)") },
-                placeholder = { Text("anon-public-key") },
+                label = { Text(localize(Res.string.community_server_api_key_optional)) },
+                placeholder = { Text(localize(Res.string.anon_public_key)) },
                 leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { showApiKey = !showApiKey }) {
@@ -290,7 +292,7 @@ private fun UrlConfigCard(
                     onClick = onReset,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Reset to Default App Server")
+                    Text(localize(Res.string.reset_to_default_app_server))
                 }
             }
             
