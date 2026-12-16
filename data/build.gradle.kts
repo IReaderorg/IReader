@@ -131,9 +131,10 @@ kotlin {
             }
         }
         
-        getByName("desktopTest") {
-            dependencies {
-                implementation(kotlin("test"))
+        // Android host tests and desktop tests both run on the JVM.
+        for (name in listOf("androidHostTest", "desktopTest")) {
+            getByName(name).kotlin.srcDir("src/jvmTest/kotlin")
+            getByName(name).dependencies {
                 implementation(libs.sqldelight.jvm)
             }
         }

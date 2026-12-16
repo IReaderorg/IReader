@@ -20,8 +20,8 @@ private inline fun reuseOrder(
     if (previous.size != visible.size || byId.size != visible.size) return null
     val ordered = ArrayList<Chapter>(previous.size)
     for (old in previous) {
-        val fresh = byId[old.id] ?: break
-        if (!sameKeys(old, fresh)) break
+        val fresh = byId[old.id]
+        if (fresh == null || !sameKeys(old, fresh)) break
         ordered.add(fresh)
     }
     return ordered.takeIf { it.size == previous.size }
