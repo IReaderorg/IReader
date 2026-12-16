@@ -14,6 +14,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.quote.QuoteCardStyle
 import ireader.domain.models.quote.QuoteCardStyleColors
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.your_quote_will_appear_here
 
 /**
  * Live preview of quote with selected style.
@@ -50,7 +53,7 @@ fun QuoteLivePreview(
                 )
             } else {
                 Text(
-                    text = "Your quote will appear here...",
+                    text = localize(Res.string.your_quote_will_appear_here),
                     style = MaterialTheme.typography.headlineSmall,
                     color = getStyleTextColor(style).copy(alpha = 0.4f),
                     textAlign = TextAlign.Center,

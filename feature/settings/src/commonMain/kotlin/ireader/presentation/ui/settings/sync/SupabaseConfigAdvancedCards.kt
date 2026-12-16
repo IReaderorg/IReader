@@ -775,8 +775,12 @@ internal fun ContentSyncSelectionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(localize(Res.string.sync_books), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(localize(Res.string.sync_library_novels_and_book_metadata_optional), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.sync_books),
+                        style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        localize(Res.string.sync_library_novels_and_book_metadata_optional),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = syncBooks, onCheckedChange = onToggleBooks)
             }
@@ -791,8 +795,12 @@ internal fun ContentSyncSelectionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(localize(Res.string.sync_chapters), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(localize(Res.string.sync_chapter_list_bookmarks_and_read_states), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.sync_chapters),
+                        style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        localize(Res.string.sync_chapter_list_bookmarks_and_read_states),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = syncChapters, onCheckedChange = onToggleChapters)
             }
@@ -807,8 +815,12 @@ internal fun ContentSyncSelectionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(localize(Res.string.sync_chapter_content_full_text), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(localize(Res.string.upload_full_downloaded_chapter_bodies_default_of), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.sync_chapter_content_full_text),
+                        style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        localize(Res.string.upload_full_downloaded_chapter_bodies_default_of),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = syncChapterContent, onCheckedChange = onToggleChapterContent)
             }
@@ -823,8 +835,12 @@ internal fun ContentSyncSelectionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(localize(Res.string.sync_reading_progress), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(localize(Res.string.sync_active_reading_positions_and_last_read_time), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.sync_reading_progress),
+                        style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        localize(Res.string.sync_active_reading_positions_and_last_read_time),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = syncProgress, onCheckedChange = onToggleProgress)
             }
@@ -900,7 +916,9 @@ internal fun CommunityServerCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(localize(Res.string.use_custom_community_server), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        localize(Res.string.use_custom_community_server),
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (!useCustom) "Currently using default community server (built into app)" else "Custom community backend active",
                         style = MaterialTheme.typography.bodySmall,

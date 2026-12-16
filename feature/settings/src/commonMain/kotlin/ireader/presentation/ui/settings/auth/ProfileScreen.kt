@@ -175,10 +175,12 @@ private fun EditProfileDialog(
                     label = { Text(localize(Res.string.bio)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = avatar, onValueChange = { avatar = it },
-                    label = { Text(localize(Res.string.avatar_image_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    label = { Text(
+                        localize(Res.string.avatar_image_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = cover, onValueChange = { cover = it },
-                    label = { Text(localize(Res.string.cover_image_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    label = { Text(
+                        localize(Res.string.cover_image_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },
     )

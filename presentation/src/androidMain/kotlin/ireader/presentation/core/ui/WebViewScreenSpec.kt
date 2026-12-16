@@ -104,6 +104,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.core.parameter.parametersOf
 import ireader.presentation.core.safePopBackStack
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 @OptIn(
     ExperimentalCoroutinesApi::class, ExperimentalMaterial3Api::class
 )
@@ -374,7 +376,7 @@ private fun ModernWebViewTopBar(
                             shape = RoundedCornerShape(16.dp),
                             placeholder = { 
                                 Text(
-                                    "Enter URL", 
+                                    localize(Res.string.enter_url), 
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                     maxLines = 1,

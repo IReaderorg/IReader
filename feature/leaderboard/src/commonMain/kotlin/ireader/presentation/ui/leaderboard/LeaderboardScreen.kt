@@ -56,6 +56,13 @@ import kotlin.math.roundToInt
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.retry
+import ireader.i18n.resources.all_readers
+import ireader.i18n.resources.be_the_first_to_sync_your_reading_stats_2
+import ireader.i18n.resources.failed_to_load_rankings
+import ireader.i18n.resources.hall_of_readers
+import ireader.i18n.resources.no_rankings_yet_2
+import ireader.i18n.resources.ranked_by_level
+import ireader.i18n.resources.sync_my_stats_2
 
 private val Gold = Color(0xFFFFC73C)
 private val Silver = Color(0xFFC6CCD6)
@@ -109,7 +116,7 @@ fun LeaderboardScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("All Readers", style = MaterialTheme.typography.titleMedium,
+                            Text(localize(Res.string.all_readers), style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold)
                             Text("${list.size}", style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -153,10 +160,12 @@ private fun HallHeader(onBack: () -> Unit, onSync: () -> Unit, isSyncing: Boolea
                     else Icon(Icons.Filled.Sync, "Sync", tint = MaterialTheme.colorScheme.onPrimary)
                 }
             }
-            Text("Hall of Readers", color = MaterialTheme.colorScheme.onPrimary, fontSize = 22.sp,
+            Text(localize(Res.string.hall_of_readers), color = MaterialTheme.colorScheme.onPrimary, fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp), textAlign = TextAlign.Center)
-            Text("Ranked by level", color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f), fontSize = 12.sp,
+            Text(
+                localize(Res.string.ranked_by_level),
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f), fontSize = 12.sp,
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp), textAlign = TextAlign.Center)
         }
     }
@@ -297,9 +306,13 @@ private fun EmptyHall(onSync: () -> Unit, isSyncing: Boolean) {
     ) {
         Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(64.dp))
         Spacer(Modifier.height(12.dp))
-        Text("No rankings yet", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            localize(Res.string.no_rankings_yet_2),
+            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text("Be the first to sync your reading stats.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(
+            localize(Res.string.be_the_first_to_sync_your_reading_stats_2),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
         Button(onClick = onSync, enabled = !isSyncing) {
@@ -308,7 +321,7 @@ private fun EmptyHall(onSync: () -> Unit, isSyncing: Boolean) {
                     color = MaterialTheme.colorScheme.onPrimary)
                 Spacer(Modifier.width(8.dp))
             }
-            Text("Sync my stats")
+            Text(localize(Res.string.sync_my_stats_2))
         }
     }
 }
@@ -332,7 +345,7 @@ private fun ErrorHall(
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "Failed to load rankings",
+            localize(Res.string.failed_to_load_rankings),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
@@ -364,7 +377,7 @@ private fun ErrorHall(
                     )
                     Spacer(Modifier.width(8.dp))
                 }
-                Text("Sync my stats")
+                Text(localize(Res.string.sync_my_stats_2))
             }
         }
     }

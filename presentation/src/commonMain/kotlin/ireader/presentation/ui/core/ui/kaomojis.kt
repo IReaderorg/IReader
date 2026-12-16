@@ -20,6 +20,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ireader.presentation.ui.core.theme.ContentAlpha
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.add_sources
 
 /** All credit belongs to tachiyomi**/
 val kaomojis = listOf(
@@ -78,7 +81,7 @@ fun EmptyScreen(
             androidx.compose.material3.Button(
                 onClick = onButtonClicked
             ) {
-                Text(text = "Add Sources")
+                Text(text = localize(Res.string.add_sources))
             }
         }
 

@@ -86,6 +86,7 @@ import ireader.i18n.resources.skip
 import ireader.i18n.resources.the_book_could_not_be_found_in_the_target_source
 import ireader.i18n.resources.there_are_no_novels_in_this_source_to_migrate
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.Res
 
 /**
  * Modern redesigned Source Migration Screen
@@ -260,7 +261,7 @@ private fun MigrationCompletionDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                "Successful:",
+                                localize(Res.string.successful),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )

@@ -32,6 +32,9 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
 import ireader.i18n.resources.install
+import ireader.i18n.resources.source_required
+import ireader.i18n.resources.this_book_is_from
+import ireader.i18n.resources.you_need_to_install_this_source_to_read_this_boo
 
 /**
  * Dialog shown when a popular book's source is not installed.
@@ -78,7 +81,7 @@ fun SourceInstallDialog(
         },
         title = {
             Text(
-                text = "Source Required",
+                text = localize(Res.string.source_required),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -91,7 +94,7 @@ fun SourceInstallDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "This book is from:",
+                    text = localize(Res.string.this_book_is_from),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -140,7 +143,7 @@ fun SourceInstallDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = "You need to install this source to read this book. Would you like to install it now?",
+                    text = localize(Res.string.you_need_to_install_this_source_to_read_this_boo),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

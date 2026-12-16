@@ -48,6 +48,16 @@ import ireader.i18n.resources.delete
 import ireader.i18n.resources.edit
 import ireader.i18n.resources.no_quotes_yet
 import ireader.i18n.resources.share
+import ireader.i18n.resources.anonymous
+import ireader.i18n.resources.copy_text
+import ireader.i18n.resources.create_your_first_quote
+import ireader.i18n.resources.delete_quote
+import ireader.i18n.resources.my_quotes
+import ireader.i18n.resources.quote_too_short_minimum_10_characters
+import ireader.i18n.resources.search_quotes
+import ireader.i18n.resources.share_to_discord
+import ireader.i18n.resources.this_quote_will_be_permanently_deleted
+import ireader.i18n.resources.username_optional
 
 /**
  * Instagram-style quote cards gallery with masonry layout
@@ -181,7 +191,7 @@ private fun InstagramHeader(
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "My Quotes",
+                    localize(Res.string.my_quotes),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -203,7 +213,7 @@ private fun InstagramHeader(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearch,
-                placeholder = { Text("Search quotes...") },
+                placeholder = { Text(localize(Res.string.search_quotes)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -395,7 +405,7 @@ private fun InstagramQuoteCard(
                         leadingIcon = { Icon(Icons.Default.Edit, null) }
                     )
                     DropdownMenuItem(
-                        text = { Text("Copy Text") },
+                        text = { Text(localize(Res.string.copy_text)) },
                         onClick = {
                             showMenu = false
                             val quoteWithInfo = if (!quote.author.isNullOrBlank()) {
@@ -494,7 +504,7 @@ private fun InstagramEmptyState(
                 Icon(Icons.Default.Add, null, Modifier.size(24.dp))
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "Create Your First Quote",
+                    localize(Res.string.create_your_first_quote),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -519,8 +529,8 @@ private fun ModernDeleteDialog(
                 tint = MaterialTheme.colorScheme.error
             )
         },
-        title = { Text("Delete Quote?", fontWeight = FontWeight.Bold) },
-        text = { Text("This quote will be permanently deleted.") },
+        title = { Text(localize(Res.string.delete_quote), fontWeight = FontWeight.Bold) },
+        text = { Text(localize(Res.string.this_quote_will_be_permanently_deleted)) },
         confirmButton = {
             Button(
                 onClick = onConfirm,
@@ -562,12 +572,12 @@ private fun ModernShareDialog(
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        title = { Text("Share to Discord", fontWeight = FontWeight.Bold) },
+        title = { Text(localize(Res.string.share_to_discord), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 when {
                     validation?.tooShort == true -> {
-                        Text("Quote too short (minimum 10 characters).")
+                        Text(localize(Res.string.quote_too_short_minimum_10_characters))
                     }
                     else -> {
                         // Style selector
@@ -600,8 +610,8 @@ private fun ModernShareDialog(
                         OutlinedTextField(
                             value = username,
                             onValueChange = { username = it },
-                            label = { Text("Username (optional)") },
-                            placeholder = { Text("Anonymous") },
+                            label = { Text(localize(Res.string.username_optional)) },
+                            placeholder = { Text(localize(Res.string.anonymous)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp)

@@ -57,6 +57,10 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
 import ireader.i18n.resources.purchase
 import ireader.i18n.resources.spirit_stone_shop
+import ireader.i18n.resources.confirm_purchase
+import ireader.i18n.resources.equip
+import ireader.i18n.resources.no_items_available_yet
+import ireader.i18n.resources.your_balance
 
 private val GoldColor = Color(0xFFFFD700)
 private val DiamondColor = Color(0xFFE91E63)
@@ -195,7 +199,7 @@ fun SpiritStoneShopScreen(
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Text(
-                                    "No items available yet",
+                                    localize(Res.string.no_items_available_yet),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -230,7 +234,7 @@ fun SpiritStoneShopScreen(
                         modifier = Modifier.size(48.dp).clip(CircleShape)
                     )
                 },
-                title = { Text("Confirm Purchase", fontWeight = FontWeight.Bold) },
+                title = { Text(localize(Res.string.confirm_purchase), fontWeight = FontWeight.Bold) },
                 text = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Purchase $selectedName?")
@@ -299,7 +303,7 @@ private fun BalanceCard(spiritStones: Long) {
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(
-                        "Your Balance",
+                        localize(Res.string.your_balance),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -404,7 +408,7 @@ private fun TitleShopItem(
             if (isOwned) {
                 if (!isActive) {
                     TextButton(onClick = onEquip) {
-                        Text("Equip", fontWeight = FontWeight.Bold)
+                        Text(localize(Res.string.equip), fontWeight = FontWeight.Bold)
                     }
                 }
             } else {

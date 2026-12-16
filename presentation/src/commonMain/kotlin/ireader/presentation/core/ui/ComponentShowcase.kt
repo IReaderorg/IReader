@@ -21,6 +21,11 @@ import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.add
+import ireader.i18n.resources.buttons_example
+import ireader.i18n.resources.card_example
+import ireader.i18n.resources.component_showcase
+import ireader.i18n.resources.pills_example
+import ireader.i18n.resources.this_is_an_elevated_card_with_proper_material_de
 
 /**
  * Component showcase demonstrating the enhanced UI components.
@@ -32,7 +37,7 @@ fun ComponentShowcase() {
     IReaderScaffold(
         topBar = { scrollBehavior ->
             AppBar(
-                title = { Text("Component Showcase") },
+                title = { Text(localize(Res.string.component_showcase)) },
                 navigationIcon = {
                     ActionButton(
                         title = "Back",
@@ -73,8 +78,8 @@ fun ComponentShowcase() {
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Card Example")
-                        Text("This is an elevated card with proper Material Design 3 styling.")
+                        Text(localize(Res.string.card_example))
+                        Text(localize(Res.string.this_is_an_elevated_card_with_proper_material_de))
                     }
                 }
             }
@@ -92,7 +97,7 @@ fun ComponentShowcase() {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Pills Example:")
+                    Text(localize(Res.string.pills_example))
                     Pill(text = "Primary")
                     OutlinedPill(text = "Outlined")
                     SmallPill(text = "Small")
@@ -103,7 +108,7 @@ fun ComponentShowcase() {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Buttons Example:")
+                    Text(localize(Res.string.buttons_example))
                     ActionButton(
                         title = "Action Button",
                         icon = Icons.Default.Refresh,

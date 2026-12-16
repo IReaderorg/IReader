@@ -30,6 +30,9 @@ import ireader.i18n.resources.loading_1
 import ireader.i18n.resources.no_plugins_available
 import ireader.i18n.resources.retry
 import ireader.i18n.resources.tools
+import ireader.i18n.resources.install_plugins_to_enhance_your_reading_experien
+import ireader.i18n.resources.reader_tools
+import ireader.i18n.resources.select_a_plugin_to_get_started
 
 /**
  * Panel that displays feature plugins in the reader screen.
@@ -236,7 +239,7 @@ private fun PluginTabRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Reader Tools",
+                text = localize(Res.string.reader_tools),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -385,7 +388,7 @@ private fun EmptyPluginsContent() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "Install plugins to enhance your reading experience",
+                text = localize(Res.string.install_plugins_to_enhance_your_reading_experien),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -405,7 +408,7 @@ private fun NoPluginSelectedContent() {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "Select a plugin to get started",
+            text = localize(Res.string.select_a_plugin_to_get_started),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

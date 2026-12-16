@@ -272,7 +272,7 @@ fun TranslationEngineStatusCard(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Enter your API key below. The key is saved locally in preferences.",
+                        text = localize(Res.string.enter_your_api_key_below_the_key_is_saved_locall),
                         style = MaterialTheme.typography.bodySmall
                     )
                     OutlinedTextField(
@@ -300,7 +300,7 @@ fun TranslationEngineStatusCard(
                         showKeyInputDialog = false
                     }
                 ) {
-                    Text("Save Key")
+                    Text(localize(Res.string.save_key))
                 }
             },
             dismissButton = {
@@ -402,7 +402,7 @@ fun TranslateButton(
                             onClick = { onClick(true) },
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                         ) {
-                            Text("Force Cloud Refresh", style = MaterialTheme.typography.labelSmall)
+                            Text(localize(Res.string.force_cloud_refresh), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }

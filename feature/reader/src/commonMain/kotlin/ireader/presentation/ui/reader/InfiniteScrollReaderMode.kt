@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import ireader.core.source.model.Page
 import ireader.domain.models.entities.Chapter
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.end_of_all_loaded_chapters
 
 /**
  * Infinite scroll reading mode — concatenates multiple chapters into one stream.
@@ -256,7 +259,7 @@ fun InfiniteScrollReaderContent(
         if (!hasMoreChapters && loadedChapters.size > 1) {
             item(key = "end") {
                 Text(
-                    text = "End of all loaded chapters",
+                    text = localize(Res.string.end_of_all_loaded_chapters),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier

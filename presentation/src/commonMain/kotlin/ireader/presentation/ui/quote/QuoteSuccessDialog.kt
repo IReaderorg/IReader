@@ -13,6 +13,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.component.animations.infiniteRepeatable
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.create_another
+import ireader.i18n.resources.success_2
+import ireader.i18n.resources.view_in_my_quotes
 
 /**
  * Success dialog shown after saving or sharing a quote.
@@ -57,7 +62,7 @@ fun QuoteSuccessDialog(
         },
         title = {
             Text(
-                text = "Success!",
+                text = localize(Res.string.success_2),
                 style = MaterialTheme.typography.headlineSmall
             )
         },
@@ -69,12 +74,12 @@ fun QuoteSuccessDialog(
         },
         confirmButton = {
             TextButton(onClick = onViewMyQuotes) {
-                Text("View in My Quotes")
+                Text(localize(Res.string.view_in_my_quotes))
             }
         },
         dismissButton = {
             TextButton(onClick = onCreateAnother) {
-                Text("Create Another")
+                Text(localize(Res.string.create_another))
             }
         },
         modifier = modifier

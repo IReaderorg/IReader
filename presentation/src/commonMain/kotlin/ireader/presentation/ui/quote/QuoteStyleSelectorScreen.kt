@@ -18,6 +18,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.quote.QuoteCardStyle
 import ireader.domain.models.quote.QuoteCardStyleColors
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.by_sample_author
+import ireader.i18n.resources.choose_a_style
+import ireader.i18n.resources.sample_book_title
+import ireader.i18n.resources.tap_to_select
 
 /**
  * Instagram story-style quote style selector screen.
@@ -36,7 +42,7 @@ fun QuoteStyleSelectorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Choose a Style") },
+                title = { Text(localize(Res.string.choose_a_style)) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
@@ -136,13 +142,13 @@ private fun QuoteStylePreview(
             Spacer(modifier = Modifier.height(8.dp))
             
             Text(
-                text = "Sample Book Title",
+                text = localize(Res.string.sample_book_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = getStyleTextColor(style).copy(alpha = 0.8f)
             )
             
             Text(
-                text = "by Sample Author",
+                text = localize(Res.string.by_sample_author),
                 style = MaterialTheme.typography.bodyMedium,
                 color = getStyleTextColor(style).copy(alpha = 0.6f)
             )
@@ -150,7 +156,7 @@ private fun QuoteStylePreview(
             Spacer(modifier = Modifier.height(24.dp))
             
             Text(
-                text = "Tap to select",
+                text = localize(Res.string.tap_to_select),
                 style = MaterialTheme.typography.labelLarge,
                 color = getStyleTextColor(style).copy(alpha = 0.5f)
             )

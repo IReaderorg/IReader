@@ -27,6 +27,7 @@ import ireader.domain.models.entities.DonationLeaderboardEntry
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 @Composable
 fun DonationLeaderboardContent(
@@ -53,7 +54,7 @@ fun DonationLeaderboardContent(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        "Loading donation leaderboard...",
+                        localize(Res.string.loading_donation_leaderboard),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

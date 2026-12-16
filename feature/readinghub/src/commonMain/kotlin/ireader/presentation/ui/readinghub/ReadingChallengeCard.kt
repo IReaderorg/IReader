@@ -49,6 +49,10 @@ import ireader.domain.models.gamification.ReadingChallenge
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
+import ireader.i18n.resources.create_goal
+import ireader.i18n.resources.custom_minutes
+import ireader.i18n.resources.reading_goals
+import ireader.i18n.resources.tap_to_set_a_goal
 
 private val ChallengeGreen = Color(0xFF4CAF50)
 private val ChallengeBlue = Color(0xFF2196F3)
@@ -80,7 +84,7 @@ fun ReadingChallengeCard(
                     Text(text = "🎯", fontSize = 22.sp)
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Reading Goals",
+                        text = localize(Res.string.reading_goals),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -235,7 +239,7 @@ private fun ChallengeRow(
             } else {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Tap to set a goal",
+                    text = localize(Res.string.tap_to_set_a_goal),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -353,7 +357,7 @@ private fun CreateChallengeDialog(
                 OutlinedTextField(
                     value = inputMinutes,
                     onValueChange = { inputMinutes = it.filter { c -> c.isDigit() } },
-                    label = { Text("Custom (minutes)") },
+                    label = { Text(localize(Res.string.custom_minutes)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -366,7 +370,7 @@ private fun CreateChallengeDialog(
                 },
                 enabled = inputMinutes.toLongOrNull()?.let { it > 0 } == true
             ) {
-                Text("Create Goal")
+                Text(localize(Res.string.create_goal))
             }
         },
         dismissButton = {

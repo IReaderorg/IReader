@@ -116,7 +116,7 @@ fun ChapterBar(
                         // Load all chapters option (only for paginated sources)
                         if (vm.isPaginated) {
                             DropdownMenuItem(
-                                text = { Text("Load All Chapters") },
+                                text = { Text(localize(Res.string.load_all_chapters)) },
                                 onClick = {
                                     showDownloadMenu = false
                                     onLoadAll()
@@ -147,14 +147,14 @@ fun ChapterBar(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Download Chapter Range") },
+                            text = { Text(localize(Res.string.download_chapter_range)) },
                             onClick = {
                                 showDownloadMenu = false
                                 vm.showChapterRangeDownloadDialog()
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Download Next Chapters") },
+                            text = { Text(localize(Res.string.download_next_chapters)) },
                             onClick = {
                                 showDownloadMenu = false
                                 vm.showDownloadNextChaptersDialog()

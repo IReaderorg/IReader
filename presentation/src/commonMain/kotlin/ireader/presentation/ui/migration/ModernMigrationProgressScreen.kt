@@ -113,7 +113,7 @@ fun ModernMigrationProgressScreen(
                 title = {
                     Column {
                         Text(
-                            "Migration Progress",
+                            localize(Res.string.migration_progress),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -385,7 +385,7 @@ private fun CurrentMigrationCard(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Currently Migrating",
+                                localize(Res.string.currently_migrating),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
                             )

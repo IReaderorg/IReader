@@ -160,6 +160,7 @@ import ireader.presentation.core.NavigationRoutes
 import kotlinx.coroutines.launch
 
 import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
+import ireader.i18n.resources.Res
 
 // The settings screen and the reader edit the same stored values.
 object ReaderSliderRanges {
@@ -261,7 +262,7 @@ fun ReaderScreenTab(
         item {
             // Reading Presets Section
             Text(
-                text = "Reading Presets",
+                text = localize(Res.string.reading_presets),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )

@@ -45,6 +45,10 @@ import ireader.domain.models.entities.TrackSearchResult
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.close
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.localize
+import ireader.i18n.resources.search_anilist
+import ireader.i18n.resources.search_for_a_manga_or_light_novel_to_track
+import ireader.i18n.resources.search_manga_novel
 
 /**
  * Dialog for searching and selecting a tracking entry from AniList
@@ -85,7 +89,7 @@ fun TrackingSearchDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Search AniList",
+                        text = localize(Res.string.search_anilist),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -104,7 +108,7 @@ fun TrackingSearchDialog(
                         onQueryChange(it)
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search manga/novel...") },
+                    placeholder = { Text(localize(Res.string.search_manga_novel)) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -147,7 +151,7 @@ fun TrackingSearchDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Search for a manga or light novel to track",
+                            text = localize(Res.string.search_for_a_manga_or_light_novel_to_track),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

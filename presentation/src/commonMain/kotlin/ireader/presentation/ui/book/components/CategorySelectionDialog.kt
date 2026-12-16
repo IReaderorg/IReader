@@ -60,7 +60,7 @@ fun CategorySelectionDialog(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "The book will be added without a category.",
+                        text = localize(Res.string.the_book_will_be_added_without_a_category),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

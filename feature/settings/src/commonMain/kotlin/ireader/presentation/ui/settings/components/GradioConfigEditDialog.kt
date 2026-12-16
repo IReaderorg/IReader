@@ -471,7 +471,9 @@ fun GradioConfigEditDialog(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Default.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text(localize(Res.string.advanced_endpoint_settings), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    localize(Res.string.advanced_endpoint_settings),
+                                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             }
                             Icon(
                                 if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,

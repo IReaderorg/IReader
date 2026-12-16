@@ -42,6 +42,9 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.skip
 import ireader.i18n.resources.update
 import ireader.i18n.resources.update_all
+import ireader.i18n.resources.plugin_update_required
+import ireader.i18n.resources.skip_all
+import ireader.i18n.resources.some_plugins_are_incompatible_with_this_version
 
 /**
  * Dialog shown when incompatible plugins are detected.
@@ -73,14 +76,14 @@ fun IncompatiblePluginDialog(
         },
         title = {
             Text(
-                text = "Plugin Update Required",
+                text = localize(Res.string.plugin_update_required),
                 style = MaterialTheme.typography.headlineSmall
             )
         },
         text = {
             Column {
                 Text(
-                    text = "Some plugins are incompatible with this version of IReader and need to be updated.",
+                    text = localize(Res.string.some_plugins_are_incompatible_with_this_version),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -144,7 +147,7 @@ fun IncompatiblePluginDialog(
                 },
                 enabled = !isUpdating
             ) {
-                Text("Skip All")
+                Text(localize(Res.string.skip_all))
             }
         }
     )

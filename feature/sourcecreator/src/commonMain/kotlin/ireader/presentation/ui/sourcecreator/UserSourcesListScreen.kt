@@ -263,14 +263,14 @@ private fun EmptyState(
         Spacer(modifier = Modifier.height(16.dp))
         
         Text(
-            "No User Sources",
+            localize(Res.string.no_user_sources),
             style = MaterialTheme.typography.titleLarge
         )
         
         Spacer(modifier = Modifier.height(8.dp))
         
         Text(
-            "Create your own sources to scrape novels from any website, or import sources shared by others.",
+            localize(Res.string.create_your_own_sources_to_scrape_novels_from_an),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

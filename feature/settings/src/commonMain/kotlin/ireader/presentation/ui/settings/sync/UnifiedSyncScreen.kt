@@ -275,8 +275,13 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(localize(Res.string.sync_books_library), style = MaterialTheme.typography.bodyLarge)
-                                Text(localize(Res.string.save_and_sync_book_details_metadata), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    localize(Res.string.sync_books_library), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    localize(Res.string.save_and_sync_book_details_metadata),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             Switch(checked = state.syncBooksEnabled, onCheckedChange = onToggleSyncBooks)
                         }
@@ -290,8 +295,14 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(localize(Res.string.sync_chapters_status), style = MaterialTheme.typography.bodyLarge)
-                                Text(localize(Res.string.sync_chapter_numbers_read_status_bookmarks_and_l), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    localize(Res.string.sync_chapters_status),
+                                    style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    localize(Res.string.sync_chapter_numbers_read_status_bookmarks_and_l),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             Switch(checked = state.syncChaptersEnabled, onCheckedChange = onToggleSyncChapters)
                         }
@@ -305,8 +316,14 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(localize(Res.string.sync_chapter_content_full_text), style = MaterialTheme.typography.bodyLarge)
-                                Text(localize(Res.string.upload_downloaded_chapter_bodies_to_self_hosted), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    localize(Res.string.sync_chapter_content_full_text),
+                                    style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    localize(Res.string.upload_downloaded_chapter_bodies_to_self_hosted),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             Switch(checked = state.syncChapterContentEnabled, onCheckedChange = onToggleSyncChapterContent)
                         }
@@ -362,8 +379,14 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(localize(Res.string.auto_sync_on_app_launch), style = MaterialTheme.typography.bodyLarge)
-                                Text(localize(Res.string.check_for_cloud_updates_when_opening_app), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    localize(Res.string.auto_sync_on_app_launch),
+                                    style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    localize(Res.string.check_for_cloud_updates_when_opening_app),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             Switch(checked = state.autoSyncOnLaunch, onCheckedChange = onToggleAutoSyncOnLaunch)
                         }
@@ -392,8 +415,13 @@ fun UnifiedSyncScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(localize(Res.string.sync_on_wi_fi_only), style = MaterialTheme.typography.bodyLarge)
-                                Text(localize(Res.string.prevent_background_mobile_data_usage), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    localize(Res.string.sync_on_wi_fi_only), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    localize(Res.string.prevent_background_mobile_data_usage),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             Switch(checked = state.syncOnWifiOnly, onCheckedChange = onToggleSyncOnWifiOnly)
                         }

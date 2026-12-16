@@ -33,7 +33,7 @@ fun DownloadNextChaptersDialog(
         AlertDialog(
             onDismissRequest = { vm.hideDownloadNextChaptersDialog() },
             title = {
-                Text(text = "Download Next Chapters")
+                Text(text = localize(Res.string.download_next_chapters))
             },
             text = {
                 Column(
@@ -41,7 +41,7 @@ fun DownloadNextChaptersDialog(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        text = "Download chapters starting from a specific point. " +
+                        text = localize(Res.string.download_chapters_starting_from_a_specific_point) +
                                "Total available: $totalChapters chapters",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -51,7 +51,7 @@ fun DownloadNextChaptersDialog(
                     OutlinedTextField(
                         value = vm.downloadNextStartChapter,
                         onValueChange = { vm.updateDownloadNextStartChapter(it) },
-                        label = { Text("Start From Chapter") },
+                        label = { Text(localize(Res.string.start_from_chapter)) },
                         placeholder = { Text((currentChapterIndex + 1).toString()) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
@@ -65,12 +65,12 @@ fun DownloadNextChaptersDialog(
                     OutlinedTextField(
                         value = vm.downloadNextChapterCount,
                         onValueChange = { vm.updateDownloadNextChapterCount(it) },
-                        label = { Text("Number of Chapters") },
+                        label = { Text(localize(Res.string.number_of_chapters)) },
                         placeholder = { Text("10") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         supportingText = { 
-                            Text("How many chapters to download (or leave empty for all remaining)")
+                            Text(localize(Res.string.how_many_chapters_to_download_or_leave_empty_for))
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -88,7 +88,7 @@ fun DownloadNextChaptersDialog(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Next 5", style = MaterialTheme.typography.labelMedium)
+                            Text(localize(Res.string.next_5), style = MaterialTheme.typography.labelMedium)
                         }
                         
                         // Download next 10 chapters
@@ -99,7 +99,7 @@ fun DownloadNextChaptersDialog(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Next 10", style = MaterialTheme.typography.labelMedium)
+                            Text(localize(Res.string.next_10), style = MaterialTheme.typography.labelMedium)
                         }
                         
                         // Download next 20 chapters
@@ -110,7 +110,7 @@ fun DownloadNextChaptersDialog(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Next 20", style = MaterialTheme.typography.labelMedium)
+                            Text(localize(Res.string.next_20), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     
@@ -122,7 +122,7 @@ fun DownloadNextChaptersDialog(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("All Remaining Chapters")
+                        Text(localize(Res.string.all_remaining_chapters))
                     }
                 }
             },

@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.sourcecreator.components.*
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Screen for creating and editing user-defined sources.
@@ -114,7 +116,7 @@ fun SourceCreatorScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            "Validation Errors:",
+                            localize(Res.string.validation_errors),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )

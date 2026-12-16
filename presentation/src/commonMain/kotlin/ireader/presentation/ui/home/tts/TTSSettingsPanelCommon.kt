@@ -137,6 +137,7 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.reader.components.countWords
 import kotlinx.coroutines.delay
 import ireader.domain.utils.extensions.currentTimeToLong
+import ireader.i18n.resources.Res
 
 /**
  * TTS Settings Panel - Modern modal bottom sheet with scrolling
@@ -415,7 +416,7 @@ fun TTSSettingsPanelCommon(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Page Mode",
+                                        text = localize(Res.string.page_mode),
                                         style = MaterialTheme.typography.bodyMedium
                                     )
                                     Text(

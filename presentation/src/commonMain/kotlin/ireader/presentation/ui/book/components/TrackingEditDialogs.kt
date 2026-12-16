@@ -36,7 +36,7 @@ fun TrackingStatusDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Select Status", fontWeight = FontWeight.Bold) },
+        title = { Text(localize(Res.string.select_status), fontWeight = FontWeight.Bold) },
         text = {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -114,7 +114,7 @@ fun TrackingProgressDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Update Progress", fontWeight = FontWeight.Bold) },
+        title = { Text(localize(Res.string.update_progress), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -198,7 +198,7 @@ fun TrackingScoreDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Update Score", fontWeight = FontWeight.Bold) },
+        title = { Text(localize(Res.string.update_score), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -213,7 +213,7 @@ fun TrackingScoreDialog(
                 )
                 
                 Text(
-                    text = "out of 10",
+                    text = localize(Res.string.out_of_10),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -46,6 +46,12 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.save
 import ireader.i18n.resources.share
+import ireader.i18n.resources.include_context_backup
+import ireader.i18n.resources.minimum_10_characters
+import ireader.i18n.resources.paste_your_quote_here
+import ireader.i18n.resources.save_quote
+import ireader.i18n.resources.save_surrounding_chapters_for_context
+import ireader.i18n.resources.select_and_copy_text_from_the_chapter_then_paste
 
 /**
  * Screen for creating a new quote from copied text
@@ -63,7 +69,7 @@ fun QuoteCreationScreen(
     IScaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Save Quote") },
+                title = { Text(localize(Res.string.save_quote)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -159,8 +165,8 @@ fun QuoteCreationScreen(
             OutlinedTextField(
                 value = vm.quoteText,
                 onValueChange = { vm.updateQuoteText(it) },
-                label = { Text("Paste your quote here") },
-                placeholder = { Text("Select and copy text from the chapter, then paste it here...") },
+                label = { Text(localize(Res.string.paste_your_quote_here)) },
+                placeholder = { Text(localize(Res.string.select_and_copy_text_from_the_chapter_then_paste)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp),
@@ -185,7 +191,7 @@ fun QuoteCreationScreen(
                 
                 if (vm.characterCount > 0 && vm.characterCount < 10) {
                     Text(
-                        text = "Minimum 10 characters",
+                        text = localize(Res.string.minimum_10_characters),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -208,11 +214,11 @@ fun QuoteCreationScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Include Context Backup",
+                            text = localize(Res.string.include_context_backup),
                             style = MaterialTheme.typography.bodyLarge
                         )
                         Text(
-                            text = "Save surrounding chapters for context",
+                            text = localize(Res.string.save_surrounding_chapters_for_context),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -70,6 +70,14 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.domain.utils.formatMultiplier
 import ireader.i18n.localize
 import ireader.i18n.resources.settings
+import ireader.i18n.resources.background
+import ireader.i18n.resources.color_for_non_current_paragraphs
+import ireader.i18n.resources.current_paragraph_color
+import ireader.i18n.resources.current_paragraph_highlight
+import ireader.i18n.resources.manage_text_replacements
+import ireader.i18n.resources.other_text_color
+import ireader.i18n.resources.replace_text_patterns_e_g_khan_khaaan
+import ireader.i18n.resources.set_to_transparent_to_disable_highlighting
 
 /**
  * TTS Settings Drawer - Right-side drawer containing all TTS settings
@@ -308,10 +316,10 @@ fun TTSSettingsDrawer(
                                 onClick = onNavigateToTextReplacement,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Manage Text Replacements")
+                                Text(localize(Res.string.manage_text_replacements))
                             }
                             Text(
-                                text = "Replace text patterns (e.g., 'khan' → 'khaaan')",
+                                text = localize(Res.string.replace_text_patterns_e_g_khan_khaaan),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -330,7 +338,7 @@ fun TTSSettingsDrawer(
                                 if (useCustomColors) {
                                     HorizontalDivider()
                                     
-                                    Text("Background", style = MaterialTheme.typography.bodySmall)
+                                    Text(localize(Res.string.background), style = MaterialTheme.typography.bodySmall)
                                     ColorPickerButton(
                                         selectedColor = customBackgroundColor,
                                         onColorSelected = onBackgroundColorChange,
@@ -339,7 +347,9 @@ fun TTSSettingsDrawer(
                                     
                                     Spacer(modifier = Modifier.height(8.dp))
                                     
-                                    Text("Current Paragraph Color", style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        localize(Res.string.current_paragraph_color),
+                                        style = MaterialTheme.typography.bodySmall)
                                     ColorPickerButton(
                                         selectedColor = currentParagraphColor,
                                         onColorSelected = onCurrentParagraphColorChange,
@@ -348,9 +358,11 @@ fun TTSSettingsDrawer(
                                     
                                     Spacer(modifier = Modifier.height(8.dp))
                                     
-                                    Text("Current Paragraph Highlight", style = MaterialTheme.typography.bodySmall)
                                     Text(
-                                        text = "Set to transparent to disable highlighting",
+                                        localize(Res.string.current_paragraph_highlight),
+                                        style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        text = localize(Res.string.set_to_transparent_to_disable_highlighting),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 11.sp
@@ -364,9 +376,11 @@ fun TTSSettingsDrawer(
                                     
                                     Spacer(modifier = Modifier.height(8.dp))
                                     
-                                    Text("Other Text Color", style = MaterialTheme.typography.bodySmall)
                                     Text(
-                                        text = "Color for non-current paragraphs",
+                                        localize(Res.string.other_text_color),
+                                        style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        text = localize(Res.string.color_for_non_current_paragraphs),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 11.sp

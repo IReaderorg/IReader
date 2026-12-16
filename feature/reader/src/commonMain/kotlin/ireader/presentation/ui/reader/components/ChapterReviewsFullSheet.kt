@@ -52,6 +52,7 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.domain.utils.formatRatingWithReviews
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 /**
  * Full sheet for chapter reviews - combines viewing and writing in one place
@@ -177,7 +178,7 @@ fun ChapterReviewsFullSheet(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Write",color = MaterialTheme.colorScheme.onPrimary)
+                    Text(localize(Res.string.write),color = MaterialTheme.colorScheme.onPrimary)
                 }
                 
                 IconButton(onClick = onDismiss) {

@@ -214,12 +214,17 @@ private fun ProfileHeader(
                     IconCircle(Icons.Filled.MoreVert, "Menu", onHeader) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (signedIn) {
-                            DropdownMenuItem(text = { Text(localize(Res.string.edit_profile)) }, onClick = { menu = false; onEditProfile() })
-                            DropdownMenuItem(text = { Text(localize(Res.string.edit_name)) }, onClick = { menu = false; onEditName() })
-                            DropdownMenuItem(text = { Text(localize(Res.string.change_password_2)) }, onClick = { menu = false; onChangePassword() })
-                            DropdownMenuItem(text = { Text(localize(Res.string.log_out)) }, onClick = { menu = false; onLogout() })
+                            DropdownMenuItem(text = { Text(
+                                localize(Res.string.edit_profile)) }, onClick = { menu = false; onEditProfile() })
+                            DropdownMenuItem(text = { Text(
+                                localize(Res.string.edit_name)) }, onClick = { menu = false; onEditName() })
+                            DropdownMenuItem(text = { Text(localize(
+                                Res.string.change_password_2)) }, onClick = { menu = false; onChangePassword() })
+                            DropdownMenuItem(text = { Text(
+                                localize(Res.string.log_out)) }, onClick = { menu = false; onLogout() })
                         } else {
-                            DropdownMenuItem(text = { Text(localize(Res.string.sign_in_2)) }, onClick = { menu = false; onSignIn() })
+                            DropdownMenuItem(text = { Text(
+                                localize(Res.string.sign_in_2)) }, onClick = { menu = false; onSignIn() })
                         }
                     }
                 }
@@ -293,7 +298,9 @@ private fun ProfileHeader(
                 Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp).clip(RoundedCornerShape(24.dp))
                     .background(cs.primary).clickable(onClick = onSignIn).padding(vertical = 11.dp),
                     contentAlignment = Alignment.Center) {
-                    Text(localize(Res.string.sign_in_to_join_the_community), color = cs.onPrimary, fontWeight = FontWeight.Bold)
+                    Text(
+                        localize(Res.string.sign_in_to_join_the_community),
+                        color = cs.onPrimary, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -455,7 +462,9 @@ private fun ActiveTitlePanel(title: OwnedTitle) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(localize(Res.string.active_title), color = cs.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    localize(Res.string.active_title),
+                    color = cs.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Text(displayName, color = cs.onSurface, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             }
             Box(Modifier.clip(RoundedCornerShape(14.dp)).background(tint).padding(horizontal = 10.dp, vertical = 4.dp)) {
@@ -667,7 +676,8 @@ private fun CommentsPanel(comments: List<ProfileComment>, onPost: (String) -> Un
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(cs.surface)
                     .padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    if (draft.isEmpty()) Text(localize(Res.string.write_a_public_comment), color = cs.onSurfaceVariant, fontSize = 13.sp)
+                    if (draft.isEmpty()) Text(
+                        localize(Res.string.write_a_public_comment), color = cs.onSurfaceVariant, fontSize = 13.sp)
                     BasicTextField(
                         value = draft, onValueChange = { draft = it }, singleLine = true,
                         textStyle = TextStyle(color = cs.onSurface, fontSize = 13.sp),
@@ -694,8 +704,12 @@ private fun DiscordPanel(onOpen: () -> Unit) {
             Text("💬", fontSize = 24.sp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(localize(Res.string.join_the_conversation), color = cs.onSecondaryContainer, fontWeight = FontWeight.Bold)
-                Text(localize(Res.string.chat_clubs_events_live_on_discord), color = cs.onSecondaryContainer.copy(alpha = 0.85f), fontSize = 12.sp)
+                Text(
+                    localize(Res.string.join_the_conversation),
+                    color = cs.onSecondaryContainer, fontWeight = FontWeight.Bold)
+                Text(
+                    localize(Res.string.chat_clubs_events_live_on_discord),
+                    color = cs.onSecondaryContainer.copy(alpha = 0.85f), fontSize = 12.sp)
             }
             Text(localize(Res.string.open_label), color = cs.onSecondaryContainer, fontWeight = FontWeight.Bold)
         }

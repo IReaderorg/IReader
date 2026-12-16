@@ -18,6 +18,8 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 @Composable
 internal fun ChapterRangeDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
@@ -75,7 +77,7 @@ internal fun ChapterRangeDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
                     OutlinedTextField(
                         value = selector, onValueChange = { selector = it }, singleLine = true,
                         label = { Text(strings.localize(Res.string.chapter_range_css)) },
-                        placeholder = { Text("article p") },
+                        placeholder = { Text(localize(Res.string.article_p)) },
                     )
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 } else {

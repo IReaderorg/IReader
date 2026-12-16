@@ -24,7 +24,7 @@ fun ChapterRangeDownloadDialog(
         AlertDialog(
             onDismissRequest = { vm.hideChapterRangeDownloadDialog() },
             title = {
-                Text(text = "Download Chapter Range")
+                Text(text = localize(Res.string.download_chapter_range))
             },
             text = {
                 Column(
@@ -40,7 +40,7 @@ fun ChapterRangeDownloadDialog(
                     OutlinedTextField(
                         value = vm.chapterRangeStart,
                         onValueChange = { vm.updateChapterRangeStart(it) },
-                        label = { Text("Start Chapter") },
+                        label = { Text(localize(Res.string.start_chapter)) },
                         placeholder = { Text("1") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
@@ -50,7 +50,7 @@ fun ChapterRangeDownloadDialog(
                     OutlinedTextField(
                         value = vm.chapterRangeEnd,
                         onValueChange = { vm.updateChapterRangeEnd(it) },
-                        label = { Text("End Chapter") },
+                        label = { Text(localize(Res.string.end_chapter)) },
                         placeholder = { Text(totalChapters.toString()) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,

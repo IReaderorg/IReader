@@ -18,6 +18,13 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.author_optional
 import ireader.i18n.resources.book_title
 import ireader.i18n.resources.cancel
+import ireader.i18n.resources.create_quote
+import ireader.i18n.resources.enter_author_name_2
+import ireader.i18n.resources.enter_book_title_2
+import ireader.i18n.resources.enter_your_favorite_quote
+import ireader.i18n.resources.minimum_10_characters_required
+import ireader.i18n.resources.quote_text_2
+import ireader.i18n.resources.save_quote
 
 /**
  * Dialog for creating a new quote manually (without book context)
@@ -47,7 +54,7 @@ fun QuoteCreationDialog(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
-                Text("Create Quote", style = MaterialTheme.typography.titleLarge)
+                Text(localize(Res.string.create_quote), style = MaterialTheme.typography.titleLarge)
             }
         },
         text = {
@@ -58,8 +65,8 @@ fun QuoteCreationDialog(
                 OutlinedTextField(
                     value = quoteText,
                     onValueChange = { quoteText = it },
-                    label = { Text("Quote Text") },
-                    placeholder = { Text("Enter your favorite quote...") },
+                    label = { Text(localize(Res.string.quote_text_2)) },
+                    placeholder = { Text(localize(Res.string.enter_your_favorite_quote)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3,
                     maxLines = 6,
@@ -81,7 +88,7 @@ fun QuoteCreationDialog(
                     value = bookTitle,
                     onValueChange = { bookTitle = it },
                     label = { Text(localize(Res.string.book_title)) },
-                    placeholder = { Text("Enter book title...") },
+                    placeholder = { Text(localize(Res.string.enter_book_title_2)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -95,7 +102,7 @@ fun QuoteCreationDialog(
                     value = author,
                     onValueChange = { author = it },
                     label = { Text(localize(Res.string.author_optional)) },
-                    placeholder = { Text("Enter author name...") },
+                    placeholder = { Text(localize(Res.string.enter_author_name_2)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp)
@@ -113,7 +120,7 @@ fun QuoteCreationDialog(
                     ) {
                         Text("💡", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Minimum 10 characters required",
+                            localize(Res.string.minimum_10_characters_required),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -130,7 +137,7 @@ fun QuoteCreationDialog(
                 enabled = quoteText.length >= QuoteCardConstants.MIN_QUOTE_LENGTH && bookTitle.isNotBlank(),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Save Quote", fontWeight = FontWeight.SemiBold)
+                Text(localize(Res.string.save_quote), fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {

@@ -64,7 +64,8 @@ fun AchievementUnlockDialog(
             TextButton(onClick = onDismiss) { Text(localize(Res.string.awesome)) }
         },
         dismissButton = if (shareEnabled) {
-            { TextButton(onClick = { onShare(first.name, first.tier); onDismiss() }) { Text(localize(Res.string.share_to_discord)) } }
+            { TextButton(onClick = { onShare(first.name, first.tier); onDismiss() }) { Text(
+                localize(Res.string.share_to_discord)) } }
         } else null,
         icon = { Text(first.icon, fontSize = 40.sp) },
         title = {
@@ -169,7 +170,9 @@ fun AchievementShowcaseSection(achievements: List<AchievementView>) {
     val sorted = achievements.sortedWith(compareByDescending<AchievementView> { it.isCompleted }.thenByDescending { it.fraction })
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text(localize(Res.string.achievements), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                localize(Res.string.achievements),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(sorted) { a ->
@@ -208,7 +211,8 @@ fun TitlesSection(titles: List<OwnedTitle>, onActivate: (String?) -> Unit) {
     if (titles.isEmpty()) return
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text(localize(Res.string.titles), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                localize(Res.string.titles), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(titles) { t ->
@@ -247,7 +251,9 @@ fun SocialActivitySection(followers: Int, following: Int, activity: List<Reading
             }
             if (activity.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                Text(localize(Res.string.recent_activity), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    localize(Res.string.recent_activity),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 activity.take(8).forEach { a ->
                     val emoji = when (a.type) {

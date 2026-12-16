@@ -535,7 +535,7 @@ private fun ModernFeaturedCard(
                             onClick = onInstall,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                         ) {
-                            Text("Get", style = MaterialTheme.typography.labelMedium)
+                            Text(localize(Res.string.get_label), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     PluginStatus.ENABLED, PluginStatus.DISABLED -> {
@@ -799,7 +799,7 @@ private fun PluginActionButton(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Get", style = MaterialTheme.typography.labelLarge)
+                Text(localize(Res.string.get_label), style = MaterialTheme.typography.labelLarge)
             }
         }
         PluginStatus.ENABLED, PluginStatus.DISABLED -> {

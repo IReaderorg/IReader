@@ -46,6 +46,9 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
 import ireader.i18n.resources.save
 import ireader.i18n.resources.share
+import ireader.i18n.resources.share_to_discord_2
+import ireader.i18n.resources.sharing
+import ireader.i18n.resources.this_will_share_your_quote_to_the_ireader_commun
 /**
  * Instagram Story-style quote editor with live preview
  * Swipe through styles, tap to edit text, beautiful animations
@@ -655,7 +658,7 @@ private fun ShareConfirmationDialog(
                     modifier = Modifier.size(28.dp)
                 )
                 Text(
-                    "Share to Discord?",
+                    localize(Res.string.share_to_discord_2),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -664,7 +667,7 @@ private fun ShareConfirmationDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "This will share your quote to the IReader community Discord channel.",
+                    localize(Res.string.this_will_share_your_quote_to_the_ireader_commun),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 
@@ -702,7 +705,7 @@ private fun ShareConfirmationDialog(
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            "Sharing...",
+                            localize(Res.string.sharing),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary
                         )

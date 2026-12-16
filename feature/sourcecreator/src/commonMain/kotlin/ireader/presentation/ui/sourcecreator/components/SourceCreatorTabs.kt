@@ -8,6 +8,8 @@ import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.sourcecreator.SourceCreatorState
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Basic info tab for source creator.
@@ -70,7 +72,7 @@ fun BasicInfoTab(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Enabled", style = MaterialTheme.typography.bodyLarge)
+            Text(localize(Res.string.enabled_2), style = MaterialTheme.typography.bodyLarge)
             Switch(
                 checked = state.enabled,
                 onCheckedChange = onEnabledChange
@@ -300,7 +302,7 @@ fun TocRulesTab(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Reverse Chapter Order", style = MaterialTheme.typography.bodyLarge)
+            Text(localize(Res.string.reverse_chapter_order), style = MaterialTheme.typography.bodyLarge)
             Switch(
                 checked = state.tocIsReverse,
                 onCheckedChange = onIsReverseChange

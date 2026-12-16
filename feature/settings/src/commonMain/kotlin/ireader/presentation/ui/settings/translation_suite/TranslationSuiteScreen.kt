@@ -497,7 +497,9 @@ private fun ActiveEngineDetailCard(
             when (state.selectedEngineId) {
                 13L -> {
                     // Claude AI (Anthropic)
-                    Text(localize(Res.string.claude_ai_anthropic_configuration), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        localize(Res.string.claude_ai_anthropic_configuration),
+                        style = MaterialTheme.typography.titleSmall)
                     ApiKeyField(
                         value = state.claudeApiKey,
                         onValueChange = onClaudeApiKeyChange,
@@ -550,7 +552,9 @@ private fun ActiveEngineDetailCard(
                 }
                 2L -> {
                     // OpenAI
-                    Text(localize(Res.string.openai_compatible_configuration), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        localize(Res.string.openai_compatible_configuration),
+                        style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(
                         value = state.openAIBaseUrl,
                         onValueChange = onOpenAIBaseUrlChange,
@@ -629,7 +633,9 @@ private fun ActiveEngineDetailCard(
                 }
                 5L -> {
                     // Ollama
-                    Text(localize(Res.string.ollama_local_llm_configuration), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        localize(Res.string.ollama_local_llm_configuration),
+                        style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(
                         value = state.ollamaUrl,
                         onValueChange = onOllamaUrlChange,
@@ -645,8 +651,12 @@ private fun ActiveEngineDetailCard(
                 }
                 0L -> {
                     // Google ML Kit
-                    Text(localize(Res.string.google_ml_kit_offline_translation), style = MaterialTheme.typography.titleSmall)
-                    Text(localize(Res.string.downloads_language_models_directly_onto_the_devi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.google_ml_kit_offline_translation),
+                        style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        localize(Res.string.downloads_language_models_directly_onto_the_devi),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(
                         onClick = { onInitializeGoogleMlKit("en", "es") },
                         modifier = Modifier.fillMaxWidth()
@@ -659,7 +669,9 @@ private fun ActiveEngineDetailCard(
                 11L -> {
                     // Google Translate Free / Default
                     Text(localize(Res.string.online_free_translation), style = MaterialTheme.typography.titleSmall)
-                    Text(localize(Res.string.ready_to_use_out_of_the_box_with_zero_setup_or_a), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.ready_to_use_out_of_the_box_with_zero_setup_or_a),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 else -> {
                     val pluginEngine = state.availableEngines.find { it.id == state.selectedEngineId }
@@ -696,8 +708,13 @@ private fun ActiveEngineDetailCard(
                             }
                         }
                     } else {
-                        Text(localize(Res.string.custom_translation_engine), style = MaterialTheme.typography.titleSmall)
-                        Text(localize(Res.string.active_translation_engine_configured_and_ready), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            localize(Res.string.custom_translation_engine), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            localize(Res.string.active_translation_engine_configured_and_ready),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -784,7 +801,9 @@ private fun ContextAndStyleSection(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(localize(Res.string.translation_context_tone), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(
+                localize(Res.string.translation_context_tone),
+                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
 
             // Content Type
             Text(localize(Res.string.content_type), style = MaterialTheme.typography.titleSmall)
@@ -824,7 +843,9 @@ private fun ContextAndStyleSection(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(localize(Res.string.preserve_novel_style), style = MaterialTheme.typography.bodyLarge)
-                    Text(localize(Res.string.maintains_line_breaks_quotes_and_punctuation_cad), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.maintains_line_breaks_quotes_and_punctuation_cad),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.preserveStyle, onCheckedChange = onPreserveStyleChange)
             }
@@ -857,7 +878,9 @@ private fun ContextAndStyleSection(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(localize(Res.string.auto_translate_novel_titles), style = MaterialTheme.typography.bodyLarge)
-                    Text(localize(Res.string.translate_untranslated_novel_names_in_explore_li), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.translate_untranslated_novel_names_in_explore_li),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.autoTranslateNovelNames, onCheckedChange = onToggleAutoTranslateNovelNames)
             }
@@ -865,7 +888,9 @@ private fun ContextAndStyleSection(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(localize(Res.string.auto_translate_next_chapters), style = MaterialTheme.typography.bodyLarge)
-                    Text(localize(Res.string.pre_translate_chapters_in_background_while_readi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.pre_translate_chapters_in_background_while_readi),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.autoTranslateChapters, onCheckedChange = onToggleAutoTranslateChapters)
             }
@@ -891,7 +916,9 @@ private fun GlossaryHeaderSection(
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(localize(Res.string.glossary_dictionary), style = MaterialTheme.typography.titleMedium)
-                Text(localize(Res.string.force_exact_translations_for_names_and_world_bui), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    localize(Res.string.force_exact_translations_for_names_and_world_bui),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FilledTonalButton(
                 onClick = onAddClick,
@@ -958,8 +985,12 @@ private fun TextCleanupPresetsSection(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(localize(Res.string.one_click_cleanup_presets), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            Text(localize(Res.string.automatically_strips_recurring_noise_aggregator), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                localize(Res.string.one_click_cleanup_presets),
+                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(
+                localize(Res.string.automatically_strips_recurring_noise_aggregator),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             presets.forEach { preset ->
                 Row(
@@ -989,7 +1020,9 @@ private fun CustomReplacementRulesHeader(
     ) {
         Column {
             Text(localize(Res.string.custom_replacement_rules), style = MaterialTheme.typography.titleMedium)
-            Text(localize(Res.string.regex_plain_text_find_replace_rules), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                localize(Res.string.regex_plain_text_find_replace_rules),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Button(onClick = onAddRuleClick) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))

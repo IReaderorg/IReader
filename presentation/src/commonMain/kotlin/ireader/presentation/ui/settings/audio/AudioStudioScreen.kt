@@ -767,7 +767,9 @@ private fun PlaybackControlsSection(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(localize(Res.string.auto_next_chapter_2), style = MaterialTheme.typography.bodyLarge)
-                    Text(localize(Res.string.seamlessly_continue_playback_into_next_chapter), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.seamlessly_continue_playback_into_next_chapter),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.autoNextChapter, onCheckedChange = onToggleAutoNext)
             }
@@ -783,7 +785,9 @@ private fun PlaybackControlsSection(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(localize(Res.string.auto_scroll_with_speech), style = MaterialTheme.typography.bodyLarge)
-                    Text(localize(Res.string.keep_currently_spoken_paragraph_centered_in_read), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.keep_currently_spoken_paragraph_centered_in_read),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.autoScrollWithSpeech, onCheckedChange = onToggleAutoScroll)
             }
@@ -799,7 +803,9 @@ private fun PlaybackControlsSection(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(localize(Res.string.skip_blank_paragraphs), style = MaterialTheme.typography.bodyLarge)
-                    Text(localize(Res.string.instantly_jump_over_empty_lines_without_pauses), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localize(Res.string.instantly_jump_over_empty_lines_without_pauses),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.skipBlankLines, onCheckedChange = onToggleSkipBlankLines)
             }
@@ -901,7 +907,9 @@ private fun FeatureStoreTTSPluginsCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Outlined.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(localize(Res.string.voice_plugins), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        localize(Res.string.voice_plugins),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 FilledTonalIconButton(
                     onClick = onOpenFeatureStore

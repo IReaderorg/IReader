@@ -334,7 +334,7 @@ private fun EmptyTrackingState() {
         Spacer(modifier = Modifier.height(16.dp))
         
         Text(
-            text = "No tracking services configured",
+            text = localize(Res.string.no_tracking_services_configured),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -342,7 +342,7 @@ private fun EmptyTrackingState() {
         Spacer(modifier = Modifier.height(8.dp))
         
         Text(
-            text = "Go to Settings → Tracking to set up AniList, MAL, MyNovelList, or other services",
+            text = localize(Res.string.go_to_settings_tracking_to_set_up_anilist_mal_my),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
         )

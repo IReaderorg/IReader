@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.copy_mode_select_text_to_copy
 
 /**
  * Overlay shown when copy mode is active in the reader.
@@ -75,7 +78,7 @@ fun CopyModeOverlay(
                             tint = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = "Copy Mode - Select text to copy",
+                            text = localize(Res.string.copy_mode_select_text_to_copy),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )

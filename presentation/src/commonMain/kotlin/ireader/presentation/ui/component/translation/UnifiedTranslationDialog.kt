@@ -35,6 +35,8 @@ import ireader.presentation.ui.component.animations.slideInHorizontally
 import ireader.presentation.ui.component.animations.slideOutHorizontally
 import ireader.presentation.ui.component.animations.AnimatedContent
 import ireader.presentation.core.PerformanceExposedDropdownMenu
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Translation mode - determines the context of translation
@@ -284,7 +286,7 @@ private fun TranslationOptionsContent(
                         Text(engine.name, style = MaterialTheme.typography.bodyMedium)
                         if (engine.isOffline) {
                             Text(
-                                "Offline",
+                                localize(Res.string.offline),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )

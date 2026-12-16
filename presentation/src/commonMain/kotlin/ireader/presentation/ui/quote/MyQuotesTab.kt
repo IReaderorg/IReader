@@ -45,6 +45,12 @@ import ireader.i18n.resources.action_cannot_be_undone
 import ireader.i18n.resources.cancel
 import ireader.i18n.resources.delete
 import ireader.i18n.resources.share
+import ireader.i18n.resources.delete_quote
+import ireader.i18n.resources.search_quotes
+import ireader.i18n.resources.share_this_quote_with_the_community
+import ireader.i18n.resources.share_to_community
+import ireader.i18n.resources.this_quote_is_too_short_to_share_minimum_10_char
+import ireader.i18n.resources.would_you_like_to_truncate_it
 
 /**
  * My Quotes tab content for Reading Buddy screen
@@ -61,7 +67,7 @@ fun MyQuotesTab(
         OutlinedTextField(
             value = vm.searchQuery,
             onValueChange = { vm.updateSearchQuery(it) },
-            placeholder = { Text("Search quotes...") },
+            placeholder = { Text(localize(Res.string.search_quotes)) },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
@@ -115,7 +121,7 @@ fun MyQuotesTab(
     if (vm.showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { vm.dismissDeleteDialog() },
-            title = { Text("Delete Quote?") },
+            title = { Text(localize(Res.string.delete_quote)) },
             text = { Text(localize(Res.string.action_cannot_be_undone)) },
             confirmButton = {
                 TextButton(onClick = { vm.deleteQuote() }) {
@@ -135,20 +141,20 @@ fun MyQuotesTab(
         val validation = vm.shareValidation
         AlertDialog(
             onDismissRequest = { vm.dismissShareDialog() },
-            title = { Text("Share to Community") },
+            title = { Text(localize(Res.string.share_to_community)) },
             text = {
                 Column {
                     when {
                         validation?.tooShort == true -> {
-                            Text("This quote is too short to share (minimum 10 characters).")
+                            Text(localize(Res.string.this_quote_is_too_short_to_share_minimum_10_char))
                         }
                         validation?.needsTruncation == true -> {
                             Text("This quote has ${validation.currentLength} characters. Community quotes are limited to ${validation.maxLength} characters.")
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("Would you like to truncate it?")
+                            Text(localize(Res.string.would_you_like_to_truncate_it))
                         }
                         else -> {
-                            Text("Share this quote with the community?")
+                            Text(localize(Res.string.share_this_quote_with_the_community))
                         }
                     }
                 }

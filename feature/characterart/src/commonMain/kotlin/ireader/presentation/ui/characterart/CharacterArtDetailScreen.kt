@@ -168,7 +168,8 @@ fun CharacterArtDetailScreen(
                                 )
                                 if (isOwner && onDeleteClick != null) {
                                     DropdownMenuItem(
-                                        text = { Text(localize(Res.string.delete), color = MaterialTheme.colorScheme.error) },
+                                        text = { Text(
+                                            localize(Res.string.delete), color = MaterialTheme.colorScheme.error) },
                                         onClick = {
                                             showMoreMenu = false
                                             showDeleteDialog = true
@@ -436,7 +437,7 @@ private fun ArtInfoContent(
                 Text("?", fontSize = 16.sp)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "Featured Art",
+                    localize(Res.string.featured_art),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -645,7 +646,7 @@ private fun ReportDialog(
         text = {
             Column {
                 Text(
-                    "Why are you reporting this art?",
+                    localize(Res.string.why_are_you_reporting_this_art),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(16.dp))

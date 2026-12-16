@@ -866,7 +866,7 @@ private fun TestResultCard(
             if (result?.sampleData?.isNotEmpty() == true) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Sample results:",
+                    localize(Res.string.sample_results),
                     style = MaterialTheme.typography.labelSmall
                 )
                 result.sampleData.take(3).forEach { sample ->

@@ -15,6 +15,7 @@ import ireader.domain.usecases.translate.WebscrapingTranslateEngine
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 /**
  * Desktop placeholder implementation
@@ -35,11 +36,11 @@ actual fun ChatGptWebViewImpl(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                "ChatGPT WebView is only available on Android",
+                localize(Res.string.chatgpt_webview_is_only_available_on_android),
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
-                "This feature uses a WebView to log into ChatGPT directly",
+                localize(Res.string.this_feature_uses_a_webview_to_log_into_chatgpt),
                 modifier = Modifier.padding(vertical = 8.dp)
             )
             Button(onClick = onClose) {

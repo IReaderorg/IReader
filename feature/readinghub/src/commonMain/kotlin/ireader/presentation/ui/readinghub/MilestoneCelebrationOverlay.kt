@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ireader.domain.models.gamification.Milestone
 import kotlinx.coroutines.delay
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.tap_anywhere_to_continue
 
 private val GoldColor = Color(0xFFFFD700)
 private val DiamondColor = Color(0xFFE91E63)
@@ -164,7 +167,7 @@ fun MilestoneCelebrationOverlay(
 
                             // Dismiss hint
                             Text(
-                                text = "Tap anywhere to continue",
+                                text = localize(Res.string.tap_anywhere_to_continue),
                                 color = Color.White.copy(alpha = 0.6f),
                                 fontSize = 12.sp
                             )

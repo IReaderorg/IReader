@@ -75,7 +75,9 @@ fun InstalledPluginItem(
                             Badge(
                                 containerColor = MaterialTheme.colorScheme.primary
                             ) {
-                                Text(localize(Res.string.notification_update_available), style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    localize(Res.string.notification_update_available),
+                                    style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }

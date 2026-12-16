@@ -141,7 +141,7 @@ fun JsonDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 
                 Text(
-                    "You can copy this JSON to share with others, or paste a JSON to import a source.",
+                    localize(Res.string.you_can_copy_this_json_to_share_with_others_or_p),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

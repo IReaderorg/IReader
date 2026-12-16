@@ -586,7 +586,7 @@ internal fun GeneratedImagePreview(
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
-                            "Image Generated!",
+                            localize(Res.string.image_generated),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -645,7 +645,7 @@ internal fun GeneratedImagePreview(
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                "Regenerate",
+                                localize(Res.string.regenerate),
                                 style = MaterialTheme.typography.labelMedium
                             )
                         }
@@ -662,7 +662,7 @@ internal fun GeneratedImagePreview(
                 color = Color.Black.copy(alpha = 0.5f)
             ) {
                 Text(
-                    "Tap to enlarge",
+                    localize(Res.string.tap_to_enlarge),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -762,7 +762,7 @@ internal fun MultiProviderApiKeyDialog(
                     ) {
                         Icon(Icons.Default.Key, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Get Free API Key")
+                        Text(localize(Res.string.get_free_api_key))
                     }
                 }
                 
