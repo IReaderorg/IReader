@@ -16,12 +16,13 @@ private inline fun reuseOrder(
     visible: List<Chapter>,
     sameKeys: (Chapter, Chapter) -> Boolean,
 ): List<Chapter>? {
-    if (previous.size != visible.size) return null
     val byId = visible.associateBy { it.id }
-    if (byId.size != visible.size) return null
-    return previous.map { old ->
-        val fresh = byId[old.id] ?: return null
-        if (!sameKeys(old, fresh)) return null
-        fresh
+    if (previous.size != visible.size || byId.size != visible.size) return null
+    val ordered = ArrayList<Chapter>(previous.size)
+    for (old in previous) {
+        val fresh = byId[old.id]
+        if (fresh == null || !sameKeys(old, fresh)) break
+        ordered.add(fresh)
     }
+    return ordered.takeIf { it.size == previous.size }
 }

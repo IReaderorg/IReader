@@ -44,7 +44,7 @@ detekt {
         },
     )
     buildUponDefaultConfig = true
-    allRules = false
+    failOnSeverity = dev.detekt.gradle.extensions.FailOnSeverity.Error
     config.setFrom(files("$rootDir/config/detekt.yml"))
     val baselineFile = file("$rootDir/config/detekt-baseline.xml")
     if (baselineFile.exists()) {
@@ -129,11 +129,11 @@ kover {
     }
 }
 
-tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
     reports {
         html.required.set(true)
-        xml.required.set(true)
-        txt.required.set(false)
+        checkstyle.required.set(true)
+        markdown.required.set(false)
         sarif.required.set(false)
     }
 }

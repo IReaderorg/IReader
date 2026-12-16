@@ -1,6 +1,7 @@
 package ireader.data.remote
 
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.minimalConfig
 import ireader.core.prefs.Preference
 import ireader.core.prefs.PreferenceStore
 import ireader.domain.preferences.prefs.SupabasePreferences
@@ -185,6 +186,7 @@ class MultiSupabaseClientProviderTest {
     @Test
     fun analyticsClient_hasAuthPluginInstalled() {
         val provider = MultiSupabaseClientProvider(
+            configureAuth = { minimalConfig() },
             initialAnalyticsUrl = "https://analytics.supabase.co",
             initialAnalyticsKey = "anon-key"
         )
@@ -199,20 +201,21 @@ class MultiSupabaseClientProviderTest {
         val url = "https://unified.supabase.co"
         val key = "unified-anon-key"
         val provider = MultiSupabaseClientProvider(
-            authUrl = url,
-            authKey = key,
-            readingUrl = url,
-            readingKey = key,
-            libraryUrl = url,
-            libraryKey = key,
-            bookReviewsUrl = url,
-            bookReviewsKey = key,
-            chapterReviewsUrl = url,
-            chapterReviewsKey = key,
-            badgesUrl = url,
-            badgesKey = key,
-            analyticsUrl = url,
-            analyticsKey = key,
+            configureAuth = { minimalConfig() },
+            initialAuthUrl = url,
+            initialAuthKey = key,
+            initialReadingUrl = url,
+            initialReadingKey = key,
+            initialLibraryUrl = url,
+            initialLibraryKey = key,
+            initialBookReviewsUrl = url,
+            initialBookReviewsKey = key,
+            initialChapterReviewsUrl = url,
+            initialChapterReviewsKey = key,
+            initialBadgesUrl = url,
+            initialBadgesKey = key,
+            initialAnalyticsUrl = url,
+            initialAnalyticsKey = key,
         )
 
         assertSame(provider.authClient, provider.readingClient)
@@ -226,6 +229,7 @@ class MultiSupabaseClientProviderTest {
     @Test
     fun distinctProjects_createDistinctClients() {
         val provider = MultiSupabaseClientProvider(
+            configureAuth = { minimalConfig() },
             initialAuthUrl = "https://auth.supabase.co",
             initialAuthKey = "auth-key",
             initialAnalyticsUrl = "https://analytics.supabase.co",

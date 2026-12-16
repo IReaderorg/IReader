@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+# Detekt includes the public Discord server ID in its naming-rule signature.
+[[rules]]
+id = "discord-client-id"
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''^config/detekt-baseline\.xml$''']
+regexTarget = "line"
+regexes = ['''^\s*<ID>TopLevelPropertyNaming:Constants\.kt:const val discordGuildId = "[0-9]+"</ID>\s*$''']

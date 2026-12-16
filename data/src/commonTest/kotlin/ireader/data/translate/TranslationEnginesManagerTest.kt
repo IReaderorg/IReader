@@ -1,5 +1,6 @@
 package ireader.data.translate
 
+import io.mockk.mockk
 import ireader.core.http.HttpClients
 import ireader.core.prefs.Preference
 import ireader.core.prefs.PreferenceStore
@@ -54,7 +55,7 @@ class TranslationEnginesManagerTest {
 
     private fun createManager(store: PreferenceStore = InMemoryPreferenceStore()): Pair<ReaderPreferences, TranslationEnginesManager> {
         val readerPrefs = ReaderPreferences(store)
-        val httpClients = HttpClients(store)
+        val httpClients = mockk<HttpClients>(relaxed = true)
         val provider = DataTranslationEngineProvider(httpClients, readerPrefs)
         return readerPrefs to TranslationEnginesManager(readerPrefs, httpClients, engineProvider = provider)
     }

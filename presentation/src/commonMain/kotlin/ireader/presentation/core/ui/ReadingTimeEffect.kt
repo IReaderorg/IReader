@@ -14,7 +14,7 @@ import ireader.domain.services.ForegroundReadingTime
 import ireader.domain.usecases.statistics.TrackReadingProgressUseCase
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.domain.utils.extensions.ioDispatcher
-import kotlinx.coroutines.CancellationException
+import ireader.core.util.runSuspendCatching
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -42,12 +42,11 @@ internal fun ReadingTimeEffect(
             val timestamp = currentTimeToLong()
             // Finish an already credited write even when navigation cancels the screen.
             withContext(NonCancellable + ioDispatcher) {
-                try {
+                runSuspendCatching {
                     progress.trackReadingTime(minutes * 60_000)
                     progress.updateReadingStreak(timestamp)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
+                }.onFailure { e ->
+                    if (e !is Exception) throw e
                     Log.error(e, "Failed to save reading time")
                 }
             }

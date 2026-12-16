@@ -158,3 +158,8 @@ tasks.register<JavaExec>("verifyDatabase") {
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("ireader.desktop.DatabaseVerifier")
 }
+
+// Keep the full Koin graph's background database work out of other test classes.
+tasks.withType<Test>().configureEach {
+    forkEvery = 1
+}

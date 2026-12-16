@@ -610,8 +610,28 @@ class BookDetailController(
             }
         }
         
-        // Apply chapter filter
-        result = when (filter) {
+        result = filterChapters(result, filter)
+
+        if (previous != null) {
+            val reused = when (sort.type) {
+                ChapterSortOrder.Type.SOURCE -> reuseSourceOrder(previous, result)
+                ChapterSortOrder.Type.CHAPTER_NUMBER -> reuseNumberOrder(previous, result)
+                else -> null
+            }
+            if (reused != null) return reused
+        }
+
+        val comparator = when (sort.type) {
+            ChapterSortOrder.Type.SOURCE -> ChapterSorting.BySource
+            ChapterSortOrder.Type.CHAPTER_NUMBER -> ChapterSorting.ByNumber
+            ChapterSortOrder.Type.UPLOAD_DATE -> compareBy<Chapter> { it.dateUpload }
+            ChapterSortOrder.Type.NAME -> ChapterSorting.ByName
+        }
+        return result.sortedWith(if (sort.ascending) comparator else comparator.reversed())
+    }
+
+    private fun filterChapters(result: List<Chapter>, filter: ChapterFilter): List<Chapter> {
+        return when (filter) {
             is ChapterFilter.None -> result
             is ChapterFilter.Unread -> result.filter { !it.read }
             is ChapterFilter.Read -> result.filter { it.read }
@@ -631,36 +651,5 @@ class BookDetailController(
                 filtered
             }
         }
-        
-        if (previous != null) {
-            val reused = when (sort.type) {
-                ChapterSortOrder.Type.SOURCE -> reuseSourceOrder(previous, result)
-                ChapterSortOrder.Type.CHAPTER_NUMBER -> reuseNumberOrder(previous, result)
-                else -> null
-            }
-            if (reused != null) return reused
-        }
-
-        // Apply sort
-        result = when (sort.type) {
-            ChapterSortOrder.Type.SOURCE -> {
-                if (sort.ascending) result.sortedWith(ChapterSorting.BySource)
-                else result.sortedWith(ChapterSorting.BySource.reversed())
-            }
-            ChapterSortOrder.Type.CHAPTER_NUMBER -> {
-                if (sort.ascending) result.sortedWith(ChapterSorting.ByNumber)
-                else result.sortedWith(ChapterSorting.ByNumber.reversed())
-            }
-            ChapterSortOrder.Type.UPLOAD_DATE -> {
-                if (sort.ascending) result.sortedBy { it.dateUpload }
-                else result.sortedByDescending { it.dateUpload }
-            }
-            ChapterSortOrder.Type.NAME -> {
-                if (sort.ascending) result.sortedWith(ChapterSorting.ByName)
-                else result.sortedWith(ChapterSorting.ByName.reversed())
-            }
-        }
-        
-        return result
     }
 }
