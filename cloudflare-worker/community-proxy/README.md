@@ -8,21 +8,20 @@ Embedding a Cloudflare API token or Discord webhook URL in `BuildConfig` exposes
 - Discord webhook URLs are stored as encrypted Worker secrets (`wrangler secret put`).
 - Clients only ship a single public URL: `COMMUNITY_PROXY_URL=https://ireader-community-proxy.<your-subdomain>.workers.dev`.
 
-## Deploy
-1. Update `database_id` and `bucket_name` in `wrangler.toml`.
-2. Initialize the D1 schema:
-   ```bash
-   npx wrangler d1 execute ireader-community-translations --file=../../supabase/split/cloudflare_d1_schema.sql
-   ```
-3. Configure secrets:
-   ```bash
-   npx wrangler secret put DISCORD_CHARACTER_ART_WEBHOOK_URL
-   npx wrangler secret put DISCORD_QUOTE_WEBHOOK_URL
-   npx wrangler secret put DISCORD_CRASH_WEBHOOK_URL
-   ```
-4. Deploy:
-   ```bash
-   npm install
-   npm run deploy
-   ```
-5. In your CI / `local.properties`, set `community.proxy.url` (or `COMMUNITY_PROXY_URL`) and remove `COMMUNITY_CLOUDFLARE_API_TOKEN` & `DISCORD_*_WEBHOOK_URL` from client builds.
+## Deploy to the existing account
+
+Run these commands from this directory with Node 24 and a Wrangler login for the configured account.
+
+```sh
+npm ci
+node --test test/object-key.test.mjs
+npm run typecheck
+npm run deploy -- --keep-vars
+curl https://ireader-community-proxy.ireaderorg.workers.dev/v1/health
+```
+
+The D1 database is `community-translations`. Its schema includes `book_cover`. The Worker reads translation files from `ireader-community-translations`. The similarly named R2 bucket `community-translations` is empty. Character art is stored separately.
+
+Keep the Discord secrets on the Worker. Use `npx wrangler secret put` with the names listed in wrangler.toml when rotating them. Set `community.proxy.url` locally and the GitHub Actions secret `COMMUNITY_PROXY_URL` to `https://ireader-community-proxy.ireaderorg.workers.dev`. Leave direct Cloudflare credentials and Discord webhook URLs unset in client builds.
+
+Health checks only test the handler. Verify a known translation via the hash and object routes after migrations. The current Worker accepts unauthenticated webhook submissions and translation writes by default.
