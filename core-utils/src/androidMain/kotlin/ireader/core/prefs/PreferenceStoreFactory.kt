@@ -1,10 +1,8 @@
 package ireader.core.prefs
 
 import android.content.Context
-import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,22 +33,14 @@ actual class PreferenceStoreFactory(private val context: Context) {
     actual fun create(vararg names: String): PreferenceStore {
         val preferenceName = names.joinToString(separator = "_")
         
-        val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
-            corruptionHandler = ReplaceFileCorruptionHandler(
-                produceNewData = { emptyPreferences() }
-            ),
-            migrations = listOf(
-                AndroidPreferencesMigration(
-                    context = context,
-                    preferenceName = preferenceName
-                )
-            ),
-            scope = dataStoreScope,
-            produceFile = {
-                File(context.filesDir, "datastore/$preferenceName.preferences_pb")
-            }
-        )
-        
-        return DataStorePreferenceStore(dataStore)
+        val file = File(context.filesDir, "datastore/$preferenceName.preferences_pb").normalize()
+        return preferenceStoreForFile(file.absolutePath) {
+            PreferenceDataStoreFactory.create(
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                migrations = listOf(AndroidPreferencesMigration(context, preferenceName)),
+                scope = dataStoreScope,
+                produceFile = { file }
+            )
+        }
     }
 }

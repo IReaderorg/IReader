@@ -1,9 +1,7 @@
 package ireader.core.prefs
 
-import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,27 +34,19 @@ actual class PreferenceStoreFactory {
      */
     actual fun create(vararg names: String): PreferenceStore {
         val preferenceName = names.joinToString(separator = "_")
-        val nodePath = names.joinToString(separator = "/")
-        val oldPrefsNode = javaPrefsRootNode.node(nodePath)
-        
-        val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
-            corruptionHandler = ReplaceFileCorruptionHandler(
-                produceNewData = { emptyPreferences() }
-            ),
-            migrations = listOf(
-                DesktopPreferencesMigration(
-                    oldPreferences = oldPrefsNode,
-                    nodePath = nodePath
-                )
-            ),
-            scope = dataStoreScope,
-            produceFile = {
-                val datastoreDir = File(rootPath, "datastore")
-                datastoreDir.mkdirs()
-                File(datastoreDir, "$preferenceName.preferences_pb")
-            }
-        )
-        
-        return DataStorePreferenceStore(dataStore)
+        val file = File(rootPath, "datastore/$preferenceName.preferences_pb").normalize()
+        return preferenceStoreForFile(file.absolutePath) {
+            val nodePath = names.joinToString(separator = "/")
+            val oldPrefsNode = javaPrefsRootNode.node(nodePath)
+            PreferenceDataStoreFactory.create(
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                migrations = listOf(DesktopPreferencesMigration(oldPrefsNode, nodePath)),
+                scope = dataStoreScope,
+                produceFile = {
+                    file.parentFile?.mkdirs()
+                    file
+                }
+            )
+        }
     }
 }
