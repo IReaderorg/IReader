@@ -44,7 +44,7 @@ actual class ImportPdf(
             } catch (e: Exception) {
                 val filePath = uri.path
                 errors.add(filePath to (e.message ?: "Unknown error"))
-                println("[ImportPdf] Failed to import PDF $filePath: ${e.message}")
+                ireader.core.log.Log.debug { "[ImportPdf] Failed to import PDF $filePath: ${e.message}" }
             }
         }
         
@@ -93,7 +93,7 @@ actual class ImportPdf(
         }
         
         chapterRepository.insertChapters(chapters)
-        println("[ImportPdf] Successfully imported PDF: $title (${chapters.size} chapters from $pageCount pages)")
+        ireader.core.log.Log.debug { "[ImportPdf] Successfully imported PDF: $title (${chapters.size} chapters from $pageCount pages)" }
     }
     
     /**

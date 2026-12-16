@@ -42,7 +42,7 @@ class PiperModelManager(
             models
         } catch (e: Exception) {
             Log.error { "Failed to load available models: ${e.message}" }
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             emptyList()
         }
     }
@@ -194,7 +194,7 @@ class PiperModelManager(
         } catch (e: Exception) {
             Log.error { "Failed to load from PiperVoiceCatalog: ${e.message}" }
             Log.error { "Exception type: ${e::class.simpleName}" }
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             Log.info { "loadModelsFromResource() - END (error)" }
             return emptyList()
         }

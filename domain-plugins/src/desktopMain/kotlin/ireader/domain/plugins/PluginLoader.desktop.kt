@@ -54,8 +54,8 @@ actual suspend fun listZipEntries(file: VirtualFile): List<String> {
  * Uses HttpURLConnection for downloading plugin files with proper redirect handling
  */
 actual suspend fun downloadFile(url: String, destination: okio.Path) {
-    println("[PluginLoader] Starting download from: $url")
-    println("[PluginLoader] Destination: $destination")
+    ireader.core.log.Log.debug { "[PluginLoader] Starting download from: $url" }
+    ireader.core.log.Log.debug { "[PluginLoader] Destination: $destination" }
     
     var currentUrl = url
     var redirectCount = 0
@@ -72,7 +72,7 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
         try {
             connection.connect()
             val responseCode = connection.responseCode
-            println("[PluginLoader] Response code: $responseCode for URL: $currentUrl")
+            ireader.core.log.Log.debug { "[PluginLoader] Response code: $responseCode for URL: $currentUrl" }
             
             // Handle redirects manually for cross-protocol redirects
             if (responseCode in 300..399) {
@@ -80,7 +80,7 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
                 if (newUrl.isNullOrBlank()) {
                     throw Exception("Redirect response $responseCode but no Location header")
                 }
-                println("[PluginLoader] Redirecting to: $newUrl")
+                ireader.core.log.Log.debug { "[PluginLoader] Redirecting to: $newUrl" }
                 currentUrl = if (newUrl.startsWith("/")) {
                     val originalUrl = java.net.URL(currentUrl)
                     "${originalUrl.protocol}://${originalUrl.host}$newUrl"
@@ -98,12 +98,12 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
                 } catch (e: Exception) {
                     "Could not read error body"
                 }
-                println("[PluginLoader] HTTP error $responseCode: $errorBody")
+                ireader.core.log.Log.debug { "[PluginLoader] HTTP error $responseCode: $errorBody" }
                 throw Exception("HTTP error: $responseCode - $errorBody")
             }
             
             val contentLength = connection.contentLength
-            println("[PluginLoader] Content-Length: $contentLength")
+            ireader.core.log.Log.debug { "[PluginLoader] Content-Length: $contentLength" }
             
             val file = destination.toFile()
             file.parentFile?.mkdirs()
@@ -120,7 +120,7 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
                 }
             }
             
-            println("[PluginLoader] Download complete. Bytes written: $bytesWritten")
+            ireader.core.log.Log.debug { "[PluginLoader] Download complete. Bytes written: $bytesWritten" }
             
             if (bytesWritten == 0L) {
                 throw Exception("Downloaded 0 bytes from $url - server may have returned empty response")
@@ -224,7 +224,7 @@ private val pluginPackagePaths = mutableMapOf<String, String>()
  */
 actual fun registerPluginPackage(pluginId: String, packagePath: String) {
     pluginPackagePaths[pluginId] = packagePath
-    println("[PluginLoader] Registered plugin package path: $pluginId -> $packagePath")
+    ireader.core.log.Log.debug { "[PluginLoader] Registered plugin package path: $pluginId -> $packagePath" }
 }
 
 /**

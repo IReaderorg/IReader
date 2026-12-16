@@ -35,7 +35,7 @@ class PluginLoader(
     fun addPluginDirectory(path: String) {
         if (path.isNotBlank() && !additionalPluginDirs.contains(path)) {
             additionalPluginDirs.add(path)
-            println("[PluginLoader] Added plugin directory: $path")
+            ireader.core.log.Log.debug { "[PluginLoader] Added plugin directory: $path" }
         }
     }
     
@@ -67,10 +67,10 @@ class PluginLoader(
             
             // Load from main plugins directory
             val mainPluginsDir = fileSystem.getDataDirectory().resolve("plugins")
-            println("[PluginLoader] Loading plugins from main dir: ${mainPluginsDir.path}")
+            ireader.core.log.Log.debug { "[PluginLoader] Loading plugins from main dir: ${mainPluginsDir.path}" }
             
             if (!mainPluginsDir.exists()) {
-                println("[PluginLoader] Main plugins directory does not exist, creating it")
+                ireader.core.log.Log.debug { "[PluginLoader] Main plugins directory does not exist, creating it" }
                 mainPluginsDir.mkdirs()
             } else {
                 val plugins = loadFromDirectory(mainPluginsDir, loadedIds)
@@ -82,14 +82,14 @@ class PluginLoader(
                 try {
                     val dir = fileSystem.getFile(additionalDir)
                     if (dir.exists() && dir.isDirectory()) {
-                        println("[PluginLoader] Loading plugins from additional dir: $additionalDir")
+                        ireader.core.log.Log.debug { "[PluginLoader] Loading plugins from additional dir: $additionalDir" }
                         val plugins = loadFromDirectory(dir, loadedIds)
                         allPlugins.addAll(plugins)
                     } else {
-                        println("[PluginLoader] Additional dir not found or not a directory: $additionalDir")
+                        ireader.core.log.Log.debug { "[PluginLoader] Additional dir not found or not a directory: $additionalDir" }
                     }
                 } catch (e: Exception) {
-                    println("[PluginLoader] Error loading from additional dir $additionalDir: ${e.message}")
+                    ireader.core.log.Log.debug { "[PluginLoader] Error loading from additional dir $additionalDir: ${e.message}" }
                 }
             }
             
@@ -106,7 +106,7 @@ class PluginLoader(
                     try {
                         val testDir = fileSystem.getFile(testPath)
                         if (testDir.exists() && testDir.isDirectory()) {
-                            println("[PluginLoader] Found test plugins dir: $testPath")
+                            ireader.core.log.Log.debug { "[PluginLoader] Found test plugins dir: $testPath" }
                             val plugins = loadFromDirectory(testDir, loadedIds)
                             allPlugins.addAll(plugins)
                         }
@@ -116,7 +116,7 @@ class PluginLoader(
                 }
             }
             
-            println("[PluginLoader] Total plugins loaded: ${allPlugins.size}")
+            ireader.core.log.Log.debug { "[PluginLoader] Total plugins loaded: ${allPlugins.size}" }
             allPlugins
         }
     }
@@ -131,29 +131,29 @@ class PluginLoader(
         val plugins = mutableListOf<Plugin>()
         
         val allFiles = dir.listFiles()
-        println("[PluginLoader] Found ${allFiles.size} files in ${dir.path}")
+        ireader.core.log.Log.debug { "[PluginLoader] Found ${allFiles.size} files in ${dir.path}" }
         
         val ipluginFiles = allFiles.filter { it.isFile() && it.extension == "iplugin" }
             .sortedByDescending { it.name } // Sort newest version first
-        println("[PluginLoader] Found ${ipluginFiles.size} .iplugin files: ${ipluginFiles.map { it.name }}")
+        ireader.core.log.Log.debug { "[PluginLoader] Found ${ipluginFiles.size} .iplugin files: ${ipluginFiles.map { it.name }}" }
         
         for (file in ipluginFiles) {
             try {
-                println("[PluginLoader] Loading plugin: ${file.name}")
+                ireader.core.log.Log.debug { "[PluginLoader] Loading plugin: ${file.name}" }
                 val plugin = loadPlugin(file)
                 if (plugin != null) {
                     // Skip if already loaded (from another directory)
                     if (loadedIds.contains(plugin.manifest.id)) {
-                        println("[PluginLoader] Skipping duplicate plugin: ${plugin.manifest.id}")
+                        ireader.core.log.Log.debug { "[PluginLoader] Skipping duplicate plugin: ${plugin.manifest.id}" }
                         continue
                     }
                     loadedIds.add(plugin.manifest.id)
                     plugins.add(plugin)
-                    println("[PluginLoader] Loaded plugin: ${plugin.manifest.id} (type: ${plugin.manifest.type})")
+                    ireader.core.log.Log.debug { "[PluginLoader] Loaded plugin: ${plugin.manifest.id} (type: ${plugin.manifest.type})" }
                 }
             } catch (e: Exception) {
-                println("[PluginLoader] Failed to load plugin from ${file.name}: ${e.message}")
-                e.printStackTrace()
+                ireader.core.log.Log.debug { "[PluginLoader] Failed to load plugin from ${file.name}: ${e.message}" }
+                ireader.core.log.Log.error(e, "Unexpected error")
             }
         }
         
@@ -204,25 +204,27 @@ class PluginLoader(
      */
     suspend fun extractManifest(file: VirtualFile): PluginManifest {
         try {
-            println("[PluginLoader] Extracting manifest from: ${file.name}")
-            println("[PluginLoader] File exists: ${file.exists()}, size: ${file.size()} bytes")
+            ireader.core.log.Log.debug { "[PluginLoader] Extracting manifest from: ${file.name}" }
+            val fileExists = file.exists()
+            val fileSize = file.size()
+            ireader.core.log.Log.debug { "[PluginLoader] File exists: $fileExists, size: $fileSize bytes" }
             
             // List all entries first for debugging
             val allEntries = listZipEntries(file)
-            println("[PluginLoader] ZIP entries (${allEntries.size}): ${allEntries.take(20).joinToString(", ")}")
+            ireader.core.log.Log.debug { "[PluginLoader] ZIP entries (${allEntries.size}): ${allEntries.take(20).joinToString(", ")}" }
             
             // Try standard location first
             var manifestContent = ireader.domain.plugins.extractZipEntry(file, "plugin.json")
-            println("[PluginLoader] plugin.json at root: ${manifestContent != null}")
+            ireader.core.log.Log.debug { "[PluginLoader] plugin.json at root: ${manifestContent != null}" }
             
             // Try alternative locations if not found at root
             if (manifestContent == null) {
                 manifestContent = ireader.domain.plugins.extractZipEntry(file, "assets/plugin.json")
-                println("[PluginLoader] plugin.json at assets/: ${manifestContent != null}")
+                ireader.core.log.Log.debug { "[PluginLoader] plugin.json at assets/: ${manifestContent != null}" }
             }
             if (manifestContent == null) {
                 manifestContent = ireader.domain.plugins.extractZipEntry(file, "META-INF/plugin.json")
-                println("[PluginLoader] plugin.json at META-INF/: ${manifestContent != null}")
+                ireader.core.log.Log.debug { "[PluginLoader] plugin.json at META-INF/: ${manifestContent != null}" }
             }
             
             if (manifestContent == null) {
@@ -230,20 +232,20 @@ class PluginLoader(
                 val errorMsg = "plugin.json not found in package. " +
                     "Expected at root, assets/, or META-INF/. " +
                     "Package contains ${allEntries.size} entries: $entriesPreview${if (allEntries.size > 10) "..." else ""}"
-                println("[PluginLoader] ERROR: $errorMsg")
+                ireader.core.log.Log.debug { "[PluginLoader] ERROR: $errorMsg" }
                 throw IllegalArgumentException(errorMsg)
             }
             
-            println("[PluginLoader] Manifest content length: ${manifestContent.length}")
-            println("[PluginLoader] Manifest content: $manifestContent")
+            ireader.core.log.Log.debug { "[PluginLoader] Manifest content length: ${manifestContent.length}" }
+            ireader.core.log.Log.debug { "[PluginLoader] Manifest content: $manifestContent" }
             val parsedManifest = json.decodeFromString(PluginManifest.serializer(), manifestContent)
-            println("[PluginLoader] Parsed manifest mainClass: ${parsedManifest.mainClass}")
+            ireader.core.log.Log.debug { "[PluginLoader] Parsed manifest mainClass: ${parsedManifest.mainClass}" }
             return parsedManifest
         } catch (e: IllegalArgumentException) {
             throw e
         } catch (e: Exception) {
-            println("[PluginLoader] Exception: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[PluginLoader] Exception: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
             throw IllegalArgumentException("Failed to extract manifest from ${file.name}: ${e.message}", e)
         }
     }

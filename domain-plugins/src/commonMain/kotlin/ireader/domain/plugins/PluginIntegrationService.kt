@@ -39,7 +39,7 @@ class PluginIntegrationService(
                 syncCloudflareBypassProviders(plugins)
             }
         }
-        println("[PluginIntegrationService] Started")
+        ireader.core.log.Log.debug { "[PluginIntegrationService] Started" }
     }
     
     /**
@@ -61,7 +61,7 @@ class PluginIntegrationService(
                     val provider = CloudflareBypassPluginAdapter(pluginInfo.id, plugin)
                     cloudflareBypassManager.registerProvider(provider)
                     registeredProviders[pluginInfo.id] = provider
-                    println("[PluginIntegrationService] Registered CloudflareBypassPlugin: ${pluginInfo.id}")
+                    ireader.core.log.Log.debug { "[PluginIntegrationService] Registered CloudflareBypassPlugin: ${pluginInfo.id}" }
                 }
             }
         }
@@ -71,7 +71,7 @@ class PluginIntegrationService(
         toRemove.forEach { pluginId ->
             cloudflareBypassManager.unregisterProvider(pluginId)
             registeredProviders.remove(pluginId)
-            println("[PluginIntegrationService] Unregistered CloudflareBypassPlugin: $pluginId")
+            ireader.core.log.Log.debug { "[PluginIntegrationService] Unregistered CloudflareBypassPlugin: $pluginId" }
         }
     }
     

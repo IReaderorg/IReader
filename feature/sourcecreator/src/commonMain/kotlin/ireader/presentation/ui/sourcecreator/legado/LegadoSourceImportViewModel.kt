@@ -1,10 +1,8 @@
 package ireader.presentation.ui.sourcecreator.legado
 
 import androidx.compose.runtime.Stable
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
 import ireader.domain.catalogs.CatalogStore
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.usersource.importer.SourceImporter
 import ireader.domain.usersource.interactor.SaveUserSource
 import ireader.domain.usersource.model.UserSource
@@ -68,7 +66,7 @@ private val defaultRepositories = listOf(
  * ViewModel for importing Legado/阅读 format sources.
  */
 class LegadoSourceImportViewModel(
-    private val httpClient: HttpClient,
+    private val httpClient: DomainHttpClient,
     private val saveUserSource: SaveUserSource,
     private val catalogStore: CatalogStore,
     private val sourceImporter: SourceImporter = SourceImporter()
@@ -102,9 +100,8 @@ class LegadoSourceImportViewModel(
             
             try {
                 val resolvedUrl = sourceImporter.parseImportUrl(url) ?: url
-                val response = httpClient.get(resolvedUrl)
-                val json = response.bodyAsText()
-                parseJson(json)
+                val response = httpClient.getText(resolvedUrl)
+                parseJson(response.bodyText)
             } catch (e: Exception) {
                 _state.update { 
                     it.copy(
@@ -122,9 +119,8 @@ class LegadoSourceImportViewModel(
             
             try {
                 val resolvedUrl = sourceImporter.parseImportUrl(repository.url) ?: repository.url
-                val response = httpClient.get(resolvedUrl)
-                val json = response.bodyAsText()
-                parseJson(json)
+                val response = httpClient.getText(resolvedUrl)
+                parseJson(response.bodyText)
             } catch (e: Exception) {
                 _state.update { 
                     it.copy(

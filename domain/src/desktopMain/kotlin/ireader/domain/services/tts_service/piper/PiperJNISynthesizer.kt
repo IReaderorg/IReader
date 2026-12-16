@@ -91,7 +91,7 @@ class PiperJNISynthesizer {
                 
             } catch (e: Exception) {
                 Log.error { "PiperJNISynthesizer: Failed to initialize: ${e.message}" }
-                e.printStackTrace()
+                ireader.core.log.Log.error(e, "Unexpected error")
                 initAttempted = true
                 return false
             }
@@ -207,7 +207,7 @@ class PiperJNISynthesizer {
             
         } catch (e: Exception) {
             Log.error { "PiperJNISynthesizer: Failed to initialize: ${e.message}" }
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             return false
         }
     }

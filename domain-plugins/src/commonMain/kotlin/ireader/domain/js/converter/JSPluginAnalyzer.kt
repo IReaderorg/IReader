@@ -46,10 +46,10 @@ class JSPluginAnalyzer {
     
     fun analyze(jsCode: String): AnalyzedPlugin {
         // Log first part of code for debugging
-        println("JSPluginAnalyzer: Analyzing plugin (${jsCode.length} chars)")
-        println("JSPluginAnalyzer: First 500 chars:")
-        println(jsCode.take(500))
-        println("---")
+        ireader.core.log.Log.debug { "JSPluginAnalyzer: Analyzing plugin (${jsCode.length} chars)" }
+        ireader.core.log.Log.debug { "JSPluginAnalyzer: First 500 chars:" }
+        ireader.core.log.Log.debug { (jsCode.take(500)).toString() }
+        ireader.core.log.Log.debug { "---" }
         
         val metadata = extractMetadata(jsCode)
         val searchPattern = extractSearchPattern(jsCode)
@@ -57,20 +57,20 @@ class JSPluginAnalyzer {
         val contentPattern = extractContentPattern(jsCode)
         
         // Log what was extracted for debugging
-        println("JSPluginAnalyzer: Analysis complete:")
-        println("  Name: ${metadata.name}")
-        println("  Version: ${metadata.version}")
-        println("  Lang: ${metadata.lang}")
-        println("  BaseURL: ${metadata.baseUrl}")
-        println("  Icon: ${metadata.icon}")
-        println("  Has search pattern: ${searchPattern != null}")
-        println("  Has details pattern: ${detailsPattern != null}")
-        println("  Has content pattern: ${contentPattern != null}")
+        ireader.core.log.Log.debug { "JSPluginAnalyzer: Analysis complete:" }
+        ireader.core.log.Log.debug { "  Name: ${metadata.name}" }
+        ireader.core.log.Log.debug { "  Version: ${metadata.version}" }
+        ireader.core.log.Log.debug { "  Lang: ${metadata.lang}" }
+        ireader.core.log.Log.debug { "  BaseURL: ${metadata.baseUrl}" }
+        ireader.core.log.Log.debug { "  Icon: ${metadata.icon}" }
+        ireader.core.log.Log.debug { "  Has search pattern: ${searchPattern != null}" }
+        ireader.core.log.Log.debug { "  Has details pattern: ${detailsPattern != null}" }
+        ireader.core.log.Log.debug { "  Has content pattern: ${contentPattern != null}" }
         
         if (searchPattern == null) {
-            println("JSPluginAnalyzer: WARNING - No search pattern detected.")
-            println("  This plugin may not support browsing/searching.")
-            println("  You can still read novels if you have direct URLs.")
+            ireader.core.log.Log.debug { "JSPluginAnalyzer: WARNING - No search pattern detected." }
+            ireader.core.log.Log.debug { "  This plugin may not support browsing/searching." }
+            ireader.core.log.Log.debug { "  You can still read novels if you have direct URLs." }
         }
         
         return AnalyzedPlugin(metadata, searchPattern, detailsPattern, contentPattern)
@@ -99,7 +99,7 @@ class JSPluginAnalyzer {
                 val site = match.groupValues.getOrNull(4) ?: ""
                 
                 if (name.isNotBlank() && name.length > 2) {
-                    println("JSPluginAnalyzer: Found minified metadata: id='$id', name='$name'")
+                    ireader.core.log.Log.debug { "JSPluginAnalyzer: Found minified metadata: id='$id', name='$name'" }
                     
                     // Try to find icon and lang in nearby code
                     val contextStart = maxOf(0, (match.range.first - 500))
@@ -142,7 +142,7 @@ class JSPluginAnalyzer {
         val name = namePatterns.firstNotNullOfOrNull { pattern ->
             pattern.find(jsCode)?.groupValues?.get(1)?.takeIf { it.isNotBlank() && it.length > 2 }
         } ?: run {
-            println("JSPluginAnalyzer: Could not extract name from plugin")
+            ireader.core.log.Log.debug { "JSPluginAnalyzer: Could not extract name from plugin" }
             "Unknown Plugin"
         }
         
@@ -213,20 +213,20 @@ class JSPluginAnalyzer {
                     word.replaceFirstChar { it.uppercase() }
                 }
                 .also { generatedName ->
-                    println("JSPluginAnalyzer: Generated name from ID: '$generatedName'")
+                    ireader.core.log.Log.debug { "JSPluginAnalyzer: Generated name from ID: '$generatedName'" }
                 }
         } else {
             name
         }
         
         // Log what was found for debugging
-        println("JSPluginAnalyzer: Metadata extraction results:")
-        println("  Name: '$finalName'")
-        println("  ID: '${id ?: "not found"}'")
-        println("  Version: '$version'")
-        println("  Lang: '$lang'")
-        println("  BaseURL: '$baseUrl'")
-        println("  Icon: '$icon'")
+        ireader.core.log.Log.debug { "JSPluginAnalyzer: Metadata extraction results:" }
+        ireader.core.log.Log.debug { "  Name: '$finalName'" }
+        ireader.core.log.Log.debug { "  ID: '${id ?: "not found"}'" }
+        ireader.core.log.Log.debug { "  Version: '$version'" }
+        ireader.core.log.Log.debug { "  Lang: '$lang'" }
+        ireader.core.log.Log.debug { "  BaseURL: '$baseUrl'" }
+        ireader.core.log.Log.debug { "  Icon: '$icon'" }
         
         return PluginMetadata(
             name = finalName,
@@ -257,11 +257,11 @@ class JSPluginAnalyzer {
         }
         
         if (!hasSearchFunction) {
-            println("JSPluginAnalyzer: No search/popular function found")
+            ireader.core.log.Log.debug { "JSPluginAnalyzer: No search/popular function found" }
             return null
         }
         
-        println("JSPluginAnalyzer: Found search/popular function")
+        ireader.core.log.Log.debug { "JSPluginAnalyzer: Found search/popular function" }
         
         // Try to extract URL patterns from the code
         val searchBody = jsCode
@@ -284,10 +284,10 @@ class JSPluginAnalyzer {
         
         // If no template found, construct a generic one
         if (urlTemplate == null) {
-            println("JSPluginAnalyzer: No URL template found, using generic")
+            ireader.core.log.Log.debug { "JSPluginAnalyzer: No URL template found, using generic" }
             urlTemplate = "/search?q=\${query}&page=\${page}"
         } else {
-            println("JSPluginAnalyzer: Found URL pattern: $urlTemplate")
+            ireader.core.log.Log.debug { "JSPluginAnalyzer: Found URL pattern: $urlTemplate" }
         }
         
         // Extract selectors - look for common HTML parsing patterns
@@ -304,7 +304,7 @@ class JSPluginAnalyzer {
                 it.contains("-") || it.contains(".") || it.contains("#")
             }
         } ?: run {
-            println("JSPluginAnalyzer: No selector found, using defaults")
+            ireader.core.log.Log.debug { "JSPluginAnalyzer: No selector found, using defaults" }
             ".novel-item, .book-item, .manga-item, .series-item, .item, .post, article"
         }
         

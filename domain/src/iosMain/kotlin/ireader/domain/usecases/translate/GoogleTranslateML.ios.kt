@@ -98,7 +98,7 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine(), KoinCom
                         translateWithFreeApiRetry(batch, source, target)
                     }
                 } catch (e: RateLimitException) {
-                    println("[GoogleTranslateML] Rate limit exceeded, returning original text")
+                    ireader.core.log.Log.debug { "[GoogleTranslateML] Rate limit exceeded, returning original text" }
                     batch // Return original texts on rate limit
                 }
                 
@@ -118,7 +118,7 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine(), KoinCom
             onSuccess(results)
             
         } catch (e: Exception) {
-            println("[GoogleTranslateML] Translation error: ${e.message}")
+            ireader.core.log.Log.debug { "[GoogleTranslateML] Translation error: ${e.message}" }
             // Use TranslationError for user-friendly error messages
             val translationError = TranslationError.fromException(
                 exception = e,
@@ -158,7 +158,7 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine(), KoinCom
             } catch (e: RateLimitException) {
                 lastException = e
                 val delayMs = baseRetryDelay * (1 shl attempt) // Exponential backoff
-                println("[GoogleTranslateML] Rate limited, retrying in ${delayMs}ms (attempt ${attempt + 1}/$maxRetries)")
+                ireader.core.log.Log.debug { "[GoogleTranslateML] Rate limited, retrying in ${delayMs}ms (attempt ${attempt + 1}/$maxRetries)" }
                 delay(delayMs)
             } catch (e: Exception) {
                 lastException = e
@@ -188,7 +188,7 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine(), KoinCom
                 } catch (e: RateLimitException) {
                     lastException = e
                     val delayMs = baseRetryDelay * (1 shl attempt)
-                    println("[GoogleTranslateML] Rate limited, retrying in ${delayMs}ms")
+                    ireader.core.log.Log.debug { "[GoogleTranslateML] Rate limited, retrying in ${delayMs}ms" }
                     delay(delayMs)
                 } catch (e: Exception) {
                     lastException = e
@@ -199,7 +199,7 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine(), KoinCom
             }
             
             // Return original text if all retries failed
-            println("[GoogleTranslateML] Failed to translate after $maxRetries attempts: ${lastException?.message}")
+            ireader.core.log.Log.debug { "[GoogleTranslateML] Failed to translate after $maxRetries attempts: ${lastException?.message}" }
             text
         }
     }
@@ -327,7 +327,7 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine(), KoinCom
         } catch (e: RateLimitException) {
             throw e
         } catch (e: Exception) {
-            println("[GoogleTranslateML] Single text translation error: ${e.message}")
+            ireader.core.log.Log.debug { "[GoogleTranslateML] Single text translation error: ${e.message}" }
             return text // Return original text on error
         }
     }
@@ -410,7 +410,7 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine(), KoinCom
             val response = httpClient.getText(url)
             
             if (response.statusCode == 429) {
-                println("[GoogleTranslateML] Rate limited during language detection")
+                ireader.core.log.Log.debug { "[GoogleTranslateML] Rate limited during language detection" }
                 return null
             }
             
@@ -421,7 +421,7 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine(), KoinCom
             return jsonArray.getOrNull(2)?.jsonPrimitive?.content
             
         } catch (e: Exception) {
-            println("[GoogleTranslateML] Language detection error: ${e.message}")
+            ireader.core.log.Log.debug { "[GoogleTranslateML] Language detection error: ${e.message}" }
             return null
         }
     }

@@ -31,14 +31,14 @@ private class IosPlatformNotificationManager : PlatformNotificationManager {
         notificationCenter.requestAuthorizationWithOptions(options) { granted, error ->
             isAuthorized = granted
             if (error != null) {
-                println("[Notifications] Authorization error: ${error.localizedDescription}")
+                ireader.core.log.Log.debug { "[Notifications] Authorization error: ${error.localizedDescription}" }
             }
         }
     }
     
     override fun show(notification: NotificationData) {
         if (!isAuthorized) {
-            println("[Notifications] Not authorized to show notifications")
+            ireader.core.log.Log.debug { "[Notifications] Not authorized to show notifications" }
             return
         }
         
@@ -69,7 +69,7 @@ private class IosPlatformNotificationManager : PlatformNotificationManager {
         // Schedule notification
         notificationCenter.addNotificationRequest(request) { error ->
             if (error != null) {
-                println("[Notifications] Error showing notification: ${error.localizedDescription}")
+                ireader.core.log.Log.debug { "[Notifications] Error showing notification: ${error.localizedDescription}" }
             }
         }
     }
@@ -79,13 +79,13 @@ private class IosPlatformNotificationManager : PlatformNotificationManager {
             is UNNotificationRequest -> {
                 notificationCenter.addNotificationRequest(platformNotification) { error ->
                     if (error != null) {
-                        println("[Notifications] Error: ${error.localizedDescription}")
+                        ireader.core.log.Log.debug { "[Notifications] Error: ${error.localizedDescription}" }
                     }
                 }
             }
             is NotificationData -> show(platformNotification)
             else -> {
-                println("[Notifications] Unknown notification type: ${platformNotification::class}")
+                ireader.core.log.Log.debug { "[Notifications] Unknown notification type: ${platformNotification::class}" }
             }
         }
     }

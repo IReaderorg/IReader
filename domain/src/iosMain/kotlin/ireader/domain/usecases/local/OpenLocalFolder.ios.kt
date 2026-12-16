@@ -46,14 +46,14 @@ actual class OpenLocalFolder actual constructor(private val localSource: LocalCa
         val majorVersion = systemVersion.substringBefore(".").toIntOrNull() ?: 0
         
         if (majorVersion < 11) {
-            println("[OpenLocalFolder] Files app not available on iOS $systemVersion (requires iOS 11+)")
+            ireader.core.log.Log.debug { "[OpenLocalFolder] Files app not available on iOS $systemVersion (requires iOS 11+)" }
             return false
         }
         
         // Get the documents directory URL
         val documentsUrl = getDocumentsDirectoryUrl()
         if (documentsUrl == null) {
-            println("[OpenLocalFolder] Could not get documents directory URL")
+            ireader.core.log.Log.debug { "[OpenLocalFolder] Could not get documents directory URL" }
             return false
         }
         
@@ -73,7 +73,7 @@ actual class OpenLocalFolder actual constructor(private val localSource: LocalCa
         
         if (filesAppUrl != null && canOpenURL(filesAppUrl)) {
             openURL(filesAppUrl)
-            println("[OpenLocalFolder] Opened Files app with path: $path")
+            ireader.core.log.Log.debug { "[OpenLocalFolder] Opened Files app with path: $path" }
             return true
         }
         return false
@@ -87,7 +87,7 @@ actual class OpenLocalFolder actual constructor(private val localSource: LocalCa
         
         if (filesUrl != null && canOpenURL(filesUrl)) {
             openURL(filesUrl)
-            println("[OpenLocalFolder] Opened Files app directly")
+            ireader.core.log.Log.debug { "[OpenLocalFolder] Opened Files app directly" }
             return true
         }
         return false
@@ -102,11 +102,11 @@ actual class OpenLocalFolder actual constructor(private val localSource: LocalCa
         // This may not open Files app but could trigger document browser
         if (canOpenURL(documentsUrl)) {
             openURL(documentsUrl)
-            println("[OpenLocalFolder] Opened documents directory URL")
+            ireader.core.log.Log.debug { "[OpenLocalFolder] Opened documents directory URL" }
             return true
         }
         
-        println("[OpenLocalFolder] Could not open any Files app URL")
+        ireader.core.log.Log.debug { "[OpenLocalFolder] Could not open any Files app URL" }
         return false
     }
     
@@ -126,7 +126,7 @@ actual class OpenLocalFolder actual constructor(private val localSource: LocalCa
             options = emptyMap<Any?, Any>(),
             completionHandler = { success ->
                 if (!success) {
-                    println("[OpenLocalFolder] Failed to open URL: ${url.absoluteString}")
+                    ireader.core.log.Log.debug { "[OpenLocalFolder] Failed to open URL: ${url.absoluteString}" }
                 }
             }
         )
@@ -180,9 +180,9 @@ actual class OpenLocalFolder actual constructor(private val localSource: LocalCa
                     attributes = null,
                     error = null
                 )
-                println("[OpenLocalFolder] Created LocalNovels directory: $novelsDir")
+                ireader.core.log.Log.debug { "[OpenLocalFolder] Created LocalNovels directory: $novelsDir" }
             } catch (e: Exception) {
-                println("[OpenLocalFolder] Failed to create directory: ${e.message}")
+                ireader.core.log.Log.debug { "[OpenLocalFolder] Failed to create directory: ${e.message}" }
             }
         }
         
@@ -236,7 +236,7 @@ actual class OpenLocalFolder actual constructor(private val localSource: LocalCa
         return try {
             fileManager.removeItemAtPath(filePath, error = null)
         } catch (e: Exception) {
-            println("[OpenLocalFolder] Failed to delete file: ${e.message}")
+            ireader.core.log.Log.debug { "[OpenLocalFolder] Failed to delete file: ${e.message}" }
             false
         }
     }

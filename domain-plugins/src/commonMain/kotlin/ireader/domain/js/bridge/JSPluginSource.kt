@@ -165,7 +165,7 @@ class JSPluginSource(
             throw e
         } catch (e: Exception) {
             Log.error("JSPluginSource: Error in getMangaList(filters): ${e.message}", e)
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             MangasPageInfo(emptyList(), false)
         }
     }

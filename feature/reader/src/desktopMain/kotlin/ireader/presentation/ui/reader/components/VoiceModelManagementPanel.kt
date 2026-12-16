@@ -106,7 +106,7 @@ fun VoiceModelManagementPanel(
             isLoading = false
         } catch (e: Exception) {
             Log.error { "Failed to load voice models: ${e.message}" }
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             isLoading = false
         }
     }

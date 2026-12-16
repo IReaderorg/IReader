@@ -108,7 +108,7 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
     fun startOAuthFlow(): String? {
         val id = clientId
         if (id == null) {
-            println("[GoogleDriveProvider] Client ID not configured. Call configure() first.")
+            ireader.core.log.Log.debug { "[GoogleDriveProvider] Client ID not configured. Call configure() first." }
             return null
         }
         
@@ -224,7 +224,7 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
             
             true
         } catch (e: Exception) {
-            println("[GoogleDriveProvider] Token refresh failed: ${e.message}")
+            ireader.core.log.Log.debug { "[GoogleDriveProvider] Token refresh failed: ${e.message}" }
             false
         }
     }

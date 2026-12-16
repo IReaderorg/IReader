@@ -332,7 +332,7 @@ data class ReaderScreenSpec(
                             Log.info { "Reading time saved successfully" }
                         } catch (e: Exception) {
                             Log.error { "Failed to track reading time periodically: ${e.message}" }
-                            e.printStackTrace()
+                            ireader.core.log.Log.error(e, "Unexpected error")
                         }
                     }
                 }
@@ -361,7 +361,7 @@ data class ReaderScreenSpec(
                             Log.info { "Final reading time saved successfully" }
                         } catch (e: Exception) {
                             Log.error { "Failed to track final reading time: ${e.message}" }
-                            e.printStackTrace()
+                            ireader.core.log.Log.error(e, "Unexpected error")
                         }
                     }
                 } else {

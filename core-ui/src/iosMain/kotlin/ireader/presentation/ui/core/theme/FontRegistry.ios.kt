@@ -13,7 +13,7 @@ actual suspend fun createFontFamilyFromFile(file: VirtualFile): FontFamily {
         // For now, return default font family
         FontFamily.Default
     } catch (e: Exception) {
-        e.printStackTrace()
+        ireader.core.log.Log.error(e, "Unexpected error")
         FontFamily.Default
     }
 }

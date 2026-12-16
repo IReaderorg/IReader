@@ -62,7 +62,7 @@ class PluginSecurityManager(
         // additional user approval (the user already approved by installing the plugin)
         manifest.permissions.forEach { permission ->
             if (!permissionManager.isPermissionGranted(pluginId, permission)) {
-                println("[PluginSecurityManager] Auto-granting permission $permission to plugin $pluginId")
+                ireader.core.log.Log.debug { "[PluginSecurityManager] Auto-granting permission $permission to plugin $pluginId" }
                 permissionManager.grantPermission(pluginId, permission)
             }
         }

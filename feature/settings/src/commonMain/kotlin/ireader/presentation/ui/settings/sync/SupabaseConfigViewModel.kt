@@ -1,11 +1,8 @@
 package ireader.presentation.ui.settings.sync
 
 import androidx.compose.runtime.Stable
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.statement.HttpResponse
 import ireader.domain.data.repository.RemoteRepository
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.preferences.prefs.SupabasePreferences
 import ireader.presentation.ui.core.viewmodel.StateViewModel
 import kotlinx.coroutines.launch
@@ -76,7 +73,8 @@ class SupabaseConfigViewModel(
     private val syncManager: ireader.domain.services.SyncManager? = null,
     private val bookRepository: ireader.domain.data.repository.BookRepository? = null,
     private val supabaseClientProvider: ireader.domain.data.repository.SupabaseClientProvider? = null,
-    private val syncPreferences: ireader.domain.preferences.prefs.SyncPreferences? = null
+    private val syncPreferences: ireader.domain.preferences.prefs.SyncPreferences? = null,
+    private val domainHttpClient: DomainHttpClient? = null,
 ) : StateViewModel<SupabaseConfigState>(SupabaseConfigState()) {
     
     init {
@@ -680,11 +678,13 @@ GRANT EXECUTE ON FUNCTION public.spend_stones(TEXT, TEXT, INT) TO authenticated;
                 return@launch
             }
             try {
-                val client = HttpClient()
-                val response: HttpResponse = client.get("${effUrl.trimEnd('/')}/rest/v1/") {
-                    header("apikey", effKey)
-                }
-                val statusCode = response.status.value
+                val client = domainHttpClient
+                    ?: error("HTTP client is not configured")
+                val response = client.getText(
+                    url = "${effUrl.trimEnd('/')}/rest/v1/",
+                    headers = mapOf("apikey" to effKey),
+                )
+                val statusCode = response.statusCode
                 if (statusCode in 200..299 || statusCode == 404 || statusCode == 401) {
                     updateState {
                         it.copy(

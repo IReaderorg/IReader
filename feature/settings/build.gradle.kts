@@ -26,7 +26,6 @@ kotlin {
                 implementation(project(Modules.featureReader))
                 implementation(project(Modules.featurePlugins))
                 implementation(libs.bundles.filekit)
-                implementation(libs.ktor.core)
             }
         }
 

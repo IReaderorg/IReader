@@ -4,6 +4,7 @@ package org.ireader.app
 import android.app.Application
 import android.os.Build
 import android.os.Looper
+import android.os.StrictMode
 import android.os.Trace
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -63,6 +64,24 @@ class MyApplication : Application(), SingletonImageLoader.Factory, KoinComponent
         // Add trace for baseline profile generation
         Trace.beginSection("MyApplication.onCreate")
         super.onCreate()
+
+        if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectDiskWrites()
+                    .detectNetwork()
+                    .penaltyLog()
+                    .build(),
+            )
+            StrictMode.setVmPolicy(
+                StrictMode.VmPolicy.Builder()
+                    .detectLeakedClosableObjects()
+                    .detectLeakedSqlLiteObjects()
+                    .detectActivityLeaks()
+                    .penaltyLog()
+                    .build(),
+            )
+        }
         
         // Initialize Compose Multiplatform resources with application context
         try {

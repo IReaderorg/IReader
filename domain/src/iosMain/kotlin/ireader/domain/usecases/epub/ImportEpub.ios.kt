@@ -42,7 +42,7 @@ actual class ImportEpub {
             try {
                 parseEpub(uri)
             } catch (e: Exception) {
-                println("[ImportEpub] Error parsing EPUB: ${e.message}")
+                ireader.core.log.Log.debug { "[ImportEpub] Error parsing EPUB: ${e.message}" }
             }
         }
     }
@@ -51,7 +51,7 @@ actual class ImportEpub {
         val path = uri.toString()
         val epubPath = path.toPath()
         if (!fileSystem.exists(epubPath)) {
-            println("[ImportEpub] File not found: $path")
+            ireader.core.log.Log.debug { "[ImportEpub] File not found: $path" }
             return
         }
         
@@ -62,7 +62,7 @@ actual class ImportEpub {
         }
         
         val extractedCount = extractZip(epubData, epubCacheDir.toString())
-        println("[ImportEpub] Extracted $extractedCount files")
+        ireader.core.log.Log.debug { "[ImportEpub] Extracted $extractedCount files" }
         
         val containerPath = "$epubCacheDir/META-INF/container.xml"
         val containerXml = readTextFile(containerPath)
@@ -72,7 +72,7 @@ actual class ImportEpub {
             val opfFullPath = "$epubCacheDir/$opfPath"
             val opfXml = readTextFile(opfFullPath)
             val metadata = parseOpfMetadata(opfXml)
-            println("[ImportEpub] Parsed EPUB: ${metadata.title} by ${metadata.author}")
+            ireader.core.log.Log.debug { "[ImportEpub] Parsed EPUB: ${metadata.title} by ${metadata.author}" }
         }
     }
 
@@ -111,7 +111,7 @@ actual class ImportEpub {
                     inflateDeflate(compressedData, uncompressedSize)
                 }
                 else -> {
-                    println("[ImportEpub] Unsupported compression method: $compressionMethod for $fileName")
+                    ireader.core.log.Log.debug { "[ImportEpub] Unsupported compression method: $compressionMethod for $fileName" }
                     null
                 }
             }
@@ -150,7 +150,7 @@ actual class ImportEpub {
             val inflater = DeflateInflater(compressedData)
             inflater.inflate(expectedSize)
         } catch (e: Exception) {
-            println("[ImportEpub] DEFLATE decompression failed: ${e.message}")
+            ireader.core.log.Log.debug { "[ImportEpub] DEFLATE decompression failed: ${e.message}" }
             // Return null - the file won't be extracted but parsing can continue
             null
         }

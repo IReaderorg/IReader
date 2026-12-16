@@ -16,7 +16,7 @@ actual suspend fun parseBackupPlatform(bytes: ByteArray): LNReaderBackup {
     val backupJson = extractBackupJsonFromZip(bytes)
     
     if (backupJson == null) {
-        println("[LNReaderBackup] Could not extract backup JSON from ZIP")
+        ireader.core.log.Log.debug { "[LNReaderBackup] Could not extract backup JSON from ZIP" }
         return LNReaderBackup(
             version = LNReaderVersion("unknown"),
             novels = emptyList(),
@@ -29,7 +29,7 @@ actual suspend fun parseBackupPlatform(bytes: ByteArray): LNReaderBackup {
         val json = Json { ignoreUnknownKeys = true }
         json.decodeFromString<LNReaderBackup>(backupJson)
     } catch (e: Exception) {
-        println("[LNReaderBackup] Parse error: ${e.message}")
+        ireader.core.log.Log.debug { "[LNReaderBackup] Parse error: ${e.message}" }
         LNReaderBackup(
             version = LNReaderVersion("unknown"),
             novels = emptyList(),
@@ -49,7 +49,7 @@ actual fun isLNReaderBackupPlatform(bytes: ByteArray): Boolean {
  * iOS stub implementation - returns empty map since iOS doesn't support download.zip extraction.
  */
 actual fun extractChapterContentPlatform(backupBytes: ByteArray): Map<Int, String> {
-    println("[LNReaderBackup] iOS platform does not support chapter content extraction from download.zip")
+    ireader.core.log.Log.debug { "[LNReaderBackup] iOS platform does not support chapter content extraction from download.zip" }
     return emptyMap()
 }
 
@@ -90,7 +90,7 @@ private fun findZipEntryData(zipData: ByteArray, entryName: String): ByteArray? 
                 0 -> compressedData // STORED - no compression
                 8 -> inflateDeflate(compressedData, uncompressedSize) // DEFLATE
                 else -> {
-                    println("[LNReaderBackup] Unsupported compression method: $compressionMethod")
+                    ireader.core.log.Log.debug { "[LNReaderBackup] Unsupported compression method: $compressionMethod" }
                     null
                 }
             }
@@ -112,7 +112,7 @@ private fun inflateDeflate(compressedData: ByteArray, expectedSize: Int): ByteAr
         val inflater = DeflateInflater(compressedData)
         inflater.inflate(expectedSize)
     } catch (e: Exception) {
-        println("[LNReaderBackup] DEFLATE decompression failed: ${e.message}")
+        ireader.core.log.Log.debug { "[LNReaderBackup] DEFLATE decompression failed: ${e.message}" }
         null
     }
 }

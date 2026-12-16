@@ -42,8 +42,8 @@ actual class ImportPdf(
             } catch (e: Exception) {
                 val filePath = uri.path
                 errors.add(filePath to (e.message ?: "Unknown error"))
-                println("Failed to import PDF $filePath: ${e.message}")
-                e.printStackTrace()
+                ireader.core.log.Log.debug { "Failed to import PDF $filePath: ${e.message}" }
+                ireader.core.log.Log.error(e, "Unexpected error")
             }
         }
         
@@ -104,7 +104,7 @@ actual class ImportPdf(
             }
             
             chapterRepository.insertChapters(chapters)
-            println("Successfully imported PDF: $title (${chapters.size} chapters from $pageCount pages)")
+            ireader.core.log.Log.debug { "Successfully imported PDF: $title (${chapters.size} chapters from $pageCount pages)" }
             
         } finally {
             document.close()
@@ -162,7 +162,7 @@ actual class ImportPdf(
                     chapterIndex++
                 }
             } catch (e: Exception) {
-                println("Failed to extract text from pages $currentPageStart-$pageEnd: ${e.message}")
+                ireader.core.log.Log.debug { "Failed to extract text from pages $currentPageStart-$pageEnd: ${e.message}" }
             }
             
             currentPageStart = pageEnd + 1

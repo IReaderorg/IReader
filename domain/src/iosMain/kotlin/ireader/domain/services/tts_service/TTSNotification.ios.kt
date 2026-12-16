@@ -179,7 +179,7 @@ private class IosTTSNotification(
         
         notificationCenter.addNotificationRequest(request) { error ->
             if (error != null) {
-                println("[TTSNotification] Error showing notification: ${error.localizedDescription}")
+                ireader.core.log.Log.debug { "[TTSNotification] Error showing notification: ${error.localizedDescription}" }
             }
         }
     }

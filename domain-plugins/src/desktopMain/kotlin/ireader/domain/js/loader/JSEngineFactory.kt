@@ -151,7 +151,7 @@ object GraalVMEngineHelper : KoinComponent {
             if (e.cause != null) {
                 Log.error { "GraalVMEngineHelper: Cause: ${e.cause?.message}" }
             }
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             initAttempted = true
             graalvmClassLoader = pluginClassLoader // Remember which classloader failed
             return false
@@ -1450,7 +1450,7 @@ private class GraalVMReflectionEngine(
                 } catch (e: Exception) {
                     val cause = if (e is java.lang.reflect.InvocationTargetException) e.targetException else e
                     Log.error { "GraalVM: Failed to load plugin code: ${cause.message}" }
-                    cause.printStackTrace()
+                    ireader.core.log.Log.error(cause, "Unexpected error")
                     throw cause
                 }
                 
@@ -1474,7 +1474,7 @@ private class GraalVMReflectionEngine(
                 } catch (e: Exception) {
                     val cause = if (e is java.lang.reflect.InvocationTargetException) e.targetException else e
                     Log.error { "GraalVM: Failed to extract metadata: ${cause.message}" }
-                    cause.printStackTrace()
+                    ireader.core.log.Log.error(cause, "Unexpected error")
                     throw cause
                 }
                 
@@ -1495,7 +1495,7 @@ private class GraalVMReflectionEngine(
             } catch (e: Exception) {
                 val actualError = if (e is java.lang.reflect.InvocationTargetException) e.targetException else e
                 Log.error { "GraalVMReflectionEngine: Failed to load plugin $pluginId: ${actualError.javaClass.name}: ${actualError.message}" }
-                actualError.printStackTrace()
+                ireader.core.log.Log.error(actualError, "Unexpected error")
                 close()
                 throw ireader.domain.js.engine.PluginLoadException(
                     "Failed to load plugin: $pluginId - ${actualError.message ?: actualError.javaClass.name}", 

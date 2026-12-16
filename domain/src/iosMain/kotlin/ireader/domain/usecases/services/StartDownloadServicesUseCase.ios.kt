@@ -83,9 +83,9 @@ actual class StartDownloadServicesUseCase : KoinComponent {
         
         try {
             BGTaskScheduler.sharedScheduler.submitTaskRequest(request, null)
-            println("[DownloadService] Background task scheduled successfully")
+            ireader.core.log.Log.debug { "[DownloadService] Background task scheduled successfully" }
         } catch (e: Exception) {
-            println("[DownloadService] Failed to schedule background task: ${e.message}")
+            ireader.core.log.Log.debug { "[DownloadService] Failed to schedule background task: ${e.message}" }
             // Try app refresh task as fallback
             scheduleRefreshTask()
         }
@@ -98,9 +98,9 @@ actual class StartDownloadServicesUseCase : KoinComponent {
         
         try {
             BGTaskScheduler.sharedScheduler.submitTaskRequest(request, null)
-            println("[DownloadService] Refresh task scheduled as fallback")
+            ireader.core.log.Log.debug { "[DownloadService] Refresh task scheduled as fallback" }
         } catch (e: Exception) {
-            println("[DownloadService] Failed to schedule refresh task: ${e.message}")
+            ireader.core.log.Log.debug { "[DownloadService] Failed to schedule refresh task: ${e.message}" }
         }
     }
 
@@ -109,7 +109,7 @@ actual class StartDownloadServicesUseCase : KoinComponent {
         
         downloadJob = scope.launch {
             try {
-                println("[DownloadService] Starting download service")
+                ireader.core.log.Log.debug { "[DownloadService] Starting download service" }
                 
                 val result = runDownloadService(
                     inputtedBooksIds = bookIds,
@@ -124,7 +124,7 @@ actual class StartDownloadServicesUseCase : KoinComponent {
                     localizeHelper = localizeHelper,
                     notificationManager = notificationManager,
                     onCancel = { error, bookName ->
-                        println("[DownloadService] Download failed for $bookName: ${error.message}")
+                        ireader.core.log.Log.debug { "[DownloadService] Download failed for $bookName: ${error.message}" }
                     },
                     onSuccess = {
                         val completedCount = downloadServiceState.downloadProgress.value.values
@@ -132,29 +132,29 @@ actual class StartDownloadServicesUseCase : KoinComponent {
                         val failedCount = downloadServiceState.downloadProgress.value.values
                             .count { it.status == ireader.domain.services.downloaderService.DownloadStatus.FAILED }
                         
-                        println("[DownloadService] Download completed: $completedCount succeeded, $failedCount failed")
+                        ireader.core.log.Log.debug { "[DownloadService] Download completed: $completedCount succeeded, $failedCount failed" }
                     },
                     remoteUseCases = remoteUseCases,
                     updateProgress = { max, progress, inProgress ->
-                        println("[DownloadService] Progress: $progress/$max")
+                        ireader.core.log.Log.debug { "[DownloadService] Progress: $progress/$max" }
                     },
                     updateSubtitle = { subtitle ->
-                        println("[DownloadService] $subtitle")
+                        ireader.core.log.Log.debug { "[DownloadService] $subtitle" }
                     },
                     updateTitle = { title ->
-                        println("[DownloadService] $title")
+                        ireader.core.log.Log.debug { "[DownloadService] $title" }
                     },
                     updateNotification = { /* iOS handles notifications differently */ },
                     downloadDelayMs = downloadPreferences.downloadDelayMs().get()
                 )
                 
-                println("[DownloadService] Download service finished with result: $result")
+                ireader.core.log.Log.debug { "[DownloadService] Download service finished with result: $result" }
                 
             } catch (e: CancellationException) {
-                println("[DownloadService] Download cancelled")
+                ireader.core.log.Log.debug { "[DownloadService] Download cancelled" }
                 throw e
             } catch (e: Exception) {
-                println("[DownloadService] Download error: ${e.message}")
+                ireader.core.log.Log.debug { "[DownloadService] Download error: ${e.message}" }
             }
         }
     }
@@ -177,7 +177,7 @@ actual class StartDownloadServicesUseCase : KoinComponent {
                 
                 task.setTaskCompletedWithSuccess(true)
             } catch (e: Exception) {
-                println("[DownloadService] Background task failed: ${e.message}")
+                ireader.core.log.Log.debug { "[DownloadService] Background task failed: ${e.message}" }
                 task.setTaskCompletedWithSuccess(false)
             }
             

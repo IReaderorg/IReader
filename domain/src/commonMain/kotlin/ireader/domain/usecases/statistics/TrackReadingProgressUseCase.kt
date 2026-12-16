@@ -27,9 +27,9 @@ class TrackReadingProgressUseCase(
         // This ensures even short reading sessions (e.g., 30 seconds) are counted as 1 minute
         val minutes = ((durationMillis + 59999) / 60000).coerceAtLeast(1)
         
-        println("[TrackReadingProgress] Tracking reading time: ${durationMillis}ms = $minutes minutes")
+        ireader.core.log.Log.debug { "[TrackReadingProgress] Tracking reading time: ${durationMillis}ms = $minutes minutes" }
         statisticsRepository.addReadingTime(minutes)
-        println("[TrackReadingProgress] Successfully saved $minutes minutes")
+        ireader.core.log.Log.debug { "[TrackReadingProgress] Successfully saved $minutes minutes" }
     }
 
     /**

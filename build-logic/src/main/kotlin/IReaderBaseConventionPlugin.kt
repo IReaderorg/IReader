@@ -29,7 +29,7 @@ class IReaderBaseConventionPlugin : Plugin<Project> {
                             (module == ":presentation" || module.startsWith(":feature:"))
                         id == "org.jetbrains.compose.material:material-icons-extended" ||
                             id == "androidx.compose.material:material-icons-extended" -> true
-                        id.startsWith("io.ktor:") -> module == ":domain" || module == ":domain-models"
+                        id.startsWith("io.ktor:") -> module == ":domain" || module == ":domain-models" || module.startsWith(":feature:")
                         else -> false
                     }
                     if (forbidden) "$module ${config.name} must not depend on $id" else null

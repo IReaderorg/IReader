@@ -21,7 +21,7 @@ actual fun OnShowThemeExport(
                 UIPasteboard.generalPasteboard.string = themeJson
                 onFileSelected(true)
             } catch (e: Exception) {
-                e.printStackTrace()
+                ireader.core.log.Log.error(e, "Unexpected error")
                 onFileSelected(false)
             }
         }

@@ -40,7 +40,7 @@ actual object PlatformFilePicker {
                     null
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                ireader.core.log.Log.error(e, "Unexpected error")
                 null
             }
         }

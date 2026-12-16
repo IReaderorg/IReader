@@ -48,7 +48,7 @@ class JSLibraryProvider(
                     processFetchQueue()
                     processCheerioQueue()
                 } catch (e: Exception) {
-                    println("[JSLibraryProvider] [$pluginId] Processor error: ${e.message}")
+                    ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Processor error: ${e.message}" }
                 }
                 kotlinx.coroutines.delay(50) // Check queues every 50ms
             }
@@ -95,7 +95,7 @@ class JSLibraryProvider(
                                     parsedDocuments[requestId] = doc
                                 }
                             } catch (e: Exception) {
-                                println("[JSLibraryProvider] [$pluginId] Cheerio parse error: ${e.message}")
+                                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Cheerio parse error: ${e.message}" }
                             }
                         }
                         "query" -> {
@@ -154,16 +154,16 @@ class JSLibraryProvider(
                                 
                                 engine.evaluateScript("globalThis.__cheerioResults[$requestId] = $resultJson;")
                             } catch (e: Exception) {
-                                println("[JSLibraryProvider] [$pluginId] Cheerio query error: ${e.message}")
-                                e.printStackTrace()
+                                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Cheerio query error: ${e.message}" }
+                                ireader.core.log.Log.error(e, "Unexpected error")
                             }
                         }
                     }
                 }
             }
         } catch (e: Exception) {
-            println("[JSLibraryProvider] [$pluginId] Cheerio queue processing error: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Cheerio queue processing error: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
         }
     }
     
@@ -238,12 +238,12 @@ class JSLibraryProvider(
                 engine.setGlobalObject("__nativeSessionStorage", sessionStorage)
                 engine.setGlobalObject("__nativeCheerio", cheerioApi)
             } catch (e: Exception) {
-                println("[JSLibraryProvider] [$pluginId] Could not inject native objects (expected on Android): ${e.message}")
+                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Could not inject native objects (expected on Android): ${e.message}" }
             }
             
             // Initialize module registry first (before anything else)
             engine.evaluateScript("globalThis.__modules = {};")
-            println("[JSLibraryProvider] Initialized module registry for plugin: $pluginId")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] Initialized module registry for plugin: $pluginId" }
             
             // Setup console object for QuickJS (Android doesn't have it by default)
             // Always define it to ensure it's available
@@ -257,10 +257,10 @@ class JSLibraryProvider(
                         debug: function() { }
                     };
                 """.trimIndent())
-                println("[JSLibraryProvider] [$pluginId] Setup console polyfill")
+                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Setup console polyfill" }
             } catch (e: Exception) {
-                println("[JSLibraryProvider] [$pluginId] Failed to setup console polyfill: ${e.message}")
-                e.printStackTrace()
+                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Failed to setup console polyfill: ${e.message}" }
+                ireader.core.log.Log.error(e, "Unexpected error")
             }
             
             // First, setup global APIs
@@ -853,7 +853,7 @@ class JSLibraryProvider(
             
             // Evaluate global setup (browser APIs, etc.)
             engine.evaluateScript(globalSetup)
-            println("[JSLibraryProvider] Global setup complete for plugin: $pluginId")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] Global setup complete for plugin: $pluginId" }
             
             // Load third-party libraries (each with its own error handling)
             loadCheerioLibrary()
@@ -863,7 +863,7 @@ class JSLibraryProvider(
             
             // Verify modules were registered
             val registeredModules = engine.evaluateScript("Object.keys(globalThis.__modules || {}).join(', ')")
-            println("[JSLibraryProvider] [$pluginId] Third-party libraries loaded. Registered modules: $registeredModules")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Third-party libraries loaded. Registered modules: $registeredModules" }
             
             // Setup LNReader-specific libraries and require function
             val moduleSetup = """
@@ -908,18 +908,18 @@ class JSLibraryProvider(
             
             // Final verification - list all available modules
             val finalModules = engine.evaluateScript("Object.keys(globalThis.__modules || {}).join(', ')")
-            println("[JSLibraryProvider] [$pluginId] Module setup complete. Final modules: $finalModules")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Module setup complete. Final modules: $finalModules" }
             
             // Verify require function exists
             val hasRequire = engine.evaluateScript("typeof globalThis.require === 'function'")
-            println("[JSLibraryProvider] [$pluginId] require() function available: $hasRequire")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] require() function available: $hasRequire" }
             
             // Start fetch processor for Android/QuickJS
             startFetchProcessor()
-            println("[JSLibraryProvider] [$pluginId] Fetch processor started")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Fetch processor started" }
         } catch (e: Exception) {
-            println("[JSLibraryProvider] Error during setup for plugin $pluginId: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[JSLibraryProvider] Error during setup for plugin $pluginId: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
             // Fallback to empty implementations if library loading fails
             setupFallbackImplementations()
         }
@@ -932,7 +932,7 @@ class JSLibraryProvider(
         try {
             val cheerioCode = loadLibraryFromResources("/js/cheerio.min.js")
             if (cheerioCode != null) {
-                println("[JSLibraryProvider] [$pluginId] Loaded cheerio from resources: ${cheerioCode.length} bytes")
+                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Loaded cheerio from resources: ${cheerioCode.length} bytes" }
                 // Wrap cheerio in a module loader that captures exports
                 val wrapper = """
                     (function() {
@@ -944,29 +944,29 @@ class JSLibraryProvider(
                     })();
                 """.trimIndent()
                 engine.evaluateScript(wrapper)
-                println("[JSLibraryProvider] [$pluginId] Registered cheerio from resources")
+                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Registered cheerio from resources" }
             } else {
-                println("[JSLibraryProvider] [$pluginId] Cheerio resource not found, using native bridge")
+                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Cheerio resource not found, using native bridge" }
                 // Use native cheerio bridge for Android/QuickJS
                 val nativeBridge = getNativeCheerioBridge()
                 engine.evaluateScript("globalThis.__modules['cheerio'] = $nativeBridge;")
-                println("[JSLibraryProvider] [$pluginId] Registered native cheerio bridge")
+                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Registered native cheerio bridge" }
             }
             
             // Verify registration
             val hasCheerio = engine.evaluateScript("typeof globalThis.__modules['cheerio'] !== 'undefined'")
-            println("[JSLibraryProvider] [$pluginId] cheerio module exists: $hasCheerio")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] cheerio module exists: $hasCheerio" }
         } catch (e: Exception) {
-            println("[JSLibraryProvider] [$pluginId] Error loading cheerio, using native bridge: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Error loading cheerio, using native bridge: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
             // Use native bridge on error
             try {
                 val nativeBridge = getNativeCheerioBridge()
                 engine.evaluateScript("globalThis.__modules['cheerio'] = $nativeBridge;")
-                println("[JSLibraryProvider] [$pluginId] Registered native cheerio bridge after error")
+                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Registered native cheerio bridge after error" }
             } catch (e2: Exception) {
-                println("[JSLibraryProvider] [$pluginId] Failed to register cheerio bridge: ${e2.message}")
-                e2.printStackTrace()
+                ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Failed to register cheerio bridge: ${e2.message}" }
+                ireader.core.log.Log.error(e2, "Unexpected error")
             }
         }
     }
@@ -1368,22 +1368,22 @@ class JSLibraryProvider(
     private fun loadHtmlParser2Library() {
         try {
             val htmlparser2Code = getHtmlParser2Library()
-            println("[JSLibraryProvider] [$pluginId] htmlparser2 code length: ${htmlparser2Code.length}")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] htmlparser2 code length: ${htmlparser2Code.length}" }
             
             engine.evaluateScript("globalThis.__modules['htmlparser2'] = $htmlparser2Code;")
-            println("[JSLibraryProvider] [$pluginId] Registered htmlparser2 module")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Registered htmlparser2 module" }
             
             // Verify it was registered
             val hasModule = engine.evaluateScript("typeof globalThis.__modules['htmlparser2'] !== 'undefined'")
-            println("[JSLibraryProvider] [$pluginId] htmlparser2 module exists: $hasModule")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] htmlparser2 module exists: $hasModule" }
             
             // Check if it has the Parser property
             val hasParser = engine.evaluateScript("typeof globalThis.__modules['htmlparser2'].Parser !== 'undefined'")
-            println("[JSLibraryProvider] [$pluginId] htmlparser2.Parser exists: $hasParser")
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] htmlparser2.Parser exists: $hasParser" }
         } catch (e: Exception) {
             // Log error but don't fail - use fallback
-            println("[JSLibraryProvider] [$pluginId] Failed to load htmlparser2: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Failed to load htmlparser2: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
         }
     }
     

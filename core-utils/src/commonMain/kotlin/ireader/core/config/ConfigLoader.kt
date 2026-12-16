@@ -26,7 +26,7 @@ object ConfigLoader {
         val loaded = tryLoadFromFileSystem(properties) || tryLoadFromResources(properties)
         
         if (!loaded) {
-            println("Warning: config.properties not found in file system or resources")
+            ireader.core.log.Log.debug { "Warning: config.properties not found in file system or resources" }
         }
         
         config = properties
@@ -47,10 +47,10 @@ object ConfigLoader {
                         val content = source.readUtf8()
                         parseProperties(content.lineSequence(), properties)
                     }
-                    println("Loaded config.properties from: $path")
+                    ireader.core.log.Log.debug { "Loaded config.properties from: $path" }
                     return true
                 } catch (e: Exception) {
-                    println("Failed to load config.properties from $path: ${e.message}")
+                    ireader.core.log.Log.debug { "Failed to load config.properties from $path: ${e.message}" }
                 }
             }
         }

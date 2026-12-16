@@ -41,9 +41,9 @@ internal class IosDatabaseHandler(
         withContext(queryDispatcher) {
             try {
                 driver.execute(null, "PRAGMA wal_checkpoint(TRUNCATE)", 0)
-                println("[IosDatabaseHandler] WAL checkpoint completed successfully")
+                ireader.core.log.Log.debug { "[IosDatabaseHandler] WAL checkpoint completed successfully" }
             } catch (e: Exception) {
-                println("[IosDatabaseHandler] WAL checkpoint failed: ${e.message}")
+                ireader.core.log.Log.debug { "[IosDatabaseHandler] WAL checkpoint failed: ${e.message}" }
             }
         }
     }

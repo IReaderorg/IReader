@@ -92,9 +92,9 @@ actual class StartTTSServicesUseCase : KoinComponent {
         try {
             audioSession.setCategory(AVAudioSessionCategoryPlayback, AVAudioSessionModeSpokenAudio, AVAudioSessionCategoryOptionDuckOthers, null)
             audioSession.setActive(true, null)
-            println("[TTS] Audio session configured successfully")
+            ireader.core.log.Log.debug { "[TTS] Audio session configured successfully" }
         } catch (e: Exception) {
-            println("[TTS] Failed to set up audio session: ${e.message}")
+            ireader.core.log.Log.debug { "[TTS] Failed to set up audio session: ${e.message}" }
         }
     }
 
@@ -119,7 +119,7 @@ actual class StartTTSServicesUseCase : KoinComponent {
         commandCenter.stopCommand.enabled = true
         commandCenter.stopCommand.addTargetWithHandler { _ -> stop(); MPRemoteCommandHandlerStatusSuccess }
         
-        println("[TTS] Remote command center configured")
+        ireader.core.log.Log.debug { "[TTS] Remote command center configured" }
     }
     
     private fun startReading(bookId: Long, chapterId: Long?) {
@@ -127,14 +127,14 @@ actual class StartTTSServicesUseCase : KoinComponent {
         
         readingJob = scope.launch {
             try {
-                println("[TTS] Starting to read book $bookId, chapter $chapterId")
+                ireader.core.log.Log.debug { "[TTS] Starting to read book $bookId, chapter $chapterId" }
                 
                 // Load book and chapters
                 currentBook = bookRepo.findBookById(bookId)
                 chapters = chapterRepo.findChaptersByBookId(bookId)
                 
                 if (currentBook == null) {
-                    println("[TTS] Book not found: $bookId")
+                    ireader.core.log.Log.debug { "[TTS] Book not found: $bookId" }
                     return@launch
                 }
                 
@@ -147,7 +147,7 @@ actual class StartTTSServicesUseCase : KoinComponent {
                 }
                 
                 if (chapter == null) {
-                    println("[TTS] No chapter found to read")
+                    ireader.core.log.Log.debug { "[TTS] No chapter found to read" }
                     return@launch
                 }
                 
@@ -158,7 +158,7 @@ actual class StartTTSServicesUseCase : KoinComponent {
                 paragraphs = extractTextContent(chapter)
                 
                 if (paragraphs.isEmpty()) {
-                    println("[TTS] Chapter has no text content")
+                    ireader.core.log.Log.debug { "[TTS] Chapter has no text content" }
                     return@launch
                 }
                 
@@ -176,7 +176,7 @@ actual class StartTTSServicesUseCase : KoinComponent {
                 readCurrentParagraph()
                 
             } catch (e: Exception) {
-                println("[TTS] Error starting reading: ${e.message}")
+                ireader.core.log.Log.debug { "[TTS] Error starting reading: ${e.message}" }
             }
         }
     }
@@ -251,7 +251,7 @@ actual class StartTTSServicesUseCase : KoinComponent {
     private fun pause() {
         synthesizer?.pauseSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate)
         updateNowPlayingInfo(isPlaying = false)
-        println("[TTS] Paused")
+        ireader.core.log.Log.debug { "[TTS] Paused" }
     }
     
     private fun resume() {
@@ -259,7 +259,7 @@ actual class StartTTSServicesUseCase : KoinComponent {
         if (synth != null && synth.isPaused()) {
             synth.continueSpeaking()
             updateNowPlayingInfo(isPlaying = true)
-            println("[TTS] Resumed")
+            ireader.core.log.Log.debug { "[TTS] Resumed" }
         } else if (currentBookId != null) {
             // Restart reading from current position
             readCurrentParagraph()
@@ -278,7 +278,7 @@ actual class StartTTSServicesUseCase : KoinComponent {
         currentChapter = null
         paragraphs = emptyList()
         currentParagraphIndex = 0
-        println("[TTS] Stopped")
+        ireader.core.log.Log.debug { "[TTS] Stopped" }
     }
     
     private fun togglePlayPause() {
@@ -302,11 +302,11 @@ actual class StartTTSServicesUseCase : KoinComponent {
                 paragraphs = extractTextContent(nextChapter)
                 currentParagraphIndex = 0
                 
-                println("[TTS] Moving to next chapter: ${nextChapter.name}")
+                ireader.core.log.Log.debug { "[TTS] Moving to next chapter: ${nextChapter.name}" }
                 updateNowPlayingInfo(isPlaying = true)
                 readCurrentParagraph()
             } else {
-                println("[TTS] No more chapters")
+                ireader.core.log.Log.debug { "[TTS] No more chapters" }
                 stop()
             }
         }
@@ -322,11 +322,11 @@ actual class StartTTSServicesUseCase : KoinComponent {
                 paragraphs = extractTextContent(prevChapter)
                 currentParagraphIndex = 0
                 
-                println("[TTS] Moving to previous chapter: ${prevChapter.name}")
+                ireader.core.log.Log.debug { "[TTS] Moving to previous chapter: ${prevChapter.name}" }
                 updateNowPlayingInfo(isPlaying = true)
                 readCurrentParagraph()
             } else {
-                println("[TTS] Already at first chapter")
+                ireader.core.log.Log.debug { "[TTS] Already at first chapter" }
             }
         }
     }
@@ -336,7 +336,7 @@ actual class StartTTSServicesUseCase : KoinComponent {
             synthesizer?.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate)
             currentParagraphIndex++
             readCurrentParagraph()
-            println("[TTS] Next paragraph: ${currentParagraphIndex + 1}/${paragraphs.size}")
+            ireader.core.log.Log.debug { "[TTS] Next paragraph: ${currentParagraphIndex + 1}/${paragraphs.size}" }
         }
     }
     
@@ -345,7 +345,7 @@ actual class StartTTSServicesUseCase : KoinComponent {
             synthesizer?.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate)
             currentParagraphIndex--
             readCurrentParagraph()
-            println("[TTS] Previous paragraph: ${currentParagraphIndex + 1}/${paragraphs.size}")
+            ireader.core.log.Log.debug { "[TTS] Previous paragraph: ${currentParagraphIndex + 1}/${paragraphs.size}" }
         }
     }
     

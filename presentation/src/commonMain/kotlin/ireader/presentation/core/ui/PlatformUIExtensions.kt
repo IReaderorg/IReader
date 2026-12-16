@@ -28,7 +28,7 @@ fun rememberFilePickerLauncher(
                     onFileSelected(uri)
                 }.onFailure { error ->
                     // Log error or show to user
-                    println("File picker error: ${error.message}")
+                    ireader.core.log.Log.debug { "File picker error: ${error.message}" }
                     onFileSelected(null)
                 }
             }
@@ -54,7 +54,7 @@ fun rememberDirectoryPickerLauncher(
                 result.onSuccess { path ->
                     onDirectorySelected(path)
                 }.onFailure { error ->
-                    println("Directory picker error: ${error.message}")
+                    ireader.core.log.Log.debug { "Directory picker error: ${error.message}" }
                     onDirectorySelected(null)
                 }
             }
@@ -81,7 +81,7 @@ fun rememberMultiFilePickerLauncher(
                 result.onSuccess { uris ->
                     onFilesSelected(uris)
                 }.onFailure { error ->
-                    println("Multi-file picker error: ${error.message}")
+                    ireader.core.log.Log.debug { "Multi-file picker error: ${error.message}" }
                     onFilesSelected(null)
                 }
             }

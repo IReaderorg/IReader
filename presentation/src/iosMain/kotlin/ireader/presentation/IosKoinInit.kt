@@ -87,7 +87,7 @@ object IosKoinInit {
 private fun installCrashLog() {
     setUnhandledExceptionHook { throwable ->
         val text = "IReaderUncaught\n${throwable.stackTraceToString()}"
-        println(text)
+        ireader.core.log.Log.debug { (text).toString() }
         val bytes = text.encodeToByteArray()
         if (bytes.isEmpty()) return@setUnhandledExceptionHook
         val path = NSTemporaryDirectory() + "ireader-crash.txt"

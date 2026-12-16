@@ -30,7 +30,7 @@ class NotificationRepositoryImpl : NotificationRepository {
         notificationCenter.requestAuthorizationWithOptions(options) { granted, error ->
             isAuthorized = granted
             if (error != null) {
-                println("[Notifications] Authorization error: ${error.localizedDescription}")
+                ireader.core.log.Log.debug { "[Notifications] Authorization error: ${error.localizedDescription}" }
             }
         }
     }
@@ -60,7 +60,7 @@ class NotificationRepositoryImpl : NotificationRepository {
 
     override suspend fun showNotification(notification: IReaderNotification) {
         if (!isAuthorized) {
-            println("[iOS Notification] Not authorized: ${notification.title}")
+            ireader.core.log.Log.debug { "[iOS Notification] Not authorized: ${notification.title}" }
             return
         }
         
@@ -98,7 +98,7 @@ class NotificationRepositoryImpl : NotificationRepository {
         
         notificationCenter.addNotificationRequest(request) { error ->
             if (error != null) {
-                println("[Notifications] Error: ${error.localizedDescription}")
+                ireader.core.log.Log.debug { "[Notifications] Error: ${error.localizedDescription}" }
             }
         }
     }

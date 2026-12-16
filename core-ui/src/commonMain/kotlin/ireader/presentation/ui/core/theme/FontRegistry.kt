@@ -37,7 +37,7 @@ object FontRegistry {
             }
             fontFamily
         } catch (e: Exception) {
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             null
         }
     }
@@ -107,7 +107,7 @@ object FontRegistry {
                 else -> false
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             false
         }
     }

@@ -62,7 +62,7 @@ class IosCatalogLoader(
         if (jsContext != null) return
         jsContext = JSContext().apply {
             exceptionHandler = { _, exception ->
-                println("[JSCatalogLoader] JS Error: ${exception?.toString() ?: "Unknown"}")
+                ireader.core.log.Log.debug { "[JSCatalogLoader] JS Error: ${exception?.toString() ?: "Unknown"}" }
             }
             evaluateScript("""
                 var console = {
@@ -87,7 +87,7 @@ class IosCatalogLoader(
                 if (runtimeJs.isNotBlank()) jsContext?.evaluateScript(runtimeJs)
                 runtimeLoaded = true
             } catch (e: Exception) {
-                println("[JSCatalogLoader] Failed to load runtime: ${e.message}")
+                ireader.core.log.Log.debug { "[JSCatalogLoader] Failed to load runtime: ${e.message}" }
             }
         }
     }
@@ -133,7 +133,7 @@ class IosCatalogLoader(
                 iconUrl = meta.icon,
             )
         } catch (e: Exception) {
-            println("[JSCatalogLoader] Failed to read $pkgName: ${e.message}")
+            ireader.core.log.Log.debug { "[JSCatalogLoader] Failed to read $pkgName: ${e.message}" }
             null
         }
     }
@@ -253,7 +253,7 @@ class IosCatalogLoader(
             }
             JsHttpResponse(response.status.value, response.bodyAsText(), headers, request.url)
         } catch (e: Exception) {
-            println("[JSCatalogLoader] fetch ${request.url}: ${e.message}")
+            ireader.core.log.Log.debug { "[JSCatalogLoader] fetch ${request.url}: ${e.message}" }
             JsHttpResponse(0, "", emptyMap(), request.url)
         }
     }
@@ -269,7 +269,7 @@ class IosCatalogLoader(
         return if (path != null) {
             NSString.stringWithContentsOfFile(path, NSUTF8StringEncoding, null) as? String ?: ""
         } else {
-            println("[JSCatalogLoader] Bundled file not found: $filename")
+            ireader.core.log.Log.debug { "[JSCatalogLoader] Bundled file not found: $filename" }
             ""
         }
     }

@@ -39,7 +39,7 @@ actual fun OnShowThemeExport(
                                 onFileSelected(false)
                             }
                         } catch (e: Exception) {
-                            e.printStackTrace()
+                            ireader.core.log.Log.error(e, "Unexpected error")
                             onFileSelected(false)
                         }
                     }

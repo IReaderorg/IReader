@@ -47,7 +47,7 @@ class PluginUpdateChecker(
                     checkForUpdates()
                 } catch (e: Exception) {
                     // Log error but continue checking
-                    println("Update check failed: ${e.message}")
+                    ireader.core.log.Log.debug { "Update check failed: ${e.message}" }
                 }
                 
                 // Wait for the configured interval
@@ -97,7 +97,7 @@ class PluginUpdateChecker(
                     }
                 } catch (e: Exception) {
                     // Log error for this plugin but continue checking others
-                    println("Failed to check updates for ${pluginInfo.id}: ${e.message}")
+                    ireader.core.log.Log.debug { "Failed to check updates for ${pluginInfo.id}: ${e.message}" }
                 }
             }
             
@@ -186,12 +186,12 @@ class PluginUpdateChecker(
                     fs.list(pluginsDir)
                         .filter { it.name.startsWith(pluginId) && it.name.endsWith(".iplugin") }
                         .forEach { oldFile ->
-                            println("[PluginUpdateChecker] Removing old version: ${oldFile.name}")
+                            ireader.core.log.Log.debug { "[PluginUpdateChecker] Removing old version: ${oldFile.name}" }
                             fs.delete(oldFile)
                         }
                 }
             } catch (e: Exception) {
-                println("[PluginUpdateChecker] Warning: Could not clean old versions: ${e.message}")
+                ireader.core.log.Log.debug { "[PluginUpdateChecker] Warning: Could not clean old versions: ${e.message}" }
             }
             
             // Load the new plugin to validate it
@@ -286,7 +286,7 @@ class PluginUpdateChecker(
                 updatePlugin(update.pluginId)
             } catch (e: Exception) {
                 // Log error but continue with other updates
-                println("Auto-update failed for ${update.pluginId}: ${e.message}")
+                ireader.core.log.Log.debug { "Auto-update failed for ${update.pluginId}: ${e.message}" }
             }
         }
     }

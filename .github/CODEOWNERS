@@ -1,0 +1,12 @@
+# Default repository owners
+* @kazemcodes
+
+# Security & CI workflows
+/.github/ @kazemcodes
+/SECURITY.md @kazemcodes
+/cloudflare-worker/ @kazemcodes
+
+# Core architecture & build logic
+/build-logic/ @kazemcodes
+/gradle/ @kazemcodes
+/config/ @kazemcodes

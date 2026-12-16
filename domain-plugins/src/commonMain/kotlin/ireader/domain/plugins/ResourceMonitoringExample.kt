@@ -56,7 +56,7 @@ class ResourceMonitoringExample(
         resourceTracker.usageFlow
             .onEach { usageMap ->
                 usageMap[pluginId]?.let { usage ->
-                    println("Plugin $pluginId usage: CPU=${usage.cpuUsagePercent}%, Memory=${usage.memoryUsageMB}MB")
+                    ireader.core.log.Log.debug { "Plugin $pluginId usage: CPU=${usage.cpuUsagePercent}%, Memory=${usage.memoryUsageMB}MB" }
                 }
             }
             .launchIn(scope)
@@ -111,23 +111,23 @@ class ResourceMonitoringExample(
         when (violation.type) {
             ViolationType.APPROACHING_LIMIT -> {
                 // Show warning to user
-                println("WARNING: ${violation.message}")
+                ireader.core.log.Log.debug { "WARNING: ${violation.message}" }
             }
             ViolationType.LIMIT_EXCEEDED -> {
                 // Show error to user
-                println("ERROR: ${violation.message}")
+                ireader.core.log.Log.debug { "ERROR: ${violation.message}" }
             }
             ViolationType.THROTTLED -> {
                 // Notify user that plugin is throttled
-                println("INFO: Plugin ${violation.pluginId} has been throttled")
+                ireader.core.log.Log.debug { "INFO: Plugin ${violation.pluginId} has been throttled" }
             }
             ViolationType.SUSPENDED -> {
                 // Notify user that plugin is suspended
-                println("CRITICAL: Plugin ${violation.pluginId} has been suspended")
+                ireader.core.log.Log.debug { "CRITICAL: Plugin ${violation.pluginId} has been suspended" }
             }
             ViolationType.RESUMED -> {
                 // Notify user that plugin is back to normal
-                println("INFO: Plugin ${violation.pluginId} has been resumed")
+                ireader.core.log.Log.debug { "INFO: Plugin ${violation.pluginId} has been resumed" }
             }
         }
     }
@@ -157,21 +157,21 @@ fun exampleUsage(resourceMonitor: ResourceMonitor) {
     
     // Get current usage
     val usage = monitoring.getCurrentUsage("com.example.plugin")
-    println("Current usage: $usage")
+    ireader.core.log.Log.debug { "Current usage: $usage" }
     
     // Check if throttled
     if (monitoring.isPluginThrottled("com.example.plugin")) {
-        println("Plugin is throttled - reduce operations")
+        ireader.core.log.Log.debug { "Plugin is throttled - reduce operations" }
     }
     
     // Check if suspended
     if (monitoring.isPluginSuspended("com.example.plugin")) {
-        println("Plugin is suspended - stop all operations")
+        ireader.core.log.Log.debug { "Plugin is suspended - stop all operations" }
     }
     
     // Get usage history
     val history = monitoring.getUsageHistory("com.example.plugin")
-    println("Usage history: ${history.size} entries")
+    ireader.core.log.Log.debug { "Usage history: ${history.size} entries" }
     
     // Stop monitoring when done
     monitoring.stopMonitoringPlugin("com.example.plugin")

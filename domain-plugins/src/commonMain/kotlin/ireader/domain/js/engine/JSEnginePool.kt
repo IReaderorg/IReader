@@ -58,7 +58,7 @@ class JSEnginePool(
         if (entry != null) {
             // Update last used time to prevent cleanup
             val idleTime = currentTimeToLong() - entry.lastUsedTime
-            println("[JSEnginePool] Reusing existing engine for plugin: $pluginId (was idle for ${idleTime}ms)")
+            ireader.core.log.Log.debug { "[JSEnginePool] Reusing existing engine for plugin: $pluginId (was idle for ${idleTime}ms)" }
             entry.lastUsedTime = currentTimeToLong()
             return entry.engine
         }
@@ -72,7 +72,7 @@ class JSEnginePool(
         }
         
         // Create new engine
-        println("[JSEnginePool] Creating new engine for plugin: $pluginId (pool size: ${engines.size})")
+        ireader.core.log.Log.debug { "[JSEnginePool] Creating new engine for plugin: $pluginId (pool size: ${engines.size})" }
         val engine = JSEngine()
         engine.initialize()
         engines[pluginId] = EngineEntry(engine)
@@ -93,7 +93,7 @@ class JSEnginePool(
      * @param pluginId The plugin identifier
      */
     suspend fun remove(pluginId: String) = mutex.withLock {
-        println("[JSEnginePool] Explicitly removing engine for plugin: $pluginId")
+        ireader.core.log.Log.debug { "[JSEnginePool] Explicitly removing engine for plugin: $pluginId" }
         engines.remove(pluginId)?.engine?.dispose()
     }
     
@@ -152,7 +152,7 @@ class JSEnginePool(
     private fun evictLRU() {
         val lruEntry = engines.minByOrNull { it.value.lastUsedTime }
         lruEntry?.let { (pluginId, entry) ->
-            println("[JSEnginePool] Evicting LRU engine for plugin: $pluginId (pool is full)")
+            ireader.core.log.Log.debug { "[JSEnginePool] Evicting LRU engine for plugin: $pluginId (pool is full)" }
             entry.engine.dispose()
             engines.remove(pluginId)
         }

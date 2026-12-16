@@ -37,9 +37,9 @@ class DesktopPreferencesMigration(
     override suspend fun shouldMigrate(currentData: Preferences): Boolean {
         val shouldMigrate = !currentData.contains(stringPreferencesKey(MIGRATION_COMPLETED_KEY))
         if (shouldMigrate) {
-            println("DesktopPreferencesMigration: Migration needed for node: $nodePath")
+            ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migration needed for node: $nodePath" }
         } else {
-            println("DesktopPreferencesMigration: Migration already completed for node: $nodePath")
+            ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migration already completed for node: $nodePath" }
         }
         return shouldMigrate
     }
@@ -55,12 +55,12 @@ class DesktopPreferencesMigration(
      * @return Updated preferences with migrated data and migration_completed flag
      */
     override suspend fun migrate(currentData: Preferences): Preferences {
-        println("DesktopPreferencesMigration: Starting migration for node: $nodePath")
+        ireader.core.log.Log.debug { "DesktopPreferencesMigration: Starting migration for node: $nodePath" }
         
         val keys: Array<String> = try {
             oldPreferences.keys()
         } catch (e: BackingStoreException) {
-            println("DesktopPreferencesMigration: Failed to read keys from Java Preferences: ${e.message}")
+            ireader.core.log.Log.debug { "DesktopPreferencesMigration: Failed to read keys from Java Preferences: ${e.message}" }
             // Mark migration as complete even if we can't access old prefs
             return currentData.toMutablePreferences().apply {
                 this[stringPreferencesKey(MIGRATION_COMPLETED_KEY)] = "true"
@@ -68,9 +68,9 @@ class DesktopPreferencesMigration(
         }
 
         if (keys.isEmpty()) {
-            println("DesktopPreferencesMigration: No preferences to migrate from node: $nodePath")
+            ireader.core.log.Log.debug { "DesktopPreferencesMigration: No preferences to migrate from node: $nodePath" }
         } else {
-            println("DesktopPreferencesMigration: Migrating ${keys.size} preferences from node: $nodePath")
+            ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migrating ${keys.size} preferences from node: $nodePath" }
         }
 
         val mutablePrefs = currentData.toMutablePreferences()
@@ -90,39 +90,39 @@ class DesktopPreferencesMigration(
                         stringValue.equals("false", ignoreCase = true) -> {
                             val boolValue = oldPreferences.getBoolean(key, false)
                             mutablePrefs[booleanPreferencesKey(key)] = boolValue
-                            println("DesktopPreferencesMigration: Migrated Boolean: $key = $boolValue")
+                            ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migrated Boolean: $key = $boolValue" }
                         }
                         // Try int
                         stringValue.toIntOrNull() != null -> {
                             val intValue = oldPreferences.getInt(key, 0)
                             mutablePrefs[intPreferencesKey(key)] = intValue
-                            println("DesktopPreferencesMigration: Migrated Int: $key = $intValue")
+                            ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migrated Int: $key = $intValue" }
                         }
                         // Try long
                         stringValue.toLongOrNull() != null -> {
                             val longValue = oldPreferences.getLong(key, 0L)
                             mutablePrefs[longPreferencesKey(key)] = longValue
-                            println("DesktopPreferencesMigration: Migrated Long: $key = $longValue")
+                            ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migrated Long: $key = $longValue" }
                         }
                         // Try float
                         stringValue.toFloatOrNull() != null -> {
                             val floatValue = oldPreferences.getFloat(key, 0f)
                             mutablePrefs[floatPreferencesKey(key)] = floatValue
-                            println("DesktopPreferencesMigration: Migrated Float: $key = $floatValue")
+                            ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migrated Float: $key = $floatValue" }
                         }
                         // Default to string
                         else -> {
                             mutablePrefs[stringPreferencesKey(key)] = stringValue
-                            println("DesktopPreferencesMigration: Migrated String: $key")
+                            ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migrated String: $key" }
                         }
                     }
                     successCount++
                 } else {
-                    println("DesktopPreferencesMigration: Skipping null value for key: $key")
+                    ireader.core.log.Log.debug { "DesktopPreferencesMigration: Skipping null value for key: $key" }
                     errorCount++
                 }
             } catch (e: Exception) {
-                println("DesktopPreferencesMigration: Failed to migrate preference: $key - ${e.message}")
+                ireader.core.log.Log.debug { "DesktopPreferencesMigration: Failed to migrate preference: $key - ${e.message}" }
                 errorCount++
             }
         }
@@ -130,7 +130,7 @@ class DesktopPreferencesMigration(
         // Mark migration as complete
         mutablePrefs[stringPreferencesKey(MIGRATION_COMPLETED_KEY)] = "true"
         
-        println("DesktopPreferencesMigration: Migration completed for $nodePath: $successCount successful, $errorCount errors")
+        ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migration completed for $nodePath: $successCount successful, $errorCount errors" }
         
         return mutablePrefs.toPreferences()
     }
@@ -140,7 +140,7 @@ class DesktopPreferencesMigration(
      * as a backup in case of issues.
      */
     override suspend fun cleanUp() {
-        println("DesktopPreferencesMigration: Migration cleanup completed for node: $nodePath")
+        ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migration cleanup completed for node: $nodePath" }
         // Intentionally not deleting old Java Preferences to keep as backup
         // Users can manually clear preferences if they want to remove old data
     }

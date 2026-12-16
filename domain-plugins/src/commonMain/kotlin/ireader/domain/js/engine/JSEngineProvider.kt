@@ -164,7 +164,7 @@ class JSEngineProvider(
             pool.add(engine)
             engine
         } catch (e: Exception) {
-            println("[JSEngineProvider] Failed to create engine: ${e.message}")
+            ireader.core.log.Log.debug { "[JSEngineProvider] Failed to create engine: ${e.message}" }
             null
         }
     }
@@ -198,7 +198,7 @@ class JSEngineProvider(
             try {
                 engine.dispose()
             } catch (e: Exception) {
-                println("[JSEngineProvider] Error disposing engine: ${e.message}")
+                ireader.core.log.Log.debug { "[JSEngineProvider] Error disposing engine: ${e.message}" }
             }
         }
         enginePool.clear()

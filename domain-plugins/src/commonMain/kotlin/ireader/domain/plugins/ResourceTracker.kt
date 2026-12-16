@@ -174,7 +174,7 @@ class ResourceTracker(
                 usageMap[pluginId] = usage
             } catch (e: Exception) {
                 // Log error but continue tracking other plugins
-                println("Error tracking plugin $pluginId: ${e.message}")
+                ireader.core.log.Log.debug { "Error tracking plugin $pluginId: ${e.message}" }
             }
         }
         

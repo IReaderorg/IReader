@@ -244,7 +244,7 @@ class DesktopTTSService : KoinComponent {
         } catch (e: Exception) {
             Log.error { "Failed to load available models: ${e.message}" }
             Log.error { "Exception type: ${e::class.simpleName}" }
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             Log.info { "DesktopTTSService.loadAvailableModels() - END (error)" }
         }
     }

@@ -19,7 +19,7 @@ object IReaderLog {
     
     private fun printLog(level: String, tag: String, message: String, throwable: Throwable? = null) {
         if (printToStdout) {
-            println("[$level/$tag] $message")
+            ireader.core.log.Log.debug { "[$level/$tag] $message" }
             throwable?.printStackTrace()
         }
     }

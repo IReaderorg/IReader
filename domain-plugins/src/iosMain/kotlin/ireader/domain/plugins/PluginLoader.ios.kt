@@ -27,14 +27,14 @@ actual suspend fun extractZipEntry(file: VirtualFile, entryName: String): String
             0 -> entry.data // STORED - no compression
             8 -> inflateDeflate(entry.data, entry.uncompressedSize) // DEFLATE
             else -> {
-                println("[PluginLoader] Unsupported compression method: ${entry.compressionMethod}")
+                ireader.core.log.Log.debug { "[PluginLoader] Unsupported compression method: ${entry.compressionMethod}" }
                 return null
             }
         }
         
         return content?.decodeToString()
     } catch (e: Exception) {
-        println("[PluginLoader] Error extracting ZIP entry: ${e.message}")
+        ireader.core.log.Log.debug { "[PluginLoader] Error extracting ZIP entry: ${e.message}" }
         return null
     }
 }
@@ -84,8 +84,8 @@ actual suspend fun listZipEntries(file: VirtualFile): List<String> {
  */
 @OptIn(ExperimentalForeignApi::class)
 actual suspend fun downloadFile(url: String, destination: okio.Path) {
-    println("[PluginLoader] Starting download from: $url")
-    println("[PluginLoader] Destination: $destination")
+    ireader.core.log.Log.debug { "[PluginLoader] Starting download from: $url" }
+    ireader.core.log.Log.debug { "[PluginLoader] Destination: $destination" }
     
     val nsUrl = NSURL.URLWithString(url) 
         ?: throw Exception("Invalid URL: $url")
@@ -115,12 +115,12 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
     platform.darwin.dispatch_semaphore_wait(semaphore, platform.darwin.DISPATCH_TIME_FOREVER)
     
     downloadError?.let { 
-        println("[PluginLoader] Download error: ${it.localizedDescription}")
+        ireader.core.log.Log.debug { "[PluginLoader] Download error: ${it.localizedDescription}" }
         throw Exception("Download failed: ${it.localizedDescription}") 
     }
     
     val statusCode = httpResponse?.statusCode ?: 0
-    println("[PluginLoader] Response status code: $statusCode")
+    ireader.core.log.Log.debug { "[PluginLoader] Response status code: $statusCode" }
     
     if (statusCode !in 200..299) {
         throw Exception("HTTP error: $statusCode")
@@ -128,7 +128,7 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
     
     val data = responseData ?: throw Exception("No data received")
     val bytesReceived = data.length.toLong()
-    println("[PluginLoader] Bytes received: $bytesReceived")
+    ireader.core.log.Log.debug { "[PluginLoader] Bytes received: $bytesReceived" }
     
     if (bytesReceived == 0L) {
         throw Exception("Downloaded 0 bytes from $url - server may have returned empty response")
@@ -142,7 +142,7 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
         throw Exception("Failed to write file to $destination")
     }
     
-    println("[PluginLoader] Download complete. Bytes written: $bytesReceived")
+    ireader.core.log.Log.debug { "[PluginLoader] Download complete. Bytes written: $bytesReceived" }
 }
 
 /**
@@ -215,7 +215,7 @@ private fun inflateDeflate(compressedData: ByteArray, expectedSize: Int): ByteAr
         val inflater = DeflateInflater(compressedData)
         inflater.inflate(expectedSize)
     } catch (e: Exception) {
-        println("[PluginLoader] DEFLATE decompression failed: ${e.message}")
+        ireader.core.log.Log.debug { "[PluginLoader] DEFLATE decompression failed: ${e.message}" }
         null
     }
 }
@@ -473,7 +473,7 @@ private val pluginPackagePaths = mutableMapOf<String, String>()
  */
 actual fun registerPluginPackage(pluginId: String, packagePath: String) {
     pluginPackagePaths[pluginId] = packagePath
-    println("[PluginLoader] Registered plugin package path: $pluginId -> $packagePath")
+    ireader.core.log.Log.debug { "[PluginLoader] Registered plugin package path: $pluginId -> $packagePath" }
 }
 
 /**
@@ -486,8 +486,8 @@ actual suspend fun downloadFileWithProgress(
     destination: okio.Path,
     onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit
 ) {
-    println("[PluginLoader] Starting download with progress from: $url")
-    println("[PluginLoader] Destination: $destination")
+    ireader.core.log.Log.debug { "[PluginLoader] Starting download with progress from: $url" }
+    ireader.core.log.Log.debug { "[PluginLoader] Destination: $destination" }
     
     val nsUrl = NSURL.URLWithString(url) 
         ?: throw Exception("Invalid URL: $url")
@@ -519,12 +519,12 @@ actual suspend fun downloadFileWithProgress(
     platform.darwin.dispatch_semaphore_wait(semaphore, platform.darwin.DISPATCH_TIME_FOREVER)
     
     downloadError?.let { 
-        println("[PluginLoader] Download error: ${it.localizedDescription}")
+        ireader.core.log.Log.debug { "[PluginLoader] Download error: ${it.localizedDescription}" }
         throw Exception("Download failed: ${it.localizedDescription}") 
     }
     
     val statusCode = httpResponse?.statusCode ?: 0
-    println("[PluginLoader] Response status code: $statusCode")
+    ireader.core.log.Log.debug { "[PluginLoader] Response status code: $statusCode" }
     
     if (statusCode !in 200..299) {
         throw Exception("HTTP error: $statusCode")
@@ -532,7 +532,7 @@ actual suspend fun downloadFileWithProgress(
     
     val data = responseData ?: throw Exception("No data received")
     val bytesReceived = data.length.toLong()
-    println("[PluginLoader] Bytes received: $bytesReceived")
+    ireader.core.log.Log.debug { "[PluginLoader] Bytes received: $bytesReceived" }
     
     if (bytesReceived == 0L) {
         throw Exception("Downloaded 0 bytes from $url - server may have returned empty response")
@@ -549,5 +549,5 @@ actual suspend fun downloadFileWithProgress(
         throw Exception("Failed to write file to $destination")
     }
     
-    println("[PluginLoader] Download complete. Bytes written: $bytesReceived")
+    ireader.core.log.Log.debug { "[PluginLoader] Download complete. Bytes written: $bytesReceived" }
 }

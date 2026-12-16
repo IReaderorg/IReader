@@ -52,7 +52,7 @@ class JSPluginAnalyzerAST {
      * Analyze JavaScript plugin code using AST parsing.
      */
     fun analyze(jsCode: String): AnalyzedPlugin {
-        println("JSPluginAnalyzerAST: Parsing plugin (${jsCode.length} chars)")
+        ireader.core.log.Log.debug { "JSPluginAnalyzerAST: Parsing plugin (${jsCode.length} chars)" }
         
         val parsed = astParser.parse(jsCode)
         
@@ -61,16 +61,16 @@ class JSPluginAnalyzerAST {
         val detailsPattern = extractDetailsPattern(parsed)
         val contentPattern = extractContentPattern(parsed)
         
-        println("JSPluginAnalyzerAST: Analysis complete:")
-        println("  Name: ${metadata.name}")
-        println("  ID: ${metadata.id}")
-        println("  Version: ${metadata.version}")
-        println("  Lang: ${metadata.lang}")
-        println("  BaseURL: ${metadata.baseUrl}")
-        println("  Icon: ${metadata.icon}")
-        println("  Has search: ${searchPattern != null}")
-        println("  Has details: ${detailsPattern != null}")
-        println("  Has content: ${contentPattern != null}")
+        ireader.core.log.Log.debug { "JSPluginAnalyzerAST: Analysis complete:" }
+        ireader.core.log.Log.debug { "  Name: ${metadata.name}" }
+        ireader.core.log.Log.debug { "  ID: ${metadata.id}" }
+        ireader.core.log.Log.debug { "  Version: ${metadata.version}" }
+        ireader.core.log.Log.debug { "  Lang: ${metadata.lang}" }
+        ireader.core.log.Log.debug { "  BaseURL: ${metadata.baseUrl}" }
+        ireader.core.log.Log.debug { "  Icon: ${metadata.icon}" }
+        ireader.core.log.Log.debug { "  Has search: ${searchPattern != null}" }
+        ireader.core.log.Log.debug { "  Has details: ${detailsPattern != null}" }
+        ireader.core.log.Log.debug { "  Has content: ${contentPattern != null}" }
         
         return AnalyzedPlugin(metadata, searchPattern, detailsPattern, contentPattern)
     }
@@ -85,9 +85,9 @@ class JSPluginAnalyzerAST {
         // Merge with class properties
         val allProperties = metadataObj + parsed.classProperties
         
-        println("JSPluginAnalyzerAST: Extracted metadata object:")
-        println("  Properties found: ${allProperties.keys}")
-        println("  Raw properties: $allProperties")
+        ireader.core.log.Log.debug { "JSPluginAnalyzerAST: Extracted metadata object:" }
+        ireader.core.log.Log.debug { "  Properties found: ${allProperties.keys}" }
+        ireader.core.log.Log.debug { "  Raw properties: $allProperties" }
         
         // Extract fields with fallbacks
         val id = getStringProperty(allProperties, "id", "")
@@ -119,10 +119,10 @@ class JSPluginAnalyzerAST {
         
         val icon = getStringProperty(allProperties, "icon", "iconUrl", "image")
         
-        println("JSPluginAnalyzerAST: Final metadata:")
-        println("  ID: '$id'")
-        println("  Name: '$name'")
-        println("  BaseURL: '$baseUrl'")
+        ireader.core.log.Log.debug { "JSPluginAnalyzerAST: Final metadata:" }
+        ireader.core.log.Log.debug { "  ID: '$id'" }
+        ireader.core.log.Log.debug { "  Name: '$name'" }
+        ireader.core.log.Log.debug { "  BaseURL: '$baseUrl'" }
         
         return PluginMetadata(
             name = name,
@@ -149,11 +149,11 @@ class JSPluginAnalyzerAST {
         }
         
         if (searchFunc == null) {
-            println("JSPluginAnalyzerAST: No search function found")
+            ireader.core.log.Log.debug { "JSPluginAnalyzerAST: No search function found" }
             return null
         }
         
-        println("JSPluginAnalyzerAST: Found search function: ${searchFunc.name}")
+        ireader.core.log.Log.debug { "JSPluginAnalyzerAST: Found search function: ${searchFunc.name}" }
         
         val body = searchFunc.body
         
@@ -195,7 +195,7 @@ class JSPluginAnalyzerAST {
         }
         
         if (detailsFunc == null) {
-            println("JSPluginAnalyzerAST: No details function found, using defaults")
+            ireader.core.log.Log.debug { "JSPluginAnalyzerAST: No details function found, using defaults" }
             return DetailsPattern(
                 authorSelector = ".author, .writer",
                 descriptionSelector = ".description, .summary, .synopsis",
@@ -206,7 +206,7 @@ class JSPluginAnalyzerAST {
             )
         }
         
-        println("JSPluginAnalyzerAST: Found details function: ${detailsFunc.name}")
+        ireader.core.log.Log.debug { "JSPluginAnalyzerAST: Found details function: ${detailsFunc.name}" }
         
         val body = detailsFunc.body
         
@@ -234,14 +234,14 @@ class JSPluginAnalyzerAST {
         }
         
         if (contentFunc == null) {
-            println("JSPluginAnalyzerAST: No content function found, using defaults")
+            ireader.core.log.Log.debug { "JSPluginAnalyzerAST: No content function found, using defaults" }
             return ContentPattern(
                 selector = ".content, .chapter-content, #content, .text, p",
                 textJoin = "\n\n"
             )
         }
         
-        println("JSPluginAnalyzerAST: Found content function: ${contentFunc.name}")
+        ireader.core.log.Log.debug { "JSPluginAnalyzerAST: Found content function: ${contentFunc.name}" }
         
         val body = contentFunc.body
         
@@ -282,7 +282,7 @@ class JSPluginAnalyzerAST {
             if (match != null) {
                 val url = match.groupValues[1]
                 if (url.length > 5) {
-                    println("JSPluginAnalyzerAST: Found URL pattern: $url")
+                    ireader.core.log.Log.debug { "JSPluginAnalyzerAST: Found URL pattern: $url" }
                     return url
                 }
             }
@@ -312,7 +312,7 @@ class JSPluginAnalyzerAST {
                 val selector = match.groupValues[1]
                 // Check if selector contains any of the keywords
                 if (keywords.any { keyword -> selector.contains(keyword, ignoreCase = true) }) {
-                    println("JSPluginAnalyzerAST: Found selector for ${keywords.first()}: $selector")
+                    ireader.core.log.Log.debug { "JSPluginAnalyzerAST: Found selector for ${keywords.first()}: $selector" }
                     return selector
                 }
             }

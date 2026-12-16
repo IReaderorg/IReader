@@ -42,12 +42,12 @@ class JSFetchApi(
      */
     fun fetch(url: String, init: Map<String, Any?>? = null): Map<String, Any?> {
         return try {
-            println("[JSFetchApi] [$pluginId] Fetching: $url")
+            ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] Fetching: $url" }
             
             // Validate URL for security
             val validationResult = validator.validateNetworkRequest(url, allowLocalhost)
             if (!validationResult.isValid()) {
-                println("[JSFetchApi] [$pluginId] URL validation failed: ${validationResult.getError()}")
+                ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] URL validation failed: ${validationResult.getError()}" }
                 return mapOf(
                     "ok" to false,
                     "status" to 0,
@@ -81,13 +81,13 @@ class JSFetchApi(
                     else -> bodyObj?.toString()
                 }
                 
-                println("[JSFetchApi] [$pluginId] Method: $method, Headers: $headersMap")
-                println("[JSFetchApi] [$pluginId] FlareSolverr client initialized: ${flareSolverrClient != null}")
+                ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] Method: $method, Headers: $headersMap" }
+                ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr client initialized: ${flareSolverrClient != null}" }
                 
                 // Check if we have stored cookies from FlareSolverr
                 val storedCookies = flareSolverrClient?.getCookieHeader(url)
                 val headersWithCookies = if (storedCookies != null) {
-                    println("[JSFetchApi] [$pluginId] Using stored FlareSolverr cookies")
+                    ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] Using stored FlareSolverr cookies" }
                     headersMap + ("Cookie" to storedCookies)
                 } else {
                     headersMap
@@ -98,10 +98,10 @@ class JSFetchApi(
                 
                 // If successful, return the response
                 if (cfResponse.success) {
-                    println("[JSFetchApi] [$pluginId] Success: ${cfResponse.statusCode} (${cfResponse.body.length} bytes)")
+                    ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] Success: ${cfResponse.statusCode} (${cfResponse.body.length} bytes)" }
                     // Log a sample of the HTML to help debug parsing issues
                     val htmlSample = cfResponse.body.take(500).replace("\n", " ")
-                    println("[JSFetchApi] [$pluginId] HTML sample: $htmlSample...")
+                    ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] HTML sample: $htmlSample..." }
                     return@runBlocking mapOf(
                         "ok" to true,
                         "status" to cfResponse.statusCode,
@@ -114,8 +114,8 @@ class JSFetchApi(
                 
                 // If we got a 403 error (likely Cloudflare), try FlareSolverr
                 if (cfResponse.statusCode == 403 && flareSolverrClient != null) {
-                    println("[JSFetchApi] [$pluginId] Got 403 error, trying FlareSolverr...")
-                    println("[JSFetchApi] [$pluginId] FlareSolverr client: ${if (flareSolverrClient != null) "available" else "null"}")
+                    ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] Got 403 error, trying FlareSolverr..." }
+                    ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr client: ${if (flareSolverrClient != null) "available" else "null"}" }
                     
                     try {
                         if (flareSolverrClient.isAvailable()) {
@@ -125,7 +125,7 @@ class JSFetchApi(
                             }
                             
                             if (solverrResponse.status == "ok" && solverrResponse.solution != null) {
-                                println("[JSFetchApi] [$pluginId] FlareSolverr success!")
+                                ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr success!" }
                                 return@runBlocking mapOf(
                                     "ok" to (solverrResponse.solution.status in 200..299),
                                     "status" to solverrResponse.solution.status,
@@ -135,21 +135,21 @@ class JSFetchApi(
                                     "headers" to (solverrResponse.solution.headers ?: emptyMap())
                                 )
                             } else {
-                                println("[JSFetchApi] [$pluginId] FlareSolverr failed: ${solverrResponse.message}")
-                                println("[JSFetchApi] [$pluginId] FlareSolverr timeout or error - falling back to manual bypass")
+                                ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr failed: ${solverrResponse.message}" }
+                                ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr timeout or error - falling back to manual bypass" }
                             }
                         } else {
-                            println("[JSFetchApi] [$pluginId] FlareSolverr not available")
+                            ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr not available" }
                         }
                     } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                        println("[JSFetchApi] [$pluginId] FlareSolverr timeout after 90 seconds")
+                        ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr timeout after 90 seconds" }
                     } catch (e: Exception) {
-                        println("[JSFetchApi] [$pluginId] FlareSolverr error: ${e.message}")
+                        ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr error: ${e.message}" }
                     }
                 }
                 
                 // Return the error response
-                println("[JSFetchApi] [$pluginId] Failed: ${cfResponse.statusCode} - ${cfResponse.error}")
+                ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] Failed: ${cfResponse.statusCode} - ${cfResponse.error}" }
                 mapOf(
                     "ok" to false,
                     "status" to cfResponse.statusCode,
@@ -160,8 +160,8 @@ class JSFetchApi(
                     "headers" to cfResponse.headers
                 )
                 } catch (e: Exception) {
-                    println("[JSFetchApi] [$pluginId] Exception: ${e.message}")
-                    e.printStackTrace()
+                    ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] Exception: ${e.message}" }
+                    ireader.core.log.Log.error(e, "Unexpected error")
                     mapOf(
                         "ok" to false,
                         "status" to 0,
@@ -173,8 +173,8 @@ class JSFetchApi(
                 }
             }
         } catch (e: Exception) {
-            println("[JSFetchApi] [$pluginId] Fatal exception: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] Fatal exception: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
             mapOf(
                 "ok" to false,
                 "status" to 0,

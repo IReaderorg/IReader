@@ -878,7 +878,7 @@ open class WebscrapingTranslateEngine(
                     }
                 }
                 
-                e.printStackTrace()
+                ireader.core.log.Log.error(e, "Unexpected error")
                 throw Exception("Error with Gemini API model $modelName: ${e.message}")
             }
         }

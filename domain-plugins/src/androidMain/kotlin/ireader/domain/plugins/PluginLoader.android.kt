@@ -36,32 +36,32 @@ actual suspend fun extractZipEntry(file: VirtualFile, entryName: String): String
 @Suppress("UNCHECKED_CAST")
 actual fun instantiatePlugin(pluginClass: Any): Plugin {
     val clazz = pluginClass as Class<out Plugin>
-    println("[PluginLoader] Instantiating plugin class: ${clazz.name}")
+    ireader.core.log.Log.debug { "[PluginLoader] Instantiating plugin class: ${clazz.name}" }
     
     try {
         // Check for no-arg constructor
         val constructor = clazz.getDeclaredConstructor()
-        println("[PluginLoader] Found no-arg constructor: $constructor")
+        ireader.core.log.Log.debug { "[PluginLoader] Found no-arg constructor: $constructor" }
         
         // Make it accessible if private
         constructor.isAccessible = true
         
         val instance = constructor.newInstance()
-        println("[PluginLoader] Plugin instantiated successfully: ${instance::class.java.name}")
-        println("[PluginLoader] Plugin manifest ID: ${instance.manifest.id}")
+        ireader.core.log.Log.debug { "[PluginLoader] Plugin instantiated successfully: ${instance::class.java.name}" }
+        ireader.core.log.Log.debug { "[PluginLoader] Plugin manifest ID: ${instance.manifest.id}" }
         
         return instance
     } catch (e: NoSuchMethodException) {
-        println("[PluginLoader] ERROR: No no-arg constructor found for ${clazz.name}")
-        println("[PluginLoader] Available constructors: ${clazz.declaredConstructors.map { it.toString() }}")
+        ireader.core.log.Log.debug { "[PluginLoader] ERROR: No no-arg constructor found for ${clazz.name}" }
+        ireader.core.log.Log.debug { "[PluginLoader] Available constructors: ${clazz.declaredConstructors.map { it.toString() }}" }
         throw IllegalStateException("Plugin class ${clazz.name} must have a no-arg constructor", e)
     } catch (e: java.lang.reflect.InvocationTargetException) {
-        println("[PluginLoader] ERROR: Constructor threw exception: ${e.targetException?.message}")
+        ireader.core.log.Log.debug { "[PluginLoader] ERROR: Constructor threw exception: ${e.targetException?.message}" }
         e.targetException?.printStackTrace()
         throw IllegalStateException("Plugin constructor failed: ${e.targetException?.message}", e.targetException ?: e)
     } catch (e: Exception) {
-        println("[PluginLoader] ERROR: Failed to instantiate plugin: ${e.message}")
-        e.printStackTrace()
+        ireader.core.log.Log.debug { "[PluginLoader] ERROR: Failed to instantiate plugin: ${e.message}" }
+        ireader.core.log.Log.error(e, "Unexpected error")
         throw e
     }
 }
@@ -93,8 +93,8 @@ actual suspend fun listZipEntries(file: VirtualFile): List<String> {
  * Uses HttpURLConnection for downloading plugin files with proper redirect handling
  */
 actual suspend fun downloadFile(url: String, destination: okio.Path) {
-    println("[PluginLoader] Starting download from: $url")
-    println("[PluginLoader] Destination: $destination")
+    ireader.core.log.Log.debug { "[PluginLoader] Starting download from: $url" }
+    ireader.core.log.Log.debug { "[PluginLoader] Destination: $destination" }
     
     var currentUrl = url
     var redirectCount = 0
@@ -113,7 +113,7 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
         try {
             connection.connect()
             val responseCode = connection.responseCode
-            println("[PluginLoader] Response code: $responseCode for URL: $currentUrl")
+            ireader.core.log.Log.debug { "[PluginLoader] Response code: $responseCode for URL: $currentUrl" }
             
             // Handle redirects manually for cross-protocol redirects (HTTP -> HTTPS)
             if (responseCode in 300..399) {
@@ -121,7 +121,7 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
                 if (newUrl.isNullOrBlank()) {
                     throw Exception("Redirect response $responseCode but no Location header")
                 }
-                println("[PluginLoader] Redirecting to: $newUrl")
+                ireader.core.log.Log.debug { "[PluginLoader] Redirecting to: $newUrl" }
                 currentUrl = if (newUrl.startsWith("/")) {
                     // Relative redirect
                     val originalUrl = java.net.URL(currentUrl)
@@ -140,15 +140,15 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
                 } catch (e: Exception) {
                     "Could not read error body"
                 }
-                println("[PluginLoader] HTTP error $responseCode: $errorBody")
+                ireader.core.log.Log.debug { "[PluginLoader] HTTP error $responseCode: $errorBody" }
                 throw Exception("HTTP error: $responseCode - $errorBody")
             }
             
             val contentLength = connection.contentLengthLong  // Use Long for large files
-            println("[PluginLoader] Content-Length: $contentLength")
+            ireader.core.log.Log.debug { "[PluginLoader] Content-Length: $contentLength" }
             
             val file = destination.toFile()
-            println("[PluginLoader] Java File path: ${file.absolutePath}")
+            ireader.core.log.Log.debug { "[PluginLoader] Java File path: ${file.absolutePath}" }
             file.parentFile?.mkdirs()
             
             // Delete existing file if present
@@ -177,7 +177,7 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
                             } else {
                                 -1
                             }
-                            println("[PluginLoader] Download progress: $bytesWritten bytes ($progress%)")
+                            ireader.core.log.Log.debug { "[PluginLoader] Download progress: $bytesWritten bytes ($progress%)" }
                             lastLogTime = now
                         }
                     }
@@ -186,8 +186,8 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
             }
             
             val duration = System.currentTimeMillis() - startTime
-            println("[PluginLoader] Download complete in ${duration}ms. Bytes written: $bytesWritten")
-            println("[PluginLoader] File exists after write: ${file.exists()}, size: ${file.length()}")
+            ireader.core.log.Log.debug { "[PluginLoader] Download complete in ${duration}ms. Bytes written: $bytesWritten" }
+            ireader.core.log.Log.debug { "[PluginLoader] File exists after write: ${file.exists()}, size: ${file.length()}" }
             
             if (bytesWritten == 0L) {
                 throw Exception("Downloaded 0 bytes from $url - server may have returned empty response")
@@ -195,7 +195,7 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
             
             // Verify file size matches Content-Length if provided
             if (contentLength > 0 && bytesWritten != contentLength) {
-                println("[PluginLoader] ERROR: Size mismatch! Expected $contentLength, got $bytesWritten")
+                ireader.core.log.Log.debug { "[PluginLoader] ERROR: Size mismatch! Expected $contentLength, got $bytesWritten" }
                 // Delete incomplete file
                 file.delete()
                 throw Exception("Download incomplete: expected $contentLength bytes, got $bytesWritten bytes. Please try again.")
@@ -205,10 +205,10 @@ actual suspend fun downloadFile(url: String, destination: okio.Path) {
             try {
                 java.util.zip.ZipFile(file).use { zip ->
                     val entryCount = zip.entries().toList().size
-                    println("[PluginLoader] ZIP verification passed: $entryCount entries")
+                    ireader.core.log.Log.debug { "[PluginLoader] ZIP verification passed: $entryCount entries" }
                 }
             } catch (e: Exception) {
-                println("[PluginLoader] ERROR: Downloaded file is not a valid ZIP: ${e.message}")
+                ireader.core.log.Log.debug { "[PluginLoader] ERROR: Downloaded file is not a valid ZIP: ${e.message}" }
                 file.delete()
                 throw Exception("Downloaded file is corrupted (not a valid ZIP). Please try again.")
             }
@@ -230,7 +230,7 @@ actual suspend fun downloadFileWithProgress(
     destination: okio.Path,
     onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit
 ) {
-    println("[PluginLoader] Starting download with progress from: $url")
+    ireader.core.log.Log.debug { "[PluginLoader] Starting download with progress from: $url" }
     
     var currentUrl = url
     var redirectCount = 0

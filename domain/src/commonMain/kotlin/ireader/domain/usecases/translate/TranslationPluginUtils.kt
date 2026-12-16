@@ -146,7 +146,7 @@ class PluginTranslateEngineAdapter(
                 onFailure = { error ->
                     Log.error { "$TAG: Translation failed with error: ${error.message}" }
                     Log.error { "$TAG: Error type: ${error::class.simpleName}" }
-                    error.printStackTrace()
+                    ireader.core.log.Log.error(error, "Unexpected error")
                     
                     val translationError = TranslationError.fromException(
                         exception = error as? Exception ?: Exception(error.message),
@@ -160,7 +160,7 @@ class PluginTranslateEngineAdapter(
         } catch (e: Exception) {
             Log.error { "$TAG: Exception during translation: ${e.message}" }
             Log.error { "$TAG: Exception type: ${e::class.simpleName}" }
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             
             val translationError = TranslationError.fromException(
                 exception = e,

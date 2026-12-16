@@ -44,7 +44,7 @@ actual class OpenLocalFolder actual constructor(
                 openWithDocumentsUI(ctx, folder)
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             false
         }
     }
@@ -61,7 +61,7 @@ actual class OpenLocalFolder actual constructor(
             context.startActivity(intent)
             true
         } catch (e: Exception) {
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             false
         }
     }

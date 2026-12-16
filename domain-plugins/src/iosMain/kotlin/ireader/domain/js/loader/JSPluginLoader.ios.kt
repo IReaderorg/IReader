@@ -46,7 +46,7 @@ private class IosJSEngine(private val bridgeService: JSBridgeService) : JSEngine
         jsContext = JSContext().apply {
             // Set up exception handler
             exceptionHandler = { _, exception ->
-                println("[IosJSEngine] JS Error: ${exception?.toString() ?: "Unknown"}")
+                ireader.core.log.Log.debug { "[IosJSEngine] JS Error: ${exception?.toString() ?: "Unknown"}" }
             }
             
             // Set up console and Promise polyfills

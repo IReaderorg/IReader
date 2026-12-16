@@ -88,7 +88,7 @@ actual class JSPluginUpdateNotifier {
         
         notificationCenter.addNotificationRequest(request) { error ->
             if (error != null) {
-                println("[JSPluginUpdateNotifier] Error: ${error.localizedDescription}")
+                ireader.core.log.Log.debug { "[JSPluginUpdateNotifier] Error: ${error.localizedDescription}" }
             }
         }
     }

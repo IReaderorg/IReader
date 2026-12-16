@@ -247,7 +247,7 @@ class TranslateChapterWithStorageUseCase(
             }
         } catch (e: Exception) {
             Log.error { "TranslateChapterWithStorageUseCase: Error in handleTranslationSuccess: ${e.message}" }
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             onError(UiText.ExceptionString(e))
         }
     }

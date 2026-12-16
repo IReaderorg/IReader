@@ -94,7 +94,6 @@ class LibraryViewModel(
     
     // Search debounce
     private val searchQueryFlow = MutableStateFlow("")
-    private var searchJob: Job? = null
     
     // Search results from database
     private val _searchResults = MutableStateFlow<List<LibraryBook>>(emptyList())
@@ -139,6 +138,53 @@ class LibraryViewModel(
     val showArchivedBooks = libraryPreferences.showArchivedBooks().asState()
     
     val bookCategories = libraryUseCases.categories.subscribeBookCategories().asState(emptyList())
+
+    val filterSortDelegate = LibraryFilterSortDelegate(
+        scope = scope,
+        uiState = _uiState,
+        searchQueryFlow = searchQueryFlow,
+        searchResults = _searchResults,
+        searchTotalCount = _searchTotalCount,
+        currentFiltersProvider = { filters.value },
+        currentSortProvider = { sorting.value },
+        showArchivedProvider = { showArchivedBooks.value },
+        persistFilters = { libraryPreferences.filters(true).set(it) },
+        persistSort = { libraryPreferences.sorting().set(it) },
+        dispatchLibraryCommand = { libraryController.dispatch(it) },
+        searchPaginatedAction = { q, sort, flt, limit, offset, includeArchived ->
+            libraryUseCases.getLibraryCategory.searchPaginated(
+                query = q,
+                sort = sort,
+                filters = flt,
+                limit = limit,
+                offset = offset,
+                includeArchived = includeArchived,
+            )
+        },
+        onResetAllPagination = { newSort, newFilters ->
+            resetAllPagination(newSort = newSort, newFilters = newFilters)
+        },
+    )
+
+    val operationsDelegate = LibraryOperationsDelegate(
+        scope = scope,
+        uiState = _uiState,
+        booksProvider = { state.value.books },
+        dispatchLibraryCommand = { libraryController.dispatch(it) },
+        startLibraryUpdateAction = { force ->
+            serviceUseCases.startLibraryUpdateServicesUseCase.start(forceUpdate = force)
+        },
+        syncLibraryAction = syncUseCases?.let { s -> { s.syncLibrary?.invoke(); Unit } },
+        parseEpubAction = { libraryUseCases.importEpub.parse(it) },
+        parsePdfAction = { libraryUseCases.importPdf.parse(it) },
+        markAsReadAction = { libraryUseCases.markAsRead.markAsRead(it) },
+        markAsUnreadAction = { libraryUseCases.markAsRead.markAsNotRead(it) },
+        queueBooksDownloadAction = { downloadService.queueBooks(it) },
+        downloadUnreadChaptersAction = { libraryUseCases.downloadUnread.downloadUnreadChapters(it) },
+        copyTextAction = { platformServices.clipboard.copyText(it) },
+        onResetAllPagination = { resetAllPagination() },
+        onRefreshCurrentCategory = { refreshCurrentCategory() },
+    )
 
     /**
      * Combined state derived from LibraryController and UI-specific state.
@@ -694,220 +740,34 @@ class LibraryViewModel(
         }
     }
     
-    // ==================== Search ====================
-    
-    fun searchInLibrary(query: String) {
-        searchQueryFlow.value = query
-        _uiState.update { it.copy(inSearchMode = query.isNotBlank()) }
-        
-        // Cancel previous search job
-        searchJob?.cancel()
-        
-        if (query.isBlank()) {
-            _searchResults.value = emptyList()
-            _searchTotalCount.value = 0
-            return
-        }
-        
-        // Perform database search with debounce handled by the flow
-        searchJob = scope.launch {
-            try {
-                val sort = sorting.value
-                val filtersList = filters.value
-                val includeArchived = showArchivedBooks.value
-                
-                // Search with pagination (load first 100 results)
-                val (results, totalCount) = libraryUseCases.getLibraryCategory.searchPaginated(
-                    query = query,
-                    sort = sort,
-                    filters = filtersList,
-                    limit = 100,
-                    offset = 0,
-                    includeArchived = includeArchived
-                )
-                
-                _searchResults.value = results
-                _searchTotalCount.value = totalCount
-            } catch (e: Exception) {
-                _searchResults.value = emptyList()
-                _searchTotalCount.value = 0
-            }
-        }
-    }
-    
-    fun clearSearch() {
-        searchJob?.cancel()
-        searchQueryFlow.value = ""
-        _searchResults.value = emptyList()
-        _searchTotalCount.value = 0
-        _uiState.update { it.copy(inSearchMode = false, searchQuery = null) }
-    }
-    
-    fun setSearchMode(enabled: Boolean) {
-        _uiState.update { it.copy(inSearchMode = enabled) }
-        if (!enabled) {
-            clearSearch()
-        }
-    }
-    
-    // ==================== Library Operations ====================
-    
-    fun refreshUpdate() {
-        libraryController.dispatch(LibraryCommand.RefreshLibrary)
-        // Reset pagination to reload fresh data
-        resetAllPagination()
-    }
-    
-    fun updateLibrary() {
-        scope.launch {
-            _uiState.update { it.copy(isUpdatingLibrary = true) }
-            serviceUseCases.startLibraryUpdateServicesUseCase.start(forceUpdate = false)
-            _uiState.update { it.copy(isUpdatingLibrary = false) }
-        }
-    }
-    
-    /**
-     * Update all books in the library, including those that are fully read.
-     * This forces an update check on every book, ignoring read status.
-     * Useful for users who want to download all updates before going offline.
-     */
-    fun updateAllBooks() {
-        scope.launch {
-            _uiState.update { it.copy(isUpdatingLibrary = true) }
-            serviceUseCases.startLibraryUpdateServicesUseCase.start(forceUpdate = true)
-            _uiState.update { it.copy(isUpdatingLibrary = false) }
-        }
-    }
-    
-    fun syncWithRemote() {
-        scope.launch {
-            syncUseCases?.syncLibrary?.invoke()
-        }
-    }
-    
-    fun openRandomEntry(): Long? {
-        val booksList = state.value.books
-        return if (booksList.isNotEmpty()) {
-            booksList.random().id
-        } else null
-    }
-    
-    // ==================== EPUB Import ====================
-    
-    internal suspend fun importCatalogBook(library: OpdsLibrary, entry: OpdsEntry) {
-        library.download(entry) { file ->
-            // Android uses ContentResolver. Desktop and iOS import by native file path.
-            val uri = Uri.parse(if (getPlatformType() == PlatformType.ANDROID) "file://${file.path}" else file.path)
-            when (entry.action) {
-                OpdsAction.EPUB -> libraryUseCases.importEpub.parse(listOf(uri))
-                OpdsAction.PDF -> libraryUseCases.importPdf.parse(listOf(uri))
-                OpdsAction.BROWSE -> error("Expected a book")
-            }
-        }
-        refreshCurrentCategory()
-    }
+    // ==================== Search, Operations, Import & Book Actions (delegated) ====================
 
-    fun setShowImportEpubDialog(show: Boolean) {
-        _uiState.update { it.copy(showImportEpubDialog = show) }
-    }
-    
-    fun importEpubFiles(uris: List<String>) {
-        scope.launch {
-            _uiState.update { 
-                it.copy(
-                    epubImportState = it.epubImportState.copy(
-                        showProgress = true,
-                        selectedUris = uris
-                    )
-                )
-            }
-            
-            try {
-                val parsedUris = uris.map { ireader.domain.models.common.Uri.parse(it) }
-                libraryUseCases.importEpub.parse(parsedUris)
-            } catch (e: Exception) {
-                // Handle error
-            }
-            
-            _uiState.update { 
-                it.copy(
-                    epubImportState = it.epubImportState.copy(showProgress = false),
-                    showImportEpubDialog = false
-                )
-            }
-        }
-    }
-    
-    // ==================== PDF Import ====================
-    
-    fun setShowImportPdfDialog(show: Boolean) {
-        _uiState.update { it.copy(showImportPdfDialog = show) }
-    }
-    
-    fun importPdfFiles(uris: List<String>) {
-        scope.launch {
-            _uiState.update { 
-                it.copy(
-                    epubImportState = it.epubImportState.copy(
-                        showProgress = true,
-                        selectedUris = uris
-                    )
-                )
-            }
-            
-            try {
-                val parsedUris = uris.map { ireader.domain.models.common.Uri.parse(it) }
-                libraryUseCases.importPdf.parse(parsedUris)
-            } catch (e: Exception) {
-                // Handle error
-            }
-            
-            _uiState.update { 
-                it.copy(
-                    epubImportState = it.epubImportState.copy(showProgress = false),
-                    showImportPdfDialog = false
-                )
-            }
-        }
-    }
-    
-    // ==================== Book Operations ====================
-    
-    /**
-     * Mark selected books as read (uses current selection if no bookIds provided).
-     */
-    fun markAsReadWithUndo(bookIds: List<Long> = state.value.selectedBookIds.toList()) {
-        scope.launch {
-            libraryUseCases.markAsRead.markAsRead(bookIds)
-        }
-    }
-    
-    /**
-     * Mark selected books as unread (uses current selection if no bookIds provided).
-     */
-    fun markAsUnreadWithUndo(bookIds: List<Long> = state.value.selectedBookIds.toList()) {
-        scope.launch {
-            libraryUseCases.markAsRead.markAsNotRead(bookIds)
-        }
-    }
-    
-    /**
-     * Download chapters for selected books (uses current selection if no bookIds provided).
-     */
-    fun downloadChapters(bookIds: List<Long> = state.value.selectedBookIds.toList()) {
-        scope.launch {
-            downloadService.queueBooks(bookIds)
-        }
-    }
-    
-    /**
-     * Download unread chapters for selected books (uses current selection if no bookIds provided).
-     */
-    fun downloadUnreadChapters(bookIds: List<Long> = state.value.selectedBookIds.toList()) {
-        scope.launch {
-            libraryUseCases.downloadUnread.downloadUnreadChapters(bookIds)
-        }
-    }
+    fun searchInLibrary(query: String) = filterSortDelegate.searchInLibrary(query)
+    fun clearSearch() = filterSortDelegate.clearSearch()
+    fun setSearchMode(enabled: Boolean) = filterSortDelegate.setSearchMode(enabled)
+
+    fun refreshUpdate() = operationsDelegate.refreshUpdate()
+    fun updateLibrary() = operationsDelegate.updateLibrary()
+    fun updateAllBooks() = operationsDelegate.updateAllBooks()
+    fun syncWithRemote() = operationsDelegate.syncWithRemote()
+    fun openRandomEntry(): Long? = operationsDelegate.openRandomEntry()
+
+    internal suspend fun importCatalogBook(library: OpdsLibrary, entry: OpdsEntry) =
+        operationsDelegate.importCatalogBook(library, entry)
+
+    fun setShowImportEpubDialog(show: Boolean) = operationsDelegate.setShowImportEpubDialog(show)
+    fun importEpubFiles(uris: List<String>) = operationsDelegate.importEpubFiles(uris)
+    fun setShowImportPdfDialog(show: Boolean) = operationsDelegate.setShowImportPdfDialog(show)
+    fun importPdfFiles(uris: List<String>) = operationsDelegate.importPdfFiles(uris)
+
+    fun markAsReadWithUndo(bookIds: List<Long> = state.value.selectedBookIds.toList()) =
+        operationsDelegate.markAsReadWithUndo(bookIds)
+    fun markAsUnreadWithUndo(bookIds: List<Long> = state.value.selectedBookIds.toList()) =
+        operationsDelegate.markAsUnreadWithUndo(bookIds)
+    fun downloadChapters(bookIds: List<Long> = state.value.selectedBookIds.toList()) =
+        operationsDelegate.downloadChapters(bookIds)
+    fun downloadUnreadChapters(bookIds: List<Long> = state.value.selectedBookIds.toList()) =
+        operationsDelegate.downloadUnreadChapters(bookIds)
     
     // ==================== Library Content ====================
     
@@ -1067,153 +927,15 @@ class LibraryViewModel(
     
     // ==================== Clipboard ====================
     
-    fun copyBookTitle(title: String) {
-        scope.launch {
-            platformServices.clipboard.copyText(title)
-        }
-    }
-    
-    // ==================== EPUB Export ====================
-    
-    fun exportBookAsEpub(bookId: Long) {
-        scope.launch {
-            _uiState.update { 
-                it.copy(epubExportState = it.epubExportState.copy(showProgress = true))
-            }
-            // Export logic would go here
-            _uiState.update { 
-                it.copy(epubExportState = it.epubExportState.copy(showProgress = false))
-            }
-        }
-    }
+    // ==================== Clipboard, EPUB Export & Filter/Sort (delegated) ====================
 
-    // ==================== Filter/Sort Management ====================
-    // Requirements: 3.3 - Only dispatch to LibraryController, no duplicate state updates
-    
-    /**
-     * Toggle a filter type (cycles through Included -> Excluded -> Missing).
-     * Dispatches to LibraryController and persists to preferences.
-     */
-    fun toggleFilter(type: LibraryFilter.Type) {
-        val currentFilters = filters.value.toMutableList()
-        val index = currentFilters.indexOfFirst { it.type == type }
-        
-        if (index >= 0) {
-            val current = currentFilters[index]
-            val newValue = when (current.value) {
-                LibraryFilter.Value.Missing -> LibraryFilter.Value.Included
-                LibraryFilter.Value.Included -> LibraryFilter.Value.Excluded
-                LibraryFilter.Value.Excluded -> LibraryFilter.Value.Missing
-            }
-            currentFilters[index] = LibraryFilter(type, newValue)
-        }
-        
-        // Persist to preferences
-        libraryPreferences.filters(true).set(currentFilters)
-        
-        // Dispatch filter change to LibraryController
-        val activeFilter = currentFilters.firstOrNull { it.value == LibraryFilter.Value.Included }
-        if (activeFilter != null) {
-            val controllerFilter = when (activeFilter.type) {
-                LibraryFilter.Type.Unread -> ireader.domain.services.library.LibraryFilter.Unread
-                LibraryFilter.Type.Completed -> ireader.domain.services.library.LibraryFilter.Completed
-                LibraryFilter.Type.Downloaded -> ireader.domain.services.library.LibraryFilter.Downloaded
-                LibraryFilter.Type.InProgress -> ireader.domain.services.library.LibraryFilter.Started // Map InProgress to Started
-            }
-            libraryController.dispatch(LibraryCommand.SetFilter(controllerFilter))
-        } else {
-            libraryController.dispatch(LibraryCommand.SetFilter(ireader.domain.services.library.LibraryFilter.None))
-        }
-        
-        // Reset pagination to reload with new filter - pass the new filters directly
-        resetAllPagination(newFilters = currentFilters)
-    }
-    
-    /**
-     * Toggle a filter immediately (same as toggleFilter but with immediate effect).
-     * Requirements: 3.3 - Only dispatch to LibraryController
-     */
-    fun toggleFilterImmediate(type: LibraryFilter.Type) {
-        toggleFilter(type)
-    }
-    
-    /**
-     * Toggle sort type.
-     * Requirements: 3.3 - Only dispatch to LibraryController
-     */
-    fun toggleSort(type: LibrarySort.Type) {
-        val currentSort = sorting.value
-        val newSort = if (currentSort.type == type) {
-            // Same type - toggle direction
-            LibrarySort(type, !currentSort.isAscending)
-        } else {
-            // Different type - use ascending by default
-            LibrarySort(type, true)
-        }
-        
-        // Persist to preferences
-        libraryPreferences.sorting().set(newSort)
-        
-        // Dispatch to LibraryController - map to controller sort types
-        val controllerSortType = when (type) {
-            LibrarySort.Type.Title -> ireader.domain.services.library.LibrarySort.Type.Title
-            LibrarySort.Type.LastRead -> ireader.domain.services.library.LibrarySort.Type.LastRead
-            LibrarySort.Type.DateAdded -> ireader.domain.services.library.LibrarySort.Type.DateAdded
-            LibrarySort.Type.TotalChapters -> ireader.domain.services.library.LibrarySort.Type.TotalChapters
-            // Map LastUpdated to DateAdded (which sorts by lastUpdate field in controller)
-            LibrarySort.Type.LastUpdated -> ireader.domain.services.library.LibrarySort.Type.DateAdded
-            LibrarySort.Type.Unread -> ireader.domain.services.library.LibrarySort.Type.UnreadCount
-            LibrarySort.Type.DateFetched -> ireader.domain.services.library.LibrarySort.Type.DateAdded
-            LibrarySort.Type.Source -> ireader.domain.services.library.LibrarySort.Type.Title
-        }
-        val controllerSort = ireader.domain.services.library.LibrarySort(
-            type = controllerSortType,
-            ascending = newSort.isAscending
-        )
-        libraryController.dispatch(LibraryCommand.SetSort(controllerSort))
-        
-        // Update UI state
-        _uiState.update { it.copy(sort = newSort) }
-        
-        // Reset pagination to reload with new sort - pass the new sort directly
-        resetAllPagination(newSort = newSort)
-    }
-    
-    /**
-     * Toggle sort direction.
-     * Requirements: 3.3 - Only dispatch to LibraryController
-     */
-    fun toggleSortDirection() {
-        val currentSort = sorting.value
-        val newSort = LibrarySort(currentSort.type, !currentSort.isAscending)
-        
-        // Persist to preferences
-        libraryPreferences.sorting().set(newSort)
-        
-        // Dispatch to LibraryController - map to controller sort types
-        val controllerSortType = when (currentSort.type) {
-            LibrarySort.Type.Title -> ireader.domain.services.library.LibrarySort.Type.Title
-            LibrarySort.Type.LastRead -> ireader.domain.services.library.LibrarySort.Type.LastRead
-            LibrarySort.Type.DateAdded -> ireader.domain.services.library.LibrarySort.Type.DateAdded
-            LibrarySort.Type.TotalChapters -> ireader.domain.services.library.LibrarySort.Type.TotalChapters
-            // Map LastUpdated to DateAdded (which sorts by lastUpdate field in controller)
-            LibrarySort.Type.LastUpdated -> ireader.domain.services.library.LibrarySort.Type.DateAdded
-            LibrarySort.Type.Unread -> ireader.domain.services.library.LibrarySort.Type.UnreadCount
-            LibrarySort.Type.DateFetched -> ireader.domain.services.library.LibrarySort.Type.DateAdded
-            LibrarySort.Type.Source -> ireader.domain.services.library.LibrarySort.Type.Title
-        }
-        val controllerSort = ireader.domain.services.library.LibrarySort(
-            type = controllerSortType,
-            ascending = newSort.isAscending
-        )
-        libraryController.dispatch(LibraryCommand.SetSort(controllerSort))
-        
-        // Update UI state
-        _uiState.update { it.copy(sort = newSort) }
-        
-        // Reset pagination to reload with new sort direction
-        resetAllPagination()
-    }
+    fun copyBookTitle(title: String) = operationsDelegate.copyBookTitle(title)
+    fun exportBookAsEpub(bookId: Long) = operationsDelegate.exportBookAsEpub(bookId)
+
+    fun toggleFilter(type: LibraryFilter.Type) = filterSortDelegate.toggleFilter(type)
+    fun toggleFilterImmediate(type: LibraryFilter.Type) = filterSortDelegate.toggleFilter(type)
+    fun toggleSort(type: LibrarySort.Type) = filterSortDelegate.toggleSort(type)
+    fun toggleSortDirection() = filterSortDelegate.toggleSortDirection()
     
     // ==================== Pagination ====================
     

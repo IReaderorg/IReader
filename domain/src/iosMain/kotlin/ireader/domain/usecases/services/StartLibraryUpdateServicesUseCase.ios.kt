@@ -64,9 +64,9 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
         
         try {
             BGTaskScheduler.sharedScheduler.submitTaskRequest(request, null)
-            println("[LibraryUpdate] Background refresh scheduled for ${UPDATE_INTERVAL_SECONDS / 3600} hours from now")
+            ireader.core.log.Log.debug { "[LibraryUpdate] Background refresh scheduled for ${UPDATE_INTERVAL_SECONDS / 3600} hours from now" }
         } catch (e: Exception) {
-            println("[LibraryUpdate] Failed to schedule refresh task: ${e.message}")
+            ireader.core.log.Log.debug { "[LibraryUpdate] Failed to schedule refresh task: ${e.message}" }
             scheduleBackgroundProcessing()
         }
     }
@@ -80,9 +80,9 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
         
         try {
             BGTaskScheduler.sharedScheduler.submitTaskRequest(request, null)
-            println("[LibraryUpdate] Background processing scheduled")
+            ireader.core.log.Log.debug { "[LibraryUpdate] Background processing scheduled" }
         } catch (e: Exception) {
-            println("[LibraryUpdate] Failed to schedule processing task: ${e.message}")
+            ireader.core.log.Log.debug { "[LibraryUpdate] Failed to schedule processing task: ${e.message}" }
         }
     }
     
@@ -90,7 +90,7 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
         updateJob?.cancel()
         updateJob = scope.launch {
             try {
-                println("[LibraryUpdate] Starting library update (force=$forceUpdate)")
+                ireader.core.log.Log.debug { "[LibraryUpdate] Starting library update (force=$forceUpdate)" }
                 
                 val result = runLibraryUpdateService(
                     getBookUseCases = getBookUseCases,
@@ -101,30 +101,30 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
                     notificationManager = notificationManager,
                     forceUpdate = forceUpdate,
                     updateProgress = { max, progress, inProgress ->
-                        println("[LibraryUpdate] Progress: $progress/$max")
+                        ireader.core.log.Log.debug { "[LibraryUpdate] Progress: $progress/$max" }
                     },
                     updateTitle = { title ->
-                        println("[LibraryUpdate] Updating: $title")
+                        ireader.core.log.Log.debug { "[LibraryUpdate] Updating: $title" }
                     },
                     updateSubtitle = { subtitle ->
-                        println("[LibraryUpdate] $subtitle")
+                        ireader.core.log.Log.debug { "[LibraryUpdate] $subtitle" }
                     },
                     updateNotification = { /* iOS handles notifications differently */ },
                     onSuccess = { bookSize, skippedBooks ->
-                        println("[LibraryUpdate] Completed: $bookSize books updated, $skippedBooks skipped")
+                        ireader.core.log.Log.debug { "[LibraryUpdate] Completed: $bookSize books updated, $skippedBooks skipped" }
                     },
                     onCancel = { error ->
-                        println("[LibraryUpdate] Cancelled: ${error.message}")
+                        ireader.core.log.Log.debug { "[LibraryUpdate] Cancelled: ${error.message}" }
                     }
                 )
                 
-                println("[LibraryUpdate] Library update finished with result: $result")
+                ireader.core.log.Log.debug { "[LibraryUpdate] Library update finished with result: $result" }
                 
             } catch (e: CancellationException) {
-                println("[LibraryUpdate] Update cancelled")
+                ireader.core.log.Log.debug { "[LibraryUpdate] Update cancelled" }
                 throw e
             } catch (e: Exception) {
-                println("[LibraryUpdate] Update error: ${e.message}")
+                ireader.core.log.Log.debug { "[LibraryUpdate] Update error: ${e.message}" }
             }
         }
     }
@@ -138,7 +138,7 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
                 updateJob?.join()
                 task.setTaskCompletedWithSuccess(true)
             } catch (e: Exception) {
-                println("[LibraryUpdate] Background task failed: ${e.message}")
+                ireader.core.log.Log.debug { "[LibraryUpdate] Background task failed: ${e.message}" }
                 task.setTaskCompletedWithSuccess(false)
             }
             // Always reschedule for periodic updates

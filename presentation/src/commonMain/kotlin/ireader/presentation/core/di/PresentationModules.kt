@@ -212,7 +212,7 @@ val PresentationModules = module {
     factory  { ireader.presentation.ui.settings.auth.ProfileViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
     
     // Sync ViewModels
-    factory  { ireader.presentation.ui.settings.sync.SupabaseConfigViewModel(get(), get(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
+    factory  { ireader.presentation.ui.settings.sync.SupabaseConfigViewModel(get(), get(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
     
     // Cloudflare Bypass Settings ViewModel
     factory { ireader.presentation.ui.settings.cloudflare.CloudflareBypassSettingsViewModel(get(), get(), get()) }
@@ -345,7 +345,7 @@ val PresentationModules = module {
     }
     factory {
         ireader.presentation.ui.sourcecreator.legado.LegadoSourceImportViewModel(
-            httpClient = get<ireader.core.http.HttpClients>().default,
+            httpClient = get(),
             saveUserSource = get(),
             catalogStore = get()
         )

@@ -61,12 +61,12 @@ class ScheduleAutomaticBackupImpl(
             options = AutomaticBackupPolicy.backupOptions()
         )
         if (!result.isSuccess) {
-            println("[AutoBackup] Backup failed: ${result.exceptionOrNull()}")
+            ireader.core.log.Log.debug { "[AutoBackup] Backup failed: ${result.exceptionOrNull()}" }
             return
         }
 
         uiPreferences.lastBackUpTime().set(now)
         backupRetentionStorage.rotateAutomaticBackups(BackupRetentionPolicy.fromPreferences(uiPreferences))
-        println("[AutoBackup] Backup created: $backupPath")
+        ireader.core.log.Log.debug { "[AutoBackup] Backup created: $backupPath" }
     }
 }

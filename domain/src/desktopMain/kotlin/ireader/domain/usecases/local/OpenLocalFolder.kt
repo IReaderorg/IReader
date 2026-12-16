@@ -41,7 +41,7 @@ actual class OpenLocalFolder actual constructor(
                 else -> false
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            ireader.core.log.Log.error(e, "Unexpected error")
             false
         }
     }

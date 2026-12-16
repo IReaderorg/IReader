@@ -96,9 +96,9 @@ class JSPluginConverter {
         
         override suspend fun getMangaList(filters: FilterList, page: Int): MangasPageInfo {
             val pattern = searchPattern ?: run {
-                println("JSPluginConverter: No search pattern available")
-                println("  This plugin uses complex JavaScript that can't be converted")
-                println("  Consider using native sources or opening in WebView")
+                ireader.core.log.Log.debug { "JSPluginConverter: No search pattern available" }
+                ireader.core.log.Log.debug { "  This plugin uses complex JavaScript that can't be converted" }
+                ireader.core.log.Log.debug { "  Consider using native sources or opening in WebView" }
                 return MangasPageInfo(emptyList(), false)
             }
             
@@ -107,8 +107,8 @@ class JSPluginConverter {
                 val query = filters.filterIsInstance<Filter.Title>().firstOrNull()?.value ?: ""
                 val url = buildSearchUrl(pattern.urlTemplate, query, page)
                 
-                println("JSPluginConverter: Fetching search URL: $url")
-                println("JSPluginConverter: Query: '$query', Page: $page")
+                ireader.core.log.Log.debug { "JSPluginConverter: Fetching search URL: $url" }
+                ireader.core.log.Log.debug { "JSPluginConverter: Query: '$query', Page: $page" }
                 
                 val html = client.get(url).bodyAsText()
                 val doc = Ksoup.parse(html, baseUrl)
@@ -120,13 +120,13 @@ class JSPluginConverter {
                 for (selector in selectors) {
                     elements = doc.select(selector)
                     if (elements.isNotEmpty()) {
-                        println("JSPluginConverter: Found ${elements.size} results with selector: $selector")
+                        ireader.core.log.Log.debug { "JSPluginConverter: Found ${elements.size} results with selector: $selector" }
                         break
                     }
                 }
                 
                 if (elements.isEmpty()) {
-                    println("JSPluginConverter: No results found with any selector")
+                    ireader.core.log.Log.debug { "JSPluginConverter: No results found with any selector" }
                     return MangasPageInfo(emptyList(), false)
                 }
                 
@@ -134,12 +134,12 @@ class JSPluginConverter {
                     parseMangaFromSearch(element, pattern)
                 }
                 
-                println("JSPluginConverter: Parsed ${mangas.size} manga from ${elements.size} elements")
+                ireader.core.log.Log.debug { "JSPluginConverter: Parsed ${mangas.size} manga from ${elements.size} elements" }
                 
                 MangasPageInfo(mangas, mangas.isNotEmpty())
             } catch (e: Exception) {
-                println("JSPluginConverter: Error in getMangaList: ${e.message}")
-                e.printStackTrace()
+                ireader.core.log.Log.debug { "JSPluginConverter: Error in getMangaList: ${e.message}" }
+                ireader.core.log.Log.error(e, "Unexpected error")
                 MangasPageInfo(emptyList(), false)
             }
         }
@@ -174,7 +174,7 @@ class JSPluginConverter {
                 }
                 
                 if (link.isNullOrBlank()) {
-                    println("JSPluginConverter: No link found in element")
+                    ireader.core.log.Log.debug { "JSPluginConverter: No link found in element" }
                     return null
                 }
                 
@@ -193,7 +193,7 @@ class JSPluginConverter {
                 }
                 
                 if (title.isNullOrBlank()) {
-                    println("JSPluginConverter: No title found in element")
+                    ireader.core.log.Log.debug { "JSPluginConverter: No title found in element" }
                     return null
                 }
                 
@@ -220,7 +220,7 @@ class JSPluginConverter {
                     cover = cover
                 )
             } catch (e: Exception) {
-                println("JSPluginConverter: Error parsing manga from element: ${e.message}")
+                ireader.core.log.Log.debug { "JSPluginConverter: Error parsing manga from element: ${e.message}" }
                 null
             }
         }
@@ -229,7 +229,7 @@ class JSPluginConverter {
             val pattern = detailsPattern ?: return manga
             
             return try {
-                println("JSPluginConverter: Fetching details from: ${manga.key}")
+                ireader.core.log.Log.debug { "JSPluginConverter: Fetching details from: ${manga.key}" }
                 
                 val html = client.get(manga.key).bodyAsText()
                 val doc = Ksoup.parse(html, baseUrl)
@@ -273,7 +273,7 @@ class JSPluginConverter {
                     }
                 } ?: manga.cover
                 
-                println("JSPluginConverter: Extracted details - author: $author, genres: ${genres.size}, status: $status")
+                ireader.core.log.Log.debug { "JSPluginConverter: Extracted details - author: $author, genres: ${genres.size}, status: $status" }
                 
                 manga.copy(
                     author = author,
@@ -283,8 +283,8 @@ class JSPluginConverter {
                     cover = cover
                 )
             } catch (e: Exception) {
-                println("JSPluginConverter: Error in getMangaDetails: ${e.message}")
-                e.printStackTrace()
+                ireader.core.log.Log.debug { "JSPluginConverter: Error in getMangaDetails: ${e.message}" }
+                ireader.core.log.Log.error(e, "Unexpected error")
                 manga
             }
         }
@@ -294,7 +294,7 @@ class JSPluginConverter {
             val chaptersSelector = pattern.chaptersSelector ?: return emptyList()
             
             return try {
-                println("JSPluginConverter: Fetching chapters from: ${manga.key}")
+                ireader.core.log.Log.debug { "JSPluginConverter: Fetching chapters from: ${manga.key}" }
                 
                 val html = client.get(manga.key).bodyAsText()
                 val doc = Ksoup.parse(html, baseUrl)
@@ -306,13 +306,13 @@ class JSPluginConverter {
                 for (selector in selectors) {
                     elements = doc.select(selector)
                     if (elements.isNotEmpty()) {
-                        println("JSPluginConverter: Found ${elements.size} chapters with selector: $selector")
+                        ireader.core.log.Log.debug { "JSPluginConverter: Found ${elements.size} chapters with selector: $selector" }
                         break
                     }
                 }
                 
                 if (elements.isEmpty()) {
-                    println("JSPluginConverter: No chapters found")
+                    ireader.core.log.Log.debug { "JSPluginConverter: No chapters found" }
                     return emptyList()
                 }
                 
@@ -335,16 +335,16 @@ class JSPluginConverter {
                             number = (index + 1).toFloat()
                         )
                     } catch (e: Exception) {
-                        println("JSPluginConverter: Error parsing chapter at index $index: ${e.message}")
+                        ireader.core.log.Log.debug { "JSPluginConverter: Error parsing chapter at index $index: ${e.message}" }
                         null
                     }
                 }
                 
-                println("JSPluginConverter: Parsed ${chapters.size} chapters")
+                ireader.core.log.Log.debug { "JSPluginConverter: Parsed ${chapters.size} chapters" }
                 chapters
             } catch (e: Exception) {
-                println("JSPluginConverter: Error in getChapterList: ${e.message}")
-                e.printStackTrace()
+                ireader.core.log.Log.debug { "JSPluginConverter: Error in getChapterList: ${e.message}" }
+                ireader.core.log.Log.error(e, "Unexpected error")
                 emptyList()
             }
         }
@@ -353,7 +353,7 @@ class JSPluginConverter {
             val pattern = contentPattern ?: return emptyList()
             
             return try {
-                println("JSPluginConverter: Fetching content from: ${chapter.key}")
+                ireader.core.log.Log.debug { "JSPluginConverter: Fetching content from: ${chapter.key}" }
                 
                 val html = client.get(chapter.key).bodyAsText()
                 val doc = Ksoup.parse(html, baseUrl)
@@ -365,13 +365,13 @@ class JSPluginConverter {
                 for (selector in selectors) {
                     elements = doc.select(selector)
                     if (elements.isNotEmpty()) {
-                        println("JSPluginConverter: Found ${elements.size} content elements with selector: $selector")
+                        ireader.core.log.Log.debug { "JSPluginConverter: Found ${elements.size} content elements with selector: $selector" }
                         break
                     }
                 }
                 
                 if (elements.isEmpty()) {
-                    println("JSPluginConverter: No content found, trying body text")
+                    ireader.core.log.Log.debug { "JSPluginConverter: No content found, trying body text" }
                     // Fallback to body text
                     val bodyText = doc.body()?.text() ?: ""
                     return if (bodyText.isNotBlank()) {
@@ -388,16 +388,16 @@ class JSPluginConverter {
                 }.trim()
                 
                 if (content.isBlank()) {
-                    println("JSPluginConverter: Content is blank after parsing")
+                    ireader.core.log.Log.debug { "JSPluginConverter: Content is blank after parsing" }
                     return emptyList()
                 }
                 
-                println("JSPluginConverter: Extracted ${content.length} characters of content")
+                ireader.core.log.Log.debug { "JSPluginConverter: Extracted ${content.length} characters of content" }
                 
                 listOf(Text(content))
             } catch (e: Exception) {
-                println("JSPluginConverter: Error in getPageList: ${e.message}")
-                e.printStackTrace()
+                ireader.core.log.Log.debug { "JSPluginConverter: Error in getPageList: ${e.message}" }
+                ireader.core.log.Log.error(e, "Unexpected error")
                 emptyList()
             }
         }

@@ -49,7 +49,7 @@ actual class ImportEpub(
             } catch (e: Exception) {
                 val filePath = uri.androidUri.path ?: uri.toString()
                 errors.add(filePath to (e.message ?: "Unknown error"))
-                println("Failed to import $filePath: ${e.message}")
+                ireader.core.log.Log.debug { "Failed to import $filePath: ${e.message}" }
             }
         }
         
@@ -115,7 +115,7 @@ actual class ImportEpub(
                     throw Exception("No readable content found in EPUB")
                 }
                 
-                println("Successfully imported: $title ($chapterCount chapters)")
+                ireader.core.log.Log.debug { "Successfully imported: $title ($chapterCount chapters)" }
             }
         } finally {
             // Clean up temp file
@@ -177,7 +177,7 @@ actual class ImportEpub(
                 }
             }
         } catch (e: Exception) {
-            println("Failed to extract cover: ${e.message}")
+            ireader.core.log.Log.debug { "Failed to extract cover: ${e.message}" }
         }
         
         return coverFile.toString()
@@ -233,7 +233,7 @@ actual class ImportEpub(
                     }
                 }
             } catch (e: Exception) {
-                println("Failed to extract chapter $index: ${e.message}")
+                ireader.core.log.Log.debug { "Failed to extract chapter $index: ${e.message}" }
             }
         }
         

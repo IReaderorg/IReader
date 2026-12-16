@@ -43,7 +43,7 @@ class JsSourceWrapper(
                 val resultJson = loader.jsSearch(sourceId, "", page)
                 json.decodeFromString<MangasPageInfo>(resultJson)
             } catch (e: Exception) {
-                println("[JsSourceWrapper] getMangaList error: ${e.message}")
+                ireader.core.log.Log.debug { "[JsSourceWrapper] getMangaList error: ${e.message}" }
                 MangasPageInfo.empty()
             }
         }
@@ -59,7 +59,7 @@ class JsSourceWrapper(
                 val resultJson = loader.jsSearch(sourceId, query, page)
                 json.decodeFromString<MangasPageInfo>(resultJson)
             } catch (e: Exception) {
-                println("[JsSourceWrapper] getMangaList(filters) error: ${e.message}")
+                ireader.core.log.Log.debug { "[JsSourceWrapper] getMangaList(filters) error: ${e.message}" }
                 MangasPageInfo.empty()
             }
         }
@@ -72,7 +72,7 @@ class JsSourceWrapper(
                 val resultJson = loader.jsGetDetails(sourceId, bookJson)
                 json.decodeFromString<MangaInfo>(resultJson)
             } catch (e: Exception) {
-                println("[JsSourceWrapper] getMangaDetails error: ${e.message}")
+                ireader.core.log.Log.debug { "[JsSourceWrapper] getMangaDetails error: ${e.message}" }
                 manga
             }
         }
@@ -85,7 +85,7 @@ class JsSourceWrapper(
                 val resultJson = loader.jsGetChapters(sourceId, bookJson)
                 json.decodeFromString<List<ChapterInfo>>(resultJson)
             } catch (e: Exception) {
-                println("[JsSourceWrapper] getChapterList error: ${e.message}")
+                ireader.core.log.Log.debug { "[JsSourceWrapper] getChapterList error: ${e.message}" }
                 emptyList()
             }
         }
@@ -98,7 +98,7 @@ class JsSourceWrapper(
                 val resultJson = loader.jsGetContent(sourceId, chapterJson)
                 json.decodeFromString<List<Page>>(resultJson)
             } catch (e: Exception) {
-                println("[JsSourceWrapper] getPageList error: ${e.message}")
+                ireader.core.log.Log.debug { "[JsSourceWrapper] getPageList error: ${e.message}" }
                 emptyList()
             }
         }

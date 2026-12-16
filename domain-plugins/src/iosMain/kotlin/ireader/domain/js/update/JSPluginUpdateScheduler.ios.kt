@@ -44,9 +44,9 @@ actual class JSPluginUpdateScheduler {
         try {
             BGTaskScheduler.sharedScheduler.submitTaskRequest(request, null)
             scheduled = true
-            println("[JSPluginUpdateScheduler] Scheduled for $intervalHours hours")
+            ireader.core.log.Log.debug { "[JSPluginUpdateScheduler] Scheduled for $intervalHours hours" }
         } catch (e: Exception) {
-            println("[JSPluginUpdateScheduler] Failed to schedule: ${e.message}")
+            ireader.core.log.Log.debug { "[JSPluginUpdateScheduler] Failed to schedule: ${e.message}" }
             scheduled = false
         }
     }
@@ -57,7 +57,7 @@ actual class JSPluginUpdateScheduler {
     actual fun cancelPeriodicCheck() {
         BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(PLUGIN_UPDATE_TASK_ID)
         scheduled = false
-        println("[JSPluginUpdateScheduler] Cancelled periodic checks")
+        ireader.core.log.Log.debug { "[JSPluginUpdateScheduler] Cancelled periodic checks" }
     }
     
     /**
@@ -94,7 +94,7 @@ actual class JSPluginUpdateScheduler {
                 task.setTaskCompletedWithSuccess(true)
                 
             } catch (e: Exception) {
-                println("[JSPluginUpdateScheduler] Update check failed: ${e.message}")
+                ireader.core.log.Log.debug { "[JSPluginUpdateScheduler] Update check failed: ${e.message}" }
                 task.setTaskCompletedWithSuccess(false)
             }
             

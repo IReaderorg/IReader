@@ -81,10 +81,10 @@ actual class SyncServiceController(private val context: Context) {
                 acquire(10 * 60 * 1000L) // 10 minutes max
             }
             
-            println("[SyncServiceController] ✓ Wake locks acquired - WiFi will stay active during sync")
+            ireader.core.log.Log.debug { "[SyncServiceController] ✓ Wake locks acquired - WiFi will stay active during sync" }
         } catch (e: Exception) {
-            println("[SyncServiceController] ✗ Failed to acquire wake locks: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[SyncServiceController] ✗ Failed to acquire wake locks: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
         }
     }
     
@@ -107,10 +107,10 @@ actual class SyncServiceController(private val context: Context) {
             }
             wakeLock = null
             
-            println("[SyncServiceController] ✓ Wake locks released - normal power management resumed")
+            ireader.core.log.Log.debug { "[SyncServiceController] ✓ Wake locks released - normal power management resumed" }
         } catch (e: Exception) {
-            println("[SyncServiceController] ✗ Failed to release wake locks: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[SyncServiceController] ✗ Failed to release wake locks: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
         }
     }
 }

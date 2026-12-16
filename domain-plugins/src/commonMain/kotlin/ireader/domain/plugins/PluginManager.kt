@@ -83,7 +83,7 @@ class PluginManager(
     suspend fun loadPlugins(forceReload: Boolean = false) {
         // Fast path: if already loaded and not forcing reload, skip
         if (pluginsLoaded && !forceReload) {
-            println("[PluginManager] loadPlugins() skipped - already loaded")
+            ireader.core.log.Log.debug { "[PluginManager] loadPlugins() skipped - already loaded" }
             return
         }
         
@@ -91,11 +91,11 @@ class PluginManager(
         loadLock.withLock {
             // Double-check after acquiring lock
             if (pluginsLoaded && !forceReload) {
-                println("[PluginManager] loadPlugins() skipped (after lock) - already loaded")
+                ireader.core.log.Log.debug { "[PluginManager] loadPlugins() skipped (after lock) - already loaded" }
                 return
             }
             
-            println("[PluginManager] loadPlugins() called${if (forceReload) " (force reload)" else ""}")
+            ireader.core.log.Log.debug { "[PluginManager] loadPlugins() called${if (forceReload) " (force reload)" else ""}" }
             loadPluginsInternal()
             pluginsLoaded = true
         }
@@ -110,12 +110,12 @@ class PluginManager(
             securityManager.initialize()
             
             val plugins = loader.loadAll()
-            println("[PluginManager] Loaded ${plugins.size} plugins: ${plugins.map { "${it.manifest.id} (${it.manifest.type})" }}")
+            ireader.core.log.Log.debug { "[PluginManager] Loaded ${plugins.size} plugins: ${plugins.map { "${it.manifest.id} (${it.manifest.type})" }}" }
             registry.registerAll(plugins)
             
             // Initialize enabled plugins and auto-enable engine plugins
             val enabledIds = preferences.enabledPlugins().get().toMutableSet()
-            println("[PluginManager] Currently enabled plugins: $enabledIds")
+            ireader.core.log.Log.debug { "[PluginManager] Currently enabled plugins: $enabledIds" }
             var enabledIdsChanged = false
             
             plugins.forEach { plugin ->
@@ -123,12 +123,12 @@ class PluginManager(
                 // This ensures plugins are immediately available after installation
                 val isAutoEnablePlugin = true // Enable all plugin types
                 
-                println("[PluginManager] Plugin ${plugin.manifest.id}: type=${plugin.manifest.type}, isAutoEnablePlugin=$isAutoEnablePlugin, alreadyEnabled=${enabledIds.contains(plugin.manifest.id)}")
+                ireader.core.log.Log.debug { "[PluginManager] Plugin ${plugin.manifest.id}: type=${plugin.manifest.type}, isAutoEnablePlugin=$isAutoEnablePlugin, alreadyEnabled=${enabledIds.contains(plugin.manifest.id)}" }
                 
                 if (isAutoEnablePlugin && !enabledIds.contains(plugin.manifest.id)) {
                     enabledIds.add(plugin.manifest.id)
                     enabledIdsChanged = true
-                    println("[PluginManager] Auto-enabling plugin: ${plugin.manifest.id} (type: ${plugin.manifest.type})")
+                    ireader.core.log.Log.debug { "[PluginManager] Auto-enabling plugin: ${plugin.manifest.id} (type: ${plugin.manifest.type})" }
                 }
                 
                 if (enabledIds.contains(plugin.manifest.id)) {
@@ -157,16 +157,16 @@ class PluginManager(
             
             // Save updated enabled plugins if changed
             if (enabledIdsChanged) {
-                println("[PluginManager] Saving updated enabled plugins: $enabledIds")
+                ireader.core.log.Log.debug { "[PluginManager] Saving updated enabled plugins: $enabledIds" }
                 preferences.enabledPlugins().set(enabledIds)
             }
             
             _pluginsFlow.value = registry.getAll()
-            println("[PluginManager] loadPlugins() completed successfully")
+            ireader.core.log.Log.debug { "[PluginManager] loadPlugins() completed successfully" }
         } catch (e: Exception) {
             // Log error but don't crash
-            println("[PluginManager] loadPlugins() failed: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[PluginManager] loadPlugins() failed: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
             _pluginsFlow.value = emptyList()
         }
     }
@@ -213,7 +213,7 @@ class PluginManager(
                     plugin.initialize(context)
                 } catch (e: Exception) {
                     // Log but don't fail installation
-                    println("Failed to auto-initialize plugin ${plugin.manifest.id}: ${e.message}")
+                    ireader.core.log.Log.debug { "Failed to auto-initialize plugin ${plugin.manifest.id}: ${e.message}" }
                 }
             }
             
@@ -236,14 +236,14 @@ class PluginManager(
             val plugin = registry.get(pluginId)
                 ?: return Result.failure(Exception("Plugin not found"))
             
-            println("[PluginManager] Uninstalling plugin: $pluginId")
+            ireader.core.log.Log.debug { "[PluginManager] Uninstalling plugin: $pluginId" }
             
             // Cleanup plugin resources
             try {
                 plugin.cleanup()
             } catch (e: Exception) {
                 // Log but continue with uninstall
-                println("[PluginManager] Cleanup error (continuing): ${e.message}")
+                ireader.core.log.Log.debug { "[PluginManager] Cleanup error (continuing): ${e.message}" }
             }
             
             // Remove from enabled plugins
@@ -261,27 +261,27 @@ class PluginManager(
                     .filter { it.name.startsWith(pluginId) && it.extension == "iplugin" }
                 
                 pluginFiles.forEach { file ->
-                    println("[PluginManager] Deleting plugin file: ${file.name}")
+                    ireader.core.log.Log.debug { "[PluginManager] Deleting plugin file: ${file.name}" }
                     file.delete()
                 }
                 
                 // Also delete native library directory if exists
                 val nativeDir = fileSystem.getFile("${pluginsDir}/${pluginId}-native")
                 if (nativeDir.exists()) {
-                    println("[PluginManager] Deleting native library directory: ${nativeDir.path}")
+                    ireader.core.log.Log.debug { "[PluginManager] Deleting native library directory: ${nativeDir.path}" }
                     nativeDir.delete()
                 }
             } catch (e: Exception) {
-                println("[PluginManager] Failed to delete plugin files: ${e.message}")
+                ireader.core.log.Log.debug { "[PluginManager] Failed to delete plugin files: ${e.message}" }
                 // Continue even if file deletion fails
             }
             
             _pluginsFlow.value = registry.getAll()
-            println("[PluginManager] Plugin uninstalled: $pluginId")
+            ireader.core.log.Log.debug { "[PluginManager] Plugin uninstalled: $pluginId" }
             
             Result.success(Unit)
         } catch (e: Exception) {
-            println("[PluginManager] Uninstall failed: ${e.message}")
+            ireader.core.log.Log.debug { "[PluginManager] Uninstall failed: ${e.message}" }
             Result.failure(e)
         }
     }
@@ -570,8 +570,8 @@ class PluginManager(
         val downloadUrl = pluginInfo.downloadUrl
             ?: return Result.failure(Exception("Plugin has no download URL"))
         
-        println("[PluginManager] Installing plugin: ${pluginInfo.manifest.name}")
-        println("[PluginManager] Download URL: $downloadUrl")
+        ireader.core.log.Log.debug { "[PluginManager] Installing plugin: ${pluginInfo.manifest.name}" }
+        ireader.core.log.Log.debug { "[PluginManager] Download URL: $downloadUrl" }
         
         return try {
             // Get plugins directory
@@ -584,31 +584,31 @@ class PluginManager(
                 val oldFiles = fileSystem.getFile(pluginsDir.toString()).listFiles()
                     .filter { it.name.startsWith(pluginInfo.id) && it.extension == "iplugin" && it.name != fileName }
                 for (oldFile in oldFiles) {
-                    println("[PluginManager] Removing old version: ${oldFile.name}")
+                    ireader.core.log.Log.debug { "[PluginManager] Removing old version: ${oldFile.name}" }
                     oldFile.delete()
                 }
             } catch (e: Exception) {
-                println("[PluginManager] Warning: Could not clean old versions: ${e.message}")
+                ireader.core.log.Log.debug { "[PluginManager] Warning: Could not clean old versions: ${e.message}" }
             }
             
-            println("[PluginManager] Destination: $destination")
+            ireader.core.log.Log.debug { "[PluginManager] Destination: $destination" }
             
             // Download the plugin
             downloadPlugin(downloadUrl, destination)
                 .onFailure { 
-                    println("[PluginManager] Download failed: ${it.message}")
+                    ireader.core.log.Log.debug { "[PluginManager] Download failed: ${it.message}" }
                     return Result.failure(Exception("Download failed: ${it.message}")) 
                 }
             
             // Check file size after download
             // destination is already an absolute path from getPluginsDirectory()
-            println("[PluginManager] Checking file at destination: $destination")
+            ireader.core.log.Log.debug { "[PluginManager] Checking file at destination: $destination" }
             val downloadedFile = fileSystem.getFile(destination.toString())
-            println("[PluginManager] VirtualFile path: ${downloadedFile.path}")
+            ireader.core.log.Log.debug { "[PluginManager] VirtualFile path: ${downloadedFile.path}" }
             val fileExists = downloadedFile.exists()
-            println("[PluginManager] File exists: $fileExists")
+            ireader.core.log.Log.debug { "[PluginManager] File exists: $fileExists" }
             val fileSize = if (fileExists) downloadedFile.size() else 0L
-            println("[PluginManager] Downloaded file size: $fileSize bytes")
+            ireader.core.log.Log.debug { "[PluginManager] Downloaded file size: $fileSize bytes" }
             
             if (fileSize == 0L) {
                 return Result.failure(Exception("Downloaded file is empty. URL may be invalid: $downloadUrl"))
@@ -621,7 +621,7 @@ class PluginManager(
                 emptyList()
             }
             val isZip = firstBytes.size >= 4 && firstBytes[0] == 0x50 && firstBytes[1] == 0x4B
-            println("[PluginManager] Is valid ZIP: $isZip (first bytes: $firstBytes)")
+            ireader.core.log.Log.debug { "[PluginManager] Is valid ZIP: $isZip (first bytes: $firstBytes)" }
             
             if (!isZip) {
                 // Read first 200 chars to see what we got
@@ -630,7 +630,7 @@ class PluginManager(
                 } catch (e: Exception) {
                     "Unable to read content"
                 }
-                println("[PluginManager] File content preview: $content")
+                ireader.core.log.Log.debug { "[PluginManager] File content preview: $content" }
                 downloadedFile.delete()
                 return Result.failure(Exception("Downloaded file is not a valid ZIP. Got: ${content.take(100)}..."))
             }
@@ -638,7 +638,7 @@ class PluginManager(
             // Validate the package
             validatePluginPackage(destination)
                 .onFailure { 
-                    println("[PluginManager] Validation failed: ${it.message}")
+                    ireader.core.log.Log.debug { "[PluginManager] Validation failed: ${it.message}" }
                     // Clean up invalid package
                     try {
                         downloadedFile.delete()
@@ -646,13 +646,13 @@ class PluginManager(
                     return Result.failure(it) 
                 }
             
-            println("[PluginManager] Validation passed, installing...")
+            ireader.core.log.Log.debug { "[PluginManager] Validation passed, installing..." }
             
             // Install the plugin
             installPlugin(destination)
         } catch (e: Exception) {
-            println("[PluginManager] Installation error: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[PluginManager] Installation error: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
             Result.failure(e)
         }
     }
@@ -688,11 +688,11 @@ class PluginManager(
                 val oldFiles = fileSystem.getFile(pluginsDir.toString()).listFiles()
                     .filter { it.name.startsWith(pluginId) && it.extension == "iplugin" && it.name != fileName }
                 for (oldFile in oldFiles) {
-                    println("[PluginManager] Removing old version: ${oldFile.name}")
+                    ireader.core.log.Log.debug { "[PluginManager] Removing old version: ${oldFile.name}" }
                     oldFile.delete()
                 }
             } catch (e: Exception) {
-                println("[PluginManager] Warning: Could not clean old versions: ${e.message}")
+                ireader.core.log.Log.debug { "[PluginManager] Warning: Could not clean old versions: ${e.message}" }
             }
             
             // Update to downloading stage

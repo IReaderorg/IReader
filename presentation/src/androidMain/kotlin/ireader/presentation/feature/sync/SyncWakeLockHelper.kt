@@ -47,10 +47,10 @@ class SyncWakeLockHelper(private val context: Context) {
                 acquire(10 * 60 * 1000L) // 10 minutes max
             }
             
-            println("[SyncWakeLockHelper] ✓ Locks acquired - WiFi will stay active during sync")
+            ireader.core.log.Log.debug { "[SyncWakeLockHelper] ✓ Locks acquired - WiFi will stay active during sync" }
         } catch (e: Exception) {
-            println("[SyncWakeLockHelper] ✗ Failed to acquire locks: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[SyncWakeLockHelper] ✗ Failed to acquire locks: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
         }
     }
     
@@ -74,10 +74,10 @@ class SyncWakeLockHelper(private val context: Context) {
             }
             wakeLock = null
             
-            println("[SyncWakeLockHelper] ✓ Locks released - normal power management resumed")
+            ireader.core.log.Log.debug { "[SyncWakeLockHelper] ✓ Locks released - normal power management resumed" }
         } catch (e: Exception) {
-            println("[SyncWakeLockHelper] ✗ Failed to release locks: ${e.message}")
-            e.printStackTrace()
+            ireader.core.log.Log.debug { "[SyncWakeLockHelper] ✗ Failed to release locks: ${e.message}" }
+            ireader.core.log.Log.error(e, "Unexpected error")
         }
     }
     

@@ -54,15 +54,15 @@ class ResourceViolationNotifier(
     private fun logViolation(violation: ResourceViolation) {
         val timestamp = violation.timestamp.formatDateTime()
         
-        println("[$timestamp] Plugin Resource Violation:")
-        println("  Plugin ID: ${violation.pluginId}")
-        println("  Type: ${violation.type}")
-        println("  Message: ${violation.message}")
+        ireader.core.log.Log.debug { "[$timestamp] Plugin Resource Violation:" }
+        ireader.core.log.Log.debug { "  Plugin ID: ${violation.pluginId}" }
+        ireader.core.log.Log.debug { "  Type: ${violation.type}" }
+        ireader.core.log.Log.debug { "  Message: ${violation.message}" }
         
         violation.usage?.let { usage ->
-            println("  CPU: ${usage.cpuUsagePercent}%")
-            println("  Memory: ${usage.memoryUsageMB} MB")
-            println("  Network: ${usage.networkUsageBytes / (1024.0 * 1024.0)} MB")
+            ireader.core.log.Log.debug { "  CPU: ${usage.cpuUsagePercent}%" }
+            ireader.core.log.Log.debug { "  Memory: ${usage.memoryUsageMB} MB" }
+            ireader.core.log.Log.debug { "  Network: ${usage.networkUsageBytes / (1024.0 * 1024.0)} MB" }
         }
     }
 }

@@ -20,7 +20,7 @@ actual class JSEngine actual constructor() {
         
         context = JSContext().apply {
             exceptionHandler = { _, exception ->
-                println("[JSEngine Error] ${exception?.toString() ?: "Unknown error"}")
+                ireader.core.log.Log.debug { "[JSEngine Error] ${exception?.toString() ?: "Unknown error"}" }
             }
         }
     }

@@ -31,19 +31,19 @@ class JSASTParser {
      * Parse JavaScript code to extract structured data.
      */
     fun parse(jsCode: String): ParsedPlugin {
-        println("JSASTParser.parse: Starting parse of ${jsCode.length} chars")
+        ireader.core.log.Log.debug { "JSASTParser.parse: Starting parse of ${jsCode.length} chars" }
         
         val cleanCode = removeComments(jsCode)
-        println("JSASTParser.parse: After removing comments: ${cleanCode.length} chars")
+        ireader.core.log.Log.debug { "JSASTParser.parse: After removing comments: ${cleanCode.length} chars" }
         
         val metadata = extractMetadataObject(cleanCode)
-        println("JSASTParser.parse: Metadata extracted: ${metadata != null}")
+        ireader.core.log.Log.debug { "JSASTParser.parse: Metadata extracted: ${metadata != null}" }
         
         val functions = extractFunctions(cleanCode)
-        println("JSASTParser.parse: Functions extracted: ${functions.size}")
+        ireader.core.log.Log.debug { "JSASTParser.parse: Functions extracted: ${functions.size}" }
         
         val classProperties = extractClassProperties(cleanCode)
-        println("JSASTParser.parse: Class properties extracted: ${classProperties.size}")
+        ireader.core.log.Log.debug { "JSASTParser.parse: Class properties extracted: ${classProperties.size}" }
         
         return ParsedPlugin(metadata, functions, classProperties)
     }
@@ -173,7 +173,7 @@ class JSASTParser {
      * Looks for patterns like: { id: "...", name: "...", ... }
      */
     private fun extractMetadataObject(code: String): ObjectLiteral? {
-        println("JSASTParser.extractMetadataObject: Searching in ${code.length} chars")
+        ireader.core.log.Log.debug { "JSASTParser.extractMetadataObject: Searching in ${code.length} chars" }
         
         // First try to find "new PluginClass({ ... })" pattern with proper brace matching
         val newPattern = """new\s+\w+\s*\(\s*\{""".toRegex()
@@ -182,37 +182,37 @@ class JSASTParser {
         
         if (newMatch != null) {
             val startIndex = newMatch.range.last - 1 // Position of opening {
-            println("JSASTParser: startIndex = $startIndex, looking for matching brace...")
+            ireader.core.log.Log.debug { "JSASTParser: startIndex = $startIndex, looking for matching brace..." }
             
             val endIndex = findMatchingBrace(code, startIndex + 1)
-            println("JSASTParser: endIndex = $endIndex")
+            ireader.core.log.Log.debug { "JSASTParser: endIndex = $endIndex" }
             
             if (endIndex > startIndex) {
                 val objectText = code.substring(startIndex, endIndex + 1)
-                println("JSASTParser: Found 'new Plugin()' pattern (${objectText.length} chars)")
-                println("JSASTParser: First 200 chars: ${objectText.take(200)}")
+                ireader.core.log.Log.debug { "JSASTParser: Found 'new Plugin()' pattern (${objectText.length} chars)" }
+                ireader.core.log.Log.debug { "JSASTParser: First 200 chars: ${objectText.take(200)}" }
                 
                 try {
                     val properties = parseObjectLiteral(objectText)
-                    println("JSASTParser: Parsed ${properties.size} properties: ${properties.keys}")
+                    ireader.core.log.Log.debug { "JSASTParser: Parsed ${properties.size} properties: ${properties.keys}" }
                     
                     if (properties.containsKey("id") || properties.containsKey("name") || 
                         properties.containsKey("sourceName") || properties.containsKey("sourceSite")) {
-                        println("JSASTParser: Found valid metadata object!")
+                        ireader.core.log.Log.debug { "JSASTParser: Found valid metadata object!" }
                         return ObjectLiteral(
                             properties = properties,
                             startIndex = startIndex,
                             endIndex = endIndex
                         )
                     } else {
-                        println("JSASTParser: Object doesn't contain expected keys")
+                        ireader.core.log.Log.debug { "JSASTParser: Object doesn't contain expected keys" }
                     }
                 } catch (e: Exception) {
-                    println("JSASTParser: Error parsing object: ${e.message}")
-                    e.printStackTrace()
+                    ireader.core.log.Log.debug { "JSASTParser: Error parsing object: ${e.message}" }
+                    ireader.core.log.Log.error(e, "Unexpected error")
                 }
             } else {
-                println("JSASTParser: Could not find matching brace (endIndex <= startIndex)")
+                ireader.core.log.Log.debug { "JSASTParser: Could not find matching brace (endIndex <= startIndex)" }
             }
         }
         
@@ -220,7 +220,7 @@ class JSASTParser {
         // This works better for complex TypeScript-compiled plugins
         val simpleExtraction = extractSimpleMetadata(code)
         if (simpleExtraction != null) {
-            println("JSASTParser: Using simple regex extraction as fallback")
+            ireader.core.log.Log.debug { "JSASTParser: Using simple regex extraction as fallback" }
             return simpleExtraction
         }
         
@@ -238,12 +238,12 @@ class JSASTParser {
             val match = pattern.find(code)
             if (match != null) {
                 val objectText = match.groupValues[1]
-                println("JSASTParser: Found potential metadata object (${objectText.length} chars)")
-                println("JSASTParser: First 200 chars: ${objectText.take(200)}")
+                ireader.core.log.Log.debug { "JSASTParser: Found potential metadata object (${objectText.length} chars)" }
+                ireader.core.log.Log.debug { "JSASTParser: First 200 chars: ${objectText.take(200)}" }
                 
                 try {
                     val properties = parseObjectLiteral(objectText)
-                    println("JSASTParser: Parsed ${properties.size} properties: ${properties.keys}")
+                    ireader.core.log.Log.debug { "JSASTParser: Parsed ${properties.size} properties: ${properties.keys}" }
                     
                     if (properties.containsKey("id") || properties.containsKey("name") || 
                         properties.containsKey("sourceName") || properties.containsKey("sourceSite")) {
@@ -254,7 +254,7 @@ class JSASTParser {
                         )
                     }
                 } catch (e: Exception) {
-                    println("JSASTParser: Error parsing object: ${e.message}")
+                    ireader.core.log.Log.debug { "JSASTParser: Error parsing object: ${e.message}" }
                 }
             }
         }
@@ -474,7 +474,7 @@ class JSASTParser {
      * Find the matching closing brace for an opening brace.
      */
     private fun findMatchingBrace(code: String, startIndex: Int): Int {
-        println("JSASTParser.findMatchingBrace: Starting at $startIndex, code length = ${code.length}")
+        ireader.core.log.Log.debug { "JSASTParser.findMatchingBrace: Starting at $startIndex, code length = ${code.length}" }
         
         var depth = 1
         var inString = false
@@ -502,7 +502,7 @@ class JSASTParser {
                     depth--
                     lastDepthChange = i
                     if (depth == 0) {
-                        println("JSASTParser.findMatchingBrace: Found matching brace at $i")
+                        ireader.core.log.Log.debug { "JSASTParser.findMatchingBrace: Found matching brace at $i" }
                     }
                 }
             }
@@ -510,13 +510,13 @@ class JSASTParser {
             i++
         }
         
-        println("JSASTParser.findMatchingBrace: Finished at $i, depth = $depth, lastDepthChange = $lastDepthChange")
+        ireader.core.log.Log.debug { "JSASTParser.findMatchingBrace: Finished at $i, depth = $depth, lastDepthChange = $lastDepthChange" }
         if (depth > 0) {
-            println("JSASTParser.findMatchingBrace: Missing $depth closing brace(s)")
+            ireader.core.log.Log.debug { "JSASTParser.findMatchingBrace: Missing $depth closing brace(s)" }
             // Show context around last depth change
             val contextStart = maxOf(0, lastDepthChange - 50)
             val contextEnd = minOf(code.length, lastDepthChange + 50)
-            println("JSASTParser.findMatchingBrace: Context: ${code.substring(contextStart, contextEnd)}")
+            ireader.core.log.Log.debug { "JSASTParser.findMatchingBrace: Context: ${code.substring(contextStart, contextEnd)}" }
         }
         
         return if (depth == 0) i - 1 else -1
@@ -571,7 +571,7 @@ class JSASTParser {
             val fieldMatch = regex.find(chunk)
             if (fieldMatch != null) {
                 properties[key] = fieldMatch.groupValues[1]
-                println("JSASTParser.extractSimpleMetadata: Found $key = ${fieldMatch.groupValues[1]}")
+                ireader.core.log.Log.debug { "JSASTParser.extractSimpleMetadata: Found $key = ${fieldMatch.groupValues[1]}" }
             }
         }
         

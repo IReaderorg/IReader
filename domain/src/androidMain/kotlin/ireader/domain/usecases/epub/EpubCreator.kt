@@ -120,7 +120,7 @@ actual class EpubCreator(
                 android.util.Log.e("EpubCreator", "Stack trace: ${e.stackTraceToString()}")
                 currentEvent(errorMessage)
                 // Log the full stack trace for debugging
-                e.printStackTrace()
+                ireader.core.log.Log.error(e, "Unexpected error")
                 throw Exception("EPUB creation failed: ${e.message}", e)
             }
         }

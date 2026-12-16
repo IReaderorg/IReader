@@ -67,7 +67,7 @@ class ScheduleAutomaticBackupImpl : ScheduleAutomaticBackup, KoinComponent {
         val intervalSeconds = AutomaticBackupPolicy.interval(frequency)?.inWholeMilliseconds?.div(1000.0) ?: return
         
         scheduleBackgroundTask(intervalSeconds)
-        println("[AutoBackup] Scheduled automatic backup: $frequency (interval: ${intervalSeconds}s)")
+        ireader.core.log.Log.debug { "[AutoBackup] Scheduled automatic backup: $frequency (interval: ${intervalSeconds}s)" }
     }
     
     override fun cancel() {
@@ -79,7 +79,7 @@ class ScheduleAutomaticBackupImpl : ScheduleAutomaticBackup, KoinComponent {
         BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(BACKUP_TASK_ID)
         BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(BACKUP_REFRESH_TASK_ID)
         
-        println("[AutoBackup] Cancelled automatic backup")
+        ireader.core.log.Log.debug { "[AutoBackup] Cancelled automatic backup" }
     }
     
     override fun isScheduled(): Boolean {
@@ -99,9 +99,9 @@ class ScheduleAutomaticBackupImpl : ScheduleAutomaticBackup, KoinComponent {
         
         try {
             BGTaskScheduler.sharedScheduler.submitTaskRequest(processingRequest, null)
-            println("[AutoBackup] Background processing task scheduled")
+            ireader.core.log.Log.debug { "[AutoBackup] Background processing task scheduled" }
         } catch (e: Exception) {
-            println("[AutoBackup] Failed to schedule processing task: ${e.message}")
+            ireader.core.log.Log.debug { "[AutoBackup] Failed to schedule processing task: ${e.message}" }
             // Fallback to app refresh task
             scheduleRefreshTask(intervalSeconds)
         }
@@ -117,9 +117,9 @@ class ScheduleAutomaticBackupImpl : ScheduleAutomaticBackup, KoinComponent {
         
         try {
             BGTaskScheduler.sharedScheduler.submitTaskRequest(refreshRequest, null)
-            println("[AutoBackup] Background refresh task scheduled")
+            ireader.core.log.Log.debug { "[AutoBackup] Background refresh task scheduled" }
         } catch (e: Exception) {
-            println("[AutoBackup] Failed to schedule refresh task: ${e.message}")
+            ireader.core.log.Log.debug { "[AutoBackup] Failed to schedule refresh task: ${e.message}" }
         }
     }
     
@@ -131,20 +131,20 @@ class ScheduleAutomaticBackupImpl : ScheduleAutomaticBackup, KoinComponent {
         // Set expiration handler
         task.setExpirationHandler {
             backupJob?.cancel()
-            println("[AutoBackup] Background task expired")
+            ireader.core.log.Log.debug { "[AutoBackup] Background task expired" }
         }
         
         backupJob = scope.launch {
             try {
-                println("[AutoBackup] Starting automatic backup...")
+                ireader.core.log.Log.debug { "[AutoBackup] Starting automatic backup..." }
                 performBackup()
                 task.setTaskCompletedWithSuccess(true)
-                println("[AutoBackup] Automatic backup completed successfully")
+                ireader.core.log.Log.debug { "[AutoBackup] Automatic backup completed successfully" }
             } catch (e: CancellationException) {
                 task.setTaskCompletedWithSuccess(false)
                 throw e
             } catch (e: Exception) {
-                println("[AutoBackup] Automatic backup failed: ${e.message}")
+                ireader.core.log.Log.debug { "[AutoBackup] Automatic backup failed: ${e.message}" }
                 task.setTaskCompletedWithSuccess(false)
             }
             
@@ -161,7 +161,7 @@ class ScheduleAutomaticBackupImpl : ScheduleAutomaticBackup, KoinComponent {
     private suspend fun performBackup() {
         val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
         if (!AutomaticBackupPolicy.isDue(currentFrequency, uiPreferences.lastBackUpTime().get(), now)) {
-            println("[AutoBackup] Backup is not due yet, skipping")
+            ireader.core.log.Log.debug { "[AutoBackup] Backup is not due yet, skipping" }
             return
         }
 
@@ -200,7 +200,7 @@ class ScheduleAutomaticBackupImpl : ScheduleAutomaticBackup, KoinComponent {
         // Apply all retention rules (count, age and total size).
         backupRetentionStorage.rotateAutomaticBackups(BackupRetentionPolicy.fromPreferences(uiPreferences))
         
-        println("[AutoBackup] Backup performed at ${NSDate()}")
+        ireader.core.log.Log.debug { "[AutoBackup] Backup performed at ${NSDate()}" }
     }
     
     /**
@@ -246,7 +246,7 @@ fun registerAutomaticBackupTasks(backupScheduler: ScheduleAutomaticBackupImpl) {
         }
     }
     
-    println("[AutoBackup] Background tasks registered")
+    ireader.core.log.Log.debug { "[AutoBackup] Background tasks registered" }
 }
 
 /**

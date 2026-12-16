@@ -12,6 +12,9 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   # Job 1: Download previous release and extract database schema version
   prepare-previous-database:

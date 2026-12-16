@@ -15,7 +15,7 @@ actual suspend fun createFontFamilyFromFile(file: VirtualFile): FontFamily {
             Font(file.path)
         )
     } catch (e: Exception) {
-        e.printStackTrace()
+        ireader.core.log.Log.error(e, "Unexpected error")
         FontFamily.Default
     }
 }

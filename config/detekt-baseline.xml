@@ -1617,6 +1617,7 @@
     <ID>LongMethod:ModernSourceMigrationScreen.kt$@Composable private fun ModernSourceOption( source: CatalogLocal, isSelected: Boolean, onSelect: () -> Unit )</ID>
     <ID>LongMethod:ModernSourceMigrationScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ModernSourceMigrationScreen( viewModel: MigrationViewModel, onBackPressed: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:MoreScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun MoreScreen( modifier: Modifier = Modifier, vm: MainSettingScreenViewModel, onDownloadScreen: () -> Unit, onBackupScreen: () -> Unit, onCategory: () -> Unit, onSettings: () -> Unit, onAbout: () -> Unit, onHelp: () -> Unit, onDonation: () -> Unit = {}, onWeb3Profile: () -> Unit = {}, onCommunityHub: () -> Unit = {}, onReadingBuddy: () -> Unit = {}, onSpiritStoneShop: () -> Unit = {}, )</ID>
+    <ID>LongMethod:MyApplication.kt$MyApplication$override fun onCreate()</ID>
     <ID>LongMethod:MyQuotesTab.kt$@Composable fun MyQuotesTab( vm: MyQuotesViewModel, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:MyQuotesTab.kt$@Composable private fun LocalQuoteItem( quote: LocalQuote, onClick: () -> Unit, onDelete: () -> Unit, onShare: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:NativeAndroidTTSSection.kt$@Composable actual fun NativeAndroidTTSSection( localizeHelper: ireader.i18n.LocalizeHelper, modifier: Modifier )</ID>
@@ -2005,6 +2006,8 @@
     <ID>LongParameterList:ImportLNReaderBackup.kt$ImportLNReaderBackup$( val parser: LNReaderBackupParser, internal val sourceMapper: LNReaderSourceMapper, internal val bookRepository: BookRepository, internal val chapterRepository: ChapterRepository, internal val categoryRepository: CategoryRepository, internal val bookCategoryRepository: BookCategoryRepository, private val transactions: ireader.core.db.Transactions, internal val fileSaver: FileSaver )</ID>
     <ID>LongParameterList:JSPluginConverter.kt$JSPluginConverter.GeneratedHttpSource$( override val name: String, override val lang: String, override val baseUrl: String, private val searchPattern: SearchPatternWrapper?, private val detailsPattern: DetailsPatternWrapper?, private val contentPattern: ContentPatternWrapper?, dependencies: Dependencies )</ID>
     <ID>LongParameterList:JsRuntimeHost.kt$JsRuntimeHost$( sourceId: String, registryId: String, bridgeMethod: String, sourceMethod: String, payloadJs: String, page: Int?, )</ID>
+    <ID>LongParameterList:LibraryFilterSortDelegate.kt$LibraryFilterSortDelegate$( private val scope: CoroutineScope, private val uiState: MutableStateFlow&lt;LibraryUiState>, private val searchQueryFlow: MutableStateFlow&lt;String>, private val searchResults: MutableStateFlow&lt;List&lt;LibraryBook>>, private val searchTotalCount: MutableStateFlow&lt;Int>, private val currentFiltersProvider: () -> List&lt;LibraryFilter>, private val currentSortProvider: () -> LibrarySort, private val showArchivedProvider: () -> Boolean, private val persistFilters: (List&lt;LibraryFilter>) -> Unit, private val persistSort: (LibrarySort) -> Unit, private val dispatchLibraryCommand: (LibraryCommand) -> Unit, private val searchPaginatedAction: suspend ( query: String, sort: LibrarySort, filters: List&lt;LibraryFilter>, limit: Int, offset: Int, includeArchived: Boolean, ) -> Pair&lt;List&lt;LibraryBook>, Int>, private val onResetAllPagination: (newSort: LibrarySort?, newFilters: List&lt;LibraryFilter>?) -> Unit, )</ID>
+    <ID>LongParameterList:LibraryOperationsDelegate.kt$LibraryOperationsDelegate$( private val scope: CoroutineScope, private val uiState: MutableStateFlow&lt;LibraryUiState>, private val booksProvider: () -> List&lt;LibraryBook>, private val dispatchLibraryCommand: (LibraryCommand) -> Unit, private val startLibraryUpdateAction: suspend (forceUpdate: Boolean) -> Unit, private val syncLibraryAction: (suspend () -> Unit)?, private val parseEpubAction: suspend (List&lt;Uri>) -> Unit, private val parsePdfAction: suspend (List&lt;Uri>) -> Unit, private val markAsReadAction: suspend (List&lt;Long>) -> Unit, private val markAsUnreadAction: suspend (List&lt;Long>) -> Unit, private val queueBooksDownloadAction: suspend (List&lt;Long>) -> Unit, private val downloadUnreadChaptersAction: suspend (List&lt;Long>) -> Unit, private val copyTextAction: suspend (String) -> Unit, private val onResetAllPagination: () -> Unit, private val onRefreshCurrentCategory: () -> Unit, )</ID>
     <ID>LongParameterList:LibraryViewModel.kt$LibraryViewModel$( // Aggregate 1: Library use cases (groups 11 use cases) private val libraryUseCases: LibraryUseCases, // Aggregate 2: Platform services (groups 5 services) private val platformServices: PlatformServices, // Core dependencies private val libraryPreferences: LibraryPreferences, private val libraryScreenPrefUseCases: LibraryScreenPrefUseCases, private val serviceUseCases: ServiceUseCases, private val syncUseCases: ireader.domain.usecases.sync.SyncUseCases? = null, private val downloadService: ireader.domain.services.common.DownloadService, private val localizeHelper: LocalizeHelper, // LibraryController - SSOT for library state (Requirements: 3.1, 3.2, 3.3, 3.4) private val libraryController: LibraryController, // Change notifier - signals when books are modified (for pagination reload) private val changeNotifier: LibraryChangeNotifier? = null )</ID>
     <ID>LongParameterList:LocalQuoteUseCases.kt$LocalQuoteUseCases$( text: String, bookId: Long, bookTitle: String, chapterTitle: String, chapterNumber: Int?, author: String?, includeContext: Boolean = false, currentChapterId: Long? = null, prevChapterId: Long? = null, nextChapterId: Long? = null )</ID>
     <ID>LongParameterList:MigrateNovelUseCase.kt$MigrateNovelUseCase$( private val bookRepository: BookRepository, private val chapterRepository: ChapterRepository, private val catalogStore: CatalogStore, private val getRemoteBooksUseCase: GetRemoteBooksUseCase, private val getRemoteChapters: GetRemoteChapters, private val bookMatcher: BookMatcher, private val chapterMapper: ChapterMapper )</ID>
@@ -2653,7 +2656,14 @@
     <ID>MaxLineLength:DesktopDiscoveryDataSource.kt$DesktopDiscoveryDataSource$ireader.core.log.Log.debug { "[DesktopDiscovery] Using network interface: ${networkInterface?.displayName ?: "default"}" }</ID>
     <ID>MaxLineLength:DesktopDownloadNotification.kt$val infiniteTransition = rememberInfiniteTransition(label = localizeHelper.localize(Res.string.download_1))</ID>
     <ID>MaxLineLength:DesktopFlareSolverrAutoStarter.kt$DesktopFlareSolverrAutoStarter.Companion$os.contains("mac") -> if (arch.contains("aarch64") || arch.contains("arm")) "macos-arm64" else "macos-x64"</ID>
-    <ID>MaxLineLength:DesktopPreferencesMigration.kt$DesktopPreferencesMigration$println("DesktopPreferencesMigration: Migration completed for $nodePath: $successCount successful, $errorCount errors")</ID>
+    <ID>MaxLineLength:DesktopPreferencesMigration.kt$DesktopPreferencesMigration$ireader.core.log.Log.debug { "DesktopPreferencesMigration: Failed to migrate preference: $key - ${e.message}" }</ID>
+    <ID>MaxLineLength:DesktopPreferencesMigration.kt$DesktopPreferencesMigration$ireader.core.log.Log.debug { "DesktopPreferencesMigration: Failed to read keys from Java Preferences: ${e.message}" }</ID>
+    <ID>MaxLineLength:DesktopPreferencesMigration.kt$DesktopPreferencesMigration$ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migrated Boolean: $key = $boolValue" }</ID>
+    <ID>MaxLineLength:DesktopPreferencesMigration.kt$DesktopPreferencesMigration$ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migrated Float: $key = $floatValue" }</ID>
+    <ID>MaxLineLength:DesktopPreferencesMigration.kt$DesktopPreferencesMigration$ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migrated Long: $key = $longValue" }</ID>
+    <ID>MaxLineLength:DesktopPreferencesMigration.kt$DesktopPreferencesMigration$ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migrating ${keys.size} preferences from node: $nodePath" }</ID>
+    <ID>MaxLineLength:DesktopPreferencesMigration.kt$DesktopPreferencesMigration$ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migration already completed for node: $nodePath" }</ID>
+    <ID>MaxLineLength:DesktopPreferencesMigration.kt$DesktopPreferencesMigration$ireader.core.log.Log.debug { "DesktopPreferencesMigration: Migration completed for $nodePath: $successCount successful, $errorCount errors" }</ID>
     <ID>MaxLineLength:DesktopReaderScreenTopBar.kt$tint = if (chapter.bookmark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground</ID>
     <ID>MaxLineLength:DesktopTTSControlPanel.kt$// DesktopTTSService.TTSEngine.KOKORO -> "Kokoro TTS" + if (!isAvailable) " (Not initialized)" else ""</ID>
     <ID>MaxLineLength:DesktopTTSControlPanel.kt$// DesktopTTSService.TTSEngine.KOKORO -> ttsService.kokoroAdapter.initialize()</ID>
@@ -2882,7 +2892,8 @@
     <ID>MaxLineLength:GoogleDriveProvider.kt$GoogleDriveProvider$BackupResult.Success(filePath = localFilePath, timestamp = fileInfo.timestamp.takeIf { it > 0 } ?: currentTimeToLong())</ID>
     <ID>MaxLineLength:GoogleDriveSyncServiceImpl.kt$GoogleDriveSyncServiceImpl$val remoteProgressByChapter = (remoteManifest?.progress ?: emptyList()).associateBy { it.chapterGlobalId }</ID>
     <ID>MaxLineLength:GoogleDriveViewModel.kt$GoogleDriveViewModel$val backups: StateFlow&lt;List&lt;BackupInfo>> = _backups.stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())</ID>
-    <ID>MaxLineLength:GoogleTranslateML.ios.kt$GoogleTranslateML$println("[GoogleTranslateML] Rate limited, retrying in ${delayMs}ms (attempt ${attempt + 1}/$maxRetries)")</ID>
+    <ID>MaxLineLength:GoogleTranslateML.ios.kt$GoogleTranslateML$ireader.core.log.Log.debug { "[GoogleTranslateML] Failed to translate after $maxRetries attempts: ${lastException?.message}" }</ID>
+    <ID>MaxLineLength:GoogleTranslateML.ios.kt$GoogleTranslateML$ireader.core.log.Log.debug { "[GoogleTranslateML] Rate limited, retrying in ${delayMs}ms (attempt ${attempt + 1}/$maxRetries)" }</ID>
     <ID>MaxLineLength:GoogleTranslateML.kt$GoogleTranslateML$ireader.core.log.Log.debug { "[$TAG] Free API fallback failed for paragraph $originalIndex: ${e.message}" }</ID>
     <ID>MaxLineLength:GoogleTranslateML.kt$GoogleTranslateML$ireader.core.log.Log.debug { "[$TAG] Model download failed/missing, falling back to GoogleTranslateFree" }</ID>
     <ID>MaxLineLength:GoogleTranslateML.kt$GoogleTranslateML$onError(UiText.DynamicString("Google ML Kit is not available in this build. Please use the Play Store version."))</ID>
@@ -2953,6 +2964,7 @@
     <ID>MaxLineLength:ImportEpub.ios.kt$DeflateInflater$val baseLengths = intArrayOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258)</ID>
     <ID>MaxLineLength:ImportEpub.ios.kt$DeflateInflater$val extraBits = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0)</ID>
     <ID>MaxLineLength:ImportEpub.ios.kt$DeflateInflater$val extraBits = intArrayOf(0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13)</ID>
+    <ID>MaxLineLength:ImportEpub.ios.kt$ImportEpub$ireader.core.log.Log.debug { "[ImportEpub] Unsupported compression method: $compressionMethod for $fileName" }</ID>
     <ID>MaxLineLength:ImportEpub.ios.kt$ImportEpub$val fileName = zipData.sliceArray(offset + headerSize until offset + headerSize + fileNameLength).decodeToString()</ID>
     <ID>MaxLineLength:ImportEpub.kt$ImportEpub$val coverItem = opfDoc.select("item[properties*=cover-image], item[id=cover], item[id=cover-image]").firstOrNull()</ID>
     <ID>MaxLineLength:ImportLNReaderBackup.kt$ImportLNReaderBackup$lastPageRead = if (options.importReadProgress) ((backupChapter.progress ?: 0f) * 100).toLong() else 0</ID>
@@ -2961,6 +2973,9 @@
     <ID>MaxLineLength:ImportLNReaderBackupStreaming.kt$try { instance.bookCategoryRepository.insert(ireader.domain.models.entities.BookCategory(bookId, categoryId)) } catch (_: Exception) {}</ID>
     <ID>MaxLineLength:ImportLNReaderBackupStreaming.kt$try { instance.bookCategoryRepository.insert(ireader.domain.models.entities.BookCategory(bookId, lnReaderCategoryId)) } catch (_: Exception) {}</ID>
     <ID>MaxLineLength:ImportPdf.kt$ImportPdf$description</ID>
+    <ID>MaxLineLength:ImportPdf.kt$ImportPdf$ireader.core.log.Log.debug { "Failed to extract text from pages $currentPageStart-$pageEnd: ${e.message}" }</ID>
+    <ID>MaxLineLength:ImportPdf.kt$ImportPdf$ireader.core.log.Log.debug { "Successfully imported PDF: $title (${chapters.size} chapters from $pageCount pages)" }</ID>
+    <ID>MaxLineLength:ImportPdf.kt$ImportPdf$ireader.core.log.Log.debug { "[ImportPdf] Successfully imported PDF: $title (${chapters.size} chapters from $pageCount pages)" }</ID>
     <ID>MaxLineLength:InfiniteScrollReaderMode.kt$val translatedText = if (preferences.bilingualModeEnabled) vm.getTranslationForParagraph(index) else null</ID>
     <ID>MaxLineLength:InputSanitizer.kt$InputSanitizer$errorMessage = "Invalid file extension: $extension (allowed: ${allowedExtensions.joinToString(", ")})"</ID>
     <ID>MaxLineLength:InstallButton.kt$Text("Buy for ${monetization.currency} ${ireader.domain.utils.toDecimalString(monetization.price, 2)}")</ID>
@@ -2969,6 +2984,12 @@
     <ID>MaxLineLength:IosCatalogLoader.kt$IosCatalogLoader.Companion$"Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.91 Mobile Safari/537.36"</ID>
     <ID>MaxLineLength:IosCoilImageLoader.kt$"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"</ID>
     <ID>MaxLineLength:IosTrackingSyncScheduler.kt$IosTrackingSyncScheduler$Log.info { "iOS tracking sync scheduled every $intervalMinutes minutes (WiFi requirement: $requireWifi - note: only runs in foreground)" }</ID>
+    <ID>MaxLineLength:JSASTParser.kt$JSASTParser$ireader.core.log.Log.debug { "JSASTParser.extractSimpleMetadata: Found $key = ${fieldMatch.groupValues[1]}" }</ID>
+    <ID>MaxLineLength:JSASTParser.kt$JSASTParser$ireader.core.log.Log.debug { "JSASTParser.findMatchingBrace: Context: ${code.substring(contextStart, contextEnd)}" }</ID>
+    <ID>MaxLineLength:JSASTParser.kt$JSASTParser$ireader.core.log.Log.debug { "JSASTParser.findMatchingBrace: Finished at $i, depth = $depth, lastDepthChange = $lastDepthChange" }</ID>
+    <ID>MaxLineLength:JSASTParser.kt$JSASTParser$ireader.core.log.Log.debug { "JSASTParser.findMatchingBrace: Starting at $startIndex, code length = ${code.length}" }</ID>
+    <ID>MaxLineLength:JSASTParser.kt$JSASTParser$ireader.core.log.Log.debug { "JSASTParser: Found potential metadata object (${objectText.length} chars)" }</ID>
+    <ID>MaxLineLength:JSASTParser.kt$JSASTParser$ireader.core.log.Log.debug { "JSASTParser: Parsed ${properties.size} properties: ${properties.keys}" }</ID>
     <ID>MaxLineLength:JSCheerioApi.kt$JSCheerioApi.CheerioObject$fun removeClass(className: String): CheerioObject</ID>
     <ID>MaxLineLength:JSCheerioApi.kt$JSCheerioApi.CheerioObject$fun toggleClass(className: String): CheerioObject</ID>
     <ID>MaxLineLength:JSEngineFactory.kt$GraalVMEngineHelper$val optionMethod = configuredBuilder?.javaClass?.getMethod("option", String::class.java, String::class.java)</ID>
@@ -2983,13 +3004,30 @@
     <ID>MaxLineLength:JSEngineFactory.kt$J2V8PluginWrapper$engine.evaluateVoidScript("globalThis.$responseBodyVar = ${Json.encodeToString(JsonPrimitive.serializer(), JsonPrimitive(response.text))};")</ID>
     <ID>MaxLineLength:JSEngineFactory.kt$J2V8PluginWrapper$override suspend</ID>
     <ID>MaxLineLength:JSEngineFactory.kt$J2V8ReflectionEngine$throw ireader.domain.js.engine.PluginLoadException("Failed to load plugin: $pluginId - ${cause.message}", cause)</ID>
+    <ID>MaxLineLength:JSEnginePool.kt$JSEnginePool$ireader.core.log.Log.debug { "[JSEnginePool] Creating new engine for plugin: $pluginId (pool size: ${engines.size})" }</ID>
+    <ID>MaxLineLength:JSEnginePool.kt$JSEnginePool$ireader.core.log.Log.debug { "[JSEnginePool] Reusing existing engine for plugin: $pluginId (was idle for ${idleTime}ms)" }</ID>
     <ID>MaxLineLength:JSEngineRequirement.kt$JSEngineRequirement$message = "This source requires a JavaScript engine to work. Please install a JS engine plugin from the Feature Store."</ID>
-    <ID>MaxLineLength:JSFetchApi.kt$JSFetchApi$println("[JSFetchApi] [$pluginId] FlareSolverr client: ${if (flareSolverrClient != null) "available" else "null"}")</ID>
-    <ID>MaxLineLength:JSFetchApi.kt$JSFetchApi$println("[JSFetchApi] [$pluginId] FlareSolverr timeout or error - falling back to manual bypass")</ID>
-    <ID>MaxLineLength:JSFetchApi.kt$JSFetchApi$println("[JSFetchApi] [$pluginId] Success: ${cfResponse.statusCode} (${cfResponse.body.length} bytes)")</ID>
+    <ID>MaxLineLength:JSFetchApi.kt$JSFetchApi$ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] Failed: ${cfResponse.statusCode} - ${cfResponse.error}" }</ID>
+    <ID>MaxLineLength:JSFetchApi.kt$JSFetchApi$ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr client initialized: ${flareSolverrClient != null}" }</ID>
+    <ID>MaxLineLength:JSFetchApi.kt$JSFetchApi$ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr client: ${if (flareSolverrClient != null) "available" else "null"}" }</ID>
+    <ID>MaxLineLength:JSFetchApi.kt$JSFetchApi$ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr failed: ${solverrResponse.message}" }</ID>
+    <ID>MaxLineLength:JSFetchApi.kt$JSFetchApi$ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] FlareSolverr timeout or error - falling back to manual bypass" }</ID>
+    <ID>MaxLineLength:JSFetchApi.kt$JSFetchApi$ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] Success: ${cfResponse.statusCode} (${cfResponse.body.length} bytes)" }</ID>
+    <ID>MaxLineLength:JSFetchApi.kt$JSFetchApi$ireader.core.log.Log.debug { "[JSFetchApi] [$pluginId] URL validation failed: ${validationResult.getError()}" }</ID>
     <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$(v as Map&lt;String, String>).mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }</ID>
-    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$println("[JSLibraryProvider] [$pluginId] Could not inject native objects (expected on Android): ${e.message}")</ID>
-    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$println("[JSLibraryProvider] [$pluginId] Third-party libraries loaded. Registered modules: $registeredModules")</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Cheerio parse error: ${e.message}" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Cheerio query error: ${e.message}" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Cheerio queue processing error: ${e.message}" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Cheerio resource not found, using native bridge" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Could not inject native objects (expected on Android): ${e.message}" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Error loading cheerio, using native bridge: ${e.message}" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Failed to register cheerio bridge: ${e2.message}" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Failed to setup console polyfill: ${e.message}" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Loaded cheerio from resources: ${cheerioCode.length} bytes" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Module setup complete. Final modules: $finalModules" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Registered native cheerio bridge after error" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] Third-party libraries loaded. Registered modules: $registeredModules" }</ID>
+    <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$ireader.core.log.Log.debug { "[JSLibraryProvider] [$pluginId] htmlparser2 code length: ${htmlparser2Code.length}" }</ID>
     <ID>MaxLineLength:JSLibraryProvider.kt$JSLibraryProvider$private val fetchApi = JSFetchApi(httpClient, pluginId, flareSolverrClient = flareSolverrClient, pluginManager = pluginManager)</ID>
     <ID>MaxLineLength:JSPluginAnalyzer.kt$JSPluginAnalyzer$"""(?:async\s+)?(?:getContent|fetchContent|getChapter|getPageList)\s*\([^)]*\)\s*\{([^}]+(?:\{[^}]*\}[^}]*)*)\}""".toRegex()</ID>
     <ID>MaxLineLength:JSPluginAnalyzer.kt$JSPluginAnalyzer$"""(?:async\s+)?(?:getDetails|fetchDetails|getMangaDetails|getNovelDetails)\s*\([^)]*\)\s*\{([^}]+(?:\{[^}]*\}[^}]*)*)\}""".toRegex()</ID>
@@ -2997,11 +3035,17 @@
     <ID>MaxLineLength:JSPluginAnalyzer.kt$JSPluginAnalyzer$"""(?:getDetails|fetchDetails):\s*(?:async\s+)?function\s*\([^)]*\)\s*\{([^}]+(?:\{[^}]*\}[^}]*)*)\}""".toRegex()</ID>
     <ID>MaxLineLength:JSPluginAnalyzer.kt$JSPluginAnalyzer$"""\{[^}]{0,200}id\s*:\s*['"]([^'"]+)['"][^}]{0,100}name\s*:\s*['"]([^'"]+)['"][^}]{0,100}version\s*:\s*['"]([^'"]+)['"][^}]{0,100}(?:site|baseUrl)\s*:\s*['"]([^'"]+)['"]""".toRegex()</ID>
     <ID>MaxLineLength:JSPluginAnalyzer.kt$JSPluginAnalyzer$"""\{[^}]{0,200}id\s*:\s*['"]([^'"]+)['"][^}]{0,100}sourceName\s*:\s*['"]([^'"]+)['"][^}]{0,100}version\s*:\s*['"]([^'"]+)['"][^}]{0,100}sourceSite\s*:\s*['"]([^'"]+)['"]""".toRegex()</ID>
+    <ID>MaxLineLength:JSPluginAnalyzerAST.kt$JSPluginAnalyzerAST$ireader.core.log.Log.debug { "JSPluginAnalyzerAST: Found selector for ${keywords.first()}: $selector" }</ID>
     <ID>MaxLineLength:JSPluginBridge.kt$JSPluginBridge$Log.info { "[JSPlugin] parseNovel returned novel with ${novel.chapters.size} chapters in ${duration}ms" }</ID>
     <ID>MaxLineLength:JSPluginCatalog.kt$JSPluginCatalog$*</ID>
     <ID>MaxLineLength:JSPluginCatalog.kt$JSPluginCatalog$// Format: https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/public/static/{icon_path}</ID>
     <ID>MaxLineLength:JSPluginConverter.kt$JSPluginConverter$it.statusSelector</ID>
-    <ID>MaxLineLength:JSPluginConverter.kt$JSPluginConverter.GeneratedHttpSource$println("JSPluginConverter: Extracted details - author: $author, genres: ${genres.size}, status: $status")</ID>
+    <ID>MaxLineLength:JSPluginConverter.kt$JSPluginConverter.GeneratedHttpSource$ireader.core.log.Log.debug { "JSPluginConverter: Error parsing chapter at index $index: ${e.message}" }</ID>
+    <ID>MaxLineLength:JSPluginConverter.kt$JSPluginConverter.GeneratedHttpSource$ireader.core.log.Log.debug { "JSPluginConverter: Extracted details - author: $author, genres: ${genres.size}, status: $status" }</ID>
+    <ID>MaxLineLength:JSPluginConverter.kt$JSPluginConverter.GeneratedHttpSource$ireader.core.log.Log.debug { "JSPluginConverter: Found ${elements.size} chapters with selector: $selector" }</ID>
+    <ID>MaxLineLength:JSPluginConverter.kt$JSPluginConverter.GeneratedHttpSource$ireader.core.log.Log.debug { "JSPluginConverter: Found ${elements.size} content elements with selector: $selector" }</ID>
+    <ID>MaxLineLength:JSPluginConverter.kt$JSPluginConverter.GeneratedHttpSource$ireader.core.log.Log.debug { "JSPluginConverter: Found ${elements.size} results with selector: $selector" }</ID>
+    <ID>MaxLineLength:JSPluginConverter.kt$JSPluginConverter.GeneratedHttpSource$ireader.core.log.Log.debug { "JSPluginConverter: Parsed ${mangas.size} manga from ${elements.size} elements" }</ID>
     <ID>MaxLineLength:JSPluginLoader.kt$JSPluginLoader$Log.debug { "JSPluginLoader: Streaming load completed - $loadedCount catalogs in ${totalTime}ms (${pendingPluginsCount} pending)" }</ID>
     <ID>MaxLineLength:JSPluginLoader.kt$JSPluginLoader$Log.info { "JSPluginLoader: Loaded ${allCatalogs.size} catalogs in ${totalLoadTime}ms (${pendingPluginsCount} pending)" }</ID>
     <ID>MaxLineLength:JSPluginLoader.kt$JSPluginLoader$ireader.core.log.Log.info("JSPluginLoader: Creating pending catalog for ${file.name} (JS engine not available)")</ID>
@@ -3029,6 +3073,7 @@
     <ID>MaxLineLength:LNReaderBackupParserPlatform.ios.kt$DeflateInflater$val baseLengths = intArrayOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258)</ID>
     <ID>MaxLineLength:LNReaderBackupParserPlatform.ios.kt$DeflateInflater$val extraBits = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0)</ID>
     <ID>MaxLineLength:LNReaderBackupParserPlatform.ios.kt$DeflateInflater$val extraBits = intArrayOf(0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13)</ID>
+    <ID>MaxLineLength:LNReaderBackupParserPlatform.ios.kt$ireader.core.log.Log.debug { "[LNReaderBackup] iOS platform does not support chapter content extraction from download.zip" }</ID>
     <ID>MaxLineLength:LNReaderBackupParserPlatform.ios.kt$val fileName = zipData.sliceArray(offset + headerSize until offset + headerSize + fileNameLength).decodeToString()</ID>
     <ID>MaxLineLength:LNReaderBackupParserPlatform.kt$ireader.core.log.Log.info { "LNReader parse: novel #$novelCount: ${novel.name} (${novel.chapters.size} chapters)" }</ID>
     <ID>MaxLineLength:LNReaderBackupParserPlatform.kt$ireader.core.log.Log.info { "LNReader: Extracted content for ${chapterContentMap.size} chapters from download.zip" }</ID>
@@ -3053,6 +3098,7 @@
     <ID>MaxLineLength:LibraryBackupUseCase.kt$LibraryBackupUseCase$suspend</ID>
     <ID>MaxLineLength:LibraryChangeNotifier.kt$LibraryChangeNotifier$IReaderLog.info("LibraryChangeNotifier.notifyChange() called: $change, subscribers=${_changes.subscriptionCount.value}", "ChangeNotifier")</ID>
     <ID>MaxLineLength:LibraryChangeNotifier.kt$LibraryChangeNotifier$IReaderLog.info("LibraryChangeNotifier.tryNotifyChange() called: $change, subscribers=${_changes.subscriptionCount.value}", "ChangeNotifier")</ID>
+    <ID>MaxLineLength:LibraryFilterSortDelegateTest.kt$LibraryFilterSortDelegateTest$searchPaginatedAction = { _, _, _, _, _, _ -> emptyList&lt;ireader.domain.models.entities.LibraryBook>() to 0 }</ID>
     <ID>MaxLineLength:LibraryPerformanceOptimizations.kt$FilterManager$scope = scope ?: kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)</ID>
     <ID>MaxLineLength:LibraryRepositoryImpl.kt$LibraryRepositoryImpl$else</ID>
     <ID>MaxLineLength:LibraryRepositoryImpl.kt$LibraryRepositoryImpl$if</ID>
@@ -3060,7 +3106,6 @@
     <ID>MaxLineLength:LibraryRepositoryImpl.kt$LibraryRepositoryImpl$ireader.core.log.Log.debug { "[LibraryRepository] findAllPaginated returned ${result.size} books: ${result.map { "id=${it.id},title=${it.title}" }}" }</ID>
     <ID>MaxLineLength:LibraryScreenState.kt$LibraryDialog$BatchOperation : LibraryDialog</ID>
     <ID>MaxLineLength:LibraryScreenTopBar.kt$text = { Text("Update All Books") }</ID>
-    <ID>MaxLineLength:LibraryViewModel.kt$LibraryViewModel$LibraryFilter.Type.InProgress -> ireader.domain.services.library.LibraryFilter.Started</ID>
     <ID>MaxLineLength:LibraryViewModel.kt$LibraryViewModel$Log.debug { "$TAG: getLibraryForCategoryIndexAsState LaunchedEffect - categoryId=$categoryId, paginationState=${paginationState != null}, hasBooks=$hasBooks" }</ID>
     <ID>MaxLineLength:LibraryViewModel.kt$LibraryViewModel$Log.debug { "$TAG: refreshCurrentCategoryIfStale - categoryId=$currentCategoryId, timeSinceLastLoad=${timeSinceLastLoad}ms, threshold=${STALE_THRESHOLD_MS}ms" }</ID>
     <ID>MaxLineLength:LibraryViewModel.kt$LibraryViewModel$Log.info { "$TAG: refreshCurrentCategory() loading books with sort=${sort.type}/${if (sort.isAscending) "asc" else "desc"}" }</ID>
@@ -3146,6 +3191,7 @@
     <ID>MaxLineLength:OpenAITranslateEngine.kt$OpenAITranslateEngine$TranslationContentType.POETRY -> "This is poetic content. Preserve rhythm, rhyme if present, and poetic devices where possible."</ID>
     <ID>MaxLineLength:OpenAITranslateEngine.kt$OpenAITranslateEngine$UiText.DynamicString("Translation request timed out. The server or model took too long to respond.")</ID>
     <ID>MaxLineLength:OpenAITranslateEngineTest.kt$OpenAITranslateEngineTest$val chunks = TranslateEngine.chunkTexts(sixtyOneParagraphs, engine.maxCharsPerRequest, engine.maxParagraphsPerRequest)</ID>
+    <ID>MaxLineLength:OpenLocalFolder.ios.kt$OpenLocalFolder$ireader.core.log.Log.debug { "[OpenLocalFolder] Files app not available on iOS $systemVersion (requires iOS 11+)" }</ID>
     <ID>MaxLineLength:OpenLocalFolder.kt$OpenLocalFolder$Uri.parse("content://com.android.externalstorage.documents/document/primary:${folder.absolutePath.removePrefix("/storage/emulated/0/")}")</ID>
     <ID>MaxLineLength:OpenRouterTranslateEngine.kt$OpenRouterTranslateEngine$TranslationContentType.ACADEMIC -> "This is academic content. Maintain formal language and precise terminology."</ID>
     <ID>MaxLineLength:OpenRouterTranslateEngine.kt$OpenRouterTranslateEngine$TranslationContentType.CONVERSATION -> "This is conversational content. Keep it natural and flowing as spoken language."</ID>
@@ -3186,6 +3232,8 @@
     <ID>MaxLineLength:PlatformConfig.kt$PlatformConfig$resolveDesktopConfig("supabase.chapter_reviews.url", "SUPABASE_CHAPTER_REVIEWS_URL", fallbackUrlKeys, fallbackUrlEnvs)</ID>
     <ID>MaxLineLength:PlatformLazyColumnScrollbar.kt$actual</ID>
     <ID>MaxLineLength:PlatformLazyColumnScrollbar.kt$style</ID>
+    <ID>MaxLineLength:PlatformNotificationManager.ios.kt$IosPlatformNotificationManager$ireader.core.log.Log.debug { "[Notifications] Error showing notification: ${error.localizedDescription}" }</ID>
+    <ID>MaxLineLength:PlatformNotificationManager.ios.kt$IosPlatformNotificationManager$ireader.core.log.Log.debug { "[Notifications] Unknown notification type: ${platformNotification::class}" }</ID>
     <ID>MaxLineLength:PlatformReaderSettingReader.kt$PlatformReaderSettingReader$ireader.core.log.Log.debug { "Saving scroll position for chapter ${chapter.id}: scrollPosition=$scrollPosition" }</ID>
     <ID>MaxLineLength:PluginCard.kt$return "${ireader.domain.utils.toDecimalString(downloadedMB, 1)}/${ireader.domain.utils.toDecimalString(totalMB, 1)} MB"</ID>
     <ID>MaxLineLength:PluginClassLoader.android.kt$PluginClassLoader$throw IllegalStateException("No DEX file found in plugin package. Expected android/classes.dex or classes.dex")</ID>
@@ -3228,15 +3276,32 @@
     <ID>MaxLineLength:PluginDetailsScreen.kt$title = { Text(text = localizeHelper.localize(Res.string.enable_plugin_feature), style = MaterialTheme.typography.titleLarge) }</ID>
     <ID>MaxLineLength:PluginDetailsScreen.kt$val symbol = when (currency.uppercase()) { "USD" -> "$"; "EUR" -> "€"; "GBP" -> "£"; "JPY" -> "¥"; else -> currency }</ID>
     <ID>MaxLineLength:PluginDetailsViewModel.kt$PluginDetailsViewModel$installationState = InstallationState.Error("Plugin has no download URL. Try refreshing the page.")</ID>
+    <ID>MaxLineLength:PluginIntegrationService.kt$PluginIntegrationService$ireader.core.log.Log.debug { "[PluginIntegrationService] Registered CloudflareBypassPlugin: ${pluginInfo.id}" }</ID>
+    <ID>MaxLineLength:PluginLoader.android.kt$ireader.core.log.Log.debug { "[PluginLoader] Available constructors: ${clazz.declaredConstructors.map { it.toString() }}" }</ID>
+    <ID>MaxLineLength:PluginLoader.android.kt$ireader.core.log.Log.debug { "[PluginLoader] Download complete in ${duration}ms. Bytes written: $bytesWritten" }</ID>
+    <ID>MaxLineLength:PluginLoader.android.kt$ireader.core.log.Log.debug { "[PluginLoader] Download progress: $bytesWritten bytes ($progress%)" }</ID>
+    <ID>MaxLineLength:PluginLoader.android.kt$ireader.core.log.Log.debug { "[PluginLoader] ERROR: Constructor threw exception: ${e.targetException?.message}" }</ID>
+    <ID>MaxLineLength:PluginLoader.android.kt$ireader.core.log.Log.debug { "[PluginLoader] ERROR: Size mismatch! Expected $contentLength, got $bytesWritten" }</ID>
+    <ID>MaxLineLength:PluginLoader.android.kt$ireader.core.log.Log.debug { "[PluginLoader] File exists after write: ${file.exists()}, size: ${file.length()}" }</ID>
     <ID>MaxLineLength:PluginLoader.android.kt$throw Exception("Download incomplete: expected $contentLength bytes, got $bytesWritten bytes. Please try again.")</ID>
     <ID>MaxLineLength:PluginLoader.ios.kt$DeflateInflater$val baseDistances = intArrayOf(1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577)</ID>
     <ID>MaxLineLength:PluginLoader.ios.kt$DeflateInflater$val baseLengths = intArrayOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258)</ID>
     <ID>MaxLineLength:PluginLoader.ios.kt$DeflateInflater$val extraBits = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0)</ID>
     <ID>MaxLineLength:PluginLoader.ios.kt$DeflateInflater$val extraBits = intArrayOf(0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13)</ID>
+    <ID>MaxLineLength:PluginLoader.ios.kt$ireader.core.log.Log.debug { "[PluginLoader] Unsupported compression method: ${entry.compressionMethod}" }</ID>
     <ID>MaxLineLength:PluginLoader.kt$PluginLoader$"Package contains ${allEntries.size} entries: $entriesPreview${if (allEntries.size > 10) "..." else ""}"</ID>
-    <ID>MaxLineLength:PluginManager.kt$PluginManager$println("[PluginManager] Auto-enabling plugin: ${plugin.manifest.id} (type: ${plugin.manifest.type})")</ID>
-    <ID>MaxLineLength:PluginManager.kt$PluginManager$println("[PluginManager] Loaded ${plugins.size} plugins: ${plugins.map { "${it.manifest.id} (${it.manifest.type})" }}")</ID>
-    <ID>MaxLineLength:PluginManager.kt$PluginManager$println("[PluginManager] Plugin ${plugin.manifest.id}: type=${plugin.manifest.type}, isAutoEnablePlugin=$isAutoEnablePlugin, alreadyEnabled=${enabledIds.contains(plugin.manifest.id)}")</ID>
+    <ID>MaxLineLength:PluginLoader.kt$PluginLoader$ireader.core.log.Log.debug { "[PluginLoader] Additional dir not found or not a directory: $additionalDir" }</ID>
+    <ID>MaxLineLength:PluginLoader.kt$PluginLoader$ireader.core.log.Log.debug { "[PluginLoader] Error loading from additional dir $additionalDir: ${e.message}" }</ID>
+    <ID>MaxLineLength:PluginLoader.kt$PluginLoader$ireader.core.log.Log.debug { "[PluginLoader] Found ${ipluginFiles.size} .iplugin files: ${ipluginFiles.map { it.name }}" }</ID>
+    <ID>MaxLineLength:PluginLoader.kt$PluginLoader$ireader.core.log.Log.debug { "[PluginLoader] Loaded plugin: ${plugin.manifest.id} (type: ${plugin.manifest.type})" }</ID>
+    <ID>MaxLineLength:PluginLoader.kt$PluginLoader$ireader.core.log.Log.debug { "[PluginLoader] Loading plugins from additional dir: $additionalDir" }</ID>
+    <ID>MaxLineLength:PluginLoader.kt$PluginLoader$ireader.core.log.Log.debug { "[PluginLoader] ZIP entries (${allEntries.size}): ${allEntries.take(20).joinToString(", ")}" }</ID>
+    <ID>MaxLineLength:PluginManager.kt$PluginManager$ireader.core.log.Log.debug { "Failed to auto-initialize plugin ${plugin.manifest.id}: ${e.message}" }</ID>
+    <ID>MaxLineLength:PluginManager.kt$PluginManager$ireader.core.log.Log.debug { "[PluginManager] Auto-enabling plugin: ${plugin.manifest.id} (type: ${plugin.manifest.type})" }</ID>
+    <ID>MaxLineLength:PluginManager.kt$PluginManager$ireader.core.log.Log.debug { "[PluginManager] Deleting native library directory: ${nativeDir.path}" }</ID>
+    <ID>MaxLineLength:PluginManager.kt$PluginManager$ireader.core.log.Log.debug { "[PluginManager] Loaded ${plugins.size} plugins: ${plugins.map { "${it.manifest.id} (${it.manifest.type})" }}" }</ID>
+    <ID>MaxLineLength:PluginManager.kt$PluginManager$ireader.core.log.Log.debug { "[PluginManager] Plugin ${plugin.manifest.id}: type=${plugin.manifest.type}, isAutoEnablePlugin=$isAutoEnablePlugin, alreadyEnabled=${enabledIds.contains(plugin.manifest.id)}" }</ID>
+    <ID>MaxLineLength:PluginManager.kt$PluginManager$ireader.core.log.Log.debug { "[PluginManager] loadPlugins() called${if (forceReload) " (force reload)" else ""}" }</ID>
     <ID>MaxLineLength:PluginManagerBypassStrategy.kt$PluginManagerBypassStrategy$Log.info { "[PluginManagerBypassStrategy] Attempting bypass for $url with challenge: ${challenge::class.simpleName}" }</ID>
     <ID>MaxLineLength:PluginMarketplaceViewModel.kt$PluginMarketplaceViewModel$showSnackBar(ireader.i18n.UiText.DynamicString("${plugin.manifest.name} installed successfully"))</ID>
     <ID>MaxLineLength:PluginModule.kt$*</ID>
@@ -3245,7 +3310,9 @@
     <ID>MaxLineLength:PluginRepositoryRepositoryImpl.kt$PluginRepositoryRepositoryImpl.Companion$const</ID>
     <ID>MaxLineLength:PluginRepositoryScreen.kt$Icon(Icons.Default.Add, contentDescription = localizeHelper.localize(Res.string.add_repository_1))</ID>
     <ID>MaxLineLength:PluginRepositoryScreen.kt$Icon(Icons.Default.Refresh, contentDescription = localizeHelper.localize(Res.string.refresh_all))</ID>
+    <ID>MaxLineLength:PluginSecurityManager.kt$PluginSecurityManager$ireader.core.log.Log.debug { "[PluginSecurityManager] Auto-granting permission $permission to plugin $pluginId" }</ID>
     <ID>MaxLineLength:PluginServiceProviders.kt$PluginHttpClientProviderImpl$override suspend</ID>
+    <ID>MaxLineLength:PluginUpdateChecker.kt$PluginUpdateChecker$ireader.core.log.Log.debug { "[PluginUpdateChecker] Warning: Could not clean old versions: ${e.message}" }</ID>
     <ID>MaxLineLength:PreferenceRow.kt$Text(text = text, modifier = Modifier.padding(start = 24.dp), color = MaterialTheme.colorScheme.onBackground)</ID>
     <ID>MaxLineLength:PreferenceRow.kt$color = if (selected == index) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface</ID>
     <ID>MaxLineLength:PreferenceRow.kt$contentDescription = "$text. ${if (isSelected) "Selected" else "Not selected"}"</ID>
@@ -3257,7 +3324,7 @@
     <ID>MaxLineLength:PresentationModules.kt$factory { BackupScreenViewModel(get(),get(),get(),get(),get(),get(),get(),get(),get(),get(),get(),get(), getOrNull(), get()) }</ID>
     <ID>MaxLineLength:PresentationModules.kt$factory { ireader.presentation.ui.reader.viewmodel.ReaderSettingsViewModel(get(), get(), get(), get(), get(), get(), get()) }</ID>
     <ID>MaxLineLength:PresentationModules.kt$factory { ireader.presentation.ui.settings.auth.ProfileViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }</ID>
-    <ID>MaxLineLength:PresentationModules.kt$factory { ireader.presentation.ui.settings.sync.SupabaseConfigViewModel(get(), get(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }</ID>
+    <ID>MaxLineLength:PresentationModules.kt$factory { ireader.presentation.ui.settings.sync.SupabaseConfigViewModel(get(), get(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }</ID>
     <ID>MaxLineLength:PrivacyPreferences.kt$PrivacyPreferencesImpl$override suspend fun setPerformanceMonitoringEnabled(enabled: Boolean)</ID>
     <ID>MaxLineLength:PrivacyPreferences.kt$PrivacyPreferencesImpl$private val autoErrorReportingEnabledPref = preferenceStore.getBoolean("privacy_auto_error_reporting_enabled", false)</ID>
     <ID>MaxLineLength:PrivacyPreferences.kt$PrivacyPreferencesImpl$private val performanceMonitoringEnabledPref = preferenceStore.getBoolean("privacy_performance_monitoring_enabled", false)</ID>
@@ -3410,6 +3477,7 @@
     <ID>MaxLineLength:RequiredPluginScreen.kt$whyNeeded = "This plugin provides the JavaScript engine needed to run web-based novel sources on Desktop. Without it, sources that use JavaScript for content loading won't work."</ID>
     <ID>MaxLineLength:RequiredPluginScreen.kt$whyNeeded = "This plugin provides the JavaScript engine needed to run web-based novel sources. Without it, sources that use JavaScript for content loading won't work."</ID>
     <ID>MaxLineLength:ResourceLimiter.kt$ResourceLimiter$violations.add("Network: ${(usage.networkUsageBytes / (1024.0 * 1024.0)).format(1)} MB/min (limit: 10 MB/min)")</ID>
+    <ID>MaxLineLength:ResourceMonitoringExample.kt$ResourceMonitoringExample$ireader.core.log.Log.debug { "Plugin $pluginId usage: CPU=${usage.cpuUsagePercent}%, Memory=${usage.memoryUsageMB}MB" }</ID>
     <ID>MaxLineLength:RestoreBackupMergeTest.kt$RestoreBackupMergeTest$Book(id = 10L, sourceId = 1L, key = "book", title = "Book", initialized = true, favorite = true, lastUpdate = 1000L)</ID>
     <ID>MaxLineLength:RestoreBackupTest.kt$// assertTrue(result is RestoreBackup.Result.Error, "Expected error result for invalid backup data, got: $result")</ID>
     <ID>MaxLineLength:RestoreBackupTest.kt$// coEvery { bookRepository.find(any(), any()) } returns null andThen createTestBook(id = 1L, key = "test-book-key")</ID>
@@ -3433,6 +3501,7 @@
     <ID>MaxLineLength:SandboxedPluginContext.kt$SandboxedPluginContext$get() = if (hasPermission(PluginPermission.PREFERENCES)) preferencesStore else RestrictedPluginPreferencesStore()</ID>
     <ID>MaxLineLength:SavedDevicesCard.kt$tint = if (isOnline) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant</ID>
     <ID>MaxLineLength:Scaffold.kt$*</ID>
+    <ID>MaxLineLength:ScheduleAutomaticBackupImpl.ios.kt$ScheduleAutomaticBackupImpl$ireader.core.log.Log.debug { "[AutoBackup] Scheduled automatic backup: $frequency (interval: ${intervalSeconds}s)" }</ID>
     <ID>MaxLineLength:ScreenProfiler.kt$ScreenProfiler$appendLine("$TAG: ${mark.name.padEnd(30)} ${mark.durationFromLastMark.toString().padStart(5)}ms ($percentage%) $bar")</ID>
     <ID>MaxLineLength:ScrollableResultSet.kt$ScrollableResultSet$private fun notImplemented(): Nothing</ID>
     <ID>MaxLineLength:SecureActivityDelegateImpl.kt.kt$SecureActivityDelegateImpl$combine</ID>
@@ -3556,6 +3625,10 @@
     <ID>MaxLineLength:SourceWizardScreen.kt$supportingText = { Text(localizeHelper.localize(Res.string.comma_separated_selectors_for_ads_scripts_etc)) }</ID>
     <ID>MaxLineLength:SourceWizardScreen.kt$supportingText = { Text(localizeHelper.localize(Res.string.use_key_for_search_term_page_for_page_number)) }</ID>
     <ID>MaxLineLength:SpecificHostRateLimitInterceptor.kt$*</ID>
+    <ID>MaxLineLength:StartDownloadServicesUseCase.ios.kt$StartDownloadServicesUseCase$ireader.core.log.Log.debug { "[DownloadService] Download completed: $completedCount succeeded, $failedCount failed" }</ID>
+    <ID>MaxLineLength:StartDownloadServicesUseCase.ios.kt$StartDownloadServicesUseCase$ireader.core.log.Log.debug { "[DownloadService] Download failed for $bookName: ${error.message}" }</ID>
+    <ID>MaxLineLength:StartLibraryUpdateServicesUseCase.ios.kt$StartLibraryUpdateServicesUseCase$ireader.core.log.Log.debug { "[LibraryUpdate] Background refresh scheduled for ${UPDATE_INTERVAL_SECONDS / 3600} hours from now" }</ID>
+    <ID>MaxLineLength:StartLibraryUpdateServicesUseCase.ios.kt$StartLibraryUpdateServicesUseCase$ireader.core.log.Log.debug { "[LibraryUpdate] Completed: $bookSize books updated, $skippedBooks skipped" }</ID>
     <ID>MaxLineLength:StartTTSServicesUseCase.ios.kt$StartTTSServicesUseCase$audioSession.setCategory(AVAudioSessionCategoryPlayback, AVAudioSessionModeSpokenAudio, AVAudioSessionCategoryOptionDuckOthers, null)</ID>
     <ID>MaxLineLength:StartTTSServicesUseCase.ios.kt$StartTTSServicesUseCase$commandCenter.previousTrackCommand.addTargetWithHandler { _ -> previousChapter(); MPRemoteCommandHandlerStatusSuccess }</ID>
     <ID>MaxLineLength:StartTTSServicesUseCase.ios.kt$StartTTSServicesUseCase$commandCenter.togglePlayPauseCommand.addTargetWithHandler { _ -> togglePlayPause(); MPRemoteCommandHandlerStatusSuccess }</ID>
@@ -3631,6 +3704,8 @@
     <ID>MaxLineLength:SyncRepositoryImpl.kt$SyncRepositoryImpl$throw Exception("Failed to establish connection after $maxRetries attempts. ${lastError?.message ?: "Unknown error"}")</ID>
     <ID>MaxLineLength:SyncRepositoryTest.kt$FakeSyncRepository$DeviceInfo("test-device-123", "Test", DeviceType.ANDROID, "1.0.0", "192.168.1.1", 8080, System.currentTimeMillis())</ID>
     <ID>MaxLineLength:SyncScreen.kt$imageVector = if (state.isDiscovering) Icons.Default.SyncProblem else Icons.Default.Sync</ID>
+    <ID>MaxLineLength:SyncServiceController.android.kt$SyncServiceController$ireader.core.log.Log.debug { "[SyncServiceController] ✓ Wake locks acquired - WiFi will stay active during sync" }</ID>
+    <ID>MaxLineLength:SyncServiceController.android.kt$SyncServiceController$ireader.core.log.Log.debug { "[SyncServiceController] ✓ Wake locks released - normal power management resumed" }</ID>
     <ID>MaxLineLength:SyncViewModel.kt$SyncViewModel$*</ID>
     <ID>MaxLineLength:SyncViewModel.kt$SyncViewModel$fun</ID>
     <ID>MaxLineLength:SyncViewModel.kt$SyncViewModel$val devType = DeviceType.fromString(customTypeStr).let { if (it == DeviceType.UNKNOWN) DeviceType.PHONE else it }</ID>
@@ -3675,6 +3750,7 @@
     <ID>MaxLineLength:TTSEngineSettingsScreen.kt$ttsService.setEngine(ireader.domain.services.tts_service.DesktopTTSService.TTSEngine.PIPER)</ID>
     <ID>MaxLineLength:TTSEngineSettingsScreen.kt$var selectedPresetId by remember { mutableStateOf(appPrefs.activeGradioConfigId().get().ifEmpty { presets.firstOrNull()?.id ?: "" }) }</ID>
     <ID>MaxLineLength:TTSEngineSettingsScreen.kt$var selectedVoice by remember { mutableStateOf&lt;String?>(appPrefs.selectedPiperModel().get().takeIf { it.isNotEmpty() }) }</ID>
+    <ID>MaxLineLength:TTSNotification.ios.kt$IosTTSNotification$ireader.core.log.Log.debug { "[TTSNotification] Error showing notification: ${error.localizedDescription}" }</ID>
     <ID>MaxLineLength:TTSSentenceSplitter.kt$TTSSentenceSplitter$while</ID>
     <ID>MaxLineLength:TTSSentenceSplitterTest.kt$TTSSentenceSplitterTest$// A typical English sentence with ~200 characters that previously was chopped at 80 characters, causing awkward pauses</ID>
     <ID>MaxLineLength:TTSSentenceSplitterTest.kt$TTSSentenceSplitterTest$val longCjkSentence = "在很久很久以前的一个古老王国里，住着一位非常聪明的学者，他每天都在图书馆里研读古籍，试图寻找隐藏在历史长河中的秘密，以便能够帮助王国的百姓解决困扰他们已久的干旱和饥荒问题，然而这个秘密却被深深地掩埋在时间的尘埃中。"</ID>
@@ -3719,6 +3795,7 @@
     <ID>MaxLineLength:TextField.kt${ MidSizeTextComposable(text = command.hint, color = MaterialTheme.colorScheme.onBackground.copy(alpha = .4f)) }</ID>
     <ID>MaxLineLength:TextReplacementScreen.kt$text = "${currentState.replacements.size} Replacement${if (currentState.replacements.size != 1) "s" else ""}"</ID>
     <ID>MaxLineLength:TextReplacementUseCaseTest.kt$TextReplacementUseCaseTest$fun</ID>
+    <ID>MaxLineLength:TrackReadingProgressUseCase.kt$TrackReadingProgressUseCase$ireader.core.log.Log.debug { "[TrackReadingProgress] Tracking reading time: ${durationMillis}ms = $minutes minutes" }</ID>
     <ID>MaxLineLength:TrackingRepositoryImpl.kt$TrackingRepositoryImpl$override</ID>
     <ID>MaxLineLength:TrackingRepositoryImpl.kt$TrackingRepositoryImpl$override suspend</ID>
     <ID>MaxLineLength:TranslateBookMetadataUseCase.kt$TranslateBookMetadataUseCase$if</ID>
@@ -4987,28 +5064,6 @@
     <ID>PreviewPublic:CrashActivity.kt$CrashScreenOOMPreview</ID>
     <ID>PreviewPublic:CrashActivity.kt$CrashScreenPreview</ID>
     <ID>PreviewPublic:CrashActivity.kt$DatabaseMigrationCardPreview</ID>
-    <ID>PrintStackTrace:DesktopTTSService.kt$DesktopTTSService$e</ID>
-    <ID>PrintStackTrace:FontRegistry.desktop.kt$e</ID>
-    <ID>PrintStackTrace:FontRegistry.ios.kt$e</ID>
-    <ID>PrintStackTrace:FontRegistry.kt$FontRegistry$e</ID>
-    <ID>PrintStackTrace:JSASTParser.kt$JSASTParser$e</ID>
-    <ID>PrintStackTrace:JSEngineFactory.kt$GraalVMEngineHelper$e</ID>
-    <ID>PrintStackTrace:JSFetchApi.kt$JSFetchApi$e</ID>
-    <ID>PrintStackTrace:JSLibraryProvider.kt$JSLibraryProvider$e</ID>
-    <ID>PrintStackTrace:JSPluginConverter.kt$JSPluginConverter.GeneratedHttpSource$e</ID>
-    <ID>PrintStackTrace:JSPluginSource.kt$JSPluginSource$e</ID>
-    <ID>PrintStackTrace:OpenLocalFolder.kt$OpenLocalFolder$e</ID>
-    <ID>PrintStackTrace:PiperJNISynthesizer.kt$PiperJNISynthesizer$e</ID>
-    <ID>PrintStackTrace:PiperJNISynthesizer.kt$PiperJNISynthesizer.Companion$e</ID>
-    <ID>PrintStackTrace:PiperModelManager.kt$PiperModelManager$e</ID>
-    <ID>PrintStackTrace:PluginLoader.android.kt$e</ID>
-    <ID>PrintStackTrace:PluginLoader.kt$PluginLoader$e</ID>
-    <ID>PrintStackTrace:PluginManager.kt$PluginManager$e</ID>
-    <ID>PrintStackTrace:SyncServiceController.android.kt$SyncServiceController$e</ID>
-    <ID>PrintStackTrace:SyncWakeLockHelper.kt$SyncWakeLockHelper$e</ID>
-    <ID>PrintStackTrace:TranslateChapterWithStorageUseCase.kt$TranslateChapterWithStorageUseCase$e</ID>
-    <ID>PrintStackTrace:TranslationPluginUtils.kt$PluginTranslateEngineAdapter$e</ID>
-    <ID>PrintStackTrace:WebscrapingTranslateEngine.kt$WebscrapingTranslateEngine$e</ID>
     <ID>RethrowCaughtException:DatabaseMigrations.kt$DatabaseMigrations$throw e</ID>
     <ID>RethrowCaughtException:DeepSeekTranslateEngine.kt$DeepSeekTranslateEngine$throw e</ID>
     <ID>RethrowCaughtException:TranslationServiceImpl.kt$TranslationServiceImpl$throw e</ID>
@@ -6170,6 +6225,7 @@
     <ID>TooGenericExceptionCaught:LibraryController.kt$LibraryController$e: Exception</ID>
     <ID>TooGenericExceptionCaught:LibraryFilter.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:LibraryInsightsRepositoryImpl.kt$LibraryInsightsRepositoryImpl$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:LibraryOperationsDelegate.kt$LibraryOperationsDelegate$e: Exception</ID>
     <ID>TooGenericExceptionCaught:LibrarySorts.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:LibraryStatisticsRepositoryImpl.kt$LibraryStatisticsRepositoryImpl$e: Exception</ID>
     <ID>TooGenericExceptionCaught:LibraryViewModel.kt$LibraryViewModel$e: Exception</ID>
@@ -6838,6 +6894,7 @@
     <ID>TooManyFunctions:LibraryBackupUseCase.kt$LibraryBackupUseCase</ID>
     <ID>TooManyFunctions:LibraryController.kt$LibraryController</ID>
     <ID>TooManyFunctions:LibraryInsightsRepositoryImpl.kt$LibraryInsightsRepositoryImpl : LibraryInsightsRepository</ID>
+    <ID>TooManyFunctions:LibraryOperationsDelegate.kt$LibraryOperationsDelegate</ID>
     <ID>TooManyFunctions:LibraryPreferences.kt$LibraryPreferences</ID>
     <ID>TooManyFunctions:LibraryRepository.kt$LibraryRepository</ID>
     <ID>TooManyFunctions:LibraryRepositoryImpl.kt$LibraryRepositoryImpl : LibraryRepository</ID>
@@ -7386,7 +7443,6 @@
     <ID>UnusedParameter:LibraryScreenTopBar.kt$onShowOnboarding: () -> Unit = {}</ID>
     <ID>UnusedParameter:LibrarySearchResults.kt$columnsInLandscape: Int</ID>
     <ID>UnusedParameter:LibrarySearchResults.kt$getColumnsForOrientation: CoroutineScope.(Boolean) -> StateFlow&lt;Int></ID>
-    <ID>UnusedParameter:LibraryViewModel.kt$LibraryViewModel$bookId: Long</ID>
     <ID>UnusedParameter:LibraryWidgetRepositoryImpl.kt$LibraryWidgetRepositoryImpl$config: LibraryWidgetConfig</ID>
     <ID>UnusedParameter:LibraryWidgetRepositoryImpl.kt$LibraryWidgetRepositoryImpl$widgetId: Int</ID>
     <ID>UnusedParameter:LineatListView.kt$goToLatestChapter: (book: BookItem) -> Unit</ID>
@@ -8005,7 +8061,6 @@
     <ID>WildcardImport:AudioStudioScreen.kt$import androidx.compose.runtime.*</ID>
     <ID>WildcardImport:AudioStudioScreen.kt$import ireader.core.icons.outlined.*</ID>
     <ID>WildcardImport:AudioStudioScreen.kt$import ireader.i18n.resources.*</ID>
-    <ID>WildcardImport:AudioStudioViewModel.kt$import io.ktor.client.statement.*</ID>
     <ID>WildcardImport:AuthScreen.kt$import ireader.i18n.resources.*</ID>
     <ID>WildcardImport:AuthenticationScreen.kt$import androidx.compose.foundation.layout.*</ID>
     <ID>WildcardImport:AuthenticationScreen.kt$import androidx.compose.material3.*</ID>
