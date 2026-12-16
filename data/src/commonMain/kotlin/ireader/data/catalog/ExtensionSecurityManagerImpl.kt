@@ -108,6 +108,8 @@ class ExtensionSecurityManagerImpl(
             }
             log.info("Set trust level for extension $extensionId to $trustLevel")
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to set trust level", e)
             Result.failure(e)

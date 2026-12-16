@@ -45,6 +45,8 @@ class DesktopTTSService : TTSService {
             _playbackState.value = TTSPlaybackState.INITIALIZING
             _playbackState.value = TTSPlaybackState.IDLE
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _playbackState.value = TTSPlaybackState.ERROR
             ServiceResult.Error("Failed to initialize TTS: ${e.message}", e)
@@ -56,6 +58,8 @@ class DesktopTTSService : TTSService {
             _playbackState.value = TTSPlaybackState.PLAYING
             _currentChapter.value = chapterInfo
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _playbackState.value = TTSPlaybackState.ERROR
             ServiceResult.Error("Failed to speak: ${e.message}", e)
@@ -66,6 +70,8 @@ class DesktopTTSService : TTSService {
         return try {
             _playbackState.value = TTSPlaybackState.PLAYING
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _playbackState.value = TTSPlaybackState.ERROR
             ServiceResult.Error("Failed to speak chapter: ${e.message}", e)
@@ -102,6 +108,8 @@ class DesktopTTSService : TTSService {
             val voice = _availableVoices.value.find { it.id == voiceId }
             _currentVoice.value = voice
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to set voice: ${e.message}", e)
         }
@@ -112,6 +120,8 @@ class DesktopTTSService : TTSService {
             val voices = emptyList<TTSVoice>()
             _availableVoices.value = voices
             ServiceResult.Success(voices)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to fetch voices: ${e.message}", e)
         }

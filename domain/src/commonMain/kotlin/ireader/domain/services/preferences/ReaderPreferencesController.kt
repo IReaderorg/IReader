@@ -101,6 +101,8 @@ class ReaderPreferencesController(
             commandMutex.withLock {
                 try {
                     processCommand(command)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "$TAG: Error processing command")
                     handleError(PreferenceError.SaveFailed("unknown", e.message ?: "Unknown error"))
@@ -153,6 +155,8 @@ class ReaderPreferencesController(
             readerPreferences.fontSize().set(size)
             _state.update { it.copy(fontSize = size, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("fontSize"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("fontSize", e.message ?: "Unknown error"))
         }
@@ -165,6 +169,8 @@ class ReaderPreferencesController(
             readerPreferences.lineHeight().set(height)
             _state.update { it.copy(lineHeight = height, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("lineHeight"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("lineHeight", e.message ?: "Unknown error"))
         }
@@ -177,6 +183,8 @@ class ReaderPreferencesController(
             readerPreferences.textAlign().set(alignment)
             _state.update { it.copy(textAlignment = alignment, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("textAlignment"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("textAlignment", e.message ?: "Unknown error"))
         }
@@ -190,6 +198,8 @@ class ReaderPreferencesController(
             readerPreferences.selectedFontId().set(fontId)
             _state.update { it.copy(font = fontType, selectedFontId = fontId, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("font"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("font", e.message ?: "Unknown error"))
         }
@@ -205,6 +215,8 @@ class ReaderPreferencesController(
             // Background color is typically managed through theme, but we track it in state
             _state.update { it.copy(backgroundColor = color, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("backgroundColor"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("backgroundColor", e.message ?: "Unknown error"))
         }
@@ -217,6 +229,8 @@ class ReaderPreferencesController(
             // Text color is typically managed through theme, but we track it in state
             _state.update { it.copy(textColor = color, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("textColor"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("textColor", e.message ?: "Unknown error"))
         }
@@ -229,6 +243,8 @@ class ReaderPreferencesController(
             readerPreferences.readerTheme().set(themeIndex)
             _state.update { it.copy(readerTheme = themeIndex, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("readerTheme"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("readerTheme", e.message ?: "Unknown error"))
         }
@@ -255,6 +271,8 @@ class ReaderPreferencesController(
                 )
             }
             _events.emit(PreferenceEvent.PreferenceSaved("margins"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("margins", e.message ?: "Unknown error"))
         }
@@ -267,6 +285,8 @@ class ReaderPreferencesController(
             readerPreferences.paragraphDistance().set(spacing)
             _state.update { it.copy(paragraphSpacing = spacing, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("paragraphSpacing"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("paragraphSpacing", e.message ?: "Unknown error"))
         }
@@ -279,6 +299,8 @@ class ReaderPreferencesController(
             readerPreferences.paragraphIndent().set(indent)
             _state.update { it.copy(paragraphIndent = indent, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("paragraphIndent"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("paragraphIndent", e.message ?: "Unknown error"))
         }
@@ -302,6 +324,8 @@ class ReaderPreferencesController(
                 )
             }
             _events.emit(PreferenceEvent.PreferenceSaved("brightness"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("brightness", e.message ?: "Unknown error"))
         }
@@ -314,6 +338,8 @@ class ReaderPreferencesController(
             readerPreferences.screenAlwaysOn().set(enabled)
             _state.update { it.copy(screenAlwaysOn = enabled, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("screenAlwaysOn"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("screenAlwaysOn", e.message ?: "Unknown error"))
         }
@@ -326,6 +352,8 @@ class ReaderPreferencesController(
             readerPreferences.immersiveMode().set(enabled)
             _state.update { it.copy(immersiveMode = enabled, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("immersiveMode"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("immersiveMode", e.message ?: "Unknown error"))
         }
@@ -341,6 +369,8 @@ class ReaderPreferencesController(
             readerPreferences.readingMode().set(mode)
             _state.update { it.copy(readingMode = mode, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("readingMode"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("readingMode", e.message ?: "Unknown error"))
         }
@@ -353,6 +383,8 @@ class ReaderPreferencesController(
             readerPreferences.scrollMode().set(vertical)
             _state.update { it.copy(verticalScrolling = vertical, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("scrollMode"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             handleError(PreferenceError.SaveFailed("scrollMode", e.message ?: "Unknown error"))
         }
@@ -368,6 +400,8 @@ class ReaderPreferencesController(
             if (update !is PreferenceCommand.BatchUpdate) { // Prevent nested batch
                 try {
                     processCommand(update)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "$TAG: Error in batch update")
                     // Continue with other updates even if one fails
@@ -429,6 +463,8 @@ class ReaderPreferencesController(
             
             _events.emit(PreferenceEvent.PreferencesLoaded)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to load preferences")
             handleError(PreferenceError.LoadFailed(e.message ?: "Unknown error"))

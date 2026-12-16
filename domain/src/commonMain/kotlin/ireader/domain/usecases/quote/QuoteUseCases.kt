@@ -26,6 +26,8 @@ class QuoteUseCases(
         val styleStr = preferences.preferredCardStyle().get()
         return try {
             QuoteCardStyle.valueOf(styleStr)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             QuoteCardStyle.GRADIENT_SUNSET
         }

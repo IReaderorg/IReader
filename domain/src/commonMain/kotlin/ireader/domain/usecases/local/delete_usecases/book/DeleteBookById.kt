@@ -31,6 +31,8 @@ class UnFavoriteBook(
                     if (user != null) {
                         syncManager.syncBook(user.id, book.copy(favorite = false))
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Silently fail - local operation succeeded
                 }

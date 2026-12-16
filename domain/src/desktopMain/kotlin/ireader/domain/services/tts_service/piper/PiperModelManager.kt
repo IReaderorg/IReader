@@ -40,6 +40,8 @@ class PiperModelManager(
             }
             Log.info { "getAvailableModels returning ${models.size} models" }
             models
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to load available models: ${e.message}" }
             ireader.core.log.Log.error(e, "Unexpected error")
@@ -84,6 +86,8 @@ class PiperModelManager(
                 verifyModelIntegrity(modelFile, configFile, model.modelChecksum, model.configChecksum)
                 
                 send(DownloadProgress(model.sizeBytes, model.sizeBytes, "Complete"))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Clean up on failure
                 modelDir.deleteRecursively()
@@ -101,6 +105,8 @@ class PiperModelManager(
                 val paths = getModelPaths(model.id)
                 paths != null && File(paths.modelPath).exists() && File(paths.configPath).exists()
             }.map { it.copy(isDownloaded = true) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to get downloaded models: ${e.message}" }
             emptyList()
@@ -117,6 +123,8 @@ class PiperModelManager(
                 modelDir.deleteRecursively()
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to delete model $modelId: ${e.message}" }
             Result.failure(e)
@@ -191,6 +199,8 @@ class PiperModelManager(
             Log.info { "Successfully mapped ${result.size} voice models from catalog" }
             Log.info { "loadModelsFromResource() - END (success)" }
             return result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to load from PiperVoiceCatalog: ${e.message}" }
             Log.error { "Exception type: ${e::class.simpleName}" }
@@ -261,6 +271,8 @@ class PiperModelManager(
         // Verify config is valid JSON
         try {
             configFile.readText()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw IllegalStateException("Config file is not valid JSON", e)
         }

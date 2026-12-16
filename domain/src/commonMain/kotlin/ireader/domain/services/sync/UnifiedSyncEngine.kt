@@ -110,6 +110,8 @@ class UnifiedSyncEngine(
                     lastModified = now
                 )
                 activeProvider.pushProgress(progressItem)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "$TAG: Failed to push realtime progress: ${e.message}" }
             }
@@ -509,6 +511,8 @@ class UnifiedSyncEngine(
                 _syncState.value = finishState
                 Log.info { "$TAG: Sync finished successfully. Synced ${booksToApplyLocally.size} books, ${chaptersToApplyLocally.size} chapters, ${historyToApplyLocally.size} progress entries" }
                 Result.success(finishState)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (e is CancellationException) {
                     Log.info { "$TAG: Sync was cancelled" }

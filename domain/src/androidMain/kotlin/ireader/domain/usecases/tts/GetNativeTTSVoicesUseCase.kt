@@ -37,6 +37,8 @@ class GetNativeTTSVoicesUseCase(
                         val voices = ttsInstance?.voices?.mapNotNull { voice: Voice ->
                             try {
                                 voice.toIReaderVoice()
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.warn { "Failed to convert voice: ${e.message}" }
                                 null
@@ -48,6 +50,8 @@ class GetNativeTTSVoicesUseCase(
                         if (continuation.isActive) {
                             continuation.resume(Result.success(voices))
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.error { "Error getting voices: ${e.message}" }
                         ttsInstance?.shutdown()
@@ -96,6 +100,8 @@ class GetNativeTTSVoicesUseCase(
                         if (continuation.isActive) {
                             continuation.resume(Result.success(languages))
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.error { "Error getting languages: ${e.message}" }
                         ttsInstance?.shutdown()

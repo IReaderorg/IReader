@@ -121,6 +121,8 @@ class DesktopPreferencesMigration(
                     ireader.core.log.Log.debug { "DesktopPreferencesMigration: Skipping null value for key: $key" }
                     errorCount++
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.debug { "DesktopPreferencesMigration: Failed to migrate preference: $key - ${e.message}" }
                 errorCount++

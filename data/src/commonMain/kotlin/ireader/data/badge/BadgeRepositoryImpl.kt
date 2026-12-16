@@ -131,6 +131,8 @@ class BadgeRepositoryImpl(
                         isFeatured = it.isFeatured ?: false
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Fallback: Query user_badges with join to badges table
                 val queryResult = backendService.query(

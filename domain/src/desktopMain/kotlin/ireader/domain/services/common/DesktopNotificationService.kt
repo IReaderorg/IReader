@@ -19,6 +19,8 @@ class DesktopNotificationService : NotificationService {
                 if (tray.trayIcons.isNotEmpty()) {
                     trayIcon = tray.trayIcons[0]
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Failed to initialize tray icon: ${e.message}" }
             }

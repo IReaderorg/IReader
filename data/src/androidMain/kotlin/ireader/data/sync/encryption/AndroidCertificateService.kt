@@ -112,6 +112,8 @@ class AndroidCertificateService(
             }
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -146,6 +148,8 @@ class AndroidCertificateService(
             )
             
             Result.success(certificateData)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -158,6 +162,8 @@ class AndroidCertificateService(
         return try {
             val actualFingerprint = calculateFingerprint(certificate)
             actualFingerprint.equals(expectedFingerprint, ignoreCase = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -189,6 +195,8 @@ class AndroidCertificateService(
             }
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -206,6 +214,8 @@ class AndroidCertificateService(
             }
             
             keyStore.containsAlias(alias)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

@@ -163,6 +163,8 @@ class TTSChapterCache(
             
             Log.info { "$TAG: Cached chapter $chapterId (${audioData.size} bytes, expires in $cacheDays days)" }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to cache chapter audio: ${e.message}" }
             false
@@ -233,6 +235,8 @@ class TTSChapterCache(
             }
             saveCacheIndex()
             Log.info { "$TAG: Removed cached chapter $chapterId" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to remove cache entry: ${e.message}" }
         }
@@ -252,6 +256,8 @@ class TTSChapterCache(
             cacheIndex.clear()
             saveCacheIndex()
             Log.info { "$TAG: Cleared all cached chapter audio" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to clear cache: ${e.message}" }
         }
@@ -297,6 +303,8 @@ class TTSChapterCache(
             if (!fileSystem.exists(cacheDir)) {
                 fileSystem.createDirectories(cacheDir)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to create cache directory: ${e.message}" }
         }
@@ -318,6 +326,8 @@ class TTSChapterCache(
             cleanupExpired()
             
             Log.info { "$TAG: Loaded ${cacheIndex.size} cache entries" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to load cache index: ${e.message}" }
         }
@@ -331,6 +341,8 @@ class TTSChapterCache(
             fileSystem.write(indexPath) {
                 writeUtf8(json)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to save cache index: ${e.message}" }
         }
@@ -353,6 +365,8 @@ class TTSChapterCache(
                     cacheIndex[entry.chapterId] = entry
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to parse cache index: ${e.message}" }
         }
@@ -374,6 +388,8 @@ class TTSChapterCache(
                 expiresAt = extractLong("expiresAt"),
                 engineId = extractString("engineId")
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -448,6 +464,8 @@ class TTSChapterCache(
                 Log.warn { "$TAG: getChunkAudio - File does not exist: $filePath" }
                 null
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to read chunk audio: ${e.message}" }
             null
@@ -490,6 +508,8 @@ class TTSChapterCache(
             Log.warn { "$TAG: CACHED chunk $chunkIndex for chapter $chapterId (${audioData.size} bytes) at $filePath" }
             Log.warn { "$TAG: Total cached chunks for chapter $chapterId: ${getCachedChunkIndices(chapterId)}" }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to cache chunk audio: ${e.message}" }
             false
@@ -526,6 +546,8 @@ class TTSChapterCache(
                 fileSystem.delete(filePath)
             }
             saveChunkCacheIndex()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to remove chunk entry: ${e.message}" }
         }
@@ -544,6 +566,8 @@ class TTSChapterCache(
                     if (fileSystem.exists(filePath)) {
                         fileSystem.delete(filePath)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "$TAG: Failed to remove chunk file: ${e.message}" }
                 }
@@ -563,6 +587,8 @@ class TTSChapterCache(
                 if (fileSystem.exists(filePath)) {
                     fileSystem.delete(filePath)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "$TAG: Failed to delete chunk file: ${e.message}" }
             }
@@ -617,6 +643,8 @@ class TTSChapterCache(
             chunkCacheIndex.forEach { (key, entry) ->
                 Log.warn { "$TAG: loadChunkCacheIndex - Entry: $key -> ${entry.filename}" }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to load chunk cache index: ${e.message}" }
         }
@@ -627,6 +655,8 @@ class TTSChapterCache(
             val indexPath = cacheDir / CHUNK_INDEX_FILE
             val json = buildChunkIndexJson()
             fileSystem.write(indexPath) { writeUtf8(json) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to save chunk cache index: ${e.message}" }
         }
@@ -647,6 +677,8 @@ class TTSChapterCache(
                     chunkCacheIndex[chunkKey(entry.chapterId, entry.chunkIndex)] = entry
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to parse chunk cache index: ${e.message}" }
         }
@@ -675,6 +707,8 @@ class TTSChapterCache(
                 engineId = extractString("engineId"),
                 paragraphIndices = extractIntList("paragraphIndices")
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -698,6 +732,8 @@ class TTSChapterCache(
                     if (fileSystem.exists(filePath)) {
                         fileSystem.delete(filePath)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "$TAG: Failed to delete expired chunk: ${e.message}" }
                 }

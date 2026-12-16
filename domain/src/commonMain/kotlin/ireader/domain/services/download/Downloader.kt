@@ -105,6 +105,8 @@ class Downloader(
         downloadJob = scope?.launch {
             try {
                 processQueueSequentially(queue, onProgress, onComplete, onError)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Downloader: Fatal error in download loop - ${e.message}" }
             } finally {
@@ -286,6 +288,8 @@ class Downloader(
                 } else {
                     lastError = "Download returned no content"
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastError = getUserFriendlyErrorMessage(e)
                 Log.error { "Downloader: Attempt $attempt/$maxRetries failed - $lastError" }

@@ -103,6 +103,8 @@ class DesktopCatalogInstaller(
                                 headers.append(HttpHeaders.CacheControl, "no-store")
                             }.body()
                             jarResponse.saveTo(jarFile.absolutePath.toPath(), FileSystem.SYSTEM)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.warn(e, "Could not download JAR for ${catalog.pkgName}, will rely on dex2jar")
                         }

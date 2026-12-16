@@ -126,6 +126,8 @@ class LeaderboardRepositoryImpl(
                 val updated = getLeaderboard(limit).getOrNull() ?: emptyList()
                 emit(updated)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Fallback to polling if realtime fails
             while (true) {
@@ -204,6 +206,8 @@ class LeaderboardRepositoryImpl(
         if (timestamp == null) return currentTimeToLong()
         return try {
             currentTimeToLong()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             currentTimeToLong()
         }

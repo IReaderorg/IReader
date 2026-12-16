@@ -28,6 +28,8 @@ class NotificationRepositoryImpl : NotificationRepository {
             } else {
                 null
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }
@@ -162,6 +164,8 @@ class NotificationRepositoryImpl : NotificationRepository {
         trayIcon?.let {
             try {
                 it.displayMessage(title, content, messageType)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // Silently ignore notification display errors
             }

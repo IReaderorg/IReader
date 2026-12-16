@@ -71,6 +71,8 @@ class DatabasePreloader(
             scope.launch {
                 try {
                     fixLastReadAtIfNeeded()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "Background maintenance failed")
                 }
@@ -79,6 +81,8 @@ class DatabasePreloader(
             // Log performance stats
             dbOptimizations.logPerformanceReport()
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Critical data preload failed")
         }
@@ -103,6 +107,8 @@ class DatabasePreloader(
                     bookQueries.forceUpdateLastReadAtFromHistory()
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to fix last_read_at")
         }
@@ -121,6 +127,8 @@ class DatabasePreloader(
             }
             val duration = currentTimeToLong() - startTime
             Log.debug { "Cached chapter counts refreshed in ${duration}ms" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to refresh cached chapter counts")
         }
@@ -154,6 +162,8 @@ class DatabasePreloader(
                     Log.debug { "Next chapter ready for preload: ${chapter.name}" }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Reader data preload failed")
         }
@@ -200,6 +210,8 @@ class DatabasePreloader(
             }
             // Update the in-memory cache for instant display
             ireader.domain.data.cache.LibraryDataCache.updateCache(books)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to preload library books")
         }
@@ -211,6 +223,8 @@ class DatabasePreloader(
                 categoryQueries.getCategories(ireader.data.category.categoryMapper)
             }
             Log.debug { "Categories preloaded" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to preload categories")
         }
@@ -227,6 +241,8 @@ class DatabasePreloader(
                 ireader.domain.data.cache.HistoryDataCache.updateCache(grouped)
             }
             Log.debug { "Recent history preloaded: ${historyItems.size} items" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to preload recent history")
         }
@@ -243,6 +259,8 @@ class DatabasePreloader(
                 UpdatesDataCache.updateCache(grouped)
             }
             Log.debug { "Recent updates preloaded: ${updatesItems.size} items" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to preload recent updates")
         }

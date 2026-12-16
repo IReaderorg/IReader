@@ -39,6 +39,8 @@ actual object PlatformFilePicker {
                 } else {
                     null
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.error(e, "Unexpected error")
                 null

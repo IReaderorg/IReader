@@ -228,6 +228,8 @@ class BookRepositoryImpl(
                             pinnedOrder = bookItem.pinnedOrder.toLong(),
                             isArchived = bookItem.isArchived,
                         )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         IReaderLog.error("Failed to update book: ${bookItem.title}", e)
                     }
@@ -428,6 +430,8 @@ class BookRepositoryImpl(
         try {
             // Insert categories for books
             bookCategoryRepository.insertAll(bookCategories)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             // Silently ignore category insertion errors
         }
@@ -466,6 +470,8 @@ class BookRepositoryImpl(
             // Check if book has any categories using the repository
             val hasCategories = try {
                 bookCategoryRepository.findAll().any { it.bookId == book.id }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 false
             }

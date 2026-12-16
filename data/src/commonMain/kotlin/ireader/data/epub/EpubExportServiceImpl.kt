@@ -66,6 +66,8 @@ class EpubExportServiceImpl(
             onProgress(1.0f, "Export complete!")
             
             Result.success(uri)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("EPUB export failed", e)
             Result.failure(e)
@@ -99,6 +101,8 @@ class EpubExportServiceImpl(
                         Log.warn { "Chapter ${chapter.name} has no content, skipping" }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Error fetching chapter ${chapter.name}", e)
             }
@@ -136,6 +140,8 @@ class EpubExportServiceImpl(
                     hasCover = true
                     Log.info { "Cover image added to EPUB (format: $mimeType)" }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "Failed to include cover image: ${e.message}" }
             }
@@ -153,6 +159,8 @@ class EpubExportServiceImpl(
                             val imageName = "chapter${chapterIndex + 1}_image${imageCounter++}.$extension"
                             entries.add(EpubZipEntry("OEBPS/images/$imageName", imageData))
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn { "Failed to download chapter image: ${e.message}" }
                     }

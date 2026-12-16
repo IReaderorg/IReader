@@ -135,11 +135,15 @@ class FreeAITranslateEngine(
                         resultList.firstOrNull()?.let { 
                             it.translationText ?: it.generatedText 
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         // If array parsing fails, try single object
                         try {
                             val result = response.body<TranslationResponse>()
                             result.translationText ?: result.generatedText
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                             null
                         }
@@ -152,6 +156,8 @@ class FreeAITranslateEngine(
                         results.add(text)
                     }
                     
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     // Add original text as fallback
                     results.add(text)
@@ -164,6 +170,8 @@ class FreeAITranslateEngine(
                 onProgress(100)
                 onSuccess(results)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             
             val errorMessage = when {

@@ -81,6 +81,8 @@ class MyNovelListRepositoryImpl(
                 Log.warn { "MyNovelList API key validation failed - key may be invalid or expired" }
                 false
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList login failed with exception")
             api.setApiKey(null)
@@ -114,6 +116,8 @@ class MyNovelListRepositoryImpl(
     suspend fun search(query: String): List<TrackSearchResult> {
         return try {
             api.search(query)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList search failed for query: $query")
             emptyList()
@@ -126,6 +130,8 @@ class MyNovelListRepositoryImpl(
     suspend fun getLibrary(): List<MyNovelListEntry> {
         return try {
             api.getLibrary()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList getLibrary failed")
             emptyList()
@@ -138,6 +144,8 @@ class MyNovelListRepositoryImpl(
     suspend fun addTrack(track: Track): MyNovelListEntry? {
         return try {
             api.addToLibrary(track)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to add track to MyNovelList")
             null
@@ -152,6 +160,8 @@ class MyNovelListRepositoryImpl(
             // Extract novel ID from mediaUrl or use mediaId
             val novelId = extractNovelId(track.mediaUrl) ?: track.mediaId.toString()
             api.updateProgress(novelId, track)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to update track on MyNovelList")
             false
@@ -164,6 +174,8 @@ class MyNovelListRepositoryImpl(
     suspend fun deleteTrack(mediaId: Long): Boolean {
         return try {
             api.removeFromLibrary(mediaId.toString())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to delete track from MyNovelList")
             false
@@ -177,6 +189,8 @@ class MyNovelListRepositoryImpl(
         return try {
             val library = api.getLibrary()
             library.find { it.title.equals(title, ignoreCase = true) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to find track in MyNovelList library")
             null
@@ -215,6 +229,8 @@ class MyNovelListRepositoryImpl(
             } else {
                 track
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to bind book to MyNovelList")
             null
@@ -236,6 +252,8 @@ class MyNovelListRepositoryImpl(
                 status = remote.status.toTrackStatusFromMyNovelList(),
                 totalChapters = remote.totalChapters
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to sync track with MyNovelList")
             null

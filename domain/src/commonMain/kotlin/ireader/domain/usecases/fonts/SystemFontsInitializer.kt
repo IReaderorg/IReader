@@ -22,6 +22,8 @@ class SystemFontsInitializer(
             systemFonts.forEach { font ->
                 try {
                     fontRepository.importFont(font.filePath, font.name)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Ignore errors for system fonts that might not be available
                 }

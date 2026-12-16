@@ -48,6 +48,8 @@ class PluginRepositoryIndexFetcherImpl(
             val errorMsg = "Failed to parse plugin index from $url: ${e.message}"
             ireader.core.log.Log.debug { "[PluginRepositoryIndexFetcher] $errorMsg" }
             Result.failure(Exception(errorMsg, e))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             val errorMsg = "Network error fetching plugin index from $url: ${e.message}"
             ireader.core.log.Log.debug { "[PluginRepositoryIndexFetcher] $errorMsg" }

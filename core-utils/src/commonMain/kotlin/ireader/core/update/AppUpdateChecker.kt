@@ -63,6 +63,8 @@ class AppUpdateChecker(
                 IReaderLog.info("App is up to date", tag = "AppUpdate")
                 UpdateCheckResult.UpToDate
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _updateState.value = UpdateState.Error(e.message ?: "Unknown error")
             IReaderLog.error("Error checking for updates", e, tag = "AppUpdate")
@@ -87,6 +89,8 @@ class AppUpdateChecker(
             _updateState.value = UpdateState.Downloaded
             IReaderLog.info("Update downloaded successfully", tag = "AppUpdate")
             DownloadResult.Success
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _updateState.value = UpdateState.Error(e.message ?: "Download failed")
             IReaderLog.error("Error downloading update", e, tag = "AppUpdate")
@@ -102,6 +106,8 @@ class AppUpdateChecker(
             updateRepository.installUpdate()
             IReaderLog.info("Update installation initiated", tag = "AppUpdate")
             InstallResult.Success
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Error installing update", e, tag = "AppUpdate")
             InstallResult.Error(e)

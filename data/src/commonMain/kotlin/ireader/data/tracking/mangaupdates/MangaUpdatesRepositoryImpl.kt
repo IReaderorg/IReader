@@ -59,6 +59,8 @@ class MangaUpdatesRepositoryImpl(
             } else {
                 false
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MangaUpdates login failed")
             api.setSessionToken(null)
@@ -82,6 +84,8 @@ class MangaUpdatesRepositoryImpl(
     suspend fun logout() {
         try {
             api.logout()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MangaUpdates logout error")
         }
@@ -117,6 +121,8 @@ class MangaUpdatesRepositoryImpl(
     suspend fun search(query: String): List<TrackSearchResult> {
         return try {
             api.search(query)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MangaUpdates search failed for query: $query")
             emptyList()
@@ -129,6 +135,8 @@ class MangaUpdatesRepositoryImpl(
     suspend fun addTrack(track: Track): Boolean {
         return try {
             api.addToList(track.mediaId, track.status.toMangaUpdatesListId())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to add track to MangaUpdates")
             false
@@ -141,6 +149,8 @@ class MangaUpdatesRepositoryImpl(
     suspend fun updateTrack(track: Track): Boolean {
         return try {
             api.updateListEntry(track.mediaId, track)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to update track on MangaUpdates")
             false
@@ -153,6 +163,8 @@ class MangaUpdatesRepositoryImpl(
     suspend fun deleteTrack(seriesId: Long): Boolean {
         return try {
             api.deleteFromList(seriesId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to delete track from MangaUpdates")
             false
@@ -165,6 +177,8 @@ class MangaUpdatesRepositoryImpl(
     suspend fun getListEntry(seriesId: Long): MangaUpdatesListEntry? {
         return try {
             api.getListEntry(seriesId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get MangaUpdates list entry")
             null
@@ -201,6 +215,8 @@ class MangaUpdatesRepositoryImpl(
             } else {
                 track
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to bind book to MangaUpdates")
             null
@@ -221,6 +237,8 @@ class MangaUpdatesRepositoryImpl(
                 status = remote.listId.toTrackStatusFromMangaUpdates(),
                 totalChapters = seriesDetails?.latestChapter ?: track.totalChapters
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to sync track with MangaUpdates")
             null

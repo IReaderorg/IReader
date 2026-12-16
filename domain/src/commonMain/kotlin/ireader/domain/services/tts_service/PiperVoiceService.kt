@@ -108,6 +108,8 @@ class PiperVoiceService(
                     fetchAndStoreVoices()
                 }
                 Result.success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "[PiperVoiceService] Initialize failed: ${e.message}" }
                 Result.failure(e)
@@ -127,6 +129,8 @@ class PiperVoiceService(
                 val count = fetchAndStoreVoices()
                 lastFetchTime = currentTimeToLong()
                 Result.success(count)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "[PiperVoiceService] Refresh failed: ${e.message}" }
                 _refreshError.value = e.message ?: "Unknown error"
@@ -199,10 +203,14 @@ class PiperVoiceService(
                     if (voice != null) {
                         voices.add(voice)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.warn { "[PiperVoiceService] Failed to parse voice $key: ${e.message}" }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "[PiperVoiceService] Failed to parse voices JSON: ${e.message}" }
         }

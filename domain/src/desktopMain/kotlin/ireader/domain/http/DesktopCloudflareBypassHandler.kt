@@ -67,6 +67,8 @@ class DesktopCloudflareBypassHandler(
                     Log.debug { "[DesktopCloudflareBypassHandler] Service unavailable: ${result.reason}" }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.debug { "[DesktopCloudflareBypassHandler] Bypass error: ${e.message}" }
         }

@@ -75,6 +75,8 @@ class AndroidLibraryUpdateService(
             
             _state.value = ServiceState.RUNNING
             ServiceResult.Success(UpdateResult(0, 0, 0, 0))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to start library update: ${e.message}", e)
         }
@@ -108,6 +110,8 @@ class AndroidLibraryUpdateService(
             
             _state.value = ServiceState.RUNNING
             ServiceResult.Success(UpdateResult(bookIds.size, 0, 0, 0))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to update books: ${e.message}", e)
         }
@@ -118,6 +122,8 @@ class AndroidLibraryUpdateService(
             workManager.cancelAllWorkByTag(LIBRARY_UPDATE_TAG)
             _state.value = ServiceState.IDLE
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to cancel update: ${e.message}", e)
         }
@@ -149,6 +155,8 @@ class AndroidLibraryUpdateService(
             )
             
             ServiceResult.Success(AUTO_UPDATE_WORK_NAME)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to schedule auto-update: ${e.message}", e)
         }
@@ -158,6 +166,8 @@ class AndroidLibraryUpdateService(
         return try {
             workManager.cancelUniqueWork(AUTO_UPDATE_WORK_NAME)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to cancel auto-update: ${e.message}", e)
         }

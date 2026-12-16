@@ -648,6 +648,8 @@ class GradioTTSPlayer(
             // Play and wait for completion
             return audioPlayer.playAndWait(audioData)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Error playing paragraph $index: ${e.message}" }
             _isLoading.value = false

@@ -42,6 +42,8 @@ class LocalTTSManager(
             } else {
                 LocalTTSConfig()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to parse saved LocalTTSConfig: ${e.message}" }
             LocalTTSConfig()
@@ -57,6 +59,8 @@ class LocalTTSManager(
             val encoded = json.encodeToString(LocalTTSConfig.serializer(), newConfig)
             saveConfig(encoded)
             Log.info { "$TAG: Successfully persisted updated LocalTTSConfig" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to persist LocalTTSConfig: ${e.message}" }
         }
@@ -83,6 +87,8 @@ class LocalTTSManager(
             } else {
                 Result.failure(Exception("Server returned HTTP ${response.statusCode}: ${response.statusDescription}"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Health check failed for $targetUrl: ${e.message}" }
             Result.failure(e)
@@ -110,6 +116,8 @@ class LocalTTSManager(
             } else {
                 DEFAULT_VOICES
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "$TAG: Failed to fetch voices from $targetUrl, using defaults: ${e.message}" }
             DEFAULT_VOICES

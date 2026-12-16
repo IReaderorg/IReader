@@ -65,6 +65,8 @@ class MangaBakaRepositoryImpl(
                     startDate = record["year"]?.jsonPrimitive?.contentOrNull ?: ""
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MangaBaka search failed for query: $query")
             emptyList()
@@ -83,6 +85,8 @@ class MangaBakaRepositoryImpl(
             val totalChapters = data["total_chapters"]?.jsonPrimitive?.intOrNull ?: 0
             val status = data["status"]?.jsonPrimitive?.contentOrNull ?: ""
             totalChapters to status
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get MangaBaka series $seriesId")
             null
@@ -109,6 +113,8 @@ class MangaBakaRepositoryImpl(
                 startReadTime = 0,
                 endReadTime = 0
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to bind book to MangaBaka")
             null

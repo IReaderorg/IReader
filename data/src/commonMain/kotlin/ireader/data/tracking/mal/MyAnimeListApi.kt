@@ -69,6 +69,8 @@ class MyAnimeListApi(
                 refreshToken = jsonResponse["refresh_token"]?.jsonPrimitive?.contentOrNull,
                 expiresIn = jsonResponse["expires_in"]?.jsonPrimitive?.intOrNull ?: 0
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get MAL access token")
             null
@@ -93,6 +95,8 @@ class MyAnimeListApi(
                 refreshToken = jsonResponse["refresh_token"]?.jsonPrimitive?.contentOrNull,
                 expiresIn = jsonResponse["expires_in"]?.jsonPrimitive?.intOrNull ?: 0
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to refresh MAL access token")
             null
@@ -117,6 +121,8 @@ class MyAnimeListApi(
                 id = jsonResponse["id"]?.jsonPrimitive?.int ?: return null,
                 name = jsonResponse["name"]?.jsonPrimitive?.content ?: "Unknown"
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get MAL user")
             null
@@ -141,6 +147,8 @@ class MyAnimeListApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseSearchResults(jsonResponse)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MAL search failed for query: $query")
             emptyList()
@@ -165,6 +173,8 @@ class MyAnimeListApi(
             }
             
             response.status.value in 200..299
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to add manga to MAL list")
             false
@@ -190,6 +200,8 @@ class MyAnimeListApi(
             }
             
             response.status.value in 200..299
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to delete manga from MAL list")
             false
@@ -212,6 +224,8 @@ class MyAnimeListApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseMangaListStatus(jsonResponse)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get MAL manga details")
             null
@@ -240,6 +254,8 @@ class MyAnimeListApi(
                     startDate = node["start_date"]?.jsonPrimitive?.contentOrNull ?: ""
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse MAL search results")
             emptyList()
@@ -260,6 +276,8 @@ class MyAnimeListApi(
                 startDate = listStatus["start_date"]?.jsonPrimitive?.contentOrNull,
                 finishDate = listStatus["finish_date"]?.jsonPrimitive?.contentOrNull
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse MAL manga list status")
             null

@@ -39,6 +39,8 @@ class AndroidClipboardService(
             val clip = ClipData.newPlainText(label ?: "text", text)
             clipboardManager.setPrimaryClip(clip)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to copy to clipboard: ${e.message}")
         }
@@ -57,6 +59,8 @@ class AndroidClipboardService(
             } else {
                 ServiceResult.Error("Clipboard is empty")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to get clipboard text: ${e.message}")
         }
@@ -66,6 +70,8 @@ class AndroidClipboardService(
         return try {
             clipboardManager.hasPrimaryClip() && 
                 clipboardManager.primaryClipDescription?.hasMimeType("text/plain") == true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -81,6 +87,8 @@ class AndroidClipboardService(
                 clipboardManager.setPrimaryClip(clip)
             }
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to clear clipboard: ${e.message}")
         }

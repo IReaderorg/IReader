@@ -43,6 +43,8 @@ class LibraryWidgetRepositoryImpl(
             }
             saveWidgetConfigToDatabase(config)
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -56,6 +58,8 @@ class LibraryWidgetRepositoryImpl(
             }
             deleteWidgetConfigFromDatabase(widgetId)
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -69,6 +73,8 @@ class LibraryWidgetRepositoryImpl(
         return try {
             val config = getWidgetConfig(widgetId) ?: return null
             generateWidgetData(widgetId, config)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -88,6 +94,8 @@ class LibraryWidgetRepositoryImpl(
             val flow = synchronized(lock) { _widgetDataFlows[widgetId] }
             flow?.value = data
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -100,6 +108,8 @@ class LibraryWidgetRepositoryImpl(
                 updateWidgetData(widgetId)
             }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -108,6 +118,8 @@ class LibraryWidgetRepositoryImpl(
     override suspend fun getWidgetStatistics(): WidgetStatistics {
         return try {
             calculateWidgetStatistics()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             WidgetStatistics(
                 totalBooks = 0,
@@ -133,6 +145,8 @@ class LibraryWidgetRepositoryImpl(
             // Schedule periodic widget refresh
             // This would integrate with platform-specific job scheduler
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -142,6 +156,8 @@ class LibraryWidgetRepositoryImpl(
         return try {
             // Cancel scheduled widget refresh
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -154,6 +170,8 @@ class LibraryWidgetRepositoryImpl(
             // Load widget config from database
             // widgetConfigQueries.getConfigById(widgetId, configMapper)
             null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -194,6 +212,8 @@ class LibraryWidgetRepositoryImpl(
             // Query recently updated books
             // bookQueries.getRecentlyUpdatedBooks(config.categoryFilter, widgetItemMapper)
             emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -204,6 +224,8 @@ class LibraryWidgetRepositoryImpl(
             // Query currently reading books
             // bookQueries.getCurrentlyReadingBooks(config.categoryFilter, widgetItemMapper)
             emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -214,6 +236,8 @@ class LibraryWidgetRepositoryImpl(
             // Query favorite books
             // bookQueries.getFavoriteBooks(config.categoryFilter, widgetItemMapper)
             emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -253,6 +277,8 @@ class LibraryWidgetRepositoryImpl(
                 readingStreak = readingStreak,
                 totalReadingTime = totalReadingTime
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             WidgetStatistics(
                 totalBooks = 0,

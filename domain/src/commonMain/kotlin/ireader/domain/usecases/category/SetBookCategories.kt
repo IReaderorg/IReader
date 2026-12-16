@@ -28,6 +28,8 @@ class SetBookCategories(
         try {
             bookCategoryRepository.replaceAll(bookId, categoryIds)
             Log.info { "SetBookCategories: Set ${categoryIds.size} categories for book $bookId" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "SetBookCategories: Failed to set categories for book $bookId: ${e.message}" }
         }
@@ -46,6 +48,8 @@ class SetBookCategories(
                 bookCategoryRepository.replaceAll(bookId, categoryIds)
             }
             Log.info { "SetBookCategories: Set ${categoryIds.size} categories for ${bookIds.size} books" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "SetBookCategories: Failed to set categories for ${bookIds.size} books: ${e.message}" }
         }

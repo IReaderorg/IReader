@@ -41,6 +41,8 @@ class SimulationTTSEngine : TTSEngine {
                     callback?.onDone(utteranceId)
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Simulation TTS error: ${e.message}" }
                 callback?.onError(utteranceId, e.message ?: "Unknown error")

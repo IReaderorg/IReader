@@ -97,6 +97,8 @@ class DesktopQuoteCardGenerator : QuoteCardGenerator {
             ImageIO.write(image, "PNG", outputStream)
             
             return outputStream.toByteArray()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw Exception("Failed to generate quote card: ${e.message}", e)
         }

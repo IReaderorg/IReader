@@ -109,7 +109,7 @@ fun ReaderSettingsBottomSheet(
                 .fillMaxHeight(0.55f) // Slightly reduced height for faster rendering
         ) {
             // Tab Row with reduced/disabled animation based on preference
-            TabRow(
+            androidx.compose.material3.PrimaryTabRow(
                 selectedTabIndex = pagerState.currentPage,
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface

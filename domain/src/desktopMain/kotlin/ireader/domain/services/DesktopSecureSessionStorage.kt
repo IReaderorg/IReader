@@ -34,6 +34,8 @@ class DesktopSecureSessionStorage : SecureSessionStorage {
         val encrypted = preferences.get(KEY_WALLET_ADDRESS, null) ?: return@withContext null
         try {
             decrypt(encrypted)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -50,6 +52,8 @@ class DesktopSecureSessionStorage : SecureSessionStorage {
         val encrypted = preferences.get(KEY_SESSION_TOKEN, null) ?: return@withContext null
         try {
             decrypt(encrypted)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }

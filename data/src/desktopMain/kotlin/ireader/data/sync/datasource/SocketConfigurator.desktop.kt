@@ -62,6 +62,8 @@ actual class SocketConfigurator {
                 displayName.contains("vpn") ||
                 displayName.contains("virtual private")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[SocketConfigurator] Failed to detect VPN: ${e.message}")
             false

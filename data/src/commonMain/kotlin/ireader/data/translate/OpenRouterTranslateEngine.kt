@@ -122,6 +122,8 @@ class OpenRouterTranslateEngine(
             } else {
                 Result.success(generatedText.trim())
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("OpenRouter API error: ${e.message}"))
         }
@@ -403,6 +405,8 @@ class OpenRouterTranslateEngine(
             }
             onProgress(100)
             onSuccess(finalTexts)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "OpenRouter translation error: ${e.message}" }
             
@@ -470,6 +474,8 @@ class OpenRouterTranslateEngine(
                 Log.debug { "OpenRouter: Fetched ${models.size} models" }
                 Result.success(models)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "OpenRouter: Failed to fetch models" }
             Result.failure(e)

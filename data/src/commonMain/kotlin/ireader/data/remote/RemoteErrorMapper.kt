@@ -15,6 +15,8 @@ object RemoteErrorMapper {
     suspend fun <T> withErrorMapping(block: suspend () -> T): Result<T> {
         return try {
             Result.success(block())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Log the error for debugging
             Log.warn("Supabase request failed: ${e.message}", e)

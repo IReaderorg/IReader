@@ -57,6 +57,8 @@ actual object DesktopTTSEngines : KoinComponent {
     actual fun createPiperEngine(): TTSEngine? {
         return try {
             DesktopPiperTTSEngine(piperSynthesizer)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.error { "Failed to create Piper engine: ${e.message}" }
             null
@@ -68,6 +70,8 @@ actual object DesktopTTSEngines : KoinComponent {
             // Kokoro requires separate installation
             val kokoroEngine = KokoroTTSEngine()
             DesktopKokoroTTSEngine(KokoroTTSAdapter(kokoroEngine))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.error { "Failed to create Kokoro engine: ${e.message}" }
             null
@@ -105,6 +109,8 @@ private class DesktopPiperTTSEngine(
             }.onFailure { error ->
                 callback?.onError(utteranceId, error.message ?: "Piper synthesis failed")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             callback?.onError(utteranceId, e.message ?: "Piper TTS error")
         }
@@ -158,6 +164,8 @@ private class DesktopKokoroTTSEngine(
         try {
             // Kokoro synthesis - simplified for now
             callback?.onDone(utteranceId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             callback?.onError(utteranceId, e.message ?: "Kokoro TTS error")
         }

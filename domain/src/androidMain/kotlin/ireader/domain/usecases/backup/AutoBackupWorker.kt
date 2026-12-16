@@ -76,6 +76,8 @@ class AutoBackupWorker(
             val fileName = AutomaticBackupPolicy.fileName(now)
             val uri = try {
                 autoBackupStorage.createBackupUri(fileName)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Could not create backup destination", e)
                 finished = true

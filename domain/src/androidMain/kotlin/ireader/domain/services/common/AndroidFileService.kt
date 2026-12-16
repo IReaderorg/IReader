@@ -29,6 +29,8 @@ class AndroidFileService(
                 file.parentFile?.mkdirs()
                 file.writeText(content)
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to write text: ${e.message}", e)
             }
@@ -42,6 +44,8 @@ class AndroidFileService(
                 file.parentFile?.mkdirs()
                 file.writeBytes(content)
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to write bytes: ${e.message}", e)
             }
@@ -56,6 +60,8 @@ class AndroidFileService(
                     return@withContext ServiceResult.Error("File not found: $path")
                 }
                 ServiceResult.Success(file.readText())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to read text: ${e.message}", e)
             }
@@ -70,6 +76,8 @@ class AndroidFileService(
                     return@withContext ServiceResult.Error("File not found: $path")
                 }
                 ServiceResult.Success(file.readBytes())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to read bytes: ${e.message}", e)
             }
@@ -84,6 +92,8 @@ class AndroidFileService(
                     file.delete()
                 }
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to delete file: ${e.message}", e)
             }
@@ -104,6 +114,8 @@ class AndroidFileService(
                     return@withContext ServiceResult.Error("File not found: $path")
                 }
                 ServiceResult.Success(file.length())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to get file size: ${e.message}", e)
             }
@@ -116,6 +128,8 @@ class AndroidFileService(
                 val dir = File(baseDir, path)
                 dir.mkdirs()
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to create directory: ${e.message}", e)
             }
@@ -141,6 +155,8 @@ class AndroidFileService(
                 } ?: emptyList()
                 
                 ServiceResult.Success(files)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to list files: ${e.message}", e)
             }
@@ -160,6 +176,8 @@ class AndroidFileService(
                 destFile.parentFile?.mkdirs()
                 sourceFile.copyTo(destFile, overwrite = true)
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to copy file: ${e.message}", e)
             }
@@ -179,6 +197,8 @@ class AndroidFileService(
                 destFile.parentFile?.mkdirs()
                 sourceFile.renameTo(destFile)
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to move file: ${e.message}", e)
             }
@@ -191,6 +211,8 @@ class AndroidFileService(
                 val stat = StatFs(baseDir.absolutePath)
                 val availableBytes = stat.availableBlocksLong * stat.blockSizeLong
                 ServiceResult.Success(availableBytes)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to get available space: ${e.message}", e)
             }

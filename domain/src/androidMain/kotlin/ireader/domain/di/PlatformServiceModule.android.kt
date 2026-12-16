@@ -264,6 +264,8 @@ class AndroidNetworkService(
                 uploadMbps = 0.0f, // Upload speed measurement not implemented
                 latencyMs = endTime - startTime
             ))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to measure network speed: ${e.message}")
         }
@@ -273,6 +275,8 @@ class AndroidNetworkService(
         return try {
             val address = java.net.InetAddress.getByName(host)
             address.isReachable(timeoutMs.toInt())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -315,6 +319,8 @@ class AndroidNetworkService(
         networkCallback?.let { callback ->
             try {
                 connectivityManager.unregisterNetworkCallback(callback)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Ignore - callback may not be registered
             }
@@ -621,6 +627,8 @@ class AndroidSecureStorageService(
         return try {
             encryptedPrefs.putString(key, value)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to store value: ${e.message}")
         }
@@ -630,6 +638,8 @@ class AndroidSecureStorageService(
         return try {
             val value = encryptedPrefs.getString(key, null)
             ServiceResult.Success(value)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to retrieve value: ${e.message}")
         }
@@ -639,6 +649,8 @@ class AndroidSecureStorageService(
         return try {
             encryptedPrefs.putBytes(key, value)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to store bytes: ${e.message}")
         }
@@ -647,6 +659,8 @@ class AndroidSecureStorageService(
     override suspend fun getBytes(key: String): ServiceResult<ByteArray?> {
         return try {
             ServiceResult.Success(encryptedPrefs.getBytes(key))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to retrieve bytes: ${e.message}")
         }
@@ -656,6 +670,8 @@ class AndroidSecureStorageService(
         return try {
             encryptedPrefs.remove(key)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to remove value: ${e.message}")
         }
@@ -669,6 +685,8 @@ class AndroidSecureStorageService(
         return try {
             encryptedPrefs.clear()
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to clear storage: ${e.message}")
         }

@@ -78,6 +78,8 @@ class AniListRepositoryImpl(
                 api.setAccessToken(null)
                 false
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "AniList login failed")
             api.setAccessToken(null)
@@ -116,6 +118,8 @@ class AniListRepositoryImpl(
     suspend fun search(query: String): List<TrackSearchResult> {
         return try {
             api.search(query)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "AniList search failed for query: $query")
             emptyList()
@@ -128,6 +132,8 @@ class AniListRepositoryImpl(
     suspend fun addTrack(track: Track): Long? {
         return try {
             api.addToList(track)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to add track to AniList")
             null
@@ -140,6 +146,8 @@ class AniListRepositoryImpl(
     suspend fun updateTrack(track: Track): Boolean {
         return try {
             api.updateEntry(track)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to update track on AniList")
             false
@@ -152,6 +160,8 @@ class AniListRepositoryImpl(
     suspend fun deleteTrack(entryId: Long): Boolean {
         return try {
             api.deleteEntry(entryId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to delete track from AniList")
             false
@@ -167,6 +177,8 @@ class AniListRepositoryImpl(
         
         return try {
             api.findInUserList(mediaId, userId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to find track in AniList user list")
             null
@@ -208,6 +220,8 @@ class AniListRepositoryImpl(
             } else {
                 track
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to bind book to AniList")
             null
@@ -233,6 +247,8 @@ class AniListRepositoryImpl(
                 endReadTime = remote.completedAt,
                 totalChapters = remote.totalChapters
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to sync track with AniList")
             null

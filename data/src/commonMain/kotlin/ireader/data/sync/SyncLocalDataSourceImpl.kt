@@ -313,6 +313,8 @@ class SyncLocalDataSourceImpl(
                             Log.debug { "[SyncLocalDataSource] Skipping book: ${book.title} (${book.globalId}) - local is newer or same" }
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "[SyncLocalDataSource] ERROR processing book: ${book.title} (${book.globalId}): ${e.message}")
                     throw e
@@ -366,6 +368,8 @@ class SyncLocalDataSourceImpl(
                         // Decode content from JSON string to List<Page> using extension function
                         val contentPages: List<Page> = try {
                             chapter.content.decode()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             emptyList() // Empty content if decoding fails
                         }
@@ -392,6 +396,8 @@ class SyncLocalDataSourceImpl(
                             type = existingChapter?.type ?: 0L
                         )
                         successCount++
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.error(e, "[SyncLocalDataSource] ERROR inserting/updating chapter: ${chapter.name}")
                         throw e

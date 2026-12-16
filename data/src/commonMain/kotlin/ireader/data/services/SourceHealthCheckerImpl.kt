@@ -118,6 +118,8 @@ class SourceHealthCheckerImpl(
                     responseTime = responseTime
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             SourceHealth(
                 sourceId = sourceId,
@@ -149,6 +151,8 @@ class SourceHealthCheckerImpl(
                     SourceStatus.Online
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             when {
                 e.message?.contains("401") == true || e.message?.contains("403") == true -> {

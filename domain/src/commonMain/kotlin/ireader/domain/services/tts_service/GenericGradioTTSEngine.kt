@@ -568,6 +568,8 @@ class GenericGradioTTSEngine(
                     val result = parseGradioResponse(responseText)
                     if (result != null) return result
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "$TAG: API_PREDICT error: ${e.message}" }
             }
@@ -594,6 +596,8 @@ class GenericGradioTTSEngine(
                     val result = parseGradioResponse(responseText)
                     if (result != null) return result
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "$TAG: RUN error: ${e.message}" }
             }
@@ -632,6 +636,8 @@ class GenericGradioTTSEngine(
                         if (result != null) return result
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "$TAG: QUEUE error: ${e.message}" }
             }
@@ -684,6 +690,8 @@ class GenericGradioTTSEngine(
             val sseBody = resultResponse.bodyText
             Log.warn { "$TAG: SSE body: ${sseBody.take(500)}" }
             parseSSEResponse(sseBody)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "$TAG: tryCallEndpoint error: ${e.message}" }
             null
@@ -767,21 +775,23 @@ class GenericGradioTTSEngine(
         }
         
         // Download audio with smart URL resolution
+        val resolvedUrl = audioUrl
+        val resolvedPath = audioPath
         val downloadUrl = when {
-            !audioUrl.isNullOrEmpty() -> {
-                if (audioUrl!!.startsWith("http://") || audioUrl!!.startsWith("https://")) {
-                    audioUrl!!
-                } else if (audioUrl!!.startsWith("/")) {
-                    "$baseUrl$audioUrl"
+            !resolvedUrl.isNullOrEmpty() -> {
+                if (resolvedUrl.startsWith("http://") || resolvedUrl.startsWith("https://")) {
+                    resolvedUrl
+                } else if (resolvedUrl.startsWith("/")) {
+                    "$baseUrl$resolvedUrl"
                 } else {
-                    "$baseUrl/$audioUrl"
+                    "$baseUrl/$resolvedUrl"
                 }
             }
-            !audioPath.isNullOrEmpty() -> {
-                if (audioPath!!.startsWith("http://") || audioPath!!.startsWith("https://")) {
-                    audioPath!!
+            !resolvedPath.isNullOrEmpty() -> {
+                if (resolvedPath.startsWith("http://") || resolvedPath.startsWith("https://")) {
+                    resolvedPath
                 } else {
-                    "$baseUrl/gradio_api/file=$audioPath"
+                    "$baseUrl/gradio_api/file=$resolvedPath"
                 }
             }
             else -> return null
@@ -811,6 +821,8 @@ class GenericGradioTTSEngine(
             
             // Try base64 encoded audio
             extractBase64Audio(responseJson)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Error parsing response: ${e.message}" }
             null
@@ -932,6 +944,8 @@ class GenericGradioTTSEngine(
         return match?.groupValues?.getOrNull(1)?.let { base64 ->
             try {
                 base64DecodeToBytes(base64)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "$TAG: Failed to decode base64: ${e.message}" }
                 null
@@ -954,6 +968,8 @@ class GenericGradioTTSEngine(
                 Log.error { "$TAG: Failed to download audio: ${response.statusCode}" }
                 null
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Error downloading audio: ${e.message}" }
             null

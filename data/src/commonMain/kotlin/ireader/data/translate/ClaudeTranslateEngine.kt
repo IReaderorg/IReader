@@ -93,6 +93,8 @@ class ClaudeTranslateEngine(
             } else {
                 Result.success(generatedText.trim())
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Claude API error: ${e.message}"))
         }
@@ -250,6 +252,8 @@ class ClaudeTranslateEngine(
             }
             onProgress(100)
             onSuccess(finalResults)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onError(UiText.DynamicString(e.message ?: "Failed to translate with Claude"))
         }

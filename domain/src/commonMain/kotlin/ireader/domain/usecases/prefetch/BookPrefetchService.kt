@@ -169,6 +169,8 @@ class BookPrefetchService(
                     val duration = currentTimeToLong() - startTime
                     Log.debug("Prefetched book $bookId in ${duration}ms (${chapters.size} chapters)", TAG)
                     
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error("Failed to prefetch book $bookId: ${e.message}", TAG)
                     mutex.withLock {

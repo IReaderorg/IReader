@@ -18,6 +18,8 @@ class GetChapters(
     suspend fun await(bookId: Long): List<Chapter> {
         return try {
             chapterRepository.getChaptersByBookId(bookId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get chapters for book: $bookId", e, "GetChapters")
             emptyList()
@@ -37,6 +39,8 @@ class GetChapters(
     suspend fun awaitChapter(id: Long): Chapter? {
         return try {
             chapterRepository.getChapterById(id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get chapter by id: $id", e, "GetChapters")
             null
@@ -56,6 +60,8 @@ class GetChapters(
     suspend fun awaitLastRead(bookId: Long): Chapter? {
         return try {
             chapterRepository.getLastReadChapter(bookId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get last read chapter for book: $bookId", e, "GetChapters")
             null

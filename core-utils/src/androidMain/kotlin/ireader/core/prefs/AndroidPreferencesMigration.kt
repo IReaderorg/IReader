@@ -62,6 +62,8 @@ class AndroidPreferencesMigration(
         
         val sharedPrefs: SharedPreferences = try {
             context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to access SharedPreferences: $preferenceName", e)
             // Mark migration as complete even if we can't access old prefs
@@ -72,6 +74,8 @@ class AndroidPreferencesMigration(
 
         val allPrefs = try {
             sharedPrefs.all
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to read SharedPreferences data", e)
             return currentData.toMutablePreferences().apply {
@@ -129,6 +133,8 @@ class AndroidPreferencesMigration(
                     }
                 }
                 successCount++
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to migrate preference: $key", e)
                 errorCount++

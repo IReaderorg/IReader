@@ -58,6 +58,8 @@ class AndroidSystemInteractionService(
                 window.attributes = layoutParams
             }
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to set brightness: ${e.message}")
         }
@@ -93,6 +95,8 @@ class AndroidSystemInteractionService(
                 }
             }
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to set secure screen: ${e.message}")
         }
@@ -110,6 +114,8 @@ class AndroidSystemInteractionService(
                 }
             }
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to set keep screen on: ${e.message}")
         }

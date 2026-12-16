@@ -74,6 +74,8 @@ class DesktopBackgroundTaskService : BackgroundTaskService {
             
             taskJobs[taskId] = job
             ServiceResult.Success(taskId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to schedule task: ${e.message}", e)
         }
@@ -116,6 +118,8 @@ class DesktopBackgroundTaskService : BackgroundTaskService {
             
             taskJobs[taskId] = job
             ServiceResult.Success(taskId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to schedule periodic task: ${e.message}", e)
         }
@@ -127,6 +131,8 @@ class DesktopBackgroundTaskService : BackgroundTaskService {
             taskJobs.remove(taskId)
             taskStatusMap[taskId]?.value = TaskStatus.Cancelled
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to cancel task: ${e.message}", e)
         }
@@ -136,6 +142,8 @@ class DesktopBackgroundTaskService : BackgroundTaskService {
         return try {
             // Note: We'd need to track task types to implement this properly
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to cancel tasks: ${e.message}", e)
         }

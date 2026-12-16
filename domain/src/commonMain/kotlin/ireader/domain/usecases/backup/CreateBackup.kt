@@ -43,6 +43,8 @@ class CreateBackup  internal constructor(
             val isValid = fileSaver.validate(uri)
             onSuccess()
             isValid
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onError(UiText.ExceptionString(e))
             false

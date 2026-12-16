@@ -108,6 +108,8 @@ class DesktopGoogleDriveAuthenticator(
                     throw Exception("No authorization code received")
                 }
                 codeParam
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 serverSocket.close()
                 throw Exception("Failed to receive authorization code: ${e.message}", e)
@@ -115,6 +117,8 @@ class DesktopGoogleDriveAuthenticator(
             
             // Exchange authorization code for tokens
             exchangeAuthorizationCode(authCode, redirectUri)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Authentication failed: ${e.message}", e))
         }
@@ -166,6 +170,8 @@ class DesktopGoogleDriveAuthenticator(
                         Exception("Token exchange failed: ${errorResponse.error} - ${errorResponse.error_description}")
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(Exception("Token exchange failed: ${e.message}", e))
             }
@@ -216,6 +222,8 @@ class DesktopGoogleDriveAuthenticator(
                     Exception("Token refresh failed: ${errorResponse.error} - ${errorResponse.error_description}")
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Token refresh failed: ${e.message}", e))
         }
@@ -244,6 +252,8 @@ class DesktopGoogleDriveAuthenticator(
                     val connection = url.openConnection() as HttpURLConnection
                     connection.requestMethod = "POST"
                     connection.responseCode // Execute request
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Continue even if revocation fails
                 }
@@ -257,6 +267,8 @@ class DesktopGoogleDriveAuthenticator(
             prefs.flush()
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Disconnect failed: ${e.message}", e))
         }
@@ -290,6 +302,8 @@ class DesktopGoogleDriveAuthenticator(
             prefs.flush()
             
             email
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             "unknown@example.com"
         }
@@ -301,6 +315,8 @@ class DesktopGoogleDriveAuthenticator(
             val port = Random.nextInt(8000, 9000)
             try {
                 ServerSocket(port).use { return port }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Port not available, try next
             }

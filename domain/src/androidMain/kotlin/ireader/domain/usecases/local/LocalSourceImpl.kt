@@ -53,6 +53,8 @@ class LocalSourceImpl(
             try {
                 val novelInfo = parseNovelFolder(novelFolder)
                 novels.add(novelInfo)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.debug { "Failed to parse novel folder ${novelFolder.name}: ${e.message}" }
             }
@@ -71,6 +73,8 @@ class LocalSourceImpl(
         val details = if (detailsFile.exists()) {
             try {
                 json.decodeFromString<LocalNovelDetails>(detailsFile.readText())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.debug { "Failed to parse details.json in $folderName: ${e.message}" }
                 null
@@ -106,6 +110,8 @@ class LocalSourceImpl(
                 try {
                     val chapterInfo = parseChapterFile(file, novelKey, index)
                     chapters.add(chapterInfo)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     ireader.core.log.Log.debug { "Failed to parse chapter file ${file.name}: ${e.message}" }
                 }
@@ -211,11 +217,15 @@ class LocalSourceImpl(
                                 pages.add(Text(text))
                             }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.debug { "Failed to read EPUB content: ${e.message}" }
                     }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "Failed to read EPUB file: ${e.message}" }
         }
@@ -231,6 +241,8 @@ class LocalSourceImpl(
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
                 .map { Text(it) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "Failed to read text file: ${e.message}" }
             emptyList()

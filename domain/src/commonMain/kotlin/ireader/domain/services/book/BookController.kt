@@ -84,6 +84,8 @@ class BookController(
             commandMutex.withLock {
                 try {
                     processCommand(command)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "$TAG: Error processing command")
                     handleError(BookError.DatabaseError(e.message ?: "Unknown error"))
@@ -181,6 +183,8 @@ class BookController(
             
             _events.emit(BookEvent.BookLoaded(book))
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to load book")
             handleError(BookError.DatabaseError(e.message ?: "Failed to load book"))
@@ -247,6 +251,8 @@ class BookController(
             
             _events.emit(BookEvent.ProgressSaved)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to update reading progress")
             handleError(BookError.UpdateFailed(e.message ?: "Failed to save progress"))
@@ -277,6 +283,8 @@ class BookController(
             _state.update { it.copy(book = updatedBook) }
             _events.emit(BookEvent.FavoriteToggled(newFavoriteStatus))
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to toggle favorite")
             handleError(BookError.UpdateFailed(e.message ?: "Failed to toggle favorite"))
@@ -301,6 +309,8 @@ class BookController(
             // to use a dedicated use case or repository method
             _events.emit(BookEvent.CategoryUpdated(categoryId))
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to set category")
             handleError(BookError.UpdateFailed(e.message ?: "Failed to set category"))
@@ -331,6 +341,8 @@ class BookController(
             _state.update { it.copy(book = updatedBook) }
             _events.emit(BookEvent.MetadataUpdated)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to update metadata")
             handleError(BookError.UpdateFailed(e.message ?: "Failed to update metadata"))
@@ -367,6 +379,8 @@ class BookController(
                 handleError(BookError.RefreshFailed("Book no longer exists"))
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to refresh from source")
             handleError(BookError.RefreshFailed(e.message ?: "Failed to refresh"))

@@ -75,6 +75,8 @@ class AndroidDownloadService(
                         downloadServiceState.setRunning(false)
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "AndroidDownloadService: Error observing WorkInfos: ${e.message}" }
             }
@@ -147,6 +149,8 @@ class AndroidDownloadService(
         _state.value = ServiceState.STOPPED
         try {
             workManager.cancelAllWorkByTag(DOWNLOADER_SERVICE_NAME)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "AndroidDownloadService: Error cancelling work: ${e.message}" }
         }
@@ -204,6 +208,8 @@ class AndroidDownloadService(
             startWorkManager()
 
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "AndroidDownloadService: Failed to queue chapters: ${e.message}" }
             ServiceResult.Error("Failed to queue chapters: ${e.message}", e)
@@ -247,6 +253,8 @@ class AndroidDownloadService(
             startWorkManager()
 
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "AndroidDownloadService: Failed to queue books: ${e.message}" }
             ServiceResult.Error("Failed to queue books: ${e.message}", e)
@@ -311,6 +319,8 @@ class AndroidDownloadService(
             }
 
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "AndroidDownloadService: Failed to cancel download $chapterId: ${e.message}" }
             ServiceResult.Error("Failed to cancel download: ${e.message}", e)
@@ -322,6 +332,8 @@ class AndroidDownloadService(
             Log.info { "AndroidDownloadService: cancelAll() called" }
             try {
                 workManager.cancelAllWorkByTag(DOWNLOADER_SERVICE_NAME)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "AndroidDownloadService: Error cancelling WorkManager tag: ${e.message}" }
             }
@@ -338,6 +350,8 @@ class AndroidDownloadService(
             _state.value = ServiceState.IDLE
 
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "AndroidDownloadService: Failed to cancel all downloads: ${e.message}" }
             ServiceResult.Error("Failed to cancel all downloads: ${e.message}", e)
@@ -363,6 +377,8 @@ class AndroidDownloadService(
             }
 
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "AndroidDownloadService: Failed to retry download $chapterId: ${e.message}" }
             ServiceResult.Error("Failed to retry download: ${e.message}", e)
@@ -396,6 +412,8 @@ class AndroidDownloadService(
             }
 
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "AndroidDownloadService: Failed to retry all failed: ${e.message}" }
             ServiceResult.Error("Failed to retry all downloads: ${e.message}", e)
@@ -426,6 +444,8 @@ class AndroidDownloadService(
             }
 
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "AndroidDownloadService: Failed to clear completed: ${e.message}" }
             ServiceResult.Error("Failed to clear completed downloads: ${e.message}", e)
@@ -456,6 +476,8 @@ class AndroidDownloadService(
             }
 
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "AndroidDownloadService: Failed to clear failed: ${e.message}" }
             ServiceResult.Error("Failed to clear failed downloads: ${e.message}", e)

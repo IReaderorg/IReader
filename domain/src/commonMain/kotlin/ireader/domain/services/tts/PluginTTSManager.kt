@@ -168,6 +168,8 @@ class PluginTTSManager(
                     pluginId = pluginId
                 )
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Fallback to built-in TTS if plugin fails
             val voice = VoiceCatalog.getVoiceById(voiceId)

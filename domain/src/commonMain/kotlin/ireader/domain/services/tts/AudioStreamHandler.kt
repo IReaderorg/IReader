@@ -31,6 +31,8 @@ class AudioStreamHandler {
                 
                 audioStream.close()
                 Result.success(buffer.readByteArray())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 audioStream.close()
                 Result.failure(e)
@@ -59,6 +61,8 @@ class AudioStreamHandler {
                 
                 audioStream.close()
                 onComplete()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 audioStream.close()
                 onError(e)
@@ -80,6 +84,8 @@ class AudioStreamHandler {
     fun closeStream(audioStream: AudioStream) {
         try {
             audioStream.close()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Log error but don't throw
         }

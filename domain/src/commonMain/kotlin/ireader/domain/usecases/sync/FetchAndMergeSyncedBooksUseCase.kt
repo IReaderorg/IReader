@@ -87,6 +87,8 @@ class FetchAndMergeSyncedBooksUseCase(
                                 bookRepository.insertBooks(listOf(newBook))
                                 addedCount++
                                 Log.info("Added new book from remote: ${newBook.title}")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.error(e, "Failed to fetch book details for ${syncedBook.title}")
                                 errorCount++
@@ -96,6 +98,8 @@ class FetchAndMergeSyncedBooksUseCase(
                             skippedCount++
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "Failed to process synced book ${syncedBook.title}")
                     errorCount++
@@ -110,6 +114,8 @@ class FetchAndMergeSyncedBooksUseCase(
                     errorCount = errorCount
                 )
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to fetch synced books")
             Result.failure(e)

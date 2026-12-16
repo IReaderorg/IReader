@@ -27,6 +27,8 @@ class AutoDetectUseCase(
             val html = fetchHtml(url)
             val detection = detector.detectSearchPage(html, extractBaseUrl(url))
             Result.Success(detection)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error("Failed to analyze page: ${e.message}")
         }
@@ -40,6 +42,8 @@ class AutoDetectUseCase(
             val html = fetchHtml(url)
             val detection = detector.detectBookInfoPage(html, extractBaseUrl(url))
             Result.Success(detection)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error("Failed to analyze page: ${e.message}")
         }
@@ -53,6 +57,8 @@ class AutoDetectUseCase(
             val html = fetchHtml(url)
             val detection = detector.detectChapterListPage(html, extractBaseUrl(url))
             Result.Success(detection)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error("Failed to analyze page: ${e.message}")
         }
@@ -66,6 +72,8 @@ class AutoDetectUseCase(
             val html = fetchHtml(url)
             val detection = detector.detectContentPage(html, extractBaseUrl(url))
             Result.Success(detection)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error("Failed to analyze page: ${e.message}")
         }

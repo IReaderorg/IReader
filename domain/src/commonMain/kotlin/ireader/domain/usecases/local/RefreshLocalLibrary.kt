@@ -85,6 +85,8 @@ class RefreshLocalLibrary(
                 updatedBooks = updatedBooks,
                 addedChapters = addedChapters
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error(e.message ?: "Failed to refresh local library")
         }

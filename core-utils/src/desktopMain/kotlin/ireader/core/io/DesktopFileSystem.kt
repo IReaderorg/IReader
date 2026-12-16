@@ -121,6 +121,8 @@ class DesktopVirtualFile(private val file: File) : VirtualFile {
         try {
             file.copyTo((target as DesktopVirtualFile).file, overwrite)
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

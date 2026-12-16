@@ -40,6 +40,8 @@ class SyncBooksUseCase(
             }
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -52,6 +54,8 @@ class SyncBooksUseCase(
         return try {
             val bookId = "${book.sourceId}-${book.id}"
             remoteRepository.deleteSyncedBook(userId, bookId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -91,6 +95,8 @@ class SyncBooksUseCase(
                 // If book is not favorite anymore, remove from sync
                 unsyncBook(userId, book)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

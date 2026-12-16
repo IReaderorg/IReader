@@ -35,6 +35,8 @@ class ObserveReadingProgressUseCase(
             
             // Observe reading progress from remote backend
             remoteRepository.observeReadingProgress(user.id, normalizedBookId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyFlow()
         }

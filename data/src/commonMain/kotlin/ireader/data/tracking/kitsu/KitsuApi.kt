@@ -64,6 +64,8 @@ class KitsuApi(
                 refreshToken = jsonResponse["refresh_token"]?.jsonPrimitive?.contentOrNull,
                 expiresIn = jsonResponse["expires_in"]?.jsonPrimitive?.intOrNull ?: 0
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to login to Kitsu")
             null
@@ -91,6 +93,8 @@ class KitsuApi(
                 id = data["id"]?.jsonPrimitive?.content ?: return null,
                 name = data["attributes"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull ?: "Unknown"
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get Kitsu user")
             null
@@ -111,6 +115,8 @@ class KitsuApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseSearchResults(jsonResponse)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Kitsu search failed for query: $query")
             emptyList()
@@ -161,6 +167,8 @@ class KitsuApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             jsonResponse["data"]?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to add manga to Kitsu library")
             null
@@ -194,6 +202,8 @@ class KitsuApi(
             }
             
             response.status.value in 200..299
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to update Kitsu library entry")
             false
@@ -212,6 +222,8 @@ class KitsuApi(
             }
             
             response.status.value in 200..299
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to delete Kitsu library entry")
             false
@@ -237,6 +249,8 @@ class KitsuApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseLibraryEntry(jsonResponse)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to find manga in Kitsu library")
             null
@@ -269,6 +283,8 @@ class KitsuApi(
                     startDate = attrs["startDate"]?.jsonPrimitive?.contentOrNull ?: ""
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse Kitsu search results")
             emptyList()
@@ -293,6 +309,8 @@ class KitsuApi(
                 mediaTitle = mangaAttrs?.get("canonicalTitle")?.jsonPrimitive?.contentOrNull ?: "",
                 totalChapters = mangaAttrs?.get("chapterCount")?.jsonPrimitive?.intOrNull ?: 0
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse Kitsu library entry")
             null

@@ -143,6 +143,8 @@ class DownloadManagerUseCase(
                 totalDownloads = 1
             )
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Mark as failed
             downloadRepository.markDownloadFailed(

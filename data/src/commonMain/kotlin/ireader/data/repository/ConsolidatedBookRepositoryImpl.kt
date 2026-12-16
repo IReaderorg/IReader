@@ -94,6 +94,8 @@ class ConsolidatedBookRepositoryImpl(
             val updatedBook = applyUpdate(book, update)
             oldRepository.updateBook(updatedBook)
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -107,6 +109,8 @@ class ConsolidatedBookRepositoryImpl(
             }
             oldRepository.updateBook(books)
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -118,6 +122,8 @@ class ConsolidatedBookRepositoryImpl(
             books.mapIndexed { index, book ->
                 book.copy(id = ids.getOrNull(index) ?: book.id)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -127,6 +133,8 @@ class ConsolidatedBookRepositoryImpl(
         return try {
             bookIds.forEach { oldRepository.deleteBookById(it) }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -136,6 +144,8 @@ class ConsolidatedBookRepositoryImpl(
         return try {
             oldRepository.deleteNotInLibraryBooks()
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

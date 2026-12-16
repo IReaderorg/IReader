@@ -43,6 +43,8 @@ class DesktopPiperVoiceDownloader(
                 }
                 
                 Log.info { "[DesktopPiperVoiceDownloader] Successfully downloaded ${voice.name}" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Clean up on failure
                 modelDir.deleteRecursively()

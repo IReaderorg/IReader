@@ -33,6 +33,8 @@ class SupabaseAuthService(
                 emailVerified = user.emailConfirmedAt != null,
                 metadata = user.userMetadata ?: emptyMap()
             ))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -54,6 +56,8 @@ class SupabaseAuthService(
                 emailVerified = user.emailConfirmedAt != null,
                 metadata = user.userMetadata ?: emptyMap()
             ))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -63,6 +67,8 @@ class SupabaseAuthService(
         return try {
             client.auth.signOut()
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -81,6 +87,8 @@ class SupabaseAuthService(
             } else {
                 Result.success(null)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -89,6 +97,8 @@ class SupabaseAuthService(
     override suspend fun getCurrentUserId(): String? {
         return try {
             client.auth.currentUserOrNull()?.id
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -97,6 +107,8 @@ class SupabaseAuthService(
     override suspend fun isAuthenticated(): Boolean {
         return try {
             client.auth.currentUserOrNull() != null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -106,6 +118,8 @@ class SupabaseAuthService(
         return try {
             client.auth.resetPasswordForEmail(email)
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -117,6 +131,8 @@ class SupabaseAuthService(
                 email = newEmail
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -128,6 +144,8 @@ class SupabaseAuthService(
                 password = newPassword
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -137,6 +155,8 @@ class SupabaseAuthService(
         return try {
             client.auth.refreshCurrentSession()
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

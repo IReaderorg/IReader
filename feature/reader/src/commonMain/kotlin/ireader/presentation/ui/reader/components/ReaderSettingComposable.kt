@@ -1130,11 +1130,11 @@ data class TabItem(
 )
 
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun Tabs(libraryTabs: List<TabItem>, pagerState: androidx.compose.foundation.pager.PagerState) {
     val scope = rememberCoroutineScope()
-    TabRow(
+    androidx.compose.material3.PrimaryTabRow(
         selectedTabIndex = pagerState.currentPage,
     ) {
         libraryTabs.forEachIndexed { index, tab ->

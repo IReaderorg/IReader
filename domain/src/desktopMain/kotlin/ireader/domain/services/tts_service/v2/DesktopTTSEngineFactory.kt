@@ -146,6 +146,8 @@ class DesktopPiperTTSEngineV2(
                 }
                 
                 isInitializing = false
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "$TAG: Error loading voice model: ${e.message}" }
                 isInitializing = false
@@ -446,6 +448,8 @@ class DesktopGradioTTSEngineV2(
                 _events.tryEmit(EngineEvent.Completed(utteranceId))
             }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: playCachedAudio error: ${e.message}" }
             _events.tryEmit(EngineEvent.Error(utteranceId, e.message ?: "Playback error"))
@@ -486,6 +490,8 @@ class DesktopGradioTTSEngineV2(
                             audioCache.put(text, config.id, audioData)
                             Log.warn { "$TAG: precacheNext - cached $utteranceId (${audioData.size} bytes)" }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn { "$TAG: precacheNext - failed $utteranceId: ${e.message}" }
                     }

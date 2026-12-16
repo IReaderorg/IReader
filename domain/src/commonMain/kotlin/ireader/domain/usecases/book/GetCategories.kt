@@ -18,6 +18,8 @@ class GetCategories(
     suspend fun await(): List<Category> {
         return try {
             categoryRepository.getAll()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get all categories", e, "GetCategories")
             emptyList()
@@ -37,6 +39,8 @@ class GetCategories(
     suspend fun awaitCategory(id: Long): Category? {
         return try {
             categoryRepository.getCategoryById(id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get category by id: $id", e, "GetCategories")
             null
@@ -49,6 +53,8 @@ class GetCategories(
     suspend fun awaitForBook(bookId: Long): List<Category> {
         return try {
             categoryRepository.getCategoriesByBookId(bookId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get categories for book: $bookId", e, "GetCategories")
             emptyList()

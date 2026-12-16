@@ -55,6 +55,8 @@ class ReorderCategory  internal constructor(
 
         try {
             categoryRepository.updateBatch(updates)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             return@f Result.InternalError(e)
         }

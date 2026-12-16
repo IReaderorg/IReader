@@ -342,6 +342,7 @@ private fun RenderList(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun RenderTabs(
     component: PluginUIComponent.Tabs,
@@ -350,7 +351,7 @@ private fun RenderTabs(
     var selectedIndex by remember { mutableStateOf(0) }
     
     Column {
-        TabRow(selectedTabIndex = selectedIndex) {
+        androidx.compose.material3.PrimaryTabRow(selectedTabIndex = selectedIndex) {
             component.tabs.forEachIndexed { index, tab ->
                 Tab(
                     selected = selectedIndex == index,

@@ -136,6 +136,8 @@ class SyncManager(
             )
             
             remoteRepository.syncReadingProgress(progress)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -202,6 +204,8 @@ class SyncManager(
             
             updateLastSyncTime()
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         } finally {

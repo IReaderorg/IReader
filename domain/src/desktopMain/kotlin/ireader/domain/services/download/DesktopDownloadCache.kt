@@ -80,6 +80,8 @@ class DesktopDownloadCache(
                 lastRefresh = System.currentTimeMillis()
                 initialized = true
                 Log.debug { "DownloadCache: Refreshed with ${getDownloadedCount()} chapters" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "DownloadCache: Failed to refresh - ${e.message}" }
             }

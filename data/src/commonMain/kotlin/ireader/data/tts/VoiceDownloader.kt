@@ -84,6 +84,8 @@ class VoiceDownloader(
             onProgress(1.0f)
             Result.success(modelFile)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -191,6 +193,8 @@ class VoiceDownloader(
             
             Result.success(partialFile)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

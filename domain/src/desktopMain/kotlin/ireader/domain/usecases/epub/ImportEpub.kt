@@ -40,6 +40,8 @@ actual class ImportEpub(
         uris.forEach { uri ->
             try {
                 importEpub(uri)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errors.add(uri.uriString to (e.message ?: "Unknown error"))
             }
@@ -148,6 +150,8 @@ actual class ImportEpub(
                     }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             // Silently ignore cover extraction errors
         }
@@ -204,6 +208,8 @@ actual class ImportEpub(
                         batch.clear()
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // Silently ignore chapter extraction errors
             }

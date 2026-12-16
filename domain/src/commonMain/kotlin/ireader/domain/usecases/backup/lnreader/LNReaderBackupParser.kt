@@ -59,6 +59,8 @@ class LNReaderBackupParser {
     fun parseVersion(jsonContent: String): LNReaderVersion {
         return try {
             json.decodeFromString<LNReaderVersion>(jsonContent)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             LNReaderVersion("unknown")
         }
@@ -70,6 +72,8 @@ class LNReaderBackupParser {
     fun parseCategories(jsonContent: String): List<LNReaderCategory> {
         return try {
             json.decodeFromString<List<LNReaderCategory>>(jsonContent)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.warn(e, "Failed to parse categories")
             emptyList()
@@ -82,6 +86,8 @@ class LNReaderBackupParser {
     fun parseSettings(jsonContent: String): Map<String, String> {
         return try {
             json.decodeFromString<Map<String, String>>(jsonContent)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.warn(e, "Failed to parse settings")
             emptyMap()

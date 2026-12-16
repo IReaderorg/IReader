@@ -24,6 +24,8 @@ class LibraryStatisticsRepositoryImpl(
     override suspend fun getLibraryStatistics(): LibraryStatistics {
         return try {
             calculateLibraryStatistics()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             LibraryStatistics()
         }
@@ -38,6 +40,8 @@ class LibraryStatisticsRepositoryImpl(
             val stats = calculateLibraryStatistics()
             _statisticsFlow.value = stats
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -48,6 +52,8 @@ class LibraryStatisticsRepositoryImpl(
             // Query reading progress for book
             // readingProgressQueries.getProgressByBookId(bookId, progressMapper)
             null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -64,6 +70,8 @@ class LibraryStatisticsRepositoryImpl(
                 // readingProgressQueries.upsertProgress(progress)
             }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -74,6 +82,8 @@ class LibraryStatisticsRepositoryImpl(
             // Query all reading progress
             // readingProgressQueries.getAllProgress(progressMapper)
             emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -82,6 +92,8 @@ class LibraryStatisticsRepositoryImpl(
     override suspend fun getLibraryAnalytics(): LibraryAnalytics {
         return try {
             calculateLibraryAnalytics()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             LibraryAnalytics()
         }
@@ -96,6 +108,8 @@ class LibraryStatisticsRepositoryImpl(
             val analytics = calculateLibraryAnalytics()
             _analyticsFlow.value = analytics
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -106,6 +120,8 @@ class LibraryStatisticsRepositoryImpl(
             // Query monthly stats
             // monthlyStatsQueries.getStatsByMonth(year, month, monthlyStatsMapper)
             null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -116,6 +132,8 @@ class LibraryStatisticsRepositoryImpl(
             // Query yearly stats
             // monthlyStatsQueries.getStatsByYear(year, monthlyStatsMapper)
             emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -126,6 +144,8 @@ class LibraryStatisticsRepositoryImpl(
             // Query all monthly stats
             // monthlyStatsQueries.getAllStats(monthlyStatsMapper)
             emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -143,6 +163,8 @@ class LibraryStatisticsRepositoryImpl(
             updateAnalytics()
             
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -153,6 +175,8 @@ class LibraryStatisticsRepositoryImpl(
             // Query reading sessions for book
             // readingSessionQueries.getSessionsByBookId(bookId, sessionMapper)
             emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -163,6 +187,8 @@ class LibraryStatisticsRepositoryImpl(
             // Query total reading time
             // readingSessionQueries.getTotalReadingTime()
             0L
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             0L
         }
@@ -173,6 +199,8 @@ class LibraryStatisticsRepositoryImpl(
             // Query reading time for period
             // readingSessionQueries.getReadingTimeForPeriod(startTime, endTime)
             0L
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             0L
         }
@@ -184,6 +212,8 @@ class LibraryStatisticsRepositoryImpl(
             // statisticsQueries.getGenreStats(genreStatsMapper)
             val genreStats = emptyList<GenreStats>()
             genreStats.associateBy { it.genre }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyMap()
         }
@@ -195,6 +225,8 @@ class LibraryStatisticsRepositoryImpl(
             // statisticsQueries.getSourceStats(sourceStatsMapper)
             val sourceStats = emptyList<SourceStats>()
             sourceStats.associateBy { it.sourceId }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyMap()
         }
@@ -248,6 +280,8 @@ class LibraryStatisticsRepositoryImpl(
             }
             
             achievements
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -258,6 +292,8 @@ class LibraryStatisticsRepositoryImpl(
             // Query unlocked achievements
             // achievementQueries.getUnlockedAchievements(achievementMapper)
             emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -272,6 +308,8 @@ class LibraryStatisticsRepositoryImpl(
                 readingSessions = getAllReadingSessions(),
                 achievements = getUnlockedAchievements()
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             StatisticsExport(
                 libraryStats = LibraryStatistics(),
@@ -318,6 +356,8 @@ class LibraryStatisticsRepositoryImpl(
             // Query all reading sessions
             // readingSessionQueries.getAllSessions(sessionMapper)
             emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }

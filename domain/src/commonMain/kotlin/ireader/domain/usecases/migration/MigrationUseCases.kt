@@ -82,6 +82,8 @@ class MigrateBookUseCase(
                 emit(MigrationProgress(request.novelId, MigrationStatus.FAILED, 0f, error = migrationResult.error))
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emit(MigrationProgress(request.novelId, MigrationStatus.FAILED, 0f, error = e.message))
         }
@@ -151,6 +153,8 @@ class MigrateBookUseCase(
                 error = null,
                 transferredData = transferredData
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             MigrationResult(
                 novelId = originalBook.id,
@@ -220,6 +224,8 @@ class BatchMigrationUseCase(
                             failedBooks++
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     failedBooks++
                 }
@@ -240,6 +246,8 @@ class BatchMigrationUseCase(
             migrationRepository.updateMigrationJobStatus(job.id, MigrationJobStatus.COMPLETED)
             emit(completedJob)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             migrationRepository.updateMigrationJobStatus(job.id, MigrationJobStatus.FAILED)
             emit(job.copy(status = MigrationJobStatus.FAILED))
@@ -266,6 +274,8 @@ class SearchMigrationTargetsUseCase(
                     matches = matches,
                     isSearching = false
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 MigrationSearchResult(
                     sourceId = sourceId,

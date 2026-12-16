@@ -123,6 +123,8 @@ class TTSContentLoaderImpl(
                 )
                 result
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to fetch chapter content: ${e.message}" }
             null
@@ -185,6 +187,8 @@ class TTSContentLoaderImpl(
             } else {
                 null
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to get next chapter: ${e.message}" }
             return null
@@ -213,6 +217,8 @@ class TTSContentLoaderImpl(
             } else {
                 null
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to get previous chapter: ${e.message}" }
             return null
@@ -222,6 +228,8 @@ class TTSContentLoaderImpl(
     override suspend fun markChapterRead(chapter: Chapter) {
         try {
             chapterUseCase.updateLastReadTime(chapter)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to save reading progress for chapter ${chapter.id}: ${e.message}" }
         }

@@ -112,6 +112,8 @@ class OpenAITranslateEngine(
             } else {
                 Result.success(generatedText.trim())
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("OpenAI API error: ${e.message}"))
         }

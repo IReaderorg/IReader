@@ -197,6 +197,8 @@ class CatalogStore(
                 if (!_jsEngineMissing.value) {
                     Log.info("CatalogStore: JS plugins loaded successfully!")
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("CatalogStore: Failed to retry JS plugin loading", e)
             }
@@ -254,6 +256,8 @@ class CatalogStore(
                 val userSourceCatalogs = userSourceLoader.getEnabledCatalogs()
                 processedCatalogs.addAll(userSourceCatalogs)
                 Log.debug { "CatalogStore: Loaded ${userSourceCatalogs.size} user sources" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("CatalogStore: Failed to load user sources", e)
             }
@@ -420,6 +424,8 @@ class CatalogStore(
                 val userSourceCatalogs = userSourceLoader.getEnabledCatalogs()
                 currentCatalogs.addAll(userSourceCatalogs)
                 Log.debug { "CatalogStore: Refreshed ${userSourceCatalogs.size} user sources" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("CatalogStore: Failed to refresh user sources", e)
             }
@@ -565,6 +571,8 @@ class CatalogStore(
                 }
                 Log.warn { "CatalogStore: JS plugin $pkgName returned null from loader" }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("CatalogStore: Failed to load single JS plugin $pkgName", e)
             // On failure, make sure we don't leave a perpetual loading indicator.
@@ -780,6 +788,8 @@ class CatalogStore(
                     Log.info("CatalogStore: ${_pendingJSPluginsCount.value} JS plugins require JS engine installation")
                     autoRetryJSPluginLoading()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("CatalogStore: Failed to load plugins in background", e)
             }

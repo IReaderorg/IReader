@@ -97,6 +97,8 @@ class WebDavSyncProvider(
                     Result.failure(IllegalStateException("Failed to fetch remote manifest ($errorMsg)"))
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "$TAG: Exception while fetching remote manifest: ${e.message}" }
             Result.failure(e)
@@ -129,6 +131,8 @@ class WebDavSyncProvider(
                 Log.error { "$TAG: Upload manifest failed: $errorMsg" }
                 Result.failure(IllegalStateException("Failed to upload manifest to Custom Cloud ($errorMsg)"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Exception while uploading manifest: ${e.message}" }
             Result.failure(e)

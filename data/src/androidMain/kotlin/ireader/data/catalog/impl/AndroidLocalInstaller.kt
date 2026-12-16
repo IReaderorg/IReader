@@ -86,6 +86,8 @@ class AndroidLocalInstaller(
 
             send(InstallStep.Success)
             send(InstallStep.Idle)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn(e, "Error installing package")
             send(InstallStep.Error(UiText.ExceptionString(e).asString(localizeHelper)))
@@ -149,6 +151,8 @@ class AndroidLocalInstaller(
                         if (synced > 0) {
                             Log.info("AndroidLocalInstaller: Synced $synced JS plugins from SAF to fallback")
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn("AndroidLocalInstaller: Failed to sync JS plugins from SAF: ${e.message}")
                     }
@@ -165,6 +169,8 @@ class AndroidLocalInstaller(
             
             send(InstallStep.Idle)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AndroidLocalInstaller: Failed to install JS plugin: ${catalog.name}", e)
             send(InstallStep.Error(UiText.ExceptionString(e).asString(localizeHelper)))

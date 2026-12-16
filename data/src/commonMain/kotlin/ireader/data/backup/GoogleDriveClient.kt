@@ -120,6 +120,8 @@ class GoogleDriveClient(
                     val errorBody = createResponse.bodyAsText()
                     Result.failure(Exception("Failed to create IReader folder: ${createResponse.status} - $errorBody"))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(Exception("Failed to get/create IReader folder: ${e.message}", e))
             }
@@ -192,6 +194,8 @@ class GoogleDriveClient(
                     val errorBody = response.bodyAsText()
                     Result.failure(Exception("Upload failed: ${response.status} - $errorBody"))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(Exception("Upload failed: ${e.message}", e))
             }
@@ -248,6 +252,8 @@ class GoogleDriveClient(
                     val errorBody = response.bodyAsText()
                     Result.failure(Exception("List files failed: ${response.status} - $errorBody"))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(Exception("List files failed: ${e.message}", e))
             }
@@ -277,6 +283,8 @@ class GoogleDriveClient(
                 val errorBody = response.bodyAsText()
                 Result.failure(Exception("Download failed: ${response.status} - $errorBody"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Download failed: ${e.message}", e))
         }
@@ -307,6 +315,8 @@ class GoogleDriveClient(
                     Result.failure(Exception("Delete failed: ${response.status} - $errorBody"))
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Delete failed: ${e.message}", e))
         }
@@ -342,6 +352,8 @@ class GoogleDriveClient(
                 val errorBody = response.bodyAsText()
                 Result.failure(Exception("Update failed: ${response.status} - $errorBody"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Update failed: ${e.message}", e))
         }
@@ -385,6 +397,8 @@ class GoogleDriveClient(
                     )
                     delay(backoffMs)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastException = e
                 

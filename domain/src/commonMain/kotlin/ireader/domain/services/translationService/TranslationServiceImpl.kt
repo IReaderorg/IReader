@@ -726,6 +726,8 @@ class TranslationServiceImpl(
             }
             
             return chunkResult ?: throw Exception("Translation returned no result")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw e
         }
@@ -1004,6 +1006,8 @@ class TranslationServiceImpl(
                 targetLanguage = targetLanguage,
                 engineId = currentEngineId
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Don't fail the main translation if community submission fails
         }

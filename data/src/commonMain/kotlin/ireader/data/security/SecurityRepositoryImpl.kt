@@ -50,6 +50,8 @@ class SecurityRepositoryImpl(
                 }
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -89,6 +91,8 @@ class SecurityRepositoryImpl(
             }
             
             Result.success(isValid)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -114,6 +118,8 @@ class SecurityRepositoryImpl(
             // Reset runtime lock state so app doesn't prompt for auth anymore
             uiPreferences.isAppLocked = false
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

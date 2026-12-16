@@ -129,6 +129,8 @@ class AndroidDiscoveryDataSource(
         networkCallback = callback
         try {
             connectivityManager.registerNetworkCallback(networkRequest, callback)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn(e, "[AndroidDiscovery] Failed to register network callback")
         }
@@ -225,11 +227,15 @@ class AndroidDiscoveryDataSource(
                 continuation.invokeOnCancellation {
                     try {
                         nsdManager.unregisterService(listener)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         // Ignore
                     }
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (continuation.isActive) {
                     continuation.resume(Result.failure(e))
@@ -247,6 +253,8 @@ class AndroidDiscoveryDataSource(
             }
             currentDeviceInfo = null
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -261,6 +269,8 @@ class AndroidDiscoveryDataSource(
                 discoveryListener?.let { listener ->
                     try {
                         nsdManager.stopServiceDiscovery(listener)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         // Ignore - might not be running
                     }
@@ -348,11 +358,15 @@ class AndroidDiscoveryDataSource(
                 continuation.invokeOnCancellation {
                     try {
                         nsdManager.stopServiceDiscovery(listener)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         // Ignore
                     }
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (continuation.isActive) {
                     continuation.resume(Result.failure(e))
@@ -373,6 +387,8 @@ class AndroidDiscoveryDataSource(
                 discoveredDevicesFlow.value = emptyList()
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -420,6 +436,8 @@ class AndroidDiscoveryDataSource(
         networkCallback?.let {
             try {
                 connectivityManager.unregisterNetworkCallback(it)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn(e, "[AndroidDiscovery] Failed to unregister network callback")
             }
@@ -471,6 +489,8 @@ class AndroidDiscoveryDataSource(
                 isReachable = true,
                 discoveredAt = System.currentTimeMillis()
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn(e, "[AndroidDiscovery] Failed to parse service info")
             null

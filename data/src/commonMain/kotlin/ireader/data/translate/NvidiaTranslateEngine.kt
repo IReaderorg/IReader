@@ -119,6 +119,8 @@ class NvidiaTranslateEngine(
             } else {
                 Result.success(generatedText.trim())
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("NVIDIA API error: ${e.message}"))
         }
@@ -405,6 +407,8 @@ class NvidiaTranslateEngine(
             }
             onProgress(100)
             onSuccess(finalTexts)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "NVIDIA translation error: ${e.message}" }
             
@@ -472,6 +476,8 @@ class NvidiaTranslateEngine(
                 Log.debug { "NVIDIA NIM: Fetched ${models.size} models" }
                 Result.success(models)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "NVIDIA NIM: Failed to fetch models" }
             Result.failure(e)

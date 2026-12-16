@@ -17,6 +17,8 @@ class ReaderBackdrop(private val files: FileSystem) {
         val target = requireNotNull(file(id))
         try {
             target.writeBytes(bytes)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             target.delete()
             throw e

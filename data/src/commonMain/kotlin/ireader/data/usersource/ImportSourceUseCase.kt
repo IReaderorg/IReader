@@ -46,6 +46,8 @@ class ImportSourceUseCase(
             val response = httpClient.get(resolvedUrl)
             val json = response.bodyAsText()
             importFromJson(json)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error("Failed to fetch from URL: ${e.message}")
         }
@@ -58,6 +60,8 @@ class ImportSourceUseCase(
         return try {
             saveSources(sources)
             Result.Success(sources.size, sources)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error("Failed to save sources: ${e.message}")
         }

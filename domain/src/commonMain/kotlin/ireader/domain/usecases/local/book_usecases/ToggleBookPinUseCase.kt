@@ -25,6 +25,8 @@ class ToggleBookPinUseCase(
             
             bookRepository.updatePinStatus(bookId, isPinned, pinnedOrder)
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -39,6 +41,8 @@ class ToggleBookPinUseCase(
         return try {
             bookRepository.updatePinnedOrder(bookId, pinnedOrder)
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

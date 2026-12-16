@@ -32,6 +32,8 @@ class CloudBackupManager(
             }
             
             storageProvider.uploadBackup(localFilePath, fileName)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             BackupResult.Error("Failed to upload backup: ${e.message}", e)
         }
@@ -54,6 +56,8 @@ class CloudBackupManager(
             }
             
             storageProvider.downloadBackup(cloudFileName, localFilePath)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             BackupResult.Error("Failed to download backup: ${e.message}", e)
         }
@@ -72,6 +76,8 @@ class CloudBackupManager(
             }
             
             storageProvider.listBackups()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -104,6 +110,8 @@ class CloudBackupManager(
         val storageProvider = providers[provider] ?: return false
         return try {
             storageProvider.isAuthenticated()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

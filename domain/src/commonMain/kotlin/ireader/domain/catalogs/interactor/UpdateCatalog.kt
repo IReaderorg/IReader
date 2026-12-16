@@ -28,6 +28,8 @@ class UpdateCatalog(
             Log.info("UpdateCatalog: remote catalog for ${catalog.pkgName} not cached, forcing sync")
             try {
                 syncRemoteCatalogs.await(forceRefresh = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn(e, "UpdateCatalog: forced sync failed")
             }

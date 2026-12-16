@@ -129,6 +129,8 @@ class DonationLeaderboardRepositoryImpl(
                 val updated = getDonationLeaderboard(limit).getOrNull() ?: emptyList()
                 emit(updated)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Fallback to polling if realtime fails
             while (true) {
@@ -174,6 +176,8 @@ class DonationLeaderboardRepositoryImpl(
         if (timestamp == null) return currentTimeToLong()
         return try {
             currentTimeToLong()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             currentTimeToLong()
         }

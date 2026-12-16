@@ -47,6 +47,8 @@ class CatalogGithubApi(
             try {
                 val catalogs = fetchFromRepository(repo)
                 allCatalogs.addAll(catalogs)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errors.add("Repository ${repo.name} (${repo.key}): ${e.message}")
                 // Continue with other repositories instead of failing completely
@@ -102,6 +104,8 @@ class CatalogGithubApi(
         } catch (e: kotlinx.serialization.SerializationException) {
             // Handle JSON parsing errors specifically
             throw CatalogNotFoundException("Failed to parse JSON from repository ${repo.key}. This might be an ${repo.repositoryType} repository being parsed with the wrong format. Error: ${e.message}")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Handle other network or parsing errors
             throw CatalogNotFoundException("Failed to fetch catalogs from repository ${repo.key}: ${e.message}")

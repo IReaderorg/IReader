@@ -118,6 +118,8 @@ class SyncRepositoryImpl(
             // Try to get version from BuildConfig
             // This will be different for each platform
             "2.0.14" // From ProjectConfig
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             "1.0.0"
         }
@@ -145,6 +147,8 @@ class SyncRepositoryImpl(
             
             _syncStatus.value = SyncStatus.Discovering
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[SyncRepository] ERROR: Failed to start discovery: ${e.message}")
             Result.failure(e)
@@ -165,6 +169,8 @@ class SyncRepositoryImpl(
             
             _syncStatus.value = SyncStatus.Idle
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[SyncRepository] ERROR: Failed to stop discovery: ${e.message}")
             Result.failure(e)
@@ -187,6 +193,8 @@ class SyncRepositoryImpl(
             
             // Return the DeviceInfo from the discovered device
             Result.success(discoveredDevice.deviceInfo)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -291,6 +299,8 @@ class SyncRepositoryImpl(
                                 Log.warn { "[SyncRepository] WARNING: Connection established but no active session, retrying..." }
                                 // Don't increment retry count for this case, just retry
                             }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.debug { "[SyncRepository] Connection attempt failed: ${e.message}" }
                             lastError = e
@@ -319,6 +329,8 @@ class SyncRepositoryImpl(
                 
                 _syncStatus.value = SyncStatus.Idle
                 Result.success(connection)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "[SyncRepository] ========== CONNECTION FAILED ==========")
                 Log.error(e, "[SyncRepository] ERROR: ${e.message}")
@@ -349,6 +361,8 @@ class SyncRepositoryImpl(
                 
                 _syncStatus.value = SyncStatus.Idle
                 Result.success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Log error but still mark as disconnected
                 _syncStatus.value = SyncStatus.Idle
@@ -402,6 +416,8 @@ class SyncRepositoryImpl(
             Log.debug { "[SyncRepository] Remote: ${remoteManifest.items.size} items" }
             
             Result.success(Pair(localManifest, remoteManifest))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[SyncRepository] ERROR: Failed to exchange manifests: ${e.message}")
             Result.failure(e)
@@ -614,6 +630,8 @@ class SyncRepositoryImpl(
             }
             
             Result.success(syncResult)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[SyncRepository] ========== SYNC FAILED ==========")
             Log.error(e, "[SyncRepository] ERROR: ${e.message}")
@@ -652,6 +670,8 @@ class SyncRepositoryImpl(
             try {
                 val books = localDataSource.getBooks()
                 Result.success(books)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -664,6 +684,8 @@ class SyncRepositoryImpl(
             try {
                 val chapters = localDataSource.getChapters()
                 Result.success(chapters)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -676,6 +698,8 @@ class SyncRepositoryImpl(
             try {
                 val history = localDataSource.getHistory()
                 Result.success(history)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -694,6 +718,8 @@ class SyncRepositoryImpl(
                     localDataSource.applyBooks(data.books)
                     booksApplied = true
                     Log.debug { "[SyncRepository] ✓ Books applied successfully" }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "[SyncRepository] ERROR applying books: ${e.message}")
                     throw e
@@ -705,6 +731,8 @@ class SyncRepositoryImpl(
                 try {
                     localDataSource.applyChapters(data.chapters)
                     Log.debug { "[SyncRepository] ✓ Chapters applied successfully" }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "[SyncRepository] ERROR applying chapters: ${e.message}")
                     throw e
@@ -716,6 +744,8 @@ class SyncRepositoryImpl(
                 try {
                     localDataSource.applyHistory(data.history)
                     Log.debug { "[SyncRepository] ✓ History applied successfully" }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "[SyncRepository] ERROR applying history: ${e.message}")
                     throw e
@@ -730,6 +760,8 @@ class SyncRepositoryImpl(
             
             Log.info { "[SyncRepository] ✓ All sync data applied successfully" }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[SyncRepository] ERROR in applySync: ${e.message}")
             Result.failure(e)
@@ -744,6 +776,8 @@ class SyncRepositoryImpl(
             try {
                 val metadata = localDataSource.getSyncMetadata(deviceId)
                 Result.success(metadata?.lastSyncTime)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -774,6 +808,8 @@ class SyncRepositoryImpl(
                 
                 localDataSource.upsertSyncMetadata(metadata)
                 Result.success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }

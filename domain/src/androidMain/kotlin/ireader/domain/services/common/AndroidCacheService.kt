@@ -50,6 +50,8 @@ class AndroidCacheService(
                 updateStats()
                 enforceSizeLimit()
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to cache string: ${e.message}", e)
             }
@@ -72,6 +74,8 @@ class AndroidCacheService(
                 
                 updateStats(hit = true)
                 ServiceResult.Success(file.readText())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateStats(hit = false)
                 ServiceResult.Error("Failed to read cache: ${e.message}", e)
@@ -94,6 +98,8 @@ class AndroidCacheService(
                 updateStats()
                 enforceSizeLimit()
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to cache bytes: ${e.message}", e)
             }
@@ -116,6 +122,8 @@ class AndroidCacheService(
                 
                 updateStats(hit = true)
                 ServiceResult.Success(file.readBytes())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateStats(hit = false)
                 ServiceResult.Error("Failed to read cache: ${e.message}", e)
@@ -146,6 +154,8 @@ class AndroidCacheService(
                 cacheMetadata.remove(key)
                 updateStats()
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to remove cache: ${e.message}", e)
             }
@@ -159,6 +169,8 @@ class AndroidCacheService(
                 cacheMetadata.clear()
                 updateStats()
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to clear cache: ${e.message}", e)
             }
@@ -174,6 +186,8 @@ class AndroidCacheService(
                     count++
                 }
                 ServiceResult.Success(count)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to clear expired: ${e.message}", e)
             }
@@ -185,6 +199,8 @@ class AndroidCacheService(
             try {
                 val size = cacheDir.walkTopDown().filter { it.isFile }.map { it.length() }.sum()
                 ServiceResult.Success(size)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to get cache size: ${e.message}", e)
             }

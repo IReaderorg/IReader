@@ -110,6 +110,8 @@ class DesktopCertificateService(
             }
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -144,6 +146,8 @@ class DesktopCertificateService(
             )
             
             Result.success(certificateData)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -156,6 +160,8 @@ class DesktopCertificateService(
         return try {
             val actualFingerprint = calculateFingerprint(certificate)
             actualFingerprint.equals(expectedFingerprint, ignoreCase = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -187,6 +193,8 @@ class DesktopCertificateService(
             }
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -204,6 +212,8 @@ class DesktopCertificateService(
             }
             
             keyStore.containsAlias(alias)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

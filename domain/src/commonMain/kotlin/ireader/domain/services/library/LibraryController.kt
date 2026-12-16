@@ -75,6 +75,8 @@ class LibraryController(
             commandMutex.withLock {
                 try {
                     processCommand(command)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "$TAG: Error processing command")
                     handleError(LibraryError.DatabaseError(e.message ?: "Unknown error"))
@@ -142,6 +144,8 @@ class LibraryController(
             _state.update { it.copy(isLoading = false) }
             _events.emit(LibraryEvent.LibraryLoaded)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to load library")
             handleError(LibraryError.LoadFailed(e.message ?: "Failed to load library"))
@@ -334,6 +338,8 @@ class LibraryController(
             _state.update { it.copy(isRefreshing = false) }
             _events.emit(LibraryEvent.RefreshCompleted)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to refresh library")
             handleError(LibraryError.RefreshFailed(e.message ?: "Failed to refresh"))

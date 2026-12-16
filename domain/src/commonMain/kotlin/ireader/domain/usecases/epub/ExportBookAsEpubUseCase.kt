@@ -121,6 +121,8 @@ class ExportBookAsEpubUseCase(
             }
             
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("EPUB export failed", e)
             Result.failure(e)

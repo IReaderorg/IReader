@@ -28,6 +28,8 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
     override suspend fun isAuthenticated(): Boolean = withContext(ioDispatcher) {
         try {
             googleDriveService.isAuthenticated()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -37,6 +39,8 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
         return try {
             val result = googleDriveService.authenticate()
             result.map { Unit }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -45,6 +49,8 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
     override suspend fun signOut(): Result<Unit> = withContext(ioDispatcher) {
         try {
             googleDriveService.disconnect()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -66,6 +72,8 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
             } else {
                 BackupResult.Error(result.exceptionOrNull()?.message ?: "Upload failed")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             BackupResult.Error("Upload error: ${e.message}", e)
         }
@@ -94,6 +102,8 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
             }
             fileSystem.sink(path).buffer().use { it.write(downloadResult.getOrThrow()) }
             BackupResult.Success(filePath = localFilePath, timestamp = fileInfo.timestamp.takeIf { it > 0 } ?: currentTimeToLong())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             BackupResult.Error("Download error: ${e.message}", e)
         }
@@ -112,6 +122,8 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
                     )
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -132,6 +144,8 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
                 ?: return@withContext Result.failure(Exception("Backup not found: $fileName"))
             
             googleDriveService.deleteBackup(backup.id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

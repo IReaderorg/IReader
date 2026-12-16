@@ -96,6 +96,8 @@ class MyAnimeListRepositoryImpl(
             } else {
                 false
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MAL login failed")
             api.setAccessToken(null)
@@ -127,6 +129,8 @@ class MyAnimeListRepositoryImpl(
                 api.setAccessToken(null)
                 false
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MAL token login failed")
             api.setAccessToken(null)
@@ -197,6 +201,8 @@ class MyAnimeListRepositoryImpl(
         refreshTokenIfNeeded()
         return try {
             api.search(query)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MAL search failed for query: $query")
             emptyList()
@@ -210,6 +216,8 @@ class MyAnimeListRepositoryImpl(
         refreshTokenIfNeeded()
         return try {
             api.addToList(track)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to add track to MAL")
             false
@@ -223,6 +231,8 @@ class MyAnimeListRepositoryImpl(
         refreshTokenIfNeeded()
         return try {
             api.updateEntry(track)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to update track on MAL")
             false
@@ -236,6 +246,8 @@ class MyAnimeListRepositoryImpl(
         refreshTokenIfNeeded()
         return try {
             api.deleteEntry(mediaId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to delete track from MAL")
             false
@@ -249,6 +261,8 @@ class MyAnimeListRepositoryImpl(
         refreshTokenIfNeeded()
         return try {
             api.getMangaDetails(mediaId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get MAL manga details")
             null
@@ -286,6 +300,8 @@ class MyAnimeListRepositoryImpl(
             } else {
                 track
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to bind book to MAL")
             null
@@ -307,6 +323,8 @@ class MyAnimeListRepositoryImpl(
                 status = remote.status.toTrackStatusFromMal(),
                 totalChapters = remote.totalChapters
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to sync track with MAL")
             null

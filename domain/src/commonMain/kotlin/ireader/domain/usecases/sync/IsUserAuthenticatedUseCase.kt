@@ -15,6 +15,8 @@ class IsUserAuthenticatedUseCase(
         return try {
             val user = remoteRepository.getCurrentUser().getOrNull()
             user != null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to check authentication status")
             false

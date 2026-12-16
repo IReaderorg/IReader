@@ -73,6 +73,8 @@ class AndroidFileSystemService(
         return try {
             val file = File(uri.path)
             file.exists()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -82,6 +84,8 @@ class AndroidFileSystemService(
         return try {
             val file = File(uri.path)
             if (file.exists()) file.length() else null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -95,6 +99,8 @@ class AndroidFileSystemService(
             } else {
                 ServiceResult.Error("Failed to delete file")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Error deleting file: ${e.message}")
         }
@@ -106,6 +112,8 @@ class AndroidFileSystemService(
                 ?.use { it.readBytes() }
                 ?: return ServiceResult.Error("Failed to open file")
             ServiceResult.Success(bytes)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Error reading file: ${e.message}")
         }
@@ -117,6 +125,8 @@ class AndroidFileSystemService(
                 ?.use { it.write(bytes) }
                 ?: return ServiceResult.Error("Failed to open file for writing")
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Error writing file: ${e.message}")
         }

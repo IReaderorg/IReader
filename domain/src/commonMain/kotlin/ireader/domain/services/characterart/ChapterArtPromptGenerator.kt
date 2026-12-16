@@ -102,6 +102,8 @@ Generate an image prompt based on this chapter.
                     focus = preferredFocus
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

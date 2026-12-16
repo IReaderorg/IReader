@@ -76,6 +76,8 @@ class LibraryBackupRepositoryImpl(
             }
             
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -99,6 +101,8 @@ class LibraryBackupRepositoryImpl(
             writeBackupToUri(uri, backupData, metadata)
             
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -117,6 +121,8 @@ class LibraryBackupRepositoryImpl(
                 backupType = settings.backupType,
                 includeCustomCovers = settings.includeCustomCovers
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -147,6 +153,8 @@ class LibraryBackupRepositoryImpl(
             }
             
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _restoreProgress.update {
                 it.copy(
@@ -171,6 +179,8 @@ class LibraryBackupRepositoryImpl(
                 )
             }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -201,6 +211,8 @@ class LibraryBackupRepositoryImpl(
                 warnings = warnings,
                 metadata = metadata
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             BackupValidationResult(
                 isValid = false,
@@ -214,6 +226,8 @@ class LibraryBackupRepositoryImpl(
         return try {
             val backupData = readBackupFromUri(uri)
             backupData.metadata
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -230,6 +244,8 @@ class LibraryBackupRepositoryImpl(
                 backupHistory.removeAll(toRemove)
             }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -244,6 +260,8 @@ class LibraryBackupRepositoryImpl(
                 BackupType.SETTINGS_ONLY -> 100 * 1024L // 100 KB estimate
                 BackupType.INCREMENTAL -> 1 * 1024 * 1024L // 1 MB estimate
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             0L
         }
@@ -256,6 +274,8 @@ class LibraryBackupRepositoryImpl(
                 CloudProvider.GOOGLE_DRIVE -> uploadToGoogleDrive(uri)
                 CloudProvider.LOCAL -> true // Local doesn't need upload
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -268,6 +288,8 @@ class LibraryBackupRepositoryImpl(
                 CloudProvider.GOOGLE_DRIVE -> downloadFromGoogleDrive(backupId)
                 CloudProvider.LOCAL -> null // Local doesn't need download
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -277,6 +299,8 @@ class LibraryBackupRepositoryImpl(
         return try {
             // Implement cloud backup listing based on provider
             emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -286,6 +310,8 @@ class LibraryBackupRepositoryImpl(
         return try {
             // Implement cloud backup deletion based on provider
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -295,6 +321,8 @@ class LibraryBackupRepositoryImpl(
         return try {
             // Load from preferences
             BackupSettings()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             BackupSettings()
         }
@@ -304,6 +332,8 @@ class LibraryBackupRepositoryImpl(
         return try {
             // Save to preferences
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -313,6 +343,8 @@ class LibraryBackupRepositoryImpl(
         return try {
             // Schedule periodic backup job
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -322,6 +354,8 @@ class LibraryBackupRepositoryImpl(
         return try {
             // Cancel scheduled backup job
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

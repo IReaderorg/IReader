@@ -48,6 +48,8 @@ object PerformanceBenchmark {
                     IReaderLog.debug("Benchmark progress: $iteration/$iterations iterations completed")
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errors++
                 IReaderLog.error("Benchmark iteration $iteration failed", e)
@@ -106,6 +108,8 @@ object PerformanceBenchmark {
                 times.add(duration)
                 totalMemoryUsed += memoryUsed
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errors++
                 IReaderLog.error("UI benchmark iteration $iteration failed", e)
@@ -199,6 +203,8 @@ object PerformanceBenchmark {
             try {
                 val result = test()
                 results.add(result)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 IReaderLog.error("Performance test failed", e)
             }

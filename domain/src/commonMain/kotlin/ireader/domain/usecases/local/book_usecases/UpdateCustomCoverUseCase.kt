@@ -24,6 +24,8 @@ class UpdateCustomCoverUseCase(
             } else {
                 Result.failure(Exception("Book not found"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -44,6 +46,8 @@ class UpdateCustomCoverUseCase(
             } else {
                 Result.failure(Exception("Book not found"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

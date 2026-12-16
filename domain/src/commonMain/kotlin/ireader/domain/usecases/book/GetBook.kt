@@ -18,6 +18,8 @@ class GetBook(
     suspend fun await(id: Long): Book? {
         return try {
             bookRepository.getBookById(id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get book by id: $id", e, "GetBook")
             null
@@ -37,6 +39,8 @@ class GetBook(
     suspend fun awaitByUrlAndSource(url: String, sourceId: Long): Book? {
         return try {
             bookRepository.getBookByUrlAndSourceId(url, sourceId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get book by url and source: $url, $sourceId", e, "GetBook")
             null

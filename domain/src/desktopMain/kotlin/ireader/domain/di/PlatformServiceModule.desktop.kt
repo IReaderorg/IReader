@@ -188,6 +188,8 @@ class DesktopNetworkService : NetworkService {
         return try {
             val address = InetAddress.getByName("www.google.com")
             address.isReachable(5000)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -249,6 +251,8 @@ class DesktopNetworkService : NetworkService {
                 uploadMbps = 0.0f, // Upload speed measurement not implemented
                 latencyMs = (endTime - startTime)
             ))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to measure network speed: ${e.message}")
         }
@@ -258,6 +262,8 @@ class DesktopNetworkService : NetworkService {
         return try {
             val address = InetAddress.getByName(host)
             address.isReachable(timeoutMs.toInt())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -278,6 +284,8 @@ class DesktopNetworkService : NetworkService {
                 }
             }
             NetworkType.NONE
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             NetworkType.ETHERNET // Default assumption for desktop
         }
@@ -347,6 +355,8 @@ class DesktopSecureStorageService : SecureStorageService {
             prefs.put(key, encrypted)
             prefs.flush()
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to store value: ${e.message}")
         }
@@ -357,6 +367,8 @@ class DesktopSecureStorageService : SecureStorageService {
             val encrypted = prefs.get(key, null)
             val value = encrypted?.let { decrypt(it) }
             ServiceResult.Success(value)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to retrieve value: ${e.message}")
         }
@@ -369,6 +381,8 @@ class DesktopSecureStorageService : SecureStorageService {
             prefs.put(key, encrypted)
             prefs.flush()
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to store bytes: ${e.message}")
         }
@@ -380,6 +394,8 @@ class DesktopSecureStorageService : SecureStorageService {
             val base64 = encrypted?.let { decrypt(it) }
             val bytes = base64?.let { Base64.getDecoder().decode(it) }
             ServiceResult.Success(bytes)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to retrieve bytes: ${e.message}")
         }
@@ -390,6 +406,8 @@ class DesktopSecureStorageService : SecureStorageService {
             prefs.remove(key)
             prefs.flush()
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to remove value: ${e.message}")
         }
@@ -404,6 +422,8 @@ class DesktopSecureStorageService : SecureStorageService {
             prefs.clear()
             prefs.flush()
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to clear storage: ${e.message}")
         }

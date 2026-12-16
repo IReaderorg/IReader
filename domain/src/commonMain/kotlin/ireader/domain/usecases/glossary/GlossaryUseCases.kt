@@ -133,6 +133,8 @@ class ImportGlossaryFromUrlUseCase(
             // This would need HTTP client implementation
             // For now, return a placeholder
             Result.failure(Exception("URL import not yet implemented"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

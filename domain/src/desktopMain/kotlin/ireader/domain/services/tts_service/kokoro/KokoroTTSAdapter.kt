@@ -53,6 +53,8 @@ class KokoroTTSAdapter(
             
             Result.success(audioData)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Kokoro synthesis failed: ${e.message}" }
             Result.failure(e)

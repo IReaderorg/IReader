@@ -80,6 +80,8 @@ class KitsuRepositoryImpl(
             } else {
                 false
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Kitsu login failed")
             api.setAccessToken(null)
@@ -111,6 +113,8 @@ class KitsuRepositoryImpl(
                 api.setAccessToken(null)
                 false
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Kitsu token login failed")
             api.setAccessToken(null)
@@ -151,6 +155,8 @@ class KitsuRepositoryImpl(
     suspend fun search(query: String): List<TrackSearchResult> {
         return try {
             api.search(query)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Kitsu search failed for query: $query")
             emptyList()
@@ -163,6 +169,8 @@ class KitsuRepositoryImpl(
     suspend fun addTrack(track: Track): String? {
         return try {
             api.addToLibrary(track)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to add track to Kitsu")
             null
@@ -175,6 +183,8 @@ class KitsuRepositoryImpl(
     suspend fun updateTrack(entryId: String, track: Track): Boolean {
         return try {
             api.updateEntry(entryId, track)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to update track on Kitsu")
             false
@@ -187,6 +197,8 @@ class KitsuRepositoryImpl(
     suspend fun deleteTrack(entryId: String): Boolean {
         return try {
             api.deleteEntry(entryId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to delete track from Kitsu")
             false
@@ -199,6 +211,8 @@ class KitsuRepositoryImpl(
     suspend fun findInLibrary(mediaId: Long): KitsuLibraryEntry? {
         return try {
             api.findInLibrary(mediaId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to find manga in Kitsu library")
             null
@@ -236,6 +250,8 @@ class KitsuRepositoryImpl(
             } else {
                 track
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to bind book to Kitsu")
             null
@@ -256,6 +272,8 @@ class KitsuRepositoryImpl(
                 status = remote.status.toTrackStatusFromKitsu(),
                 totalChapters = remote.totalChapters
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to sync track with Kitsu")
             null

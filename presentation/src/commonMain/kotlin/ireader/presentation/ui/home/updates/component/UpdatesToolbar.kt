@@ -92,7 +92,7 @@ private fun UpdatesSelectionToolbar(
         title = { BigSizeTextComposable(text = "$selectionSize") },
         navigationIcon = {
             IconButton(onClick = onClickCancelSelection) {
-                Icon(Icons.Default.Close, contentDescription = null)
+                Icon(Icons.Default.Close, contentDescription = localize(Res.string.close))
             }
         },
         actions = {
@@ -102,10 +102,13 @@ private fun UpdatesSelectionToolbar(
                 }
             }
             IconButton(onClick = onClickSelectAll) {
-                AppIcon(imageVector = Icons.Default.SelectAll, contentDescription = null)
+                AppIcon(imageVector = Icons.Default.SelectAll, contentDescription = localize(Res.string.select_all))
             }
             IconButton(onClick = onClickInvertSelection) {
-                AppIcon(imageVector = Icons.Default.FlipToBack, contentDescription = null)
+                AppIcon(
+                    imageVector = Icons.Default.FlipToBack,
+                    contentDescription = localize(Res.string.invert_selection),
+                )
             }
         },
         scrollBehavior = scrollBehavior
@@ -173,10 +176,10 @@ fun UpdatesRegularToolbar(
                 }
             }
             IconButton(onClick = onClickRefresh) {
-                AppIcon(imageVector = Icons.Default.Refresh, contentDescription = null)
+                AppIcon(imageVector = Icons.Default.Refresh, contentDescription = localize(Res.string.refresh))
             }
             IconButton(onClick = onClickDelete) {
-                AppIcon(imageVector = Icons.Default.DeleteForever, contentDescription = null)
+                AppIcon(imageVector = Icons.Default.DeleteForever, contentDescription = localize(Res.string.delete))
             }
         },
         scrollBehavior = scrollBehavior

@@ -43,6 +43,8 @@ class UserSourceRepositoryImpl(
                 )
                 _sources.value = loaded
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _sources.value = emptyList()
         }
@@ -55,6 +57,8 @@ class UserSourceRepositoryImpl(
                 _sources.value
             )
             sourcesPreference.set(jsonString)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Log error
         }
@@ -163,6 +167,8 @@ class UserSourceRepositoryImpl(
             
             upsertAll(imported)
             Result.success(imported.size)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -39,6 +39,8 @@ actual class ImportPdf(
         uris.forEach { uri ->
             try {
                 importPdf(uri)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val filePath = uri.path
                 errors.add(filePath to (e.message ?: "Unknown error"))
@@ -161,6 +163,8 @@ actual class ImportPdf(
                     )
                     chapterIndex++
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.debug { "Failed to extract text from pages $currentPageStart-$pageEnd: ${e.message}" }
             }

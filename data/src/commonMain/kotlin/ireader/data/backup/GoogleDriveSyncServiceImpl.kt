@@ -97,6 +97,8 @@ class GoogleDriveSyncServiceImpl(
                     downloadResult.getOrNull()?.let { bytes ->
                         try {
                             json.decodeFromString<CloudSyncManifest>(bytes.decodeToString())
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.warn { "Failed to decode remote sync manifest: " }
                             null

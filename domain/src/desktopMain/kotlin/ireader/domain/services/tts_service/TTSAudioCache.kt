@@ -61,6 +61,8 @@ class TTSAudioCache(
                 channels = entry.channels,
                 format = entry.format
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to read cached audio: ${e.message}" }
             cacheIndex.remove(key)
@@ -101,6 +103,8 @@ class TTSAudioCache(
             if (currentCacheSizeBytes > maxCacheSizeMB * 1024 * 1024) {
                 cleanupOldEntries()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to cache audio: ${e.message}" }
         }
@@ -202,6 +206,8 @@ class TTSAudioCache(
                 }
             }
             Log.info { "Loaded ${cacheIndex.size} cached audio entries (${currentCacheSizeBytes / 1024 / 1024} MB)" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to load cache index: ${e.message}" }
         }

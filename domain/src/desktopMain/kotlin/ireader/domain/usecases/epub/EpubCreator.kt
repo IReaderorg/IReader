@@ -51,6 +51,8 @@ actual class EpubCreator(
                     currentEvent("Error: ${error.message}")
                     throw error
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 currentEvent("Error: ${e.message}")
                 throw e

@@ -126,6 +126,8 @@ class BackupOrchestrator(
             onProgress(BackupProgress.Writing)
             try {
                 fileSaver.save(uri, metadataBytes)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 throw BackupException.WriteFailed(uri.toString(), e)
             }
@@ -221,6 +223,8 @@ class BackupOrchestrator(
                                 }
 
                                 booksRestored++
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.warn(e, "Failed to restore book: ${book.title}")
                                 errors.add(
@@ -264,6 +268,8 @@ class BackupOrchestrator(
                             restoreChapters(dummyBookSnapshot, bookId, options.mergeMode)
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.warn(e, "Failed to restore chapter content entry: $entryName")
                 }
@@ -300,6 +306,8 @@ class BackupOrchestrator(
         onProgress(RestoreProgress.Reading)
         val raw = try {
             fileSaver.read(uri)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw BackupException.ReadFailed(uri.toString(), e)
         }
@@ -314,6 +322,8 @@ class BackupOrchestrator(
         onProgress(RestoreProgress.Validating)
         val payload = try {
             serializer.deserialize(raw)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             legacyMigrator.migrate(decompressed)
         }
@@ -353,6 +363,8 @@ class BackupOrchestrator(
                         }
 
                         booksRestored++
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn(e, "Failed to restore book: ${book.title}")
                         errors.add(
@@ -426,6 +438,8 @@ class BackupOrchestrator(
         } else {
             val raw = try {
                 fileSaver.read(uri)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 throw BackupException.ReadFailed(uri.toString(), e)
             }
@@ -440,6 +454,8 @@ class BackupOrchestrator(
                     historyCount = payload.histories.size,
                     categoryCount = payload.categories.size,
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 try {
                     val decompressed = try { serializer.decompressFully(raw) } catch (_: Exception) { raw }
@@ -452,6 +468,8 @@ class BackupOrchestrator(
                         historyCount = payload.histories.size,
                         categoryCount = payload.categories.size,
                     )
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     ValidationResult(
                         isValid = false,
@@ -541,6 +559,8 @@ class BackupOrchestrator(
         return try {
             val themes = readerThemeRepository.subscribe().firstOrNull() ?: emptyList()
             themes.map { ReaderThemeSnapshot.fromReaderTheme(it) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList()
         }
@@ -580,6 +600,8 @@ class BackupOrchestrator(
     private suspend fun restoreBook(book: BookSnapshot): Long {
         val existing = try {
             bookRepository.find(book.key, book.sourceId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn(e, "Error finding book ${book.title}")
             null
@@ -588,6 +610,8 @@ class BackupOrchestrator(
         if (existing == null) {
             return try {
                 bookRepository.upsert(book.toBook())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 bookRepository.find(book.key, book.sourceId)?.id ?: throw e
             }
@@ -598,6 +622,8 @@ class BackupOrchestrator(
                 bookRepository.updateBook(
                     book.toBook(existing.id).copy(favorite = true)
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn(e, "Failed to update book ${book.title}")
             }
@@ -714,6 +740,8 @@ class BackupOrchestrator(
                     )
                 )
                 count++
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn(e, "Failed to restore history entry for book $bookId")
             }
@@ -734,6 +762,8 @@ class BackupOrchestrator(
                 val track = snap.toTrack(mangaId = bookId)
                 trackingRepository.addTrack(track)
                 count++
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn(e, "Failed to restore track entry for book $bookId")
             }
@@ -746,6 +776,8 @@ class BackupOrchestrator(
         try {
             val domainThemes = themes.map { it.toReaderTheme() }
             readerThemeRepository.insert(domainThemes)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn(e, "Failed to restore reader themes")
         }

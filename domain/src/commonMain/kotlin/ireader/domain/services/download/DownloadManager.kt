@@ -438,6 +438,8 @@ class DownloadManager(
     private suspend fun createDownloadFromQueueItem(item: DownloadQueueItem): Download? {
         return try {
             item.toDownload()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "DownloadManager: Failed to create download from queue item - ${e.message}" }
             null

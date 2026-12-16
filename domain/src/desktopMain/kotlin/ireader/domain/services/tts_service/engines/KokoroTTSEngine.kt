@@ -46,6 +46,8 @@ class KokoroTTSEngine(
                     callback?.onError(utteranceId, error.message ?: "Synthesis failed")
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Kokoro TTS error: ${e.message}" }
                 callback?.onError(utteranceId, e.message ?: "Unknown error")

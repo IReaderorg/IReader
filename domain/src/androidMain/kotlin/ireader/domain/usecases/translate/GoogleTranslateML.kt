@@ -73,6 +73,8 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
                 onFailureListenerClass = Class.forName("com.google.android.gms.tasks.OnFailureListener")
                 
                 isReflectionInitialized = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.debug { "[$TAG] Failed to initialize ML Kit reflection: ${e.message}" }
             }
@@ -202,6 +204,8 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
         } catch (e: ClassNotFoundException) {
             onProgress(0)
             onError(UiText.DynamicString("Google ML Kit is not available in this build. Please use the Play Store version."))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onProgress(0)
             ireader.core.log.Log.debug { "[$TAG] ML Kit initialization error: ${e.message}" }
@@ -306,10 +310,14 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
         } catch (e: ClassNotFoundException) {
             ireader.core.log.Log.debug { "[$TAG] ML Kit class not found, falling back to GoogleTranslateFree" }
             googleTranslateFree.translate(texts, source, target, onProgress, onSuccess, onError)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "[$TAG] ML Kit error: ${e.message}, attempting online fallback..." }
             try {
                 googleTranslateFree.translate(texts, source, target, onProgress, onSuccess, onError)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (fallbackEx: Exception) {
                 val translationError = TranslationError.fromException(
                     exception = e,
@@ -360,6 +368,8 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
                 // Online Safety Net: Fallback to GoogleTranslateFree online API for failed paragraphs
                 try {
                     translated = googleTranslateFree.translateSingleWithRetry(paragraph, source, target)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     ireader.core.log.Log.debug { "[$TAG] Free API fallback failed for paragraph $originalIndex: ${e.message}" }
                 }
@@ -378,6 +388,8 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
             setTargetMethod?.invoke(builder, target)
             val options = buildMethod?.invoke(builder)
             getClientMethod?.invoke(null, options)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "[$TAG] Failed to get client: ${e.message}" }
             null
@@ -413,6 +425,8 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
             addSuccessM.invoke(downloadTask, successListener)
             addFailureM.invoke(downloadTask, failureListener)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "[$TAG] Error downloading model: ${e.message}" }
             continuation.resume(false)
@@ -454,6 +468,8 @@ actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
                     
                     addSuccessM.invoke(translateTask, successListener)
                     addFailureM.invoke(translateTask, failureListener)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     if (continuation.isActive) continuation.resume(null)
                 }

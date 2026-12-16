@@ -133,6 +133,8 @@ class AndroidCatalogLoader(
 
         val systemPkgs = try {
             pkgManager.getInstalledPackages(PACKAGE_FLAGS).filter(::isPackageAnExtension)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AndroidCatalogLoader: Failed to query installed packages", e)
             emptyList()
@@ -144,6 +146,8 @@ class AndroidCatalogLoader(
                 .filter { it.isDirectory }
                 .map { File(it, it.name + ".apk") }
                 .filter { it.exists() && it.canRead() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AndroidCatalogLoader: Failed to list local extensions", e)
             emptyList()
@@ -155,6 +159,8 @@ class AndroidCatalogLoader(
                 .filter { it.isDirectory }
                 .map { File(it, it.name + ".apk") }
                 .filter { it.exists() && it.canRead() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AndroidCatalogLoader: Failed to list cached extensions", e)
             emptyList()
@@ -215,6 +221,8 @@ class AndroidCatalogLoader(
                 // On first run (no stubs), background loading will load all plugins
                 // On subsequent runs, background loading will replace stubs with actual plugins
                 stubs
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("AndroidCatalogLoader: Failed to load JS plugin stubs", e)
                 emptyList()
@@ -268,6 +276,8 @@ class AndroidCatalogLoader(
                 Log.error("AndroidCatalogLoader: Security error loading $pkgName", e)
                 failedCatalogs[pkgName] = CatalogLoadError.SECURITY_ERROR
                 return null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastException = e
                 val errorType = classifyError(e)
@@ -336,6 +346,8 @@ class AndroidCatalogLoader(
         
         val pkgInfo = try {
             pkgManager.getPackageArchiveInfo(finalFile.absolutePath, PACKAGE_FLAGS)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // APK is corrupted or invalid - clean up if possible
             Log.warn { "AndroidCatalogLoader: Corrupt APK for $pkgName: ${e.message}" }
@@ -412,6 +424,8 @@ class AndroidCatalogLoader(
             } catch (e: OutOfMemoryError) {
                 Log.error("AndroidCatalogLoader: OOM loading catalog $pkgName", e)
                 return null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("AndroidCatalogLoader: Failed to load local catalog $pkgName", e)
                 return null
@@ -539,6 +553,8 @@ class AndroidCatalogLoader(
         // This is safe on all Android versions including 15
         val loader = try {
             PathClassLoader(sourceDir, context.classLoader)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AndroidCatalogLoader: Failed to create PathClassLoader for $pkgName", e)
             return null
@@ -669,6 +685,8 @@ class AndroidCatalogLoader(
         } catch (e: NoSuchMethodException) {
             Log.error("AndroidCatalogLoader: Source class ${data.classToLoad} missing Dependencies constructor")
             null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AndroidCatalogLoader: Failed to instantiate source ${data.classToLoad} from $pkgName", e)
             null
@@ -690,6 +708,8 @@ class AndroidCatalogLoader(
         Log.info { "AndroidCatalogLoader: Querying installed Tsundoku extensions from PackageManager..." }
         val tsundokuPkgs = try {
             TsundokuExtensionLoader.getInstalledTsundokuExtensions(pkgManager)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AndroidCatalogLoader: Failed to query tsundoku extensions", e)
             emptyList()
@@ -793,6 +813,8 @@ class AndroidCatalogLoader(
         
         try {
             jsPluginLoader.loadPluginsAsync(onPluginLoaded)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AndroidCatalogLoader: Failed to load JS plugins async", e)
         }
@@ -818,6 +840,8 @@ class AndroidCatalogLoader(
         }
         return try {
             jsPluginLoader.loadPlugin(pluginFile)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AndroidCatalogLoader: Failed to load single JS plugin $pkgName, falling back to pending catalog", e)
             // Fall back to a metadata-only pending catalog so the source is still visible.
@@ -862,6 +886,8 @@ class AndroidCatalogLoader(
             }
             
             Log.info("AndroidCatalogLoader: Engine plugins loaded")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AndroidCatalogLoader: Failed to load engine plugins", e)
         }
@@ -885,6 +911,8 @@ class AndroidCatalogLoader(
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             }
             return iconFile.toURI().toString()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "AndroidCatalogLoader: Failed to extract system icon for $pkgName: ${e.message}" }
             return ""
@@ -917,6 +945,8 @@ class AndroidCatalogLoader(
                         maxPixels = pixels
                         bestIconBytes = data
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     // Skip invalid icon entries
                 }
@@ -934,6 +964,8 @@ class AndroidCatalogLoader(
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             }
             iconFile.toURI().toString()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "AndroidCatalogLoader: Failed to extract local icon for $pkgName: ${e.message}" }
             ""

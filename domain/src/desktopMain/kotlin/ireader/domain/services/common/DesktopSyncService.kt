@@ -37,6 +37,8 @@ class DesktopSyncService : SyncService {
         return try {
             isAuthenticatedFlag = true
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Authentication failed: ${e.message}", e)
         }
@@ -68,6 +70,8 @@ class DesktopSyncService : SyncService {
             _syncProgress.value = null
             
             ServiceResult.Success(result)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _syncState.value = SyncState.ERROR
             ServiceResult.Error("Sync failed: ${e.message}", e)
@@ -95,6 +99,8 @@ class DesktopSyncService : SyncService {
             _syncProgress.value = null
             
             ServiceResult.Success(result)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _syncState.value = SyncState.ERROR
             ServiceResult.Error("Sync failed: ${e.message}", e)
@@ -117,6 +123,8 @@ class DesktopSyncService : SyncService {
             _syncProgress.value = null
             
             ServiceResult.Success(result)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _syncState.value = SyncState.ERROR
             ServiceResult.Error("Sync failed: ${e.message}", e)

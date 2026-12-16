@@ -29,6 +29,8 @@ class ChapterRepositoryImpl(
             handler.awaitOneOrNull {
                 chapterQueries.getChapterById(id, chapterMapper)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get chapter by id: $id", e, "ChapterRepository")
             null
@@ -49,6 +51,8 @@ class ChapterRepositoryImpl(
             handler.awaitList {
                 chapterQueries.getChaptersByMangaId(bookId, chapterMapper)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get chapters for book: $bookId", e, "ChapterRepository")
             emptyList()
@@ -69,6 +73,8 @@ class ChapterRepositoryImpl(
             handler.awaitOneOrNull {
                 chapterQueries.getLastChapter(bookId, chapterMapper)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get last read chapter for book: $bookId", e, "ChapterRepository")
             null
@@ -130,6 +136,8 @@ class ChapterRepositoryImpl(
             }
             IReaderLog.debug("Successfully inserted ${chapters.size} chapters", "ChapterRepository")
             chapters
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to insert ${chapters.size} chapters", e, "ChapterRepository")
             emptyList()
@@ -143,6 +151,8 @@ class ChapterRepositoryImpl(
             }
             IReaderLog.debug("Successfully updated chapter: ${update.id}", "ChapterRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to update chapter: ${update.id}", e, "ChapterRepository")
             false
@@ -158,6 +168,8 @@ class ChapterRepositoryImpl(
             }
             IReaderLog.debug("Successfully updated ${updates.size} chapters", "ChapterRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to update ${updates.size} chapters", e, "ChapterRepository")
             false
@@ -173,6 +185,8 @@ class ChapterRepositoryImpl(
             }
             IReaderLog.debug("Successfully removed ${chapterIds.size} chapters", "ChapterRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to remove ${chapterIds.size} chapters", e, "ChapterRepository")
             false
@@ -186,6 +200,8 @@ class ChapterRepositoryImpl(
             }
             IReaderLog.debug("Successfully removed chapters for book: $bookId", "ChapterRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to remove chapters for book: $bookId", e, "ChapterRepository")
             false
@@ -209,4 +225,5 @@ class ChapterRepositoryImpl(
             dateUpload = update.dateUpload ?: existing.dateUpload
         )
     }
-}
+}
+

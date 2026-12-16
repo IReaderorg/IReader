@@ -24,6 +24,8 @@ class VoiceModelRepositoryImpl(
     override suspend fun getAvailableVoices(): Result<List<VoiceModel>> {
         return try {
             Result.success(VoiceCatalog.getAllVoices())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -32,6 +34,8 @@ class VoiceModelRepositoryImpl(
     override suspend fun getVoicesByLanguage(language: String): Result<List<VoiceModel>> {
         return try {
             Result.success(VoiceCatalog.getVoicesByLanguage(language))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -58,6 +62,8 @@ class VoiceModelRepositoryImpl(
                 VoiceCatalog.getVoiceById(id)
             }
             Result.success(installedVoices)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -99,6 +105,8 @@ class VoiceModelRepositoryImpl(
             }
             
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -111,6 +119,8 @@ class VoiceModelRepositoryImpl(
     override suspend fun getVoiceById(voiceId: String): Result<VoiceModel?> {
         return try {
             Result.success(VoiceCatalog.getVoiceById(voiceId))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

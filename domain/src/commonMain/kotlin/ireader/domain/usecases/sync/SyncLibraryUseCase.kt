@@ -20,6 +20,8 @@ class SyncLibraryUseCase(
             // Sync logic would go here
             // This is a placeholder - actual implementation depends on RemoteRepository interface
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

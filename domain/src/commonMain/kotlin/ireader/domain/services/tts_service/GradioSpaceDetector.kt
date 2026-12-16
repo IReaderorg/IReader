@@ -128,6 +128,8 @@ object GradioSpaceDetector {
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "$TAG: Failed to query $endpoint: ${e.message}" }
             }
@@ -180,6 +182,8 @@ object GradioSpaceDetector {
             }
 
             null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Error parsing schema JSON: ${e.message}" }
             null

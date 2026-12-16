@@ -33,8 +33,8 @@ class CommunityTranslationRepositoryImpl(
         if (metadata != null) {
             val contentResult = r2Client.downloadTranslation(metadata.r2ObjectKey)
 
-            return if (contentResult.isSuccess) {
-                val compressedContent = contentResult.getOrNull()!!
+            val compressedContent = contentResult.getOrNull()
+            return if (compressedContent != null) {
                 val decompressedContent = TextCompressor.decompress(compressedContent)
                 d1Client.incrementDownloadCount(metadata.id)
 
@@ -64,8 +64,8 @@ class CommunityTranslationRepositoryImpl(
             val best = translations.first()
             val contentResult = r2Client.downloadTranslation(best.r2ObjectKey)
 
-            return if (contentResult.isSuccess) {
-                val compressedContent = contentResult.getOrNull()!!
+            val compressedContent = contentResult.getOrNull()
+            return if (compressedContent != null) {
                 val decompressedContent = TextCompressor.decompress(compressedContent)
                 d1Client.incrementDownloadCount(best.id)
 
@@ -121,11 +121,9 @@ class CommunityTranslationRepositoryImpl(
             engineId = engineId
         )
 
-        if (uploadResult.isFailure) {
-            return Result.failure(uploadResult.exceptionOrNull() ?: Exception("R2 upload failed"))
+        val r2ObjectKey = uploadResult.getOrElse { error ->
+            return Result.failure(error)
         }
-
-        val r2ObjectKey = uploadResult.getOrNull()!!
         val translationId = randomUUID()
         val now = currentTimeToLong()
 
@@ -173,13 +171,10 @@ class CommunityTranslationRepositoryImpl(
     override suspend fun getTranslationContent(metadata: TranslationMetadata): Result<String> {
         val contentResult = r2Client.downloadTranslation(metadata.r2ObjectKey)
 
-        return if (contentResult.isSuccess) {
-            val compressedContent = contentResult.getOrNull()!!
+        return contentResult.map { compressedContent ->
             val decompressedContent = TextCompressor.decompress(compressedContent)
             d1Client.incrementDownloadCount(metadata.id)
-            Result.success(decompressedContent)
-        } else {
-            Result.failure(contentResult.exceptionOrNull() ?: Exception("Failed to download content"))
+            decompressedContent
         }
     }
 

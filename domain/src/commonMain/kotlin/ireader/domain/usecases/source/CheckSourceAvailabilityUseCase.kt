@@ -86,6 +86,8 @@ class CheckSourceAvailabilityUseCase(
                             maxChapterDifference = chapterDifference
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "Error checking source ${catalog.name}: ${e.message}" }
                     // Continue checking other sources
@@ -105,6 +107,8 @@ class CheckSourceAvailabilityUseCase(
             sourceComparisonRepository.upsertSourceComparison(comparison)
             
             Result.success(if (betterSourceId != null) comparison else null)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error checking source availability: ${e.message}" }
             Result.failure(e)

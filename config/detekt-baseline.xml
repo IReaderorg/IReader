@@ -420,6 +420,7 @@
     <ID>CyclomaticComplexMethod:AndroidCatalogLoader.kt$AndroidCatalogLoader$@SuppressLint("QueryPermissionsNeeded") override suspend fun loadAll(): List&lt;CatalogLocal></ID>
     <ID>CyclomaticComplexMethod:AndroidPreferencesMigration.kt$AndroidPreferencesMigration$override suspend fun migrate(currentData: Preferences): Preferences</ID>
     <ID>CyclomaticComplexMethod:AndroidTranslationService.kt$AndroidTranslationService$private fun updateNotification(progressMap: Map&lt;Long, TranslationProgress>)</ID>
+    <ID>CyclomaticComplexMethod:AniListApi.kt$AniListApi$private fun parseSearchResults(response: JsonObject): List&lt;TrackSearchResult></ID>
     <ID>CyclomaticComplexMethod:AppUpdateDownloadService.kt$AppUpdateDownloadService$private fun startDownload(downloadUrl: String, fileName: String, version: String, totalSizeExtra: Long = -1L)</ID>
     <ID>CyclomaticComplexMethod:AppUpdateFullScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun AppUpdateFullScreen( state: AppUpdateState, onDownload: () -> Unit, onInstall: () -> Unit, onRemindLater: () -> Unit, onSkipVersion: () -> Unit, onDismiss: () -> Unit, onCancelDownload: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>CyclomaticComplexMethod:AppearanceSettingScreen.kt$@Composable fun AppearanceSettingScreen( modifier: Modifier = Modifier, onPopBackStack: () -> Unit, saveDarkModePreference: (PreferenceValues.ThemeMode) -> Unit, vm: AppearanceViewModel, scaffoldPaddingValues: PaddingValues, onColorChange: () -> Unit, onColorReset: () -> Unit )</ID>
@@ -483,8 +484,11 @@
     <ID>CyclomaticComplexMethod:CommonTTSScreen.kt$SentenceHighlighter$fun estimateSentenceDuration(chunk: String, speechSpeed: Float, calibratedWPM: Float? = null): Long</ID>
     <ID>CyclomaticComplexMethod:CommonTTSScreen.kt$SentenceHighlighter$fun splitIntoSentences(text: String): List&lt;String></ID>
     <ID>CyclomaticComplexMethod:Components.kt$@Composable fun Components.Build()</ID>
+    <ID>CyclomaticComplexMethod:ContentFilterUseCase.kt$ContentFilterUseCase$private suspend fun getCompiledFilterBundle(bookId: Long? = null): FilterBundle</ID>
     <ID>CyclomaticComplexMethod:ContinuousReaderMode.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun ContinuousReaderContent( vm: ReaderScreenViewModel, modifier: Modifier = Modifier, lazyListState: LazyListState, onNext: () -> Unit, onShowComments: (ireader.domain.models.entities.Chapter) -> Unit, )</ID>
+    <ID>CyclomaticComplexMethod:CoquiPlatform.kt$AndroidGradioAudioPlayer$override suspend fun play(audioData: ByteArray, onComplete: () -> Unit)</ID>
     <ID>CyclomaticComplexMethod:CoquiPlatform.kt$DesktopGradioAudioPlayer$private fun detectAudioFormat(data: ByteArray): AudioFileFormat</ID>
+    <ID>CyclomaticComplexMethod:CoquiPlatform.kt$DesktopGradioAudioPlayer$private fun playWavAudio(audioData: ByteArray, onComplete: () -> Unit)</ID>
     <ID>CyclomaticComplexMethod:CoquiTTSService.kt$CoquiTTSService$override suspend fun synthesize( text: String, voiceId: String, speed: Float, pitch: Float ): Result&lt;AudioData></ID>
     <ID>CyclomaticComplexMethod:CrashActivity.kt$@Composable fun CrashScreen(crashReport: CrashReport)</ID>
     <ID>CyclomaticComplexMethod:CustomTTSEngineScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun CustomTTSEngineScreen( config: GradioTTSConfig, onDismiss: () -> Unit, onSave: (GradioTTSConfig) -> Unit, onAutoDetect: ((String, String?, (Result&lt;GradioTTSConfig>) -> Unit) -> Unit)? = null, onTestCustomConfig: ((GradioTTSConfig, (Result&lt;ByteArray>) -> Unit) -> Unit)? = null, modifier: Modifier = Modifier )</ID>
@@ -496,11 +500,13 @@
     <ID>CyclomaticComplexMethod:DesktopDiscoveryDataSource.kt$DesktopDiscoveryDataSource$private fun findBestNetworkInterface(): java.net.NetworkInterface?</ID>
     <ID>CyclomaticComplexMethod:DesktopDownloadNotification.kt$@Composable private fun DownloadListItem( download: DownloadProgress, modifier: Modifier = Modifier )</ID>
     <ID>CyclomaticComplexMethod:DesktopDownloadService.kt$DesktopDownloadService$override suspend fun initialize()</ID>
+    <ID>CyclomaticComplexMethod:DesktopTTSChapterAudioDelegate.kt$DesktopTTSChapterAudioDelegate$suspend fun downloadChapterAudio( chapterId: Long, onProgress: (Int, Int) -> Unit = { _, _ -> }, ): Result&lt;File></ID>
     <ID>CyclomaticComplexMethod:DesktopTTSEngineFactory.kt$DesktopPiperTTSEngineV2$override suspend fun speak(text: String, utteranceId: String)</ID>
+    <ID>CyclomaticComplexMethod:DesktopTTSService.kt$DesktopTTSService$fun initialize()</ID>
     <ID>CyclomaticComplexMethod:DesktopTTSService.kt$DesktopTTSService$private suspend fun readText()</ID>
     <ID>CyclomaticComplexMethod:DesktopTTSService.kt$DesktopTTSService$private suspend fun readTextWithGradio(text: String)</ID>
-    <ID>CyclomaticComplexMethod:DesktopTTSService.kt$DesktopTTSService$suspend fun downloadChapterAudio( chapterId: Long, onProgress: (Int, Int) -> Unit = { _, _ -> } ): Result&lt;java.io.File></ID>
-    <ID>CyclomaticComplexMethod:DesktopTTSService.kt$DesktopTTSService$suspend fun selectVoiceModel(modelId: String)</ID>
+    <ID>CyclomaticComplexMethod:DesktopTTSService.kt$DesktopTTSService$private suspend fun readTextWithPiper(text: String)</ID>
+    <ID>CyclomaticComplexMethod:DesktopTTSVoiceModelDelegate.kt$DesktopTTSVoiceModelDelegate$suspend fun selectVoiceModel(modelId: String)</ID>
     <ID>CyclomaticComplexMethod:DesktopTsundokuExtensionLoader.kt$DesktopTsundokuExtensionLoader$fun loadSources(pkgName: String, apkFile: File, data: TsundokuValidatedData): List&lt;Source></ID>
     <ID>CyclomaticComplexMethod:DesktopTsundokuExtensionLoader.kt$DesktopTsundokuExtensionLoader$fun validateMetadata(pkgName: String, apkFile: ApkFile): TsundokuValidatedData?</ID>
     <ID>CyclomaticComplexMethod:DiscordQuoteRepositoryImpl.kt$DiscordQuoteRepositoryImpl$override suspend fun submitQuote( quote: LocalQuote, style: QuoteCardStyle, username: String ): Result&lt;Unit></ID>
@@ -514,6 +520,7 @@
     <ID>CyclomaticComplexMethod:EnhancedSourceHeader.kt$private fun getLanguageEmoji(languageCode: String): String?</ID>
     <ID>CyclomaticComplexMethod:EpubBuilder.kt$EpubBuilder$private fun detectImageFormat(data: ByteArray): Pair&lt;String, String></ID>
     <ID>CyclomaticComplexMethod:EpubBuilder.kt$EpubBuilder$private suspend fun processChapters( chapters: List&lt;Chapter>, options: ExportOptions, translationsMap: Map&lt;Long, ireader.domain.models.entities.TranslatedChapter> = emptyMap() ): List&lt;EpubChapter></ID>
+    <ID>CyclomaticComplexMethod:EpubCreator.kt$EpubCreator$actual suspend operator fun invoke( book: Book, uri: ireader.domain.models.common.Uri, currentEvent: (String) -> Unit )</ID>
     <ID>CyclomaticComplexMethod:EpubExportServiceImpl.kt$EpubExportServiceImpl$private fun detectImageFormat(data: ByteArray): Pair&lt;String, String></ID>
     <ID>CyclomaticComplexMethod:EpubExportServiceImpl.kt$EpubExportServiceImpl$private suspend fun generateEpubContent( book: Book, chapters: List&lt;Chapter>, options: EpubExportOptions, onProgress: (Float, String) -> Unit ): ByteArray</ID>
     <ID>CyclomaticComplexMethod:EpubTextExtractor.kt$EpubTextExtractor$fun extractTextContent(doc: Document): List&lt;Text></ID>
@@ -532,6 +539,7 @@
     <ID>CyclomaticComplexMethod:FlareSolverrDownloadHandler.kt$@Composable fun FlareSolverrStatusCard( state: FlareSolverrDownloadState, isServerRunning: Boolean, onDownloadClick: () -> Unit, onStartServer: () -> Unit, onStopServer: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>CyclomaticComplexMethod:FlareSolverrPlugin.kt$FlareSolverrProvider$override suspend fun bypass(request: BypassRequest): PluginBypassResult</ID>
     <ID>CyclomaticComplexMethod:FontRegistry.kt$FontRegistry$suspend fun validateFontFile(file: VirtualFile): Boolean</ID>
+    <ID>CyclomaticComplexMethod:FontUseCase.kt$FontUseCase$suspend fun getRemoteFonts(): List&lt;String></ID>
     <ID>CyclomaticComplexMethod:FreeAITranslateEngine.kt$FreeAITranslateEngine$override suspend fun translate( texts: List&lt;String>, source: String, target: String, onProgress: (Int) -> Unit, onSuccess: (List&lt;String>) -> Unit, onError: (UiText) -> Unit )</ID>
     <ID>CyclomaticComplexMethod:GeminiImageGenerator.kt$GeminiImageGenerator$suspend fun fetchAvailableModels(apiKey: String): Result&lt;List&lt;ImageModel>></ID>
     <ID>CyclomaticComplexMethod:GenericGradioTTSEngine.kt$GenericGradioTTSEngine$private fun buildRequestBody(text: String): String</ID>
@@ -545,6 +553,7 @@
     <ID>CyclomaticComplexMethod:GlobalSearchScreenModern.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun GlobalSearchScreenModern( vm: GlobalSearchViewModel, onPopBackStack: () -> Unit, onSearch: (query: String) -> Unit, onBook: (Book) -> Unit, onGoToExplore: (SearchItem) -> Unit, modifier: Modifier = Modifier, )</ID>
     <ID>CyclomaticComplexMethod:GlobalSearchViewModel.kt$GlobalSearchViewModel$fun searchBooks(query: String)</ID>
     <ID>CyclomaticComplexMethod:GlossaryScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun GlossaryScreen( state: GlossaryState, onBack: () -> Unit, onSelectBook: (Long, String) -> Unit, onSelectGlobalBook: (String, String) -> Unit, onClearSelectedBook: () -> Unit, onSearchQueryChange: (String) -> Unit, onFilterTypeChange: (GlossaryTermType?) -> Unit, onShowAddDialog: () -> Unit, onHideAddDialog: () -> Unit, onShowAddBookDialog: () -> Unit, onHideAddBookDialog: () -> Unit, onSetEditingEntry: (Glossary?) -> Unit, onSetEditingGlobalEntry: (GlobalGlossary?) -> Unit, onAddEntry: (String, String, GlossaryTermType, String?) -> Unit, onAddGlobalEntry: (String, String, GlossaryTermType, String?) -> Unit, onEditEntry: (Glossary) -> Unit, onEditGlobalEntry: (GlobalGlossary) -> Unit, onDeleteEntry: (Long) -> Unit, onDeleteGlobalEntry: (Long) -> Unit, onExport: ((String) -> Unit) -> Unit, onExportGlobal: ((String) -> Unit) -> Unit, onImport: (String) -> Unit, onImportGlobal: (String) -> Unit, onViewModeChange: (GlossaryViewMode) -> Unit, onSyncToRemote: () -> Unit, onSyncFromRemote: () -> Unit, onSyncAll: () -> Unit, onAddGlobalBook: (String, String, String, String) -> Unit, onClearError: () -> Unit, onClearSuccessMessage: () -> Unit, modifier: Modifier = Modifier )</ID>
+    <ID>CyclomaticComplexMethod:GoogleDriveAuthenticatorDesktop.kt$GoogleDriveAuthenticatorDesktop$override suspend fun refreshToken(): Result&lt;Unit></ID>
     <ID>CyclomaticComplexMethod:GoogleDriveSyncServiceImpl.kt$GoogleDriveSyncServiceImpl$override suspend fun sync(): Result&lt;CloudSyncResult></ID>
     <ID>CyclomaticComplexMethod:GoogleTranslateML.kt$GoogleTranslateML$private suspend fun translateSingleParagraphWithRetry(client: Any, text: String): String?</ID>
     <ID>CyclomaticComplexMethod:GradioConfigEditDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun GradioConfigEditDialog( config: GradioTTSConfig, onDismiss: () -> Unit, onSave: (GradioTTSConfig) -> Unit, onAutoDetect: ((String, String?, (Result&lt;GradioTTSConfig>) -> Unit) -> Unit)? = null, onTestCustomConfig: ((GradioTTSConfig, (Result&lt;ByteArray>) -> Unit) -> Unit)? = null )</ID>
@@ -593,9 +602,11 @@
     <ID>CyclomaticComplexMethod:JSPluginLoader.kt$JSPluginLoader$suspend fun loadPlugin(file: Path): JSPluginCatalog?</ID>
     <ID>CyclomaticComplexMethod:JSPluginLoaderTest.kt$JSPluginLoaderTest$private fun convertLanguageNameToCode(languageName: String?): String</ID>
     <ID>CyclomaticComplexMethod:JSPluginSource.kt$JSPluginSource$private fun parseDate(dateText: String?): Long</ID>
+    <ID>CyclomaticComplexMethod:KitsuApi.kt$KitsuApi$private fun parseSearchResults(response: JsonObject): List&lt;TrackSearchResult></ID>
     <ID>CyclomaticComplexMethod:KokoroTTSEngine.kt$KokoroTTSEngine$private fun findPythonExecutable(): String?</ID>
     <ID>CyclomaticComplexMethod:KokoroTTSEngine.kt$KokoroTTSEngine$private suspend fun synthesizeSingle( text: String, voice: String, speed: Float ): Result&lt;ByteArray></ID>
     <ID>CyclomaticComplexMethod:LNReaderBackupParserPlatform.ios.kt$DeflateInflater$private fun inflateDynamic()</ID>
+    <ID>CyclomaticComplexMethod:LNReaderBackupParserPlatform.kt$actual suspend fun parseBackupPlatform(bytes: ByteArray): LNReaderBackup</ID>
     <ID>CyclomaticComplexMethod:LNReaderBackupParserPlatform.kt$fun extractChapterContentFromDownloadZip(backupBytes: ByteArray): Map&lt;Int, String></ID>
     <ID>CyclomaticComplexMethod:LNReaderBackupParserPlatform.kt$suspend fun parseBackupStreamingPlatform( inputStream: java.io.InputStream, callback: LNReaderBackupStreamCallback )</ID>
     <ID>CyclomaticComplexMethod:LNReaderImportException.kt$LNReaderImportException.Companion$fun fromException(e: Throwable): LNReaderImportException</ID>
@@ -614,6 +625,7 @@
     <ID>CyclomaticComplexMethod:LocalTTSEngine.kt$LocalTTSEngine$private fun ensureQueueWorker(): Job?</ID>
     <ID>CyclomaticComplexMethod:MainActivity.kt$MainActivity$private fun handleIntentAction(intent: Intent, navController: NavHostController, isNewIntent: Boolean = false): Boolean</ID>
     <ID>CyclomaticComplexMethod:Material3PaletteGenerator.kt$Material3PaletteGenerator$private fun scheme( h: Float, s: Float, l: Float, isDark: Boolean, primaryHue: Float = h, primarySat: Float = s, primaryLight: Float = l, secondaryHue: Float = (h + 30f) % 360f, secondarySat: Float = s * 0.85f, secondaryLight: Float = if (isDark) 0.58f else 0.4f, tertiaryHue: Float = (h + 180f) % 360f, tertiarySat: Float = s * 0.9f, tertiaryLight: Float = if (isDark) 0.55f else 0.45f, bgSat: Float = s * 0.25f, bgLight: Float = if (isDark) 0.06f else 0.96f, surfSat: Float = s * 0.2f, surfLight: Float = if (isDark) 0.1f else 0.94f ): DomainColorScheme</ID>
+    <ID>CyclomaticComplexMethod:MigrateToSourceUseCase.kt$MigrateToSourceUseCase$operator fun invoke( bookId: Long, targetSourceId: Long, flags: MigrationFlags = MigrationFlags() ): Flow&lt;MigrationProgress></ID>
     <ID>CyclomaticComplexMethod:ModelDownloadDialog.kt$@Composable fun ModelDownloadDialog( model: VoiceModel, downloadFlow: Flow&lt;DownloadProgress>, onDismiss: () -> Unit, onDownloadComplete: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>CyclomaticComplexMethod:ModernBookHeader.kt$@Composable fun ModernBookHeader( book: Book, source: Source?, onTitle: (String) -> Unit, onCopyTitle: (String) -> Unit, onCoverClick: (() -> Unit)? = null, modifier: Modifier = Modifier )</ID>
     <ID>CyclomaticComplexMethod:ModernCatalogCard.kt$@Composable private fun ModernCatalogActions( catalog: Catalog, installStep: InstallStep?, onInstall: (() -> Unit)?, onUninstall: (() -> Unit)?, onPinToggle: (() -> Unit)?, onCancelInstaller: (() -> Unit)?, sourceStatus: SourceStatus?, onLogin: (() -> Unit)?, onMigrate: (() -> Unit)?, )</ID>
@@ -733,7 +745,9 @@
     <ID>CyclomaticComplexMethod:TTSStateAdapter.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TTSV2CommonScreen( adapter: TTSViewModelAdapter, sleepTimerState: TTSSleepTimerUseCase.SleepTimerState? = null, onSleepTimerStart: ((Int) -> Unit)? = null, onSleepTimerCancel: (() -> Unit)? = null, onBack: () -> Unit, onOpenSettings: () -> Unit = {}, // Display customization backgroundColor: Color = MaterialTheme.colorScheme.background, textColor: Color = MaterialTheme.colorScheme.onBackground, highlightColor: Color = MaterialTheme.colorScheme.primaryContainer, fontSize: Int = 18, textAlignment: TextAlign = TextAlign.Start, lineHeight: Int = 24, paragraphIndent: Int = 0, paragraphDistance: Int = 8, fontWeight: Int = 400, isTabletOrDesktop: Boolean = false, modifier: Modifier = Modifier )</ID>
     <ID>CyclomaticComplexMethod:TTSTextHighlight.kt$fun calculateCurrentSentenceRange( text: String, currentPosition: Int ): IntRange?</ID>
     <ID>CyclomaticComplexMethod:TTSV2ScreenSpec.kt$TTSV2ScreenSpec$@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class) @Composable fun Content()</ID>
+    <ID>CyclomaticComplexMethod:TcpTransferDataSource.kt$TcpTransferDataSource$private suspend fun handleConnection(socket: Socket, isServer: Boolean)</ID>
     <ID>CyclomaticComplexMethod:TextReplacementScreen.kt$@Composable fun TextReplacementDialog( replacement: TextReplacement?, onDismiss: () -> Unit, onSave: (name: String, findText: String, replaceText: String, caseSensitive: Boolean) -> Unit, validatePattern: ((String) -> String?)? = null, isRegexPattern: ((String) -> Boolean)? = null, escapePattern: ((String) -> String)? = null )</ID>
+    <ID>CyclomaticComplexMethod:TextReplacementUseCase.kt$TextReplacementUseCase$fun prepareReplacement(replacement: TextReplacement): PreparedReplacement</ID>
     <ID>CyclomaticComplexMethod:TextReplacementUseCase.kt$TextReplacementUseCase.Companion$fun isRegexPattern(pattern: String): Boolean</ID>
     <ID>CyclomaticComplexMethod:TextReplacementViewModel.kt$TextReplacementViewModel$fun validateRegexPattern(pattern: String): String?</ID>
     <ID>CyclomaticComplexMethod:ThemeOption.kt$private fun getThemeName(themeId: Long): String</ID>
@@ -837,7 +851,6 @@
     <ID>EmptyFunctionBlock:IBackHandler.kt${ }</ID>
     <ID>EmptyFunctionBlock:IUseController.kt$IUseController${ }</ID>
     <ID>EmptyFunctionBlock:IUseController.kt${}</ID>
-    <ID>EmptyFunctionBlock:JSEngineFactory.kt$StubJSEngine${}</ID>
     <ID>EmptyFunctionBlock:KcefWebSettings.kt$KcefWebSettings${}</ID>
     <ID>EmptyFunctionBlock:KcefWebViewProvider.kt$KcefWebViewProvider${ }</ID>
     <ID>EmptyFunctionBlock:KcefWebViewProvider.kt$KcefWebViewProvider.KcefViewDelegate${ }</ID>
@@ -899,8 +912,6 @@
     <ID>ForbiddenComment:CharacterArtGalleryScreen.kt$// Discord channel URL - TODO: Make this configurable via app settings or remote config</ID>
     <ID>ForbiddenComment:CharacterArtViewModel.kt$CharacterArtScreenState$// TODO: Memory optimization - Consider storing URI/path instead of ByteArray</ID>
     <ID>ForbiddenComment:ConfigurableSource.kt$// TODO: use getSourcePreferences once all extensions are on ext-lib 1.5</ID>
-    <ID>ForbiddenComment:DateExt.ios.kt$// TODO: Implement using NSDateFormatter with relative formatting</ID>
-    <ID>ForbiddenComment:DateExt.ios.kt$DateTimeFormatter$// TODO: Implement using NSDateFormatter</ID>
     <ID>ForbiddenComment:DesktopTTSService.kt$DesktopTTSService$// TODO: Update Maya engine when implemented</ID>
     <ID>ForbiddenComment:DomainModule.kt$// TODO: Replace with actual user authentication integration</ID>
     <ID>ForbiddenComment:EpubExportServiceImpl.kt$EpubExportServiceImpl$// TODO: Implement HTML cleaning if needed</ID>
@@ -932,9 +943,6 @@
     <ID>ForbiddenComment:SyncPlatformModule.ios.kt$* iOS mDNS service discovery (stub implementation). * * TODO: Implement using NSNetService/Bonjour for service discovery.</ID>
     <ID>ForbiddenComment:SyncPlatformModule.ios.kt$* iOS secure key storage (stub implementation). * * TODO: Implement using iOS Keychain Services for secure key storage.</ID>
     <ID>ForbiddenComment:SyncPlatformModule.ios.kt$* iOS-specific Koin module for sync data sources and encryption services. * * TODO: Implement iOS-specific sync services: * - IosDiscoveryDataSource: Use Bonjour/NSNetService for mDNS service discovery * - IosCertificateService: Use Security framework for certificate management * - IosKeyStorageService: Use Keychain Services for secure key storage * * Currently provides stub implementations to allow compilation.</ID>
-    <ID>ForbiddenComment:SystemCompat.ios.kt$RuntimeCompat$// TODO: Implement using NSProcessInfo.processInfo.physicalMemory</ID>
-    <ID>ForbiddenComment:SystemCompat.ios.kt$RuntimeCompat$// TODO: Implement using NSProcessInfo.processInfo.processorCount</ID>
-    <ID>ForbiddenComment:SystemCompat.ios.kt$RuntimeCompat$// TODO: Implement using mach_task_basic_info</ID>
     <ID>ForbiddenComment:TelemetrySystem.kt$TelemetrySystem$// TODO: Implement proper privacy preferences check</ID>
     <ID>ForbiddenComment:UpdateFundingGoalUseCase.kt$UpdateFundingGoalUseCase$// TODO: In production, this would also:</ID>
     <ID>ForbiddenComment:UpdateFundingGoalUseCase.kt$UpdateFundingGoalUseCase$// TODO: In production:</ID>
@@ -1137,7 +1145,7 @@
     <ID>LargeClass:BookDetailViewModel.kt$BookDetailViewModel : BaseViewModel</ID>
     <ID>LargeClass:DesktopTTSService.kt$DesktopTTSService : KoinComponent</ID>
     <ID>LargeClass:GenericGradioTTSEngine.kt$GenericGradioTTSEngine : TTSEngine</ID>
-    <ID>LargeClass:JSEngineFactory.kt$AdapterCodeCache</ID>
+    <ID>LargeClass:JSAdapterCode.kt$JSAdapterCode</ID>
     <ID>LargeClass:JSLibraryProvider.kt$JSLibraryProvider</ID>
     <ID>LargeClass:JSPluginBridge.kt$JSPluginBridge</ID>
     <ID>LargeClass:JSPluginLoader.kt$JSPluginLoader</ID>
@@ -1213,6 +1221,7 @@
     <ID>LongMethod:BackupOrchestrator.kt$BackupOrchestrator$private suspend fun restoreMonolithicOrLegacy( uri: Uri, options: RestoreOptions, onProgress: (RestoreProgress) -> Unit, ): RestoreSummary</ID>
     <ID>LongMethod:BackupOrchestrator.kt$BackupOrchestrator$private suspend fun restoreStreamingArchive( uri: Uri, options: RestoreOptions, onProgress: (RestoreProgress) -> Unit, ): RestoreSummary</ID>
     <ID>LongMethod:BackupOrchestrator.kt$BackupOrchestrator$suspend fun createBackup( uri: Uri, options: BackupOptions = BackupOptions(), onProgress: (BackupProgress) -> Unit = {}, ): Result&lt;BackupSummary></ID>
+    <ID>LongMethod:BackupOrchestrator.kt$BackupOrchestrator$suspend fun validateBackup(uri: Uri): Result&lt;ValidationResult></ID>
     <ID>LongMethod:BackupPayloadTest.kt$BackupPayloadTest$@Test fun testFullBackupPayloadSerializationAndDeserialization()</ID>
     <ID>LongMethod:BackupProgressDialog.kt$@Composable private fun BackupProgressContent( progress: BackupRestoreProgress, onDismiss: () -> Unit )</ID>
     <ID>LongMethod:BackupScreenViewModel.kt$BackupScreenViewModel$fun importLNReaderBackupFromUri( uri: ireader.domain.models.common.Uri, options: ImportLNReaderBackup.ImportOptions = ImportLNReaderBackup.ImportOptions() )</ID>
@@ -1325,9 +1334,11 @@
     <ID>LongMethod:ComponentShowcase.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ComponentShowcase()</ID>
     <ID>LongMethod:Components.kt$@Composable fun Components.Build()</ID>
     <ID>LongMethod:ConflictResolutionDialog.kt$@Composable fun ConflictResolutionDialog( conflicts: List&lt;DataConflict>, onResolve: (ConflictResolutionStrategy) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:ContentFilterUseCase.kt$ContentFilterUseCase$private suspend fun getCompiledFilterBundle(bookId: Long? = null): FilterBundle</ID>
     <ID>LongMethod:ContinuousReaderMode.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun ContinuousReaderContent( vm: ReaderScreenViewModel, modifier: Modifier = Modifier, lazyListState: LazyListState, onNext: () -> Unit, onShowComments: (ireader.domain.models.entities.Chapter) -> Unit, )</ID>
     <ID>LongMethod:CopyModeOverlay.kt$@Composable fun CopyModeOverlay( isActive: Boolean, onDone: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:CoquiPlatform.kt$AndroidGradioAudioPlayer$override suspend fun play(audioData: ByteArray, onComplete: () -> Unit)</ID>
+    <ID>LongMethod:CoquiPlatform.kt$DesktopGradioAudioPlayer$private fun playWavAudio(audioData: ByteArray, onComplete: () -> Unit)</ID>
     <ID>LongMethod:CoquiTTSPlayerAdapter.kt$CoquiTTSPlayerAdapter$override suspend fun speak(text: String, utteranceId: String): Result&lt;Unit></ID>
     <ID>LongMethod:CoquiTTSService.kt$CoquiTTSService$override suspend fun synthesize( text: String, voiceId: String, speed: Float, pitch: Float ): Result&lt;AudioData></ID>
     <ID>LongMethod:CoquiTTSService.kt$CoquiTTSService$private suspend fun playMp3AudioBlocking(mp3Bytes: ByteArray)</ID>
@@ -1359,10 +1370,10 @@
     <ID>LongMethod:DesktopPreferencesMigration.kt$DesktopPreferencesMigration$override suspend fun migrate(currentData: Preferences): Preferences</ID>
     <ID>LongMethod:DesktopReaderScreenTopBar.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun DesktopReaderScreenTopBar( vm: ReaderScreenViewModel, chapter: Chapter?, onPopBackStack: () -> Unit, onBookMark: () -> Unit, onWebView: () -> Unit, onRefresh: () -> Unit, onToggleTTSControls: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:DesktopSystemFontsInitializer.kt$DesktopSystemFontsInitializer$private fun getSystemFontsList(): List&lt;CustomFont></ID>
+    <ID>LongMethod:DesktopTTSService.kt$DesktopTTSService$fun initialize()</ID>
     <ID>LongMethod:DesktopTTSService.kt$DesktopTTSService$private fun readPrefs()</ID>
     <ID>LongMethod:DesktopTTSService.kt$DesktopTTSService$private suspend fun readTextWithGradio(text: String)</ID>
     <ID>LongMethod:DesktopTTSService.kt$DesktopTTSService$private suspend fun readTextWithPiper(text: String)</ID>
-    <ID>LongMethod:DesktopTTSService.kt$DesktopTTSService$suspend fun selectVoiceModel(modelId: String)</ID>
     <ID>LongMethod:DesktopTTSTrayIntegration.kt$@Composable fun MenuScope.TTSTrayMenu( trayState: TrayState, notification: DesktopTTSNotificationImpl? = null )</ID>
     <ID>LongMethod:DesktopTsundokuExtensionLoader.kt$DesktopTsundokuExtensionLoader$fun loadSources(pkgName: String, apkFile: File, data: TsundokuValidatedData): List&lt;Source></ID>
     <ID>LongMethod:DesktopTsundokuExtensionLoader.kt$DesktopTsundokuExtensionLoader$fun validateMetadata(pkgName: String, apkFile: ApkFile): TsundokuValidatedData?</ID>
@@ -1386,6 +1397,7 @@
     <ID>LongMethod:DonationPromptDialog.kt$@Composable fun DonationPromptDialog( promptMessage: DonationPromptMessage, onDonateNow: () -> Unit, onMaybeLater: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:DownloadActionReceiver.kt$DownloadActionReceiver$override fun onReceive(context: Context, intent: Intent)</ID>
     <ID>LongMethod:DownloadNextChaptersDialog.kt$@Composable fun DownloadNextChaptersDialog( vm: BookDetailViewModel, totalChapters: Int, currentChapterIndex: Int = 0 )</ID>
+    <ID>LongMethod:DownloadUnreadChaptersUseCase.kt$DownloadUnreadChaptersUseCase$suspend fun downloadUnreadChapters( bookIds: List&lt;Long>, fromLastRead: Boolean = true ): DownloadResult</ID>
     <ID>LongMethod:DownloaderScreen.kt$@Composable private fun AnimatedDownloadActionButton( status: DownloadStatus, progress: Int, onManualDownload: () -> Unit, onRetry: () -> Unit )</ID>
     <ID>LongMethod:DownloaderScreen.kt$@Composable private fun FullPlayerSheetContent( activeDownload: Download?, coverUrl: String?, isRunning: Boolean, isPaused: Boolean, stats: DownloaderViewModel.DownloadStats, isWifiOnly: Boolean, onTogglePlayPause: () -> Unit, onSkip: () -> Unit, onRetryAll: () -> Unit, onCancelAll: () -> Unit, onClearCompleted: () -> Unit, onToggleWifiOnly: () -> Unit, onDismiss: () -> Unit )</ID>
     <ID>LongMethod:DownloaderScreen.kt$@Composable private fun SpotifyDownloadPlayerBar( activeDownload: Download?, coverUrl: String?, isRunning: Boolean, isPaused: Boolean, stats: DownloaderViewModel.DownloadStats, onTogglePlayPause: () -> Unit, onSkip: () -> Unit, onOpenFullPlayer: () -> Unit )</ID>
@@ -1525,7 +1537,6 @@
     <ID>LongMethod:JSASTParser.kt$JSASTParser$private fun extractMetadataObject(code: String): ObjectLiteral?</ID>
     <ID>LongMethod:JSASTParser.kt$JSASTParser$private fun removeComments(code: String): String</ID>
     <ID>LongMethod:JSBridgeServiceImpl.kt$JSBridgeServiceImpl$override suspend fun fetch(url: String, options: FetchOptions?): FetchResponse</ID>
-    <ID>LongMethod:JSEngineFactory.kt$AdapterCodeCache$private fun generateAdapterCode(): String</ID>
     <ID>LongMethod:JSEngineFactory.kt$GraalVMPluginWrapper$private suspend fun processPendingFetch()</ID>
     <ID>LongMethod:JSEngineFactory.kt$GraalVMReflectionEngine$override suspend fun loadPlugin(jsCode: String, pluginId: String): LNReaderPlugin</ID>
     <ID>LongMethod:JSEngineFactory.kt$GraalVMReflectionEngine$private fun setupBridge(ctx: Any)</ID>
@@ -1552,6 +1563,7 @@
     <ID>LongMethod:JsRuntimeHost.kt$JsRuntimeHost$fun prelude(): String</ID>
     <ID>LongMethod:KokoroTTSEngine.kt$KokoroTTSEngine$private fun installDependencies(kokoroPath: File)</ID>
     <ID>LongMethod:KokoroTTSEngine.kt$KokoroTTSEngine$private suspend fun synthesizeSingle( text: String, voice: String, speed: Float ): Result&lt;ByteArray></ID>
+    <ID>LongMethod:LNReaderBackupParserPlatform.kt$actual suspend fun parseBackupPlatform(bytes: ByteArray): LNReaderBackup</ID>
     <ID>LongMethod:LNReaderBackupParserPlatform.kt$fun extractChapterContentFromDownloadZip(backupBytes: ByteArray): Map&lt;Int, String></ID>
     <ID>LongMethod:LNReaderBackupParserPlatform.kt$suspend fun parseBackupStreamingPlatform( inputStream: java.io.InputStream, callback: LNReaderBackupStreamCallback )</ID>
     <ID>LongMethod:LNReaderImportProgressDialog.kt$@Composable private fun LNReaderImportProgressContent( progress: LNReaderImportProgress, onDismiss: () -> Unit )</ID>
@@ -1568,6 +1580,7 @@
     <ID>LongMethod:LibraryFilterBottomSheet.kt$@Composable private fun DisplaySection( columnCount: Int, displayMode: ireader.domain.models.DisplayMode, onColumnCountChange: (Int) -> Unit, onDisplayModeChange: (ireader.domain.models.DisplayMode) -> Unit, )</ID>
     <ID>LongMethod:LibraryFilterBottomSheet.kt$@Composable private fun SortSection( sorting: LibrarySort, onSortChange: (LibrarySort.Type) -> Unit, onSortDirectionToggle: () -> Unit )</ID>
     <ID>LongMethod:LibraryInsightsRepositoryImpl.kt$LibraryInsightsRepositoryImpl$override suspend fun getLibraryInsights(): LibraryInsights</ID>
+    <ID>LongMethod:LibraryInsightsRepositoryImpl.kt$LibraryInsightsRepositoryImpl$override suspend fun getRecommendations(limit: Int): List&lt;BookRecommendation></ID>
     <ID>LongMethod:LibraryMangaBadges.kt$@Composable fun LibraryBadges( unread: Int?, downloaded: Int?, modifier: Modifier = Modifier, isLocal: Boolean = false, sourceId: Long? = null, showLanguage: Boolean = false, isPinned: Boolean = false, isArchived: Boolean = false, )</ID>
     <ID>LongMethod:LibraryPager.kt$@OptIn(ExperimentalFoundationApi::class) @Composable internal fun LibraryPager( pagerState: androidx.compose.foundation.pager.PagerState, onClick: (book: BookItem) -> Unit, onLongClick: (BookItem) -> Unit = {}, goToLatestChapter: (book: BookItem) -> Unit = {}, categories: List&lt;CategoryWithCount>, pageCount: Int, layout: DisplayMode, selection: List&lt;Long> = emptyList&lt;Long>(), currentPage: Int, onPageChange: @Composable (page: Int) -> State&lt;List&lt;BookItem>>, showGoToLastChapterBadge: Boolean = false, showUnreadBadge: Boolean = false, showReadBadge: Boolean = false, showInLibraryBadge: Boolean = false, showDownloadedChaptersBadge: Boolean = false, showUnreadChaptersBadge: Boolean = false, showLocalMangaBadge: Boolean = false, showLanguageBadge: Boolean = false, getColumnsForOrientation: CoroutineScope.(Boolean) -> StateFlow&lt;Int>, columnsInPortrait: Int = 3, columnsInLandscape: Int = 5, onSaveScrollPosition: (categoryId: Long, index: Int, offset: Int) -> Unit = { _, _, _ -> }, getScrollPosition: (categoryId: Long) -> Pair&lt;Int, Int> = { 0 to 0 }, // Pagination callbacks onLoadMore: (categoryId: Long) -> Unit = {}, getPaginationState: (categoryId: Long) -> PaginationState = { PaginationState() }, )</ID>
     <ID>LongMethod:LibraryScreen.kt$@ExperimentalAnimationApi @Composable fun LibraryScreen( modifier: Modifier = Modifier, vm: LibraryViewModel, goToLatestChapter: (book: BookItem) -> Unit = {}, onBook: (book: BookItem) -> Unit, onLongBook: (book: BookItem) -> Unit, onDownload: () -> Unit, onDownloadUnread: () -> Unit, onMarkAsRead: () -> Unit, onMarkAsNotRead: () -> Unit, onDelete: () -> Unit, refreshUpdate: () -> Unit, onClickChangeCategory: () -> Unit, scaffoldPadding: PaddingValues, requestHideBottomNav: (Boolean) -> Unit, getColumnsForOrientation: CoroutineScope.(Boolean) -> StateFlow&lt;Int>, onPagerPageChange: (page: Int) -> Unit, showCategoryDialog: Boolean = false, editCategoryOnConfirm: () -> Unit, editCategoryDismissDialog: () -> Unit, editCategoryOnAddToInsertQueue: (Category) -> Unit, editCategoryOnRemoteInInsertQueue: (Category) -> Unit, editCategoryOnRemoteInDeleteQueue: (Category) -> Unit, editCategoryOnAddDeleteQueue: (Category) -> Unit, showFilterSheet: Boolean = false, onShowFilterSheet: () -> Unit = {}, onHideFilterSheet: () -> Unit = {}, // Navigation callback for empty state "Add Sources" button onNavigateToSources: () -> Unit = {} )</ID>
@@ -1704,6 +1717,7 @@
     <ID>LongMethod:QuickFontSizeAdjuster.kt$@Composable fun QuickFontSizeAdjuster( visible: Boolean, fontSize: Int, onFontSizeChange: (Int) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:QuickShareTransferSheet.kt$@Composable fun QuickShareTransferSheet( device: DiscoveredDevice, initialScope: SyncTransferScope, isDeviceSaved: Boolean, onToggleSaveDevice: () -> Unit, onStartTransfer: (SyncTransferScope) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:QuoteCardGenerator.kt$AndroidQuoteCardGenerator$override suspend fun generateQuoteCard(quote: LocalQuote, style: QuoteCardStyle): ByteArray</ID>
+    <ID>LongMethod:QuoteCardGenerator.kt$DesktopQuoteCardGenerator$override suspend fun generateQuoteCard(quote: LocalQuote, style: QuoteCardStyle): ByteArray</ID>
     <ID>LongMethod:QuoteCardGenerator.kt$IOSQuoteCardGenerator$@OptIn(ExperimentalForeignApi::class) override suspend fun generateQuoteCard(quote: LocalQuote, style: QuoteCardStyle): ByteArray</ID>
     <ID>LongMethod:QuoteCreationDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun QuoteCreationDialog( onDismiss: () -> Unit, onSave: (text: String, bookTitle: String, author: String) -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:QuoteCreationScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun QuoteCreationScreen( vm: QuoteCreationViewModel, onBack: () -> Unit, onSaveSuccess: () -> Unit, modifier: Modifier = Modifier )</ID>
@@ -1887,6 +1901,7 @@
     <ID>LongMethod:TextReplacementScreen.kt$@Composable fun TextReplacementDialog( replacement: TextReplacement?, onDismiss: () -> Unit, onSave: (name: String, findText: String, replaceText: String, caseSensitive: Boolean) -> Unit, validatePattern: ((String) -> String?)? = null, isRegexPattern: ((String) -> Boolean)? = null, escapePattern: ((String) -> String)? = null )</ID>
     <ID>LongMethod:TextReplacementScreen.kt$@Composable fun TextReplacementItem( replacement: TextReplacement, onToggle: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit )</ID>
     <ID>LongMethod:TextReplacementScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TextReplacementScreen( vm: TextReplacementViewModel, )</ID>
+    <ID>LongMethod:TextReplacementUseCase.kt$TextReplacementUseCase$fun prepareReplacement(replacement: TextReplacement): PreparedReplacement</ID>
     <ID>LongMethod:ThemePreview.kt$@Composable fun ThemePreview( theme: Theme, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:ThemePreviewCard.kt$@Composable fun ThemePreviewCard( theme: Theme, themeName: String, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:TopAppBar.kt$@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class) @Composable fun SearchToolbar( title: String, onSearch: ((String) -> Unit)? = null, onValueChange: ((String) -> Unit)? = null, actions: (@Composable RowScope.() -> Unit?)? = null, onPopBackStack: (() -> Unit)? = null, scrollBehavior: TopAppBarScrollBehavior? = null )</ID>
@@ -1992,6 +2007,9 @@
     <ID>LongParameterList:CharacterDatabaseManager.kt$CharacterDatabaseManager$( characterId: String, bookId: Long, arcType: ArcType, title: String, description: String, startChapter: ChapterReference )</ID>
     <ID>LongParameterList:CommunityTranslationRepository.kt$CommunityTranslationRepository$( originalContent: String, translatedContent: String, bookTitle: String, bookAuthor: String, bookCover: String = "", chapterName: String, chapterNumber: Float, sourceLanguage: String, targetLanguage: String, engineId: String, contributorId: String, contributorName: String )</ID>
     <ID>LongParameterList:CreateBackup.kt$CreateBackup$( private val fileSystem: FileSystem, private val mangaRepository: LibraryRepository, private val categoryRepository: CategoryRepository, private val chapterRepository: ChapterRepository, private val historyRepository: HistoryRepository, private val transactions: Transactions, private val fileSaver: FileSaver )</ID>
+    <ID>LongParameterList:DesktopTTSChapterAudioDelegate.kt$DesktopTTSChapterAudioDelegate$( private val chapterRepo: ChapterRepository, private val appPrefs: AppPreferences, private val audioCache: TTSAudioCache, private val chapterDownloader: ChapterAudioDownloader, private val synthesizer: PiperSpeechSynthesizer, private val kokoroAdapterProvider: () -> KokoroTTSAdapter, private val stateProvider: () -> DesktopTTSState, private val currentEngineProvider: () -> DesktopTTSService.TTSEngine, private val isKokoroAvailable: () -> Boolean, private val isGradioReady: () -> Boolean, private val loadChapter: suspend (Long) -> Unit, )</ID>
+    <ID>LongParameterList:DesktopTTSGradioCache.kt$DesktopTTSGradioCache$( currentParagraph: Int, content: List&lt;String>, scope: CoroutineScope, isPlaying: () -> Boolean, generateAudio: suspend (String) -> ByteArray?, onStateChanged: () -> Unit, )</ID>
+    <ID>LongParameterList:DesktopTTSVoiceModelDelegate.kt$DesktopTTSVoiceModelDelegate$( private val appPrefs: AppPreferences, private val modelManager: PiperModelManager, private val piperVoiceService: PiperVoiceService, private val synthesizer: PiperSpeechSynthesizer, private val usageAnalytics: UsageAnalytics, private val stateProvider: () -> DesktopTTSState, private val onSimulationMode: (String) -> Unit, private val onApplySavedSettings: () -> Unit, private val onPiperReady: () -> Unit, private val onPauseReading: () -> Unit, private val onStopReading: () -> Unit, private val onPlayReading: suspend () -> Unit, )</ID>
     <ID>LongParameterList:DiscordWebhookService.kt$DiscordWebhookService$( exceptionType: String, exceptionMessage: String, stackTrace: String, deviceModel: String, appVersion: String, androidVersion: String )</ID>
     <ID>LongParameterList:Downloader.kt$Downloader$( private val bookRepository: BookRepository, private val chapterRepository: ChapterRepository, private val catalogStore: CatalogStore, private val remoteUseCases: RemoteUseCases, private val insertUseCases: LocalInsertUseCases, private val localizeHelper: LocalizeHelper, private val downloadPreferences: DownloadPreferences, private val downloadProvider: DownloadProvider, private val downloadCache: DownloadCache, private val networkStateProvider: NetworkStateProvider )</ID>
     <ID>LongParameterList:EpubBuilder.ios.kt$ZipBuilder$( pathBytes: ByteArray, crc32: Long, compressedSize: Int, uncompressedSize: Int, compressionMethod: Int, localHeaderOffset: Int )</ID>
@@ -2067,7 +2085,7 @@
     <ID>LoopWithTooManyJumpStatements:CommonTTSScreen.kt$SentenceHighlighter$for</ID>
     <ID>LoopWithTooManyJumpStatements:CoquiPlatform.kt$DesktopGradioAudioPlayer$for</ID>
     <ID>LoopWithTooManyJumpStatements:CoquiTTSService.kt$CoquiTTSService$for</ID>
-    <ID>LoopWithTooManyJumpStatements:DesktopTTSService.kt$DesktopTTSService$for</ID>
+    <ID>LoopWithTooManyJumpStatements:DesktopTTSGradioCache.kt$DesktopTTSGradioCache$for</ID>
     <ID>LoopWithTooManyJumpStatements:DesktopTsundokuExtensionLoader.kt$DesktopTsundokuExtensionLoader$for</ID>
     <ID>LoopWithTooManyJumpStatements:Downloader.kt$Downloader$for</ID>
     <ID>LoopWithTooManyJumpStatements:ExtensionWatcher.kt$ExtensionWatcher$while</ID>
@@ -2680,16 +2698,8 @@
     <ID>MaxLineLength:DesktopTTSEngineFactory.kt$DesktopPiperTTSEngineV2$_events.tryEmit(EngineEvent.Error(utteranceId, "Piper TTS not initialized. Please select a voice model."))</ID>
     <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$Log.error { "Cannot load chapter content: source is not installed. Please install the source extension." }</ID>
     <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$Log.info { "Kokoro repository found but not fully installed (user can complete installation from TTS Manager)" }</ID>
-    <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$Log.info { "Starting prefetch from paragraph ${currentParagraph + 1}, cache size: ${gradioAudioCache.size}, cache bytes: ${getGradioCacheSizeBytes() / 1024}KB" }</ID>
     <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$Log.info { "TTS startReading - book: ${book?.title}, chapter: ${chapter?.name}, content size: ${chapter?.content?.size}, sourceId: ${book?.sourceId}" }</ID>
     <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$enableSimulationMode("Piper TTS not available. Please download a voice model or install Kokoro from TTS Manager.")</ID>
-    <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$ireader.domain.models.tts.VoiceGender.FEMALE -> ireader.domain.services.tts_service.piper.VoiceModel.Gender.FEMALE</ID>
-    <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$ireader.domain.models.tts.VoiceGender.MALE -> ireader.domain.services.tts_service.piper.VoiceModel.Gender.MALE</ID>
-    <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$ireader.domain.models.tts.VoiceGender.NEUTRAL -> ireader.domain.services.tts_service.piper.VoiceModel.Gender.NEUTRAL</ID>
-    <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$ireader.domain.models.tts.VoiceQuality.HIGH -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.HIGH</ID>
-    <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$ireader.domain.models.tts.VoiceQuality.LOW -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.LOW</ID>
-    <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$ireader.domain.models.tts.VoiceQuality.MEDIUM -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.MEDIUM</ID>
-    <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$ireader.domain.models.tts.VoiceQuality.PREMIUM -> ireader.domain.services.tts_service.piper.VoiceModel.Quality.HIGH</ID>
     <ID>MaxLineLength:DesktopTTSService.kt$DesktopTTSService$val durationMs = (audioData.samples.size.toLong() * 1000L) / (audioData.sampleRate * audioData.channels * bytesPerSample)</ID>
     <ID>MaxLineLength:DesktopTrackingSyncScheduler.kt$DesktopTrackingSyncScheduler$Log.info { "Desktop tracking sync scheduled every $intervalMinutes minutes (WiFi requirement ignored on desktop)" }</ID>
     <ID>MaxLineLength:DesktopTsundokuExtensionLoader.kt$DesktopTsundokuExtensionLoader$Log.info { "TsundokuDesktopLoader: Validated $pkgName: isNovel=$isNovel, classToLoad=$classToLoad, libVersion=$libVersion" }</ID>
@@ -4718,13 +4728,18 @@
     <ID>PackageNaming:DeleteChapters.kt$package ireader.domain.usecases.local.delete_usecases.chapter</ID>
     <ID>PackageNaming:DeleteChaptersByBookId.kt$package ireader.domain.usecases.local.delete_usecases.chapter</ID>
     <ID>PackageNaming:DesktopPiperVoiceDownloader.kt$package ireader.domain.services.tts_service</ID>
+    <ID>PackageNaming:DesktopTTSChapterAudioDelegate.kt$package ireader.domain.services.tts_service</ID>
+    <ID>PackageNaming:DesktopTTSDelegatesTest.kt$package ireader.domain.services.tts_service</ID>
     <ID>PackageNaming:DesktopTTSEngineFactory.kt$package ireader.domain.services.tts_service</ID>
     <ID>PackageNaming:DesktopTTSEngineFactory.kt$package ireader.domain.services.tts_service.v2</ID>
     <ID>PackageNaming:DesktopTTSEngines.kt$package ireader.domain.services.tts_service</ID>
+    <ID>PackageNaming:DesktopTTSGradioCache.kt$package ireader.domain.services.tts_service</ID>
     <ID>PackageNaming:DesktopTTSNotificationFactory.kt$package ireader.domain.services.tts_service</ID>
+    <ID>PackageNaming:DesktopTTSProcessMonitor.kt$package ireader.domain.services.tts_service</ID>
     <ID>PackageNaming:DesktopTTSService.kt$package ireader.domain.services.tts_service</ID>
     <ID>PackageNaming:DesktopTTSState.kt$package ireader.domain.services.tts_service</ID>
     <ID>PackageNaming:DesktopTTSTrayIntegration.kt$package ireader.domain.services.tts_service</ID>
+    <ID>PackageNaming:DesktopTTSVoiceModelDelegate.kt$package ireader.domain.services.tts_service</ID>
     <ID>PackageNaming:DohPrefUseCase.kt$package ireader.domain.usecases.preferences.reader_preferences</ID>
     <ID>PackageNaming:DownloadProgress.kt$package ireader.domain.services.tts_service.piper</ID>
     <ID>PackageNaming:DownloadUnreadChaptersUseCase.kt$package ireader.domain.usecases.local.book_usecases</ID>
@@ -5152,11 +5167,12 @@
     <ID>ReturnCount:DesktopFlareSolverrAutoStarter.kt$DesktopFlareSolverrAutoStarter$private fun findExecutable(): File?</ID>
     <ID>ReturnCount:DesktopNotificationManager.kt$DesktopNotificationManager$private fun showAWTNotification(notification: NotificationData): Boolean</ID>
     <ID>ReturnCount:DesktopSystemFontsInitializer.kt$DesktopSystemFontsInitializer$private fun findFontFile(fontName: String, fontDirs: List&lt;File>): File?</ID>
-    <ID>ReturnCount:DesktopTTSService.kt$DesktopTTSService$private suspend fun ensureNextParagraphCached(nextParagraph: Int, content: List&lt;String>): Boolean</ID>
+    <ID>ReturnCount:DesktopTTSChapterAudioDelegate.kt$DesktopTTSChapterAudioDelegate$suspend fun downloadChapterAudio( chapterId: Long, onProgress: (Int, Int) -> Unit = { _, _ -> }, ): Result&lt;File></ID>
+    <ID>ReturnCount:DesktopTTSChapterAudioDelegate.kt$DesktopTTSChapterAudioDelegate$suspend fun preGenerateParagraphs(count: Int = 5)</ID>
+    <ID>ReturnCount:DesktopTTSGradioCache.kt$DesktopTTSGradioCache$suspend fun ensureParagraphCached( paragraph: Int, content: List&lt;String>, generateAudio: (suspend (String) -> ByteArray?)?, onStateChanged: () -> Unit = {}, ): Boolean</ID>
     <ID>ReturnCount:DesktopTTSService.kt$DesktopTTSService$private suspend fun readText()</ID>
     <ID>ReturnCount:DesktopTTSService.kt$DesktopTTSService$private suspend fun readTextWithGradio(text: String)</ID>
-    <ID>ReturnCount:DesktopTTSService.kt$DesktopTTSService$suspend fun downloadChapterAudio( chapterId: Long, onProgress: (Int, Int) -> Unit = { _, _ -> } ): Result&lt;java.io.File></ID>
-    <ID>ReturnCount:DesktopTTSService.kt$DesktopTTSService$suspend fun preGenerateParagraphs(count: Int = 5)</ID>
+    <ID>ReturnCount:DesktopTTSVoiceModelDelegate.kt$DesktopTTSVoiceModelDelegate$private suspend fun findOrRefreshModel(modelId: String): VoiceModel?</ID>
     <ID>ReturnCount:DesktopTsundokuExtensionLoader.kt$DesktopTsundokuExtensionLoader$fun validateMetadata(pkgName: String, apkFile: ApkFile): TsundokuValidatedData?</ID>
     <ID>ReturnCount:DesktopTsundokuExtensionLoader.kt$DesktopTsundokuExtensionLoader$private fun hasInterfaceOrSuperclass(clazz: Class&lt;*>?, targetName: String): Boolean</ID>
     <ID>ReturnCount:DeveloperPortalRepositoryImpl.kt$DeveloperPortalRepositoryImpl$override suspend fun grantAccess(grant: PluginAccessGrant): Result&lt;PluginAccessGrant></ID>
@@ -5539,7 +5555,6 @@
     <ID>SwallowedException:FlareSolverrClient.kt$FlareSolverrClientImpl$e: Exception</ID>
     <ID>SwallowedException:FlareSolverrPlugin.kt$FlareSolverrProvider$e: Exception</ID>
     <ID>SwallowedException:FontLoader.desktop.kt$e: Exception</ID>
-    <ID>SwallowedException:FreeAITranslateEngine.kt$FreeAITranslateEngine$e: Exception</ID>
     <ID>SwallowedException:GeminiImageGenerator.kt$GeminiImageGenerator$e: Exception</ID>
     <ID>SwallowedException:GeneralPreferencesExtensions.kt$ChapterSort.Companion$e: IllegalArgumentException</ID>
     <ID>SwallowedException:GenericGradioTTSEngine.kt$GenericGradioTTSEngine$e: CancellationException</ID>
@@ -5742,23 +5757,35 @@
     <ID>ThrowingExceptionsWithoutMessageOrCause:DeleteBookById.kt$UnFavoriteBook$IllegalArgumentException()</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:ImportChapterRangeTest.kt$ImportChapterRangeTest$IllegalStateException()</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:ReorderCategory.kt$ReorderCategory$IllegalArgumentException()</ID>
+    <ID>ThrowsCount:AddToLibrary.kt$AddToLibrary$suspend fun awaitFromBook(book: Book): Long</ID>
     <ID>ThrowsCount:AppUpdateDownloadService.kt$AppUpdateDownloadService$private fun startDownload(downloadUrl: String, fileName: String, version: String, totalSizeExtra: Long = -1L)</ID>
+    <ID>ThrowsCount:BackupOrchestrator.kt$BackupOrchestrator$private suspend fun restoreBook(book: BookSnapshot): Long</ID>
+    <ID>ThrowsCount:BackupOrchestrator.kt$BackupOrchestrator$private suspend fun restoreMonolithicOrLegacy( uri: Uri, options: RestoreOptions, onProgress: (RestoreProgress) -> Unit, ): RestoreSummary</ID>
     <ID>ThrowsCount:CatalogGithubApi.kt$CatalogGithubApi$private suspend fun fetchFromRepository(repo: ireader.domain.models.entities.ExtensionSource): List&lt;CatalogRemote></ID>
     <ID>ThrowsCount:CloudflareHttpSource.kt$CloudflareHttpSource$private suspend fun handleCloudflareChallenge( url: String, initialResponse: HttpResponse, requestBuilder: HttpRequestBuilder.() -> Unit ): HttpResponse</ID>
     <ID>ThrowsCount:CloudflareInterceptor.kt$CloudflareInterceptor$@SuppressLint("SetJavaScriptEnabled") private fun resolveWithNewWebView(request: Request, oldCookie: Cookie?): Boolean</ID>
     <ID>ThrowsCount:CollectionExt.kt$@Throws( IndexIsInvalidException::class, IndexLessThanZeroException::class, IndexGreaterThanCollectionSizeException::class ) inline fun &lt;T, K> List&lt;T>.next(mapBy: (T) -> K, currentItem: K): Pair&lt;Int, T></ID>
     <ID>ThrowsCount:CollectionExt.kt$@Throws( IndexIsInvalidException::class, IndexLessThanZeroException::class, IndexGreaterThanCollectionSizeException::class ) inline fun &lt;T, K> List&lt;T>.previous(item: K, mapBy: (T) -> K): Pair&lt;Int, T></ID>
+    <ID>ThrowsCount:ContentFilterUseCase.kt$ContentFilterUseCase$private suspend fun getCompiledFilterBundle(bookId: Long? = null): FilterBundle</ID>
     <ID>ThrowsCount:DeepSeekTranslateEngine.kt$DeepSeekTranslateEngine$private suspend fun callDeepSeekApi(apiKey: String, prompt: String, maxTokens: Int = 2000): String</ID>
-    <ID>ThrowsCount:DesktopTTSService.kt$DesktopTTSService$suspend fun selectVoiceModel(modelId: String)</ID>
+    <ID>ThrowsCount:DesktopKeyStorageService.kt$DesktopKeyStorageService$private fun loadOrGeneratePassword(): CharArray</ID>
+    <ID>ThrowsCount:DesktopTTSService.kt$DesktopTTSService$fun initialize()</ID>
+    <ID>ThrowsCount:DesktopTTSService.kt$DesktopTTSService$fun shutdown()</ID>
+    <ID>ThrowsCount:DesktopTTSVoiceModelDelegate.kt$DesktopTTSVoiceModelDelegate$suspend fun deleteVoiceModel(modelId: String)</ID>
+    <ID>ThrowsCount:DesktopTTSVoiceModelDelegate.kt$DesktopTTSVoiceModelDelegate$suspend fun downloadVoiceModel(modelId: String, onProgress: (Float) -> Unit = {})</ID>
+    <ID>ThrowsCount:DesktopTTSVoiceModelDelegate.kt$DesktopTTSVoiceModelDelegate$suspend fun selectVoiceModel(modelId: String)</ID>
     <ID>ThrowsCount:Downloader.kt$Downloader$private suspend fun downloadChapter( downloadState: DownloadState, onProgress: (Download) -> Unit ): Boolean</ID>
     <ID>ThrowsCount:EpubCreator.kt$EpubCreator$actual suspend operator fun invoke( book: Book, uri: ireader.domain.models.common.Uri, currentEvent: (String) -> Unit )</ID>
     <ID>ThrowsCount:EpubCreator.kt$EpubCreator$actual suspend operator fun invoke(book: Book, uri: Uri, currentEvent: (String) -> Unit)</ID>
+    <ID>ThrowsCount:FetchAndMergeSyncedBooksUseCase.kt$FetchAndMergeSyncedBooksUseCase$suspend operator fun invoke(userId: String): Result&lt;SyncResult></ID>
     <ID>ThrowsCount:FileExt.kt$private fun verifyFileProviderConfiguration(context: Context, expectedAuthority: String)</ID>
+    <ID>ThrowsCount:FontUseCase.kt$FontUseCase$suspend fun getRemoteFonts(): List&lt;String></ID>
     <ID>ThrowsCount:GetRemoteBooksUseCase.kt$GetRemoteBooksUseCase$suspend operator fun invoke( query: String? = null, listing: Listing?, filters: List&lt;Filter&lt;*>>?, catalog: CatalogLocal?, page: Int, onError: suspend (Throwable) -> Unit, onSuccess: suspend (MangasPageInfo) -> Unit, )</ID>
     <ID>ThrowsCount:GlobalSearchViewModel.kt$GlobalSearchViewModel$fun searchBooks(query: String)</ID>
     <ID>ThrowsCount:GoogleTranslateML.ios.kt$GoogleTranslateML$private suspend fun translateSingleTextWithRateLimit( text: String, source: String, target: String ): String</ID>
     <ID>ThrowsCount:GoogleTranslateML.ios.kt$GoogleTranslateML$private suspend fun translateWithCloudApi( texts: List&lt;String>, source: String, target: String ): List&lt;String></ID>
     <ID>ThrowsCount:ImportEpub.kt$ImportEpub$private suspend fun importEpub(uri: ireader.domain.models.common.Uri)</ID>
+    <ID>ThrowsCount:ImportLNReaderBackupStreaming.kt$private suspend fun parseZipAndImport( instance: ImportLNReaderBackup, inputStream: InputStream, options: ImportLNReaderBackup.ImportOptions, emitProgress: suspend (ImportLNReaderBackup.ImportProgress) -> Unit ): ImportLNReaderBackup.ImportResult</ID>
     <ID>ThrowsCount:ImportPdf.kt$ImportPdf$private suspend fun importPdf(uri: Uri)</ID>
     <ID>ThrowsCount:ImportPdf.kt$ImportPdf$private suspend fun importPdf(uri: ireader.domain.models.common.Uri)</ID>
     <ID>ThrowsCount:JSPluginBridge.kt$JSPluginBridge$private suspend fun callPluginMethod(methodName: String, vararg args: Any?): Any?</ID>
@@ -5769,10 +5796,14 @@
     <ID>ThrowsCount:JSPluginLoader.kt$JSPluginLoader$suspend fun loadPlugin(file: Path): JSPluginCatalog?</ID>
     <ID>ThrowsCount:JSValue.kt$JSValue$actual fun asInt(): Int</ID>
     <ID>ThrowsCount:KokoroTTSEngine.kt$KokoroTTSEngine$private fun cloneKokoroRepo(targetPath: File)</ID>
+    <ID>ThrowsCount:LNReaderBackupParserPlatform.kt$actual suspend fun parseBackupPlatform(bytes: ByteArray): LNReaderBackup</ID>
+    <ID>ThrowsCount:LNReaderBackupParserPlatform.kt$suspend fun parseBackupStreamingPlatform( inputStream: java.io.InputStream, callback: LNReaderBackupStreamCallback )</ID>
     <ID>ThrowsCount:ManageCategoryAutoRulesUseCase.kt$ManageCategoryAutoRulesUseCase$suspend fun addGenreRule(categoryId: Long, genre: String): Result&lt;CategoryAutoRule></ID>
     <ID>ThrowsCount:NativeLibrarySupport.android.kt$fun loadNativeLibraryWithClassLoader(nativeDir: String, libraryName: String, classLoader: ClassLoader?)</ID>
     <ID>ThrowsCount:OllamaTranslateEngine.kt$OllamaTranslateEngine$private suspend fun translateChunk( chunk: List&lt;String>, sourceLang: String, targetLang: String, context: TranslationContext, url: String, model: String ): List&lt;String></ID>
+    <ID>ThrowsCount:OllamaTranslateEngine.kt$OllamaTranslateEngine$private suspend fun translateChunkWithRetry( chunk: List&lt;String>, sourceLang: String, targetLang: String, context: TranslationContext, url: String, model: String ): List&lt;String></ID>
     <ID>ThrowsCount:PackageController.kt$PackageController$fun installPackage( apk: File, allowReinstall: Boolean, )</ID>
+    <ID>ThrowsCount:PackageInstaller.kt$PackageInstaller$@Suppress("BlockingMethodInNonBlockingContext") suspend fun install(file: File, packageName: String): InstallStep</ID>
     <ID>ThrowsCount:PluginClassLoader.android.kt$PluginClassLoader$actual suspend fun loadPluginClass(file: VirtualFile, manifest: PluginManifest): Any</ID>
     <ID>ThrowsCount:PluginLoader.android.kt$@Suppress("UNCHECKED_CAST") actual fun instantiatePlugin(pluginClass: Any): Plugin</ID>
     <ID>ThrowsCount:PluginLoader.android.kt$actual suspend fun downloadFile(url: String, destination: okio.Path)</ID>
@@ -5783,6 +5814,10 @@
     <ID>ThrowsCount:PluginLoader.ios.kt$@OptIn(ExperimentalForeignApi::class) actual suspend fun downloadFileWithProgress( url: String, destination: okio.Path, onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit )</ID>
     <ID>ThrowsCount:PluginLoader.kt$PluginLoader$suspend fun extractManifest(file: VirtualFile): PluginManifest</ID>
     <ID>ThrowsCount:QwenFastImageGenerator.kt$QwenFastImageGenerator$private suspend fun fetchResult(eventId: String): ByteArray</ID>
+    <ID>ThrowsCount:RestoreBackup.kt$RestoreBackup$@OptIn(ExperimentalSerializationApi::class) private suspend fun restoreManga(manga: BookProto): Long</ID>
+    <ID>ThrowsCount:RestoreBackup.kt$RestoreBackup$@OptIn(ExperimentalSerializationApi::class) suspend fun restoreFrom( uri: Uri, onError: (UiText) -> Unit, onSuccess: () -> Unit ): Result</ID>
+    <ID>ThrowsCount:RestoreBackup.kt$RestoreBackup$@OptIn(ExperimentalSerializationApi::class) suspend fun restoreFromBytes(bytes: ByteArray): Result</ID>
+    <ID>ThrowsCount:RestoreBackup.kt$RestoreBackup$@OptIn(ExperimentalSerializationApi::class) suspend fun restoreFromBytesWithProgress( bytes: ByteArray, onProgress: (current: Int, total: Int, bookName: String) -> Unit ): Result</ID>
     <ID>ThrowsCount:SourceRepositoryViewModel.kt$SourceRepositoryViewModel$fun parseUrl(url:String) : ExtensionSource</ID>
     <ID>ThrowsCount:TcpTransferDataSource.kt$TcpTransferDataSource$private suspend fun handleConnection(socket: Socket, isServer: Boolean)</ID>
     <ID>ThrowsCount:TranslationEnginesManager.kt$TranslationEnginesManager$suspend fun translateWithContext( texts: List&lt;String>, source: String, target: String, contentType: ContentType = ContentType.GENERAL, toneType: ToneType = ToneType.NEUTRAL, preserveStyle: Boolean = true, onProgress: (Int) -> Unit = {}, onSuccess: (List&lt;String>) -> Unit, onError: (UiText) -> Unit )</ID>
@@ -6014,14 +6049,18 @@
     <ID>TooGenericExceptionCaught:DesktopStorageHelper.kt$DesktopStorageHelper$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopSyncService.kt$DesktopSyncService$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopSystemFontsInitializer.kt$DesktopSystemFontsInitializer$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DesktopTTSChapterAudioDelegate.kt$DesktopTTSChapterAudioDelegate$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTTSEngineFactory.kt$DesktopGradioTTSEngineV2$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTTSEngineFactory.kt$DesktopKokoroTTSEngine$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTTSEngineFactory.kt$DesktopPiperTTSEngine$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTTSEngineFactory.kt$DesktopPiperTTSEngineV2$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTTSEngineFactory.kt$DesktopTTSEngines$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DesktopTTSGradioCache.kt$DesktopTTSGradioCache$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTTSNotificationFactory.kt$DesktopTTSNotificationImpl$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTTSNotificationManager.kt$DesktopTTSNotificationManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DesktopTTSProcessMonitor.kt$DesktopTTSProcessMonitor$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTTSService.kt$DesktopTTSService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DesktopTTSVoiceModelDelegate.kt$DesktopTTSVoiceModelDelegate$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTrackingSyncScheduler.kt$DesktopTrackingSyncScheduler$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTrackingSyncScheduler.kt$DesktopTrackingSyncScheduler.&lt;no name provided>$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopTsundokuExtensionLoader.kt$DesktopTsundokuExtensionLoader$e: Exception</ID>

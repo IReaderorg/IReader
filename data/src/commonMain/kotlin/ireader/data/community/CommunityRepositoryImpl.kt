@@ -52,6 +52,8 @@ class CommunityRepositoryImpl(
         }
         return try {
             ireader.domain.config.PlatformConfig.getSupabaseAnalyticsUrl().trimEnd('/')
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             ""
         }
@@ -68,6 +70,8 @@ class CommunityRepositoryImpl(
         }
         return try {
             ireader.domain.config.PlatformConfig.getSupabaseAnalyticsKey()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             ""
         }

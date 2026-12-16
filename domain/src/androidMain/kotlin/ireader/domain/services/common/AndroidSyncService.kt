@@ -41,6 +41,8 @@ class AndroidSyncService(
             // Placeholder for actual authentication
             isAuthenticatedFlag = true
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Authentication failed: ${e.message}", e)
         }
@@ -73,6 +75,8 @@ class AndroidSyncService(
             _syncProgress.value = null
             
             ServiceResult.Success(result)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _syncState.value = SyncState.ERROR
             ServiceResult.Error("Sync failed: ${e.message}", e)
@@ -100,6 +104,8 @@ class AndroidSyncService(
             _syncProgress.value = null
             
             ServiceResult.Success(result)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _syncState.value = SyncState.ERROR
             ServiceResult.Error("Sync failed: ${e.message}", e)
@@ -122,6 +128,8 @@ class AndroidSyncService(
             _syncProgress.value = null
             
             ServiceResult.Success(result)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _syncState.value = SyncState.ERROR
             ServiceResult.Error("Sync failed: ${e.message}", e)

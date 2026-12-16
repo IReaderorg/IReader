@@ -44,6 +44,8 @@ class DesktopExtensionService : ExtensionService {
     override suspend fun fetchAvailableExtensions(repositoryUrl: String?): ServiceResult<List<ExtensionInfo>> {
         return try {
             ServiceResult.Success(emptyList())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to fetch extensions: ${e.message}", e)
         }
@@ -56,6 +58,8 @@ class DesktopExtensionService : ExtensionService {
                 status = InstallStatus.DOWNLOADING
             ))
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to install extension: ${e.message}", e)
         }
@@ -64,6 +68,8 @@ class DesktopExtensionService : ExtensionService {
     override suspend fun uninstallExtension(extensionId: String): ServiceResult<Unit> {
         return try {
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to uninstall extension: ${e.message}", e)
         }
@@ -76,6 +82,8 @@ class DesktopExtensionService : ExtensionService {
     override suspend fun updateAllExtensions(showNotification: Boolean): ServiceResult<UpdateResult> {
         return try {
             ServiceResult.Success(UpdateResult(0, 0, 0, 0))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to update extensions: ${e.message}", e)
         }
@@ -84,6 +92,8 @@ class DesktopExtensionService : ExtensionService {
     override suspend fun checkForUpdates(): ServiceResult<List<ExtensionInfo>> {
         return try {
             ServiceResult.Success(emptyList())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to check for updates: ${e.message}", e)
         }
@@ -92,6 +102,8 @@ class DesktopExtensionService : ExtensionService {
     override suspend fun setExtensionEnabled(extensionId: String, enabled: Boolean): ServiceResult<Unit> {
         return try {
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to set extension state: ${e.message}", e)
         }

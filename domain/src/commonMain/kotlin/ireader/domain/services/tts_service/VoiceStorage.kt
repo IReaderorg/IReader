@@ -79,6 +79,8 @@ class VoiceStorage(
                 fileSystem.deleteRecursively(voiceDir)
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

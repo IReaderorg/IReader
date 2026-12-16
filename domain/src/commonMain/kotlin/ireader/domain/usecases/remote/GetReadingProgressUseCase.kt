@@ -33,6 +33,8 @@ class GetReadingProgressUseCase(
             
             // Get reading progress from remote backend
             remoteRepository.getReadingProgress(user.id, normalizedBookId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

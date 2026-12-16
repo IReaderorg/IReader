@@ -23,6 +23,8 @@ class UpdateBook(
                 IReaderLog.warn("Failed to update book: ${update.id}", tag = "UpdateBook")
             }
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Error updating book: ${update.id}", e, "UpdateBook")
             false
@@ -41,6 +43,8 @@ class UpdateBook(
                 IReaderLog.warn("Failed to update ${updates.size} books", tag = "UpdateBook")
             }
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Error updating ${updates.size} books", e, "UpdateBook")
             false

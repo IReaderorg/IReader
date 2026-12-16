@@ -28,6 +28,8 @@ class DeveloperPortalRepositoryImpl(
     override suspend fun isDeveloper(userId: String): Boolean {
         return try {
             checkDeveloperBadge(userId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -63,6 +65,8 @@ class DeveloperPortalRepositoryImpl(
             pluginGrantsCache.value = currentGrants
 
             Result.success(newGrant)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -78,6 +82,8 @@ class DeveloperPortalRepositoryImpl(
             }
             pluginGrantsCache.value = currentGrants
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

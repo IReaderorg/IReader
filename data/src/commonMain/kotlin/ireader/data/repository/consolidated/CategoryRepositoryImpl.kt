@@ -27,6 +27,8 @@ class CategoryRepositoryImpl(
             handler.awaitList { 
                 categoryQueries.getCategories(categoryMapper) 
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get all categories", e, "CategoryRepository")
             emptyList()
@@ -47,6 +49,8 @@ class CategoryRepositoryImpl(
             handler.awaitOneOrNull { 
                 categoryQueries.getCategory(id, categoryMapper) 
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get category by id: $id", e, "CategoryRepository")
             null
@@ -58,6 +62,8 @@ class CategoryRepositoryImpl(
             handler.awaitList { 
                 categoryQueries.getCategoriesByMangaId(bookId, categoryMapper) 
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get categories for book: $bookId", e, "CategoryRepository")
             emptyList()
@@ -92,6 +98,8 @@ class CategoryRepositoryImpl(
             )
             IReaderLog.debug("Successfully inserted category: $name", "CategoryRepository")
             category
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to insert category: $name", e, "CategoryRepository")
             null
@@ -105,6 +113,8 @@ class CategoryRepositoryImpl(
             }
             IReaderLog.debug("Successfully updated category: ${update.id}", "CategoryRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to update category: ${update.id}", e, "CategoryRepository")
             false
@@ -120,6 +130,8 @@ class CategoryRepositoryImpl(
             }
             IReaderLog.debug("Successfully updated ${updates.size} categories", "CategoryRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to update ${updates.size} categories", e, "CategoryRepository")
             false
@@ -137,6 +149,8 @@ class CategoryRepositoryImpl(
             }
             IReaderLog.debug("Successfully deleted category: $categoryId", "CategoryRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to delete category: $categoryId", e, "CategoryRepository")
             false
@@ -150,6 +164,8 @@ class CategoryRepositoryImpl(
             }
             IReaderLog.debug("Successfully updated all category flags", "CategoryRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to update all category flags", e, "CategoryRepository")
             false
@@ -170,6 +186,8 @@ class CategoryRepositoryImpl(
             }
             IReaderLog.debug("Successfully reordered ${categories.size} categories", "CategoryRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to reorder ${categories.size} categories", e, "CategoryRepository")
             false
@@ -184,4 +202,5 @@ class CategoryRepositoryImpl(
             flags = update.flags
         )
     }
-}
+}
+

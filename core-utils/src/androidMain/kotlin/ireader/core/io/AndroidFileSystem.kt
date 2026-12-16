@@ -119,6 +119,8 @@ class AndroidVirtualFile(private val file: File) : VirtualFile {
         try {
             file.copyTo((target as AndroidVirtualFile).file, overwrite)
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

@@ -123,6 +123,8 @@ class GoogleDriveAuthenticatorDesktop : GoogleDriveAuthenticator {
                     throw Exception("No authorization code received in callback URL: $requestLine")
                 }
                 codeParam
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 try { serverSocket.close() } catch (_: Exception) {}
                 throw Exception("Failed to receive Google OAuth authorization code: ${e.message}", e)
@@ -130,6 +132,8 @@ class GoogleDriveAuthenticatorDesktop : GoogleDriveAuthenticator {
 
             // Exchange authorization code for access & refresh tokens
             exchangeAuthorizationCode(authCode, redirectUri, clientId, clientSecret)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Google Drive authentication failed: ${e.message}", e))
         }
@@ -179,6 +183,8 @@ class GoogleDriveAuthenticatorDesktop : GoogleDriveAuthenticator {
             } else {
                 Result.failure(Exception("Failed to exchange auth code with Google: $responseBody"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Token exchange failed: ${e.message}", e))
         }
@@ -212,6 +218,8 @@ class GoogleDriveAuthenticatorDesktop : GoogleDriveAuthenticator {
                 val connection = url.openConnection() as HttpURLConnection
                 connection.requestMethod = "POST"
                 connection.responseCode
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // Continue clearing local preferences even if revocation network request fails
             }
@@ -270,6 +278,8 @@ class GoogleDriveAuthenticatorDesktop : GoogleDriveAuthenticator {
             } else {
                 Result.failure(Exception("Token refresh failed: $responseBody"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Token refresh error: ${e.message}", e))
         }
@@ -319,6 +329,8 @@ class GoogleDriveAuthenticatorDesktop : GoogleDriveAuthenticator {
             prefs.put(KEY_USER_EMAIL, email)
             prefs.flush()
             email
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             "google-user@gmail.com"
         }

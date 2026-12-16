@@ -241,6 +241,8 @@ class TranslationEnginesManager(
                     translateWithPlugin(text, from, to, engine.plugin)
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Handle plugin errors with fallback to built-in engines
             // Requirements: 4.4
@@ -267,6 +269,8 @@ class TranslationEnginesManager(
                     translateBatchWithPlugin(texts, from, to, engine.plugin)
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Handle plugin errors with fallback to built-in engines
             // Requirements: 4.4
@@ -332,11 +336,12 @@ class TranslationEnginesManager(
             }
         )
         
-        return if (result != null) {
+        val translated = result
+        return if (translated != null) {
             // Cache the result
             val cacheKey = "$text|$from|$to|builtin_${engine.id}"
-            translationCache[cacheKey] = result!!
-            Result.success(result!!)
+            translationCache[cacheKey] = translated
+            Result.success(translated)
         } else {
             Result.failure(Exception(error?.toString() ?: "Translation failed"))
         }
@@ -366,9 +371,9 @@ class TranslationEnginesManager(
         val result = plugin.translate(text, from, to)
         
         // Cache successful result
-        if (result.isSuccess) {
+        result.onSuccess { translated ->
             val cacheKey = "$text|$from|$to|plugin_${plugin.manifest.id}"
-            translationCache[cacheKey] = result.getOrNull()!!
+            translationCache[cacheKey] = translated
         }
         
         return result
@@ -430,8 +435,7 @@ class TranslationEnginesManager(
         val result = plugin.translateBatch(texts, from, to)
         
         // Cache successful results
-        if (result.isSuccess) {
-            val translations = result.getOrNull()!!
+        result.onSuccess { translations ->
             texts.zip(translations).forEach { (original, translated) ->
                 val cacheKey = "$original|$from|$to|plugin_${plugin.manifest.id}"
                 translationCache[cacheKey] = translated

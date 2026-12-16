@@ -39,6 +39,8 @@ class TranslatedChapterRepositoryImpl(
                     translatedChapterMapper
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Error getting translation: ${e.message}" }
             null
@@ -64,6 +66,8 @@ class TranslatedChapterRepositoryImpl(
             handler.awaitList {
                 translatedChapterQueries.getAllForChapter(chapterId, translatedChapterMapper)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Error getting all translations: ${e.message}" }
             emptyList()
@@ -78,6 +82,8 @@ class TranslatedChapterRepositoryImpl(
             handler.awaitList {
                 translatedChapterQueries.getByBookId(bookId, translatedChapterMapper)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Error getting book translations: ${e.message}" }
             emptyList()
@@ -102,6 +108,8 @@ class TranslatedChapterRepositoryImpl(
                     updatedAt = translatedChapter.updatedAt
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to save translation: ${e.message}" }
             throw e

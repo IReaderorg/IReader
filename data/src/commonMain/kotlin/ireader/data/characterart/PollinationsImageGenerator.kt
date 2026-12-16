@@ -103,6 +103,8 @@ class PollinationsImageGenerator(
             } else {
                 Result.failure(Exception("Generation failed: ${response.status} - ${response.bodyAsText()}"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

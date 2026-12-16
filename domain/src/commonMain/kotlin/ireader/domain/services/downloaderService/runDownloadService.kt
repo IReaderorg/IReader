@@ -294,6 +294,8 @@ suspend fun runDownloadService(
                         ireader.core.log.Log.debug { "Successfully downloaded ${download.bookName} - ${download.chapterName}" }
                         break
 
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         lastError = e
                         ireader.core.log.Log.error { "Download attempt $attempt/$maxRetries failed: ${e.message}" }

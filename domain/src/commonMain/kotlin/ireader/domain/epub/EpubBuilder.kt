@@ -111,6 +111,8 @@ class EpubBuilder(
             cleanupTempDirectory(tempDir)
             
             Result.success(epubFile)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("EPUB creation failed", e)
             Result.failure(e)
@@ -200,6 +202,8 @@ class EpubBuilder(
                                 val actualFileName = "$fileName.$extension"
                                 images.add(EmbeddedImage(actualFileName, mediaType, imageBytes))
                                 contentParts.add("""<img src="../Images/$actualFileName" alt="Image"/>""")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.warn { "Failed to download image from ${page.url}: ${e.message}" }
                             }
@@ -215,6 +219,8 @@ class EpubBuilder(
                                 val actualFileName = "$fileName.$extension"
                                 images.add(EmbeddedImage(actualFileName, mediaType, imageBytes))
                                 contentParts.add("""<img src="../Images/$actualFileName" alt="Image"/>""")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.warn { "Failed to decode base64 image: ${e.message}" }
                             }
@@ -716,6 +722,8 @@ img {
             
             Log.info { "Cover image downloaded successfully: ${imageBytes.size} bytes as $extension" }
             return extension to mediaType
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "Failed to download cover image from $coverUrl: ${e.message}" }
             // Don't fail the entire export if cover download fails

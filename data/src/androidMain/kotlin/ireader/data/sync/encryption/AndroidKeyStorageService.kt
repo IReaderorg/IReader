@@ -62,6 +62,8 @@ class AndroidKeyStorageService(
                 .apply()
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -79,6 +81,8 @@ class AndroidKeyStorageService(
             val decryptedKey = decryptWithMasterKey(encryptedKey)
             
             Result.success(decryptedKey)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -94,6 +98,8 @@ class AndroidKeyStorageService(
                 .apply()
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -104,6 +110,8 @@ class AndroidKeyStorageService(
             val prefs = context.getSharedPreferences("sync_keys", Context.MODE_PRIVATE)
             val keyAlias = KEY_ALIAS_PREFIX + alias
             prefs.contains(keyAlias)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -115,6 +123,8 @@ class AndroidKeyStorageService(
             prefs.all.keys
                 .filter { it.startsWith(KEY_ALIAS_PREFIX) }
                 .map { it.removePrefix(KEY_ALIAS_PREFIX) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }

@@ -53,6 +53,8 @@ class FilterStateManager(
         return try {
             val filterState = json.decodeFromString<FilterState>(jsonString)
             filterState.filters.mapValues { (_, value) -> deserializeFilterValue(value) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.error(e, "[FilterStateManager] Failed to load filter state for source $sourceId")
             emptyMap()
@@ -75,6 +77,8 @@ class FilterStateManager(
                     try {
                         val filterState = json.decodeFromString<FilterState>(jsonString)
                         filterState.filters.mapValues { (_, value) -> deserializeFilterValue(value) }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.error(e, "[FilterStateManager] Failed to observe filter state for source $sourceId")
                         emptyMap()

@@ -61,6 +61,8 @@ class MangaUpdatesApi(
                 uid = context["uid"]?.jsonPrimitive?.longOrNull ?: 0,
                 username = context["username"]?.jsonPrimitive?.contentOrNull ?: ""
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to login to MangaUpdates")
             null
@@ -79,6 +81,8 @@ class MangaUpdatesApi(
             }
             
             response.status.value in 200..299
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to logout from MangaUpdates")
             false
@@ -103,6 +107,8 @@ class MangaUpdatesApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseSearchResults(jsonResponse)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MangaUpdates search failed for query: $query")
             emptyList()
@@ -132,6 +138,8 @@ class MangaUpdatesApi(
             }
             
             response.status.value in 200..299
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to add series to MangaUpdates list")
             false
@@ -164,6 +172,8 @@ class MangaUpdatesApi(
             }
             
             response.status.value in 200..299
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to update MangaUpdates list entry")
             false
@@ -188,6 +198,8 @@ class MangaUpdatesApi(
             }
             
             response.status.value in 200..299
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to delete series from MangaUpdates list")
             false
@@ -209,6 +221,8 @@ class MangaUpdatesApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseListEntry(jsonResponse)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get MangaUpdates list entry")
             null
@@ -226,6 +240,8 @@ class MangaUpdatesApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseSeriesDetails(jsonResponse)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get MangaUpdates series details")
             null
@@ -253,6 +269,8 @@ class MangaUpdatesApi(
                     startDate = record["year"]?.jsonPrimitive?.contentOrNull ?: ""
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse MangaUpdates search results")
             emptyList()
@@ -267,6 +285,8 @@ class MangaUpdatesApi(
                 chapter = response["status"]?.jsonObject?.get("chapter")?.jsonPrimitive?.intOrNull ?: 0,
                 rating = response["rating"]?.jsonPrimitive?.intOrNull
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse MangaUpdates list entry")
             null
@@ -281,6 +301,8 @@ class MangaUpdatesApi(
                 latestChapter = response["latest_chapter"]?.jsonPrimitive?.intOrNull ?: 0,
                 status = response["status"]?.jsonPrimitive?.contentOrNull ?: ""
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse MangaUpdates series details")
             null

@@ -142,6 +142,8 @@ class GetRemoteChapters() {
             try {
                 val source = catalog?.source ?: return@withContext 1
                 source.getChapterPageCount(book.toBookInfo())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("GetRemoteChapters: Error getting page count", e)
                 1

@@ -58,6 +58,8 @@ class DesktopCatalogLoader(
         
         try {
             jsPluginLoader.loadPluginsAsync(onPluginLoaded)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Ignore errors
         }
@@ -130,6 +132,8 @@ class DesktopCatalogLoader(
                 // On first run (no stubs), background loading will load all plugins
                 // On subsequent runs, background loading will replace stubs with actual plugins
                 stubs
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 emptyList()
             }
@@ -151,6 +155,8 @@ class DesktopCatalogLoader(
 
             val pkgInfo = ApkFile(file)
             return loadLocalCatalogs(pkgName, pkgInfo, file)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e:Exception) {
             return null
         }
@@ -219,6 +225,8 @@ class DesktopCatalogLoader(
                     ApkFile(file).use { apkFile ->
                         DesktopTsundokuExtensionLoader.isTsundokuExtension(apkFile.apkMeta)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     false
                 }
@@ -276,6 +284,8 @@ class DesktopCatalogLoader(
                     iconUrl = iconUrl
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("DesktopCatalogLoader: Failed to load tsundoku catalog $pkgName", e)
             emptyList()
@@ -379,6 +389,8 @@ class DesktopCatalogLoader(
                         try {
                             val image = ImageIO.read(entry.data.inputStream())
                             image to (image.width * image.height)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             null
                         }
@@ -391,6 +403,8 @@ class DesktopCatalogLoader(
                 ImageIO.write(largestIcon, "png", iconFile)
                 return iconFile.toURI().toString()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "DesktopCatalogLoader: Failed to extract icon for $pkgName: ${e.message}" }
             return ""

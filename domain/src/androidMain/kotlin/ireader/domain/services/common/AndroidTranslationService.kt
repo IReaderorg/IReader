@@ -74,6 +74,8 @@ class AndroidTranslationService(
                 context.registerReceiver(cancelReceiver, filter)
             }
             receiverRegistered = true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to register cancel receiver: ${e.message}" }
         }
@@ -84,6 +86,8 @@ class AndroidTranslationService(
         try {
             context.unregisterReceiver(cancelReceiver)
             receiverRegistered = false
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Ignore
         }

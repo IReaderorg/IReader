@@ -44,6 +44,8 @@ class FontUseCase(
                         lastFetchTime = persistedTime
                         return fonts
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     ireader.core.log.Log.error("Failed to decode cached fonts", e)
                 }
@@ -60,6 +62,8 @@ class FontUseCase(
             try {
                 fontListPref.set(Json.encodeToString(fonts))
                 fontListTimePref.set(currentTime)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.error("Failed to persist font cache", e)
             }
@@ -80,6 +84,8 @@ class FontUseCase(
                         cachedFonts = fonts
                         return fonts
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (decodeError: Exception) {
                     ireader.core.log.Log.error("Failed to decode persisted fonts as fallback", decodeError)
                 }

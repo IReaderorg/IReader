@@ -41,6 +41,8 @@ class DatabaseMaintenance(
             
             val duration = currentTimeToLong() - start
             Log.info("ANALYZE completed in ${duration}ms", "DatabaseMaintenance")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("ANALYZE failed", e, "DatabaseMaintenance")
         }
@@ -65,6 +67,8 @@ class DatabaseMaintenance(
             
             val duration = currentTimeToLong() - start
             Log.info("VACUUM completed in ${duration}ms", "DatabaseMaintenance")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("VACUUM failed", e, "DatabaseMaintenance")
         }
@@ -87,6 +91,8 @@ class DatabaseMaintenance(
             
             val duration = currentTimeToLong() - start
             Log.info("REINDEX completed in ${duration}ms", "DatabaseMaintenance")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("REINDEX failed", e, "DatabaseMaintenance")
         }
@@ -110,6 +116,8 @@ class DatabaseMaintenance(
                     databaseSizeBytes = 0L // Would need platform-specific implementation
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to get database stats", e, "DatabaseMaintenance")
             DatabaseStats(0, 0, 0, 0)
@@ -139,6 +147,8 @@ class DatabaseMaintenance(
                 Log.info("Database integrity check passed", "DatabaseMaintenance")
                 true
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Integrity check failed", e, "DatabaseMaintenance")
             false
@@ -171,6 +181,8 @@ class DatabaseMaintenance(
                 
                 cleaned
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Cleanup failed", e, "DatabaseMaintenance")
             0

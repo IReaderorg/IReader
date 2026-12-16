@@ -173,6 +173,8 @@ class CoquiTTSService(
                         }.onFailure { error ->
                             Log.warn { "PREFETCH FAILED: paragraph $nextIndex - ${error.message}" }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn { "PREFETCH ERROR: paragraph $nextIndex - ${e.message}" }
                     }
@@ -225,6 +227,8 @@ class CoquiTTSService(
                 playParagraph(paragraphs, currentParagraphIndex, speed, autoNext)
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error playing paragraph $index: ${e.message}" }
             // Try to continue to next paragraph on error
@@ -411,6 +415,8 @@ class CoquiTTSService(
                                     }
                                 }
                             }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.debug { "Failed to parse line: $line - ${e.message}" }
                         }
@@ -501,6 +507,8 @@ class CoquiTTSService(
             }
 
             Result.success(audioData)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to synthesize with Coqui TTS: ${e.message}" }
             Result.failure(e)
@@ -518,6 +526,8 @@ class CoquiTTSService(
                 val response = client.newCall(request).execute()
                 response.isSuccessful
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Coqui TTS Space not available: ${e.message}" }
             false
@@ -552,6 +562,8 @@ class CoquiTTSService(
                 // Use AudioTrack for PCM (blocking)
                 playPcmAudioBlocking(audioData)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to play audio: ${e.message}" }
             throw e
@@ -606,6 +618,8 @@ class CoquiTTSService(
                 }
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "PCM playback error: ${e.message}" }
             continuation.resumeWithException(e)
@@ -691,6 +705,8 @@ class CoquiTTSService(
             
             mediaPlayer.prepareAsync()
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to play MP3 audio: ${e.message}" }
             // Clean up on error

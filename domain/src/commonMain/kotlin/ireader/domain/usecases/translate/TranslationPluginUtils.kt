@@ -157,6 +157,8 @@ class PluginTranslateEngineAdapter(
                     onError(translationError.toUiText())
                 }
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Exception during translation: ${e.message}" }
             Log.error { "$TAG: Exception type: ${e::class.simpleName}" }

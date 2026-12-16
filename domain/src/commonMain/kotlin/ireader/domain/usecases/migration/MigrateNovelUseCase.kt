@@ -84,6 +84,8 @@ class MigrateNovelUseCase(
             
             // Take top 5 matches
             emit(matches.take(5))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error in searchMatches: ${e.message}" }
             emit(emptyList())
@@ -155,6 +157,8 @@ class MigrateNovelUseCase(
             
             emit(MigrationProgress(request.novelId, MigrationStatus.COMPLETED, 1.0f, ""))
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Migration failed: ${e.message}")
             emit(MigrationProgress(request.novelId, MigrationStatus.FAILED, 0f, e.message ?: "Unknown error"))
@@ -194,6 +198,8 @@ class MigrateNovelUseCase(
             // Log mapping statistics
             val stats = chapterMapper.getMappingStatistics(mappings)
             Log.info { "Chapter mapping stats: ${stats.exactMatches} exact, ${stats.numberMatches} by number, ${stats.fuzzyMatches} fuzzy" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error transferring progress: ${e.message}" }
         }

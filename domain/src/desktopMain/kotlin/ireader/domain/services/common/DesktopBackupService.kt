@@ -87,6 +87,8 @@ class DesktopBackupService : BackupService {
                         timestamp = timestamp
                     )
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = ServiceState.ERROR
                 ServiceResult.Error("Backup failed: ${e.message}", e)
@@ -138,6 +140,8 @@ class DesktopBackupService : BackupService {
                         extensionsRestored = 0
                     )
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = ServiceState.ERROR
                 ServiceResult.Error("Restore failed: ${e.message}", e)
@@ -164,6 +168,8 @@ class DesktopBackupService : BackupService {
                     } ?: emptyList()
                 
                 ServiceResult.Success(backups)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to list backups: ${e.message}", e)
             }
@@ -178,6 +184,8 @@ class DesktopBackupService : BackupService {
                     file.delete()
                 }
                 ServiceResult.Success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Failed to delete backup: ${e.message}", e)
             }
@@ -208,6 +216,8 @@ class DesktopBackupService : BackupService {
                         chaptersCount = 0
                     )
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ServiceResult.Error("Validation failed: ${e.message}", e)
             }

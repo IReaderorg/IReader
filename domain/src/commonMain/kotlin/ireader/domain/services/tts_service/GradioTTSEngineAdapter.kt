@@ -460,6 +460,8 @@ class GradioTTSEngineAdapter(
         base64Regex.find(responseJson)?.groupValues?.get(1)?.let { base64 ->
             return try {
                 base64DecodeToBytes(base64)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -501,6 +503,8 @@ class GradioTTSEngineAdapter(
             }
             
             data
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Download error: ${e.message}" }
             null

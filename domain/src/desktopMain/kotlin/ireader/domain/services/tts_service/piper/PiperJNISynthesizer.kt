@@ -89,6 +89,8 @@ class PiperJNISynthesizer {
                 Log.info { "PiperJNISynthesizer: Piper initialized successfully at ${executable.absolutePath}" }
                 return true
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "PiperJNISynthesizer: Failed to initialize: ${e.message}" }
                 ireader.core.log.Log.error(e, "Unexpected error")
@@ -138,6 +140,8 @@ class PiperJNISynthesizer {
                 
                 return extractDir
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "PiperJNISynthesizer: Failed to extract Piper files: ${e.message}" }
                 return null
@@ -205,6 +209,8 @@ class PiperJNISynthesizer {
             Log.info { "PiperJNISynthesizer: Initialized successfully with model: ${modelFile.name}" }
             return true
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "PiperJNISynthesizer: Failed to initialize: ${e.message}" }
             ireader.core.log.Log.error(e, "Unexpected error")
@@ -299,6 +305,8 @@ class PiperJNISynthesizer {
                 ByteArray(0)
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "PiperJNISynthesizer: Synthesis failed: ${e.message}" }
             ByteArray(0)

@@ -105,6 +105,8 @@ class ExtensionManagerImpl(
             
             log.info("Successfully installed extension: ${catalog.name}")
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to install extension: ${catalog.name}", e)
             Result.failure(e)
@@ -222,6 +224,8 @@ class ExtensionManagerImpl(
             
             log.info("Successfully uninstalled extension: ${catalog.name}")
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to uninstall extension: ${catalog.name}", e)
             Result.failure(e)
@@ -244,6 +248,8 @@ class ExtensionManagerImpl(
             
             log.info("Successfully updated extension: ${catalog.name}")
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to update extension: ${catalog.name}", e)
             Result.failure(e)

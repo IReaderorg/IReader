@@ -33,6 +33,8 @@ class DesktopClipboardService : ClipboardService {
             val selection = StringSelection(text)
             clipboard.setContents(selection, selection)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to copy to clipboard: ${e.message}")
         }
@@ -50,6 +52,8 @@ class DesktopClipboardService : ClipboardService {
             } else {
                 ServiceResult.Error("Clipboard does not contain text")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to get clipboard text: ${e.message}")
         }
@@ -58,6 +62,8 @@ class DesktopClipboardService : ClipboardService {
     override suspend fun hasText(): Boolean {
         return try {
             clipboard.isDataFlavorAvailable(DataFlavor.stringFlavor)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -68,6 +74,8 @@ class DesktopClipboardService : ClipboardService {
             val emptySelection = StringSelection("")
             clipboard.setContents(emptySelection, emptySelection)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to clear clipboard: ${e.message}")
         }

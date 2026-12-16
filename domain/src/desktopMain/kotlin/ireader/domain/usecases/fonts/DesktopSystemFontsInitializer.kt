@@ -26,6 +26,8 @@ class DesktopSystemFontsInitializer(
             systemFonts.forEach { font ->
                 try {
                     fontRepository.importFont(font.filePath, font.name)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Ignore errors for system fonts that might not be available
                 }
@@ -101,6 +103,8 @@ class DesktopSystemFontsInitializer(
                     )
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // If system font loading fails, just use basic fonts
             ireader.core.log.Log.warn("Failed to load system fonts: ${e.message}")

@@ -52,6 +52,8 @@ actual class SocketConfigurator(private val context: Context) {
             }
             
             success
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[SocketConfigurator] Failed to bind to WiFi network: ${e.message}")
             false
@@ -72,6 +74,8 @@ actual class SocketConfigurator(private val context: Context) {
             }
             boundNetwork = null
             Log.debug { "[SocketConfigurator] Network binding reset to default" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[SocketConfigurator] Failed to reset network binding: ${e.message}")
         }
@@ -124,6 +128,8 @@ actual class SocketConfigurator(private val context: Context) {
             }
             
             selectedNetwork
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[SocketConfigurator] Failed to find WiFi network: ${e.message}")
             null

@@ -251,6 +251,8 @@ class TrackingRepositoryImpl(
                 )
             }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -396,6 +398,8 @@ class TrackingRepositoryImpl(
         return bookIds.associateWith { bookId ->
             try {
                 syncAllTracks(bookId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 false
             }
@@ -425,6 +429,8 @@ class TrackingRepositoryImpl(
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 false
             }

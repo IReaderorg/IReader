@@ -139,6 +139,8 @@ class SupabaseRemoteRepository(
                 currentUser = user
                 cache.cacheUser(user)
                 user
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Provide helpful error message
                 val message = when {
@@ -195,6 +197,8 @@ class SupabaseRemoteRepository(
                 currentUser = user
                 cache.cacheUser(user)
                 user
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -252,6 +256,8 @@ class SupabaseRemoteRepository(
                     password = newPassword
                 }
                 Unit
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val message = when {
                     e.message?.contains("weak", ignoreCase = true) == true ->
@@ -277,6 +283,8 @@ class SupabaseRemoteRepository(
                 } ?: return@withErrorMapping null
                 
                 userDto.toDomain()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -309,6 +317,8 @@ class SupabaseRemoteRepository(
                     
                     // Update cache after successful sync
                     cache.cacheProgress(sanitizedProgress.userId, sanitizedProgress.bookId, sanitizedProgress)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Queue for retry instead of failing immediately
                     syncQueue.enqueue(progress)
@@ -344,6 +354,8 @@ class SupabaseRemoteRepository(
                 val progress = progressDto.toDomain()
                 cache.cacheProgress(userId, bookId, progress)
                 progress
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -414,10 +426,14 @@ class SupabaseRemoteRepository(
                             }
                             else -> {}
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         // Silently ignore realtime event errors
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // Real-time subscription failed, falling back to polling
                 while (true) {
@@ -477,6 +493,8 @@ class SupabaseRemoteRepository(
         if (timestamp.isNullOrBlank()) return currentTimeToLong()
         return try {
             timestamp.toLongOrNull() ?: kotlin.time.Instant.parse(timestamp).toEpochMilliseconds()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             currentTimeToLong()
         }

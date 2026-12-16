@@ -95,6 +95,8 @@ class ChapterController(
             commandMutex.withLock {
                 try {
                     processCommand(command)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "$TAG: Error processing command")
                     handleError(ChapterError.DatabaseError(e.message ?: "Unknown error"))
@@ -191,6 +193,8 @@ class ChapterController(
                 }
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to load book")
             handleError(ChapterError.DatabaseError(e.message ?: "Failed to load book"))
@@ -300,6 +304,8 @@ class ChapterController(
                 )
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to load chapter")
             handleError(ChapterError.ContentLoadFailed(e.message ?: "Failed to load chapter"))
@@ -518,6 +524,8 @@ class ChapterController(
             
             _events.emit(ChapterEvent.ProgressSaved(chapterId))
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to update progress")
             handleError(ChapterError.DatabaseError(e.message ?: "Failed to save progress"))
@@ -534,6 +542,8 @@ class ChapterController(
         
         try {
             updateProgressUseCase.updateLastRead(book.id, chapterId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to mark as read")
             handleError(ChapterError.DatabaseError(e.message ?: "Failed to mark as read"))
@@ -579,6 +589,8 @@ class ChapterController(
                     Log.debug { "$TAG: Preloaded next chapter: $nextChapterId" }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to preload next chapter")
             // Don't emit error for preload failures - it's a background optimization
@@ -600,6 +612,8 @@ class ChapterController(
         try {
             val chapters = getChaptersUseCase.findByBookId(bookId)
             updateChapters(chapters)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to refresh chapters")
             handleError(ChapterError.DatabaseError(e.message ?: "Failed to refresh chapters"))

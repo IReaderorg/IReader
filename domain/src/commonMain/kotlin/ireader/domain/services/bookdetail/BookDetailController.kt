@@ -87,6 +87,8 @@ class BookDetailController(
             commandMutex.withLock {
                 try {
                     processCommand(command)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "$TAG: Error processing command")
                     handleError(BookDetailError.DatabaseError(e.message ?: "Unknown error"))
@@ -177,6 +179,8 @@ class BookDetailController(
             // Subscribe to reactive updates
             subscribeToUpdates(bookId)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to load book")
             handleError(BookDetailError.LoadFailed(e.message ?: "Failed to load book"))
@@ -460,6 +464,8 @@ class BookDetailController(
                 }
                 
                 _events.emit(BookDetailEvent.ChaptersRefreshed(0, chapters.size))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "$TAG: Failed to refresh chapters")
                 handleError(BookDetailError.RefreshFailed(e.message ?: "Failed to refresh chapters"))
@@ -497,6 +503,8 @@ class BookDetailController(
                 } else {
                     handleError(BookDetailError.NotFound(bookId))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "$TAG: Failed to refresh book")
                 handleError(BookDetailError.RefreshFailed(e.message ?: "Failed to refresh book"))

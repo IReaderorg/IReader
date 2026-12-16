@@ -40,6 +40,8 @@ class ToggleBookInLibraryUseCase(
             }
             
             Result.success(updatedBook)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to toggle book in library: ${book.title}")
             Result.failure(e)

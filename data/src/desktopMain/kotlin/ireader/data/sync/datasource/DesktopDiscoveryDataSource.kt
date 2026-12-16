@@ -82,6 +82,8 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
             jmdns?.registerService(info)
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -95,6 +97,8 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
             }
             currentDeviceInfo = null
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -106,6 +110,8 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
             serviceListener?.let { listener ->
                 try {
                     jmdns?.removeServiceListener(SERVICE_TYPE, listener)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Ignore - might not be running
                 }
@@ -163,6 +169,8 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
             jmdns?.addServiceListener(SERVICE_TYPE, listener)
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -179,6 +187,8 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
                 discoveredDevicesFlow.value = emptyList()
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -213,6 +223,8 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
             }
             jmdns?.close()
             jmdns = null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Ignore cleanup errors
         }
@@ -249,6 +261,8 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
                 isReachable = true,
                 discoveredAt = System.currentTimeMillis()
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -311,6 +325,8 @@ class DesktopDiscoveryDataSource : DiscoveryDataSource {
             // Return interface with highest score
             val best = scored.maxByOrNull { it.second }
             best?.first
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "[DesktopDiscovery] Error finding network interface: ${e.message}" }
             null

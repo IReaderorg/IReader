@@ -55,11 +55,15 @@ class RestoreBackup internal constructor(
                     try {
                         restoreChapters(manga)
                         chaptersRestored += manga.chapters.size
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to restore chapters for book: ${manga.title}")
                     }
                     try {
                         restoreCategoriesOfBook(mangaId, categoryIdsOfManga)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to restore categories for book: ${manga.title}")
                     }
@@ -68,6 +72,8 @@ class RestoreBackup internal constructor(
             }
             onSuccess()
             Result.Success(booksRestored, chaptersRestored)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.error(e, "Restore Backup was failed")
             onError(UiText.ExceptionString(e))
@@ -94,6 +100,8 @@ class RestoreBackup internal constructor(
     private suspend fun restoreManga(manga: BookProto): Long {
         val dbManga = try {
             bookRepository.find(manga.key, manga.sourceId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Handle case where there might be duplicate books in database
             ireader.core.log.Log.warn(e, "Error finding book ${manga.title}, attempting to continue")
@@ -104,6 +112,8 @@ class RestoreBackup internal constructor(
             val newManga = manga.toDomain()
             return try {
                 bookRepository.upsert(newManga)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // If upsert fails (e.g., due to unique constraint), try to find existing book
                 ireader.core.log.Log.warn(e, "Failed to upsert book ${manga.title}, trying to find existing")
@@ -132,6 +142,8 @@ class RestoreBackup internal constructor(
             )
             try {
                 bookRepository.updateBook(update)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.warn(e, "Failed to update book ${manga.title}")
             }
@@ -145,6 +157,8 @@ class RestoreBackup internal constructor(
 
         val dbManga = try {
             bookRepository.find(manga.key, manga.sourceId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.warn(e, "Error finding book for chapter restore: ${manga.title}")
             null
@@ -311,17 +325,23 @@ class RestoreBackup internal constructor(
                         manga.categories.mapNotNull(backupCategoriesWithId::get)
                     try {
                         restoreChapters(manga)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to restore chapters for book: ${manga.title}")
                     }
                     try {
                         restoreCategoriesOfBook(mangaId, categoryIdsOfManga)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to restore categories for book: ${manga.title}")
                     }
                 }
             }
             Result.Success(backup.library.size, backup.library.sumOf { it.chapters.size })
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.error(e, "Restore Backup from bytes failed")
             Result.Error(e)
@@ -358,11 +378,15 @@ class RestoreBackup internal constructor(
                     try {
                         restoreChapters(manga)
                         chaptersRestored += manga.chapters.size
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to restore chapters for book: ${manga.title}")
                     }
                     try {
                         restoreCategoriesOfBook(mangaId, categoryIdsOfManga)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to restore categories for book: ${manga.title}")
                     }
@@ -370,6 +394,8 @@ class RestoreBackup internal constructor(
                 }
             }
             Result.Success(booksRestored, chaptersRestored)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.error(e, "Restore Backup from bytes failed")
             Result.Error(e)

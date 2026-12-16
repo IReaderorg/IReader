@@ -92,6 +92,8 @@ class DeepSeekTranslateEngine(
             } else {
                 Result.success(generatedText.trim())
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("DeepSeek API error: ${e.message}"))
         }
@@ -274,6 +276,8 @@ class DeepSeekTranslateEngine(
                         adjustParagraphCount(sanitizedChunk, chunk)
                     }
                     allResults.addAll(adjustedChunk)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Rethrow to handle at outer level
                     throw e
@@ -291,6 +295,8 @@ class DeepSeekTranslateEngine(
             onProgress(100)
             onSuccess(finalResults)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onProgress(0)
             val errorMessage = UiText.DynamicString("DeepSeek Error: ${e.message ?: "Unknown error"}")

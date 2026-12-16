@@ -94,6 +94,8 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
             // Initialize AI session
             initializeAISession(onProgress, onSuccess, onError)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "[GeminiNano] Initialization error: ${e.message}" }
             ireader.core.log.Log.error(e, "Unexpected error")
@@ -148,6 +150,8 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
             
             onSuccess(results)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "[GeminiNano] Translation error: ${e.message}" }
             ireader.core.log.Log.error(e, "Unexpected error")
@@ -174,6 +178,8 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
         } catch (e: ClassNotFoundException) {
             ireader.core.log.Log.debug { "[GeminiNano] AICore not found: ${e.message}" }
             false
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "[GeminiNano] AICore check failed: ${e.message}" }
             false
@@ -205,6 +211,8 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
             onSuccess("Gemini Nano initialized successfully")
             continuation.resume(Unit)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "[GeminiNano] Session initialization failed: ${e.message}" }
             ireader.core.log.Log.error(e, "Unexpected error")
@@ -272,6 +280,8 @@ actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent 
             
             addOnFailureListenerMethod.invoke(resultTask, failureListener)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "[GeminiNano] Translation error: ${e.message}" }
             continuation.resume(null)
@@ -305,6 +315,8 @@ Translation:"""
                 closeMethod.invoke(session)
             }
             aiSession = null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.debug { "[GeminiNano] Cleanup error: ${e.message}" }
         }

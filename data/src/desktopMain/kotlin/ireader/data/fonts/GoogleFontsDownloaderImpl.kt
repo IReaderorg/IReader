@@ -95,6 +95,8 @@ class GoogleFontsDownloaderImpl(
         try {
             fontsDir.listFiles()?.forEach { it.delete() }
             Log.info("Font cache cleared")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to clear font cache: ${e.message}", e)
         }

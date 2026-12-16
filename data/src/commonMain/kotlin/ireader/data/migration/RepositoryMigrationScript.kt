@@ -52,6 +52,8 @@ class RepositoryMigrationScript(
             
             Log.info("Repository migration completed successfully")
             MigrationResult.Success
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Repository migration failed", e)
             rollbackMigration()
@@ -163,6 +165,8 @@ class RepositoryMigrationScript(
                 Log.info("Rollback verification - Books: $bookCount, Chapters: $chapterCount")
             }
             Log.info("Migration rolled back successfully")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Rollback failed", e)
         }
@@ -193,6 +197,8 @@ class RepositoryMigrationScript(
                 
                 needsMigration
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Error checking migration status", e)
             false

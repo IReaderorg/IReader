@@ -120,6 +120,8 @@ class TranslationRetryHandler {
                     Log.info { "$TAG: Operation succeeded after $attempts attempts" }
                 }
                 return RetryResult.Success(result)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastError = e
                 val errorCategory = categorizeError(e)

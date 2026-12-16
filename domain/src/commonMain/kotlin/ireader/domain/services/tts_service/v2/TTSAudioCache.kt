@@ -116,6 +116,8 @@ class TTSAudioCache(
                     Log.warn { "$TAG: Cache MISS (file missing) for key=$key" }
                     null
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "$TAG: Failed to read cached audio: ${e.message}" }
                 null
@@ -170,6 +172,8 @@ class TTSAudioCache(
                 
                 Log.warn { "$TAG: Cached audio for key=$key (${audioData.size} bytes, total=${totalSizeBytes / BYTES_PER_MB}MB)" }
                 true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "$TAG: Failed to cache audio: ${e.message}" }
                 false
@@ -192,6 +196,8 @@ class TTSAudioCache(
                     fileSystem.delete(filePath)
                 }
                 saveIndex()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "$TAG: Failed to remove cached file: ${e.message}" }
             }
@@ -209,6 +215,8 @@ class TTSAudioCache(
                     if (fileSystem.exists(filePath)) {
                         fileSystem.delete(filePath)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "$TAG: Failed to delete file: ${e.message}" }
                 }
@@ -251,6 +259,8 @@ class TTSAudioCache(
                 fileSystem.createDirectories(cacheDir)
                 Log.warn { "$TAG: Created cache directory: $cacheDir" }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to create cache directory: ${e.message}" }
         }
@@ -271,6 +281,8 @@ class TTSAudioCache(
                 fileSystem.delete(filePath)
             }
             Log.warn { "$TAG: Evicted oldest entry: ${oldest.key} (${oldest.sizeBytes} bytes)" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to delete evicted file: ${e.message}" }
         }
@@ -297,6 +309,8 @@ class TTSAudioCache(
             }
             
             Log.warn { "$TAG: Loaded ${cacheIndex.size} entries (${totalSizeBytes / BYTES_PER_MB}MB)" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to load index: ${e.message}" }
             // If loading fails, start fresh to prevent OOM on corrupted index
@@ -328,6 +342,8 @@ class TTSAudioCache(
                     if (fileSystem.exists(filePath)) {
                         fileSystem.delete(filePath)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Ignore file deletion errors during trim
                 }
@@ -342,6 +358,8 @@ class TTSAudioCache(
             val indexPath = cacheDir / INDEX_FILE
             val json = buildIndexJson()
             fileSystem.write(indexPath) { writeUtf8(json) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to save index: ${e.message}" }
         }
@@ -365,6 +383,8 @@ class TTSAudioCache(
                     }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to parse index: ${e.message}" }
         }
@@ -386,6 +406,8 @@ class TTSAudioCache(
                 engineId = extractString("engineId"),
                 textPreview = extractString("textPreview")
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }

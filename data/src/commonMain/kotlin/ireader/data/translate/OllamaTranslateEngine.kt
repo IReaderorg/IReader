@@ -318,6 +318,8 @@ class OllamaTranslateEngine(
             lastModelFetchTime = now
             
             models
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "OllamaTranslateEngine: Failed to fetch models: ${e.message}" }
             getCachedOrDefaultModels()
@@ -388,6 +390,8 @@ class OllamaTranslateEngine(
                 }
             }
             response.status.value in 200..299
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -460,6 +464,8 @@ class OllamaTranslateEngine(
             onProgress(100)
             onSuccess(finalResults)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onProgress(0)
             onError(UiText.ExceptionString(e))
@@ -482,6 +488,8 @@ class OllamaTranslateEngine(
         for (attempt in 1..MAX_RETRIES) {
             try {
                 return translateChunk(chunk, sourceLang, targetLang, context, url, model)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastException = e
                 
@@ -568,6 +576,8 @@ $combinedText"""
         val responseText = response.bodyAsText()
         val ollamaResponse = try {
             json.decodeFromString<OllamaChatResponse>(responseText)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw Exception("Failed to parse Ollama response: ${e.message}")
         }

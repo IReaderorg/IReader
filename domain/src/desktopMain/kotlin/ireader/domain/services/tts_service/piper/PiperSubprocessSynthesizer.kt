@@ -48,6 +48,8 @@ class PiperSubprocessSynthesizer {
             currentConfigPath = configPath
             
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             false
         }

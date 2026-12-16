@@ -125,11 +125,15 @@ class GeminiImageGenerator(
                 val errorMessage = try {
                     val error = json.decodeFromString<GeminiErrorResponse>(errorBody)
                     error.error.message
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     "Failed to fetch models: ${response.status}"
                 }
                 Result.failure(Exception(errorMessage))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Return default models on error
             Result.success(DEFAULT_IMAGE_MODELS)
@@ -241,6 +245,8 @@ class GeminiImageGenerator(
                 val errorMessage = parseErrorMessage(response.status.value, errorBody)
                 Result.failure(Exception(errorMessage))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -300,6 +306,8 @@ class GeminiImageGenerator(
                 val errorMessage = parseErrorMessage(response.status.value, errorBody)
                 Result.failure(Exception(errorMessage))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -318,6 +326,8 @@ class GeminiImageGenerator(
                 try {
                     val error = json.decodeFromString<GeminiErrorResponse>(errorBody)
                     error.error.message
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     "Image generation failed (HTTP $statusCode)"
                 }

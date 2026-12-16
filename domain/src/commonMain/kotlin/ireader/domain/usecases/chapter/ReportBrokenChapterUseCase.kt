@@ -41,6 +41,8 @@ class ReportBrokenChapterUseCase(
                 description = description
             )
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -69,6 +71,8 @@ class ReportBrokenChapterUseCase(
                 description = description
             )
             Result.success(reportId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

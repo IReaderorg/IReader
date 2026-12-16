@@ -38,6 +38,8 @@ class VoiceStorageImpl(
                 }
                 Log.info { "Voice model saved: $voiceId (${data.size} bytes)" }
                 Result.success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to save voice model: $voiceId", e)
                 Result.failure(e)
@@ -59,6 +61,8 @@ class VoiceStorageImpl(
                 }
                 Log.info { "Voice model loaded: $voiceId (${data.size} bytes)" }
                 Result.success(data)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to load voice model: $voiceId", e)
                 Result.failure(e)
@@ -75,6 +79,8 @@ class VoiceStorageImpl(
                     Log.info { "Voice model deleted: $voiceId" }
                 }
                 Result.success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to delete voice model: $voiceId", e)
                 Result.failure(e)
@@ -89,6 +95,8 @@ class VoiceStorageImpl(
                 fileSystem.list(voicesDir)
                     .filter { it.name.endsWith(".voice") }
                     .map { it.name.removeSuffix(".voice") }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to list installed voices", e)
                 emptyList()

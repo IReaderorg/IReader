@@ -118,6 +118,8 @@ class UserSourceEngine(
                             cover = if (coverUrl.isNotBlank()) UrlParser.toAbsoluteUrl(coverUrl, baseUrl) else "",
                             description = intro
                         )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         null
                     }
@@ -143,6 +145,8 @@ class UserSourceEngine(
                             cover = if (coverUrl.isNotBlank()) UrlParser.toAbsoluteUrl(coverUrl, baseUrl) else "",
                             description = intro
                         )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         null
                     }
@@ -263,6 +267,8 @@ class UserSourceEngine(
                             key = UrlParser.toAbsoluteUrl(chapterUrl, baseUrl),
                             name = chapterName
                         )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         null
                     }
@@ -282,6 +288,8 @@ class UserSourceEngine(
                             key = UrlParser.toAbsoluteUrl(chapterUrl, baseUrl),
                             name = chapterName
                         )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         null
                     }
@@ -419,6 +427,8 @@ class UserSourceEngine(
         return if (isJson) {
             try {
                 EngineResponse.Json(json.parseToJsonElement(text))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 EngineResponse.Html(Ksoup.parse(text, parsed.url))
             }

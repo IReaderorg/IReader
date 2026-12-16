@@ -42,6 +42,8 @@ class UpdateFundingGoalUseCase(
             // 1. Authenticate the admin user
             // 2. Notify users if goal is reached
             // 3. Handle recurring goal rollover if needed
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -62,6 +64,8 @@ class UpdateFundingGoalUseCase(
             // TODO: In production:
             // 1. Send notifications to users about the new month's goal
             // 2. Archive the old goal for historical tracking
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

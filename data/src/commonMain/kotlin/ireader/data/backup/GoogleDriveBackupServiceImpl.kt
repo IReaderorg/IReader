@@ -56,6 +56,8 @@ class GoogleDriveBackupServiceImpl(
             } else {
                 Result.failure(result.exceptionOrNull() ?: Exception("Authentication failed"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Authentication failed: ${e.message}", e))
         }
@@ -69,6 +71,8 @@ class GoogleDriveBackupServiceImpl(
             driveClient = null
             accountEmail = null
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Disconnect failed: ${e.message}", e))
         }
@@ -118,6 +122,8 @@ class GoogleDriveBackupServiceImpl(
             } else {
                 Result.failure(uploadResult.exceptionOrNull() ?: Exception("Upload failed"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Backup creation failed: ${e.message}", e))
         }
@@ -160,6 +166,8 @@ class GoogleDriveBackupServiceImpl(
                         timestamp = timestamp,
                         size = driveFile.size?.toLongOrNull() ?: 0L
                     )
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Skip files with invalid names
                     null
@@ -167,6 +175,8 @@ class GoogleDriveBackupServiceImpl(
             }.sortedByDescending { it.timestamp }
             
             Result.success(backupInfoList)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Failed to list backups: ${e.message}", e))
         }
@@ -200,6 +210,8 @@ class GoogleDriveBackupServiceImpl(
             val backupData = json.decodeFromString<BackupData>(jsonString)
             
             Result.success(backupData)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Backup download failed: ${e.message}", e))
         }
@@ -223,6 +235,8 @@ class GoogleDriveBackupServiceImpl(
             } else {
                 Result.failure(deleteResult.exceptionOrNull() ?: Exception("Delete failed"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Backup deletion failed: ${e.message}", e))
         }
@@ -265,6 +279,8 @@ class GoogleDriveBackupServiceImpl(
             
             val dateTime = kotlinx.datetime.LocalDateTime(year, month, day, hour, minute, second)
             dateTime.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             0L
         }
@@ -282,6 +298,8 @@ class GoogleDriveBackupServiceImpl(
             val client = driveClient
                 ?: return@withContext Result.failure(Exception("Drive client not initialized"))
             client.uploadFile(fileName, content, mimeType)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Failed to upload raw backup: ${e.message}", e))
         }
@@ -295,6 +313,8 @@ class GoogleDriveBackupServiceImpl(
             val client = driveClient
                 ?: return@withContext Result.failure(Exception("Drive client not initialized"))
             client.downloadFile(fileId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Failed to download raw backup: ${e.message}", e))
         }

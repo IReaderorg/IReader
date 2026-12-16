@@ -133,6 +133,8 @@ class AndroidNativeTTSEngineV2(private val context: Context) : TTSEngine, KoinCo
                 Log.info { "$TAG: Applying saved rate: $savedRate" }
                 player.setSpeed(savedRate)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Error applying saved preferences: ${e.message}" }
         }
@@ -388,6 +390,8 @@ class AndroidGradioTTSEngineV2(
                 _events.tryEmit(EngineEvent.Completed(utteranceId))
             }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: playCachedAudio error: ${e.message}" }
             _events.tryEmit(EngineEvent.Error(utteranceId, e.message ?: "Playback error"))
@@ -430,6 +434,8 @@ class AndroidGradioTTSEngineV2(
                             audioCache.put(text, config.id, audioData)
                             Log.warn { "$TAG: precacheNext - cached $utteranceId (${audioData.size} bytes)" }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn { "$TAG: precacheNext - failed $utteranceId: ${e.message}" }
                     }

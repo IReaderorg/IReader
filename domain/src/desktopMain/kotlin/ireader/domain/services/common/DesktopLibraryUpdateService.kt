@@ -56,6 +56,8 @@ class DesktopLibraryUpdateService : LibraryUpdateService {
                 // Delegate to existing library update logic
             }
             ServiceResult.Success(UpdateResult(0, 0, 0, 0))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to start library update: ${e.message}", e)
         }
@@ -71,6 +73,8 @@ class DesktopLibraryUpdateService : LibraryUpdateService {
                 // Delegate to existing update logic
             }
             ServiceResult.Success(UpdateResult(bookIds.size, 0, 0, 0))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to update books: ${e.message}", e)
         }
@@ -81,6 +85,8 @@ class DesktopLibraryUpdateService : LibraryUpdateService {
             updateJob?.cancel()
             _state.value = ServiceState.IDLE
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to cancel update: ${e.message}", e)
         }
@@ -99,6 +105,8 @@ class DesktopLibraryUpdateService : LibraryUpdateService {
                 }
             }
             ServiceResult.Success("auto_update")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to schedule auto-update: ${e.message}", e)
         }
@@ -108,6 +116,8 @@ class DesktopLibraryUpdateService : LibraryUpdateService {
         return try {
             autoUpdateJob?.cancel()
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to cancel auto-update: ${e.message}", e)
         }

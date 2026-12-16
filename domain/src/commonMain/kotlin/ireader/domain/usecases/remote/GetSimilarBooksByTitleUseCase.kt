@@ -139,6 +139,8 @@ class GetSimilarBooksByTitleUseCase(
         
         val catalogs = try {
             catalogStore.getCatalogsFlow().first()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList()
         }

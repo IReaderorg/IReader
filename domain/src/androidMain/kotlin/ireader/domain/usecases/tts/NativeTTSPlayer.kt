@@ -142,6 +142,8 @@ class NativeTTSPlayer(
             } else {
                 Result.failure(Exception("TTS speak failed: $result"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to speak: ${e.message}" }
             Result.failure(e)

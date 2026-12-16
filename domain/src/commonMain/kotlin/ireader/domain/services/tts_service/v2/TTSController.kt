@@ -148,6 +148,8 @@ class TTSController(
             commandMutex.withLock {
                 try {
                     processCommand(command)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "$TAG: Error processing command: ${e.message}" }
                     handleError(TTSError.SpeechFailed(e.message ?: "Unknown error"))
@@ -538,6 +540,8 @@ class TTSController(
                 } else {
                     Log.debug { "$TAG: prefetchNextChapter - next chapter $nextChapterId fetched: ${content.paragraphs.size} paragraphs" }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "$TAG: prefetchNextChapter failed: ${e.message}" }
             }
@@ -833,6 +837,8 @@ class TTSController(
                 Log.debug { "$TAG: No next chapter available" }
                 _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to load next chapter: ${e.message}" }
             handleError(TTSError.ContentLoadFailed(e.message ?: "Failed to load next chapter"))
@@ -1003,6 +1009,8 @@ class TTSController(
                 Log.debug { "$TAG: No previous chapter available" }
                 _state.update { it.copy(playbackState = PlaybackState.STOPPED) }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to load previous chapter: ${e.message}" }
             handleError(TTSError.ContentLoadFailed(e.message ?: "Failed to load previous chapter"))

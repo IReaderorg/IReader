@@ -72,6 +72,8 @@ class MyNovelListApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseSearchResults(jsonResponse)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList search failed for query: $query")
             emptyList()
@@ -97,6 +99,8 @@ class MyNovelListApi(
             }
             
             response.status.isSuccess()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList addToLibraryById failed for id: $novelId")
             false
@@ -123,6 +127,8 @@ class MyNovelListApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseLibraryEntries(jsonResponse)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList getLibrary failed")
             emptyList()
@@ -148,6 +154,8 @@ class MyNovelListApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseNovelEntry(jsonResponse["data"]?.jsonObject)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList getNovel failed for id: $novelId")
             null
@@ -183,6 +191,8 @@ class MyNovelListApi(
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             parseNovelEntry(jsonResponse["data"]?.jsonObject)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList addToLibrary failed")
             null
@@ -215,6 +225,8 @@ class MyNovelListApi(
             }
             
             response.status.isSuccess()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList updateProgress failed for id: $novelId")
             false
@@ -233,6 +245,8 @@ class MyNovelListApi(
             }
             
             response.status.isSuccess()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList removeFromLibrary failed for id: $novelId")
             false
@@ -263,6 +277,8 @@ class MyNovelListApi(
             }
             
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "MyNovelList API key validation failed with exception")
             false
@@ -294,6 +310,8 @@ class MyNovelListApi(
                     startDate = ""
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse MyNovelList search results")
             emptyList()
@@ -307,6 +325,8 @@ class MyNovelListApi(
                 ?: return emptyList()
             
             novels.mapNotNull { parseNovelEntry(it.jsonObject) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse MyNovelList library")
             emptyList()
@@ -334,6 +354,8 @@ class MyNovelListApi(
                 startedAt = progress?.get("started_at")?.jsonPrimitive?.contentOrNull,
                 completedAt = progress?.get("completed_at")?.jsonPrimitive?.contentOrNull
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse MyNovelList entry")
             null

@@ -31,6 +31,8 @@ class RemoveFromLibrary(
                 try {
                     bookCategoryRepository?.delete(bookId)
                     IReaderLog.info("Removed all category associations for book: $bookId", "RemoveFromLibrary")
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     IReaderLog.warn("Failed to remove category associations for book: $bookId - ${e.message}", tag = "RemoveFromLibrary")
                 }
@@ -38,6 +40,8 @@ class RemoveFromLibrary(
                 IReaderLog.warn("Failed to remove book from library: $bookId", tag = "RemoveFromLibrary")
             }
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Error removing book from library: $bookId", e, "RemoveFromLibrary")
             false
@@ -67,6 +71,8 @@ class RemoveFromLibrary(
                         bookCategoryRepository?.delete(bookId)
                     }
                     IReaderLog.info("Removed all category associations for ${bookIds.size} books", "RemoveFromLibrary")
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     IReaderLog.warn("Failed to remove category associations for books - ${e.message}", tag = "RemoveFromLibrary")
                 }
@@ -74,6 +80,8 @@ class RemoveFromLibrary(
                 IReaderLog.warn("Failed to remove ${bookIds.size} books from library", tag = "RemoveFromLibrary")
             }
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Error removing ${bookIds.size} books from library", e, "RemoveFromLibrary")
             false

@@ -90,6 +90,8 @@ class StatisticsSyncService(
             _syncState.value = SyncState.Success(currentTimeToLong())
             Log.info("Statistics synced successfully for user $userId")
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to sync statistics")
             _syncState.value = SyncState.Error(e.message ?: "Unknown error")
@@ -145,6 +147,8 @@ class StatisticsSyncService(
             
             Log.info("Synced ${badges.size} badges for user $userId")
             Result.success(badges)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to sync user badges")
             Result.failure(e)
@@ -217,6 +221,8 @@ class StatisticsSyncService(
             }
             
             Result.success(awardedBadges)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to check and award achievements")
             Result.failure(e)
@@ -259,6 +265,8 @@ class StatisticsSyncService(
                 .insert(newBadge)
             
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to award badge $badgeId to user $userId")
             false

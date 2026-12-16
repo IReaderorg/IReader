@@ -45,6 +45,8 @@ class OfflineCacheStorageImpl(
             if (file.exists()) {
                 file.delete()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Log but don't throw
         }
@@ -66,6 +68,8 @@ class OfflineCacheStorageImpl(
             }
             
             hashingSink.hash.hex() == expectedChecksum
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

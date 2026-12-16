@@ -73,6 +73,8 @@ object LazyInitializer {
                     task.task()
                     val duration = currentTimeMillis() - start
                     Log.info("Lazy init '${task.name}' completed in ${duration}ms", TAG)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error("Lazy init '${task.name}' failed: ${e.message}", TAG)
                 }

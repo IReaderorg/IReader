@@ -175,6 +175,8 @@ class TTSChapterDownloadManager(
                 _state.value = DownloadState.CANCELLED
                 _progress.value = _progress.value?.copy(state = DownloadState.CANCELLED)
                 notificationHelper?.showCancelled(chapterName)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val errorMsg = e.message ?: "Unknown error"
                 Log.error { "$TAG: Download failed: $errorMsg" }
@@ -416,6 +418,8 @@ class TTSChapterDownloadManager(
                 _state.value = DownloadState.CANCELLED
                 _progress.value = _progress.value?.copy(state = DownloadState.CANCELLED)
                 notificationHelper?.showCancelled(chapterName)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val errorMsg = e.message ?: "Unknown error"
                 Log.error { "$TAG: Chunk download failed: $errorMsg" }

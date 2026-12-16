@@ -181,6 +181,8 @@ class ContentFilterUseCase(
                 for (filter in filters) {
                     try {
                         regexPatterns.add(Regex(filter.pattern, RegexOption.IGNORE_CASE))
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn { "$TAG: Invalid regex, using as exact string: ${filter.pattern}" }
                         exactList.add(filter.pattern)
@@ -201,6 +203,8 @@ class ContentFilterUseCase(
                     .forEach { pattern ->
                         try {
                             regexPatterns.add(Regex(pattern, RegexOption.IGNORE_CASE))
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.warn { "$TAG: Invalid regex, using as exact string: $pattern" }
                             exactList.add(pattern)
@@ -212,6 +216,8 @@ class ContentFilterUseCase(
         for (exact in exactList) {
             try {
                 flexibleList.add(Regex(flexibleWhitespacePattern(exact), RegexOption.IGNORE_CASE))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Ignore pattern conversion errors
             }
@@ -272,6 +278,8 @@ class ContentFilterUseCase(
         return try {
             Regex(pattern)
             null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             e.message ?: "Invalid regex pattern"
         }
@@ -295,6 +303,8 @@ class ContentFilterUseCase(
             .forEach { pattern ->
                 try {
                     regexPatterns.add(Regex(pattern, RegexOption.IGNORE_CASE))
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Invalid regex, use as exact string
                     exactStrings.add(pattern)

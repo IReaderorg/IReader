@@ -46,6 +46,8 @@ class FundingGoalRepositoryImpl : FundingGoalRepository {
             //
             // For now, return cached goals
             Result.success(goalsCache.values.toList())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -85,6 +87,8 @@ class FundingGoalRepositoryImpl : FundingGoalRepository {
             //     .child("currentAmount").setValue(newAmount)
             
             Result.success(updatedGoal)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -116,6 +120,8 @@ class FundingGoalRepositoryImpl : FundingGoalRepository {
             //     .setValue(goal)
             
             Result.success(goal)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -145,6 +151,8 @@ class FundingGoalRepositoryImpl : FundingGoalRepository {
             //     .removeValue()
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -192,6 +200,8 @@ class FundingGoalRepositoryImpl : FundingGoalRepository {
             //    ))
             
             Result.success(newGoal)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

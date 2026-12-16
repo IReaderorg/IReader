@@ -210,6 +210,8 @@ class ReadingBuddyUseCases(
         return unlocked.split(",").mapNotNull { name ->
             try {
                 BuddyAchievement.valueOf(name)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }

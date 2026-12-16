@@ -39,6 +39,8 @@ internal class JvmDatabaseHandler constructor(
       try {
         driver.execute(null, "PRAGMA wal_checkpoint(TRUNCATE)", 0)
         ireader.core.log.Log.debug { "[JvmDatabaseHandler] WAL checkpoint completed successfully" }
+      } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
       } catch (e: Exception) {
         ireader.core.log.Log.warn(e, "[JvmDatabaseHandler] WAL checkpoint failed")
       }
@@ -61,6 +63,8 @@ internal class JvmDatabaseHandler constructor(
         // Even if no migration is needed, ensure required columns exist
         DatabaseMigrations.ensureRequiredColumns(driver)
       }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
       ireader.core.log.Log.error(e, "[JvmDatabaseHandler] Database initialization failed")
     }
@@ -84,6 +88,8 @@ internal class JvmDatabaseHandler constructor(
                 parameters = 0
             )
             ireader.core.log.Log.info { "[JvmDatabaseHandler] Database repaired successfully" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.error(e, "[JvmDatabaseHandler] Database repair failed")
         }
@@ -101,6 +107,8 @@ internal class JvmDatabaseHandler constructor(
                 )
             }
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.error("Database integrity check failed: ${e.message}", e)
             false

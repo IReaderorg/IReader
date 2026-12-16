@@ -34,6 +34,8 @@ class AndroidDownloadStore(
                     .putLong(KEY_TIMESTAMP, System.currentTimeMillis())
                     .apply()
                 Log.debug { "DownloadStore: Saved ${downloads.size} downloads to queue" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "DownloadStore: Failed to save queue - ${e.message}" }
             }
@@ -52,6 +54,8 @@ class AndroidDownloadStore(
                 val items = json.decodeFromString<List<DownloadQueueItem>>(jsonString)
                 Log.debug { "DownloadStore: Restored ${items.size} downloads from queue" }
                 items
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "DownloadStore: Failed to restore queue, returning empty - ${e.message}" }
                 // Clear corrupted data
@@ -69,6 +73,8 @@ class AndroidDownloadStore(
                     .remove(KEY_TIMESTAMP)
                     .apply()
                 Log.debug { "DownloadStore: Cleared queue" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "DownloadStore: Failed to clear queue - ${e.message}" }
             }

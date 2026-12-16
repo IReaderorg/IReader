@@ -109,6 +109,8 @@ class GlobalSearchRepositoryImpl(
                 totalResults = totalResults,
                 searchDuration = endTime - startTime
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to perform global search: ${e.message}" }
             GlobalSearchResult(
@@ -275,6 +277,8 @@ class GlobalSearchRepositoryImpl(
             }
             
             Log.debug { "Search history saved: $query" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to save search history: ${e.message}" }
         }
@@ -285,6 +289,8 @@ class GlobalSearchRepositoryImpl(
             synchronized(historyLock) {
                 searchHistory.take(limit)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to get search history: ${e.message}" }
             emptyList()
@@ -297,6 +303,8 @@ class GlobalSearchRepositoryImpl(
                 searchHistory.clear()
             }
             Log.info { "Search history cleared" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to clear search history: ${e.message}" }
         }

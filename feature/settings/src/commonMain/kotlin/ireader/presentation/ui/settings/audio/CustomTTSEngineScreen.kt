@@ -673,9 +673,14 @@ fun CustomTTSEngineScreen(
                             }
 
                             IconButton(onClick = { showAdvanced = !showAdvanced }) {
+                                val toggleDescription = if (showAdvanced) {
+                                    "Collapse advanced endpoint mappings"
+                                } else {
+                                    "Expand advanced endpoint mappings"
+                                }
                                 Icon(
                                     imageVector = if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = null
+                                    contentDescription = toggleDescription,
                                 )
                             }
                         }

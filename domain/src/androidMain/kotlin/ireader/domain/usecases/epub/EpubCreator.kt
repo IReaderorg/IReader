@@ -58,6 +58,8 @@ actual class EpubCreator(
                     } else {
                         book.cover
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // If there's any error accessing the cover, use the original URL
                     book.cover
@@ -105,6 +107,8 @@ actual class EpubCreator(
                         
                         tempFile.delete()
                         currentEvent("EPUB created successfully!")
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         tempFile.delete()
                         throw Exception("Failed to save EPUB: ${e.message}", e)
@@ -113,6 +117,8 @@ actual class EpubCreator(
                     tempFile.delete()
                     throw Exception("EPUB generation failed: ${error.message}", error)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val errorMessage = "Error: ${e.message ?: "Unknown error"}"
                 android.util.Log.e("EpubCreator", "EPUB creation failed", e)

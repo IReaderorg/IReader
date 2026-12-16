@@ -55,6 +55,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Error playing audio: ${e.message}" }
                 cleanup()
@@ -138,6 +140,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
                             it.value = newRate.coerceIn(it.minimum, it.maximum)
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.warn { "Could not set sample rate control: ${e.message}" }
                 }
@@ -162,6 +166,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
             Log.error { "Unsupported WAV format: ${e.message}" }
             // Try raw PCM playback
             playRawPcm(audioData, onComplete)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error playing WAV: ${e.message}" }
             cleanup()
@@ -173,6 +179,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
         return try {
             playWavAudio(audioData, onComplete)
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "Failed to play as WAV: ${e.message}" }
             false
@@ -211,6 +219,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
                 // Try direct playback (might work for some formats)
                 tryDirectPlayback(onComplete)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error with external decoder: ${e.message}" }
             // ffmpeg not available, try direct playback
@@ -244,6 +254,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
                 Log.error { "No temp file for direct playback" }
                 onComplete()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Direct playback failed: ${e.message}" }
             cleanup()
@@ -292,6 +304,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
                         isPlaying = false
                         onComplete()
                         return
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.debug { "Format ${format.sampleRate}Hz failed: ${e.message}" }
                         continue
@@ -301,6 +315,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
             
             Log.error { "No supported audio format found for raw PCM playback" }
             onComplete()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error with raw PCM playback: ${e.message}" }
             onComplete()
@@ -314,6 +330,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
             clip?.stop()
             currentLine?.stop()
             currentLine?.close()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Ignore
         }
@@ -325,6 +343,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
         try {
             clip?.stop()
             currentLine?.stop()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error pausing: ${e.message}" }
         }
@@ -335,6 +355,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
         try {
             clip?.start()
             currentLine?.start()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error resuming: ${e.message}" }
         }
@@ -358,6 +380,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
                     it.value = newRate.coerceIn(it.minimum, it.maximum)
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "Failed to update sample rate control: ${e.message}" }
         }
@@ -371,6 +395,8 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
             currentLine = null
             tempFile?.delete()
             tempFile = null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Ignore cleanup errors
         }

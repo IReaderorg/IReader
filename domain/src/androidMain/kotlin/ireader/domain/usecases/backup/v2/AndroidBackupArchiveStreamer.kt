@@ -78,6 +78,8 @@ class AndroidBackupArchiveStreamer(
                     read == 4 && header[0] == 0x50.toByte() && header[1] == 0x4B.toByte() &&
                             header[2] == 0x03.toByte() && header[3] == 0x04.toByte()
                 } ?: false
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
                 false
             }

@@ -172,6 +172,8 @@ class DesktopTTSService : KoinComponent {
                     "Piper TTS library failed to load. " +
                     "Please install Kokoro TTS from TTS Manager."
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Failed to load Piper: ${e.message}" }
                 enableSimulationMode("Piper TTS not available. Please download a voice model or install Kokoro from TTS Manager.")
@@ -205,6 +207,8 @@ class DesktopTTSService : KoinComponent {
                 } else {
                     Log.info { "Kokoro not installed (user must install from TTS Manager)" }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.debug { "Kokoro check: ${e.message}" }
             }
@@ -225,6 +229,8 @@ class DesktopTTSService : KoinComponent {
                     configureGradioFromPreferences()
                     Log.info { "Gradio TTS configured from saved preferences: ${activeGradioConfig?.name}" }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Failed to load Gradio preferences: ${e.message}" }
             }
@@ -257,6 +263,8 @@ class DesktopTTSService : KoinComponent {
             if (speechRate > 0 && speechRate in 0.5f..2.0f) {
                 try {
                     synthesizer.setSpeechRate(speechRate)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "Failed to apply speech rate: ${e.message}" }
                 }
@@ -269,6 +277,8 @@ class DesktopTTSService : KoinComponent {
             // Currently, Piper's ONNX models have fixed pitch and volume characteristics
             // These settings are stored in state but may not affect Piper synthesis
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error applying TTS settings: ${e.message}" }
         }
@@ -377,6 +387,8 @@ class DesktopTTSService : KoinComponent {
                 if (!isSimulationMode) {
                     try {
                         synthesizer.setSpeechRate(it)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.error { "Failed to apply speech rate: ${e.message}" }
                     }
@@ -496,6 +508,8 @@ class DesktopTTSService : KoinComponent {
                 state.setTranslatedTTSContent(null)
                 Log.info { "No translated content available for TTS, will use original text" }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error{ "Error loading translated content for TTS" }
             state.setTranslatedTTSContent(null)
@@ -528,6 +542,8 @@ class DesktopTTSService : KoinComponent {
                         previousParagraph()
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Desktop TTS error" }
             }
@@ -883,6 +899,8 @@ class DesktopTTSService : KoinComponent {
             // Play generated audio - this will block until playback completes
             try {
                 audioEngine.play(audioData)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Audio playback error: ${e.message}" }
             }
@@ -991,6 +1009,8 @@ class DesktopTTSService : KoinComponent {
                 // Play generated audio
                 try {
                     audioEngine.play(audioData)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "Audio playback error: ${e.message}" }
                 }
@@ -1006,6 +1026,8 @@ class DesktopTTSService : KoinComponent {
                 Log.error { "Kokoro synthesis failed" }
                 advanceToNextParagraph()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Kokoro error: ${e.message}" }
             advanceToNextParagraph()
@@ -1258,6 +1280,8 @@ class DesktopTTSService : KoinComponent {
         try {
             readerPreferences.speechRate().set(state.speechSpeed.value)
             readerPreferences.speechPitch().set(state.pitch.value)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to save TTS settings: ${e.message}" }
         }
@@ -1274,6 +1298,8 @@ class DesktopTTSService : KoinComponent {
         if (!isSimulationMode) {
             try {
                 synthesizer.setSpeechRate(rate)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Failed to apply speech rate: ${e.message}" }
             }
@@ -1447,23 +1473,21 @@ class DesktopTTSService : KoinComponent {
             gradioAudioPlayer?.release()
             
             // Resolve shared DomainHttpClient
-            gradioHttpClient = org.koin.core.context.GlobalContext.get().get()
-            gradioAudioPlayer = DesktopGradioAudioPlayer()
-            
-            // Create the adapter that implements both GradioAudioGenerator and GradioAudioPlayback
-            // Store it so we can reuse it for caching
-            gradioAdapter = GradioTTSEngineAdapter(
+            val httpClient: ireader.domain.http.DomainHttpClient = org.koin.core.context.GlobalContext.get().get()
+            val audioPlayer = DesktopGradioAudioPlayer()
+            val adapter = GradioTTSEngineAdapter(
                 config = config,
-                httpClient = gradioHttpClient!!,
-                audioPlayer = gradioAudioPlayer!!
+                httpClient = httpClient,
+                audioPlayer = audioPlayer,
             )
-            
-            // Create the player
+            gradioHttpClient = httpClient
+            gradioAudioPlayer = audioPlayer
+            gradioAdapter = adapter
             gradioPlayer = ireader.domain.services.tts_service.player.GradioTTSPlayer(
-                audioGenerator = gradioAdapter!!,
-                audioPlayer = gradioAdapter!!,
+                audioGenerator = adapter,
+                audioPlayer = adapter,
                 config = config,
-                prefetchCount = 3
+                prefetchCount = 3,
             )
             
             activeGradioConfig = config
@@ -1508,6 +1532,8 @@ class DesktopTTSService : KoinComponent {
         return try {
             // Use GradioTTSManager as single source of truth
             gradioTTSManager.getConfigByIdOrPreset(configId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to load Gradio config: ${e.message}" }
             GradioTTSPresets.getPresetById(configId)
@@ -1559,6 +1585,8 @@ class DesktopTTSService : KoinComponent {
                 Log.info { "Kokoro not installed" }
                 return@withContext false
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.debug { "Kokoro check: ${e.message}" }
             return@withContext false
@@ -1642,6 +1670,8 @@ class DesktopTTSService : KoinComponent {
                 synthesizer.shutdown()
                 audioEngine.shutdown()
                 Log.info { "Piper components shutdown successfully" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Error shutting down Piper components: ${e.message}" }
             }
@@ -1653,6 +1683,8 @@ class DesktopTTSService : KoinComponent {
                 Log.info { "Shutting down Kokoro TTS..." }
                 kokoroAdapter.shutdown()
                 Log.info { "Kokoro TTS shutdown successfully" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Error shutting down Kokoro: ${e.message}" }
             }
@@ -1671,6 +1703,8 @@ class DesktopTTSService : KoinComponent {
                 gradioAudioPlayer = null
                 gradioAvailable = false
                 Log.info { "Gradio TTS shutdown successfully" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Error shutting down Gradio: ${e.message}" }
             }

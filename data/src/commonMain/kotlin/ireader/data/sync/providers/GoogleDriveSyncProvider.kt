@@ -60,6 +60,8 @@ class GoogleDriveSyncProvider(
             } else null
             readRevision = Revision(manifestFile?.id, manifestFile?.modifiedTime)
             Result.success(manifest)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "$TAG: Failed to fetch remote manifest: ${e.message}" }
             Result.failure(e)
@@ -94,6 +96,8 @@ class GoogleDriveSyncProvider(
             }
             Result.success(Unit)
 
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to upload manifest: ${e.message}" }
             Result.failure(e)

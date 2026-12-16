@@ -52,6 +52,8 @@ class DesktopFileSystemService : FileSystemService {
             } else {
                 ServiceResult.Error("File selection cancelled")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to pick file: ${e.message}")
         }
@@ -85,6 +87,8 @@ class DesktopFileSystemService : FileSystemService {
             } else {
                 ServiceResult.Error("File selection cancelled")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to pick files: ${e.message}")
         }
@@ -111,6 +115,8 @@ class DesktopFileSystemService : FileSystemService {
             } else {
                 ServiceResult.Error("Directory selection cancelled")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to pick directory: ${e.message}")
         }
@@ -146,6 +152,8 @@ class DesktopFileSystemService : FileSystemService {
             } else {
                 ServiceResult.Error("Save cancelled")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to save file: ${e.message}")
         }
@@ -154,6 +162,8 @@ class DesktopFileSystemService : FileSystemService {
     override suspend fun fileExists(uri: Uri): Boolean {
         return try {
             File(uri.path).exists()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -163,6 +173,8 @@ class DesktopFileSystemService : FileSystemService {
         return try {
             val file = File(uri.path)
             if (file.exists()) file.length() else null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -176,6 +188,8 @@ class DesktopFileSystemService : FileSystemService {
             } else {
                 ServiceResult.Error("Failed to delete file")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Error deleting file: ${e.message}")
         }
@@ -185,6 +199,8 @@ class DesktopFileSystemService : FileSystemService {
         return try {
             val bytes = File(uri.path).readBytes()
             ServiceResult.Success(bytes)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Error reading file: ${e.message}")
         }
@@ -194,6 +210,8 @@ class DesktopFileSystemService : FileSystemService {
         return try {
             File(uri.path).writeBytes(bytes)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Error writing file: ${e.message}")
         }

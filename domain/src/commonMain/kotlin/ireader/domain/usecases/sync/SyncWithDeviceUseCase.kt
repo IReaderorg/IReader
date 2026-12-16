@@ -109,6 +109,8 @@ class SyncWithDeviceUseCase(
             syncRepository.disconnectFromDevice(connection)
 
             return Result.success(syncResult)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             syncRepository.disconnectFromDevice(connection)
             return Result.failure(e)

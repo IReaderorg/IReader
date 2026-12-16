@@ -54,6 +54,8 @@ class DesktopKeyStorageService : KeyStorageService {
                 keystoreDir.setWritable(true, true)
                 keystoreDir.setExecutable(false, false)
                 keystoreDir.setExecutable(true, true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Ignore on Windows
             }
@@ -90,6 +92,8 @@ class DesktopKeyStorageService : KeyStorageService {
             saveKeyStore(keyStore)
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -113,6 +117,8 @@ class DesktopKeyStorageService : KeyStorageService {
             val decryptedKey = decryptWithMasterKey(encryptedKey)
             
             Result.success(decryptedKey)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -129,6 +135,8 @@ class DesktopKeyStorageService : KeyStorageService {
             }
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -139,6 +147,8 @@ class DesktopKeyStorageService : KeyStorageService {
             val keyStore = loadKeyStore()
             val keyAlias = KEY_ALIAS_PREFIX + alias
             keyStore.containsAlias(keyAlias)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -150,6 +160,8 @@ class DesktopKeyStorageService : KeyStorageService {
             keyStore.aliases().toList()
                 .filter { it.startsWith(KEY_ALIAS_PREFIX) }
                 .map { it.removePrefix(KEY_ALIAS_PREFIX) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -166,6 +178,8 @@ class DesktopKeyStorageService : KeyStorageService {
             try {
                 // Read existing password
                 passwordFile.readText(Charsets.UTF_8).toCharArray()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 throw SecurityException("Failed to read keystore password file: ${e.message}", e)
             }
@@ -187,9 +201,13 @@ class DesktopKeyStorageService : KeyStorageService {
                     passwordFile.setWritable(false, false)
                     passwordFile.setWritable(true, true)
                     passwordFile.setExecutable(false, false)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Ignore on Windows - file permissions work differently
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 throw SecurityException("Failed to write keystore password file: ${e.message}", e)
             }
@@ -229,6 +247,8 @@ class DesktopKeyStorageService : KeyStorageService {
             keystoreFile.setReadable(true, true)
             keystoreFile.setWritable(false, false)
             keystoreFile.setWritable(true, true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Ignore on Windows
         }

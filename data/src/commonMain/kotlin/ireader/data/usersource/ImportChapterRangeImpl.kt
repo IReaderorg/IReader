@@ -91,6 +91,8 @@ class ImportChapterRangeImpl(
                 )
                 try {
                     chapters.insertChapters(pending.map { it.copy(bookId = bookId, dateFetch = now) })
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (error: Exception) {
                     books.deleteBookById(bookId)
                     throw error

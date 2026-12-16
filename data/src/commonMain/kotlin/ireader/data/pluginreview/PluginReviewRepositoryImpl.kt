@@ -73,6 +73,8 @@ class PluginReviewRepositoryImpl(
         if (timestamp == null) return currentTimeToLong()
         return try {
             kotlin.time.Instant.parse(timestamp).toEpochMilliseconds()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             timestamp.toLongOrNull() ?: currentTimeToLong()
         }
@@ -118,6 +120,8 @@ class PluginReviewRepositoryImpl(
                 }
                 else -> emptyList()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Fallback to direct query if RPC fails (without user join - no FK relationship)
             val queryResult = backendService.query(
@@ -174,6 +178,8 @@ class PluginReviewRepositoryImpl(
                 limit = 1
             ).getOrNull()
             !queryResult.isNullOrEmpty()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -206,6 +212,8 @@ class PluginReviewRepositoryImpl(
             // Fetch the created/updated review
             getUserReview(pluginId).getOrThrow()
                 ?: throw Exception("Review not found after submission")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Fallback: check if review exists, then update or insert
             val reviewExists = hasExistingReview(pluginId, userId)
@@ -273,6 +281,8 @@ class PluginReviewRepositoryImpl(
                     is kotlinx.serialization.json.JsonPrimitive -> result.content.toBoolean()
                     else -> true
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Fallback: direct insert
                 val userId = supabaseClient.auth.currentUserOrNull()?.id
@@ -305,6 +315,8 @@ class PluginReviewRepositoryImpl(
                     is kotlinx.serialization.json.JsonPrimitive -> result.content.toBoolean()
                     else -> true
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Fallback: direct delete
                 val userId = supabaseClient.auth.currentUserOrNull()?.id

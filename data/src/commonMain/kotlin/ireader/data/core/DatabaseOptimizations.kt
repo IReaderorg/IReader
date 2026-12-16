@@ -138,6 +138,8 @@ class DatabaseOptimizations(
                 try {
                     results.add(operation(item))
                     successCount++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     errors.add(index to e)
                     Log.error("Batch operation failed at index $index: ${e.message}", TAG)
@@ -307,6 +309,8 @@ class DatabaseOptimizations(
             // Preload is handled by DatabasePreloader which has access to mappers
             val duration = currentTimeToLong() - startTime
             Log.info("Critical data preload completed in ${duration}ms", TAG)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Critical data preload failed: ${e.message}", TAG)
         }

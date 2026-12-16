@@ -78,6 +78,8 @@ class DownloadUnreadChaptersUseCase(
                 }
                 
                 unreadChapterIds.addAll(chaptersToDownload.map { it.id })
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 failedBooks.add(bookId)
             }

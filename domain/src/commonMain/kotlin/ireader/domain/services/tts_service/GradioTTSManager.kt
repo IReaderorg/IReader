@@ -87,6 +87,8 @@ class GradioTTSManager(
                 // Initialize with presets + plugin configs
                 _configs.value = currentPresets + pluginConfigs
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to load configs: ${e.message}" }
             _configs.value = GradioTTSPresets.getAllPresets()
@@ -111,6 +113,8 @@ class GradioTTSManager(
             )
             saveConfigs(json.encodeToString(state))
             Log.info { "$TAG: Saved ${_configs.value.size} configs" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to save configs: ${e.message}" }
         }
@@ -335,6 +339,8 @@ class GradioTTSManager(
             } else {
                 Result.success(ByteArray(0))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Test custom config failed for ${config.name}: ${e.message}" }
             Result.failure(e)

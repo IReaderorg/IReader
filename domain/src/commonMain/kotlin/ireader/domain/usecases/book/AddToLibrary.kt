@@ -32,6 +32,8 @@ class AddToLibrary(
             categoryRepository?.findAll()
                 ?.filter { !it.isSystemCategory }
                 ?: emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.warn("Failed to get categories: ${e.message}", tag = "AddToLibrary")
             emptyList()
@@ -56,6 +58,8 @@ class AddToLibrary(
                 }
                 bookCategoryRepository.insertAll(bookCategories)
                 IReaderLog.info("Assigned book $bookId to ${categoryIds.size} user-selected categories", "AddToLibrary")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 IReaderLog.warn("Failed to assign book to categories: ${e.message}", tag = "AddToLibrary")
             }
@@ -83,6 +87,8 @@ class AddToLibrary(
                 }
                 bookCategoryRepository.insertAll(bookCategories)
                 IReaderLog.info("Assigned book $bookId to ${categoryIds.size} user-selected categories", "AddToLibrary")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 IReaderLog.warn("Failed to assign book to categories: ${e.message}", tag = "AddToLibrary")
             }
@@ -153,6 +159,8 @@ class AddToLibrary(
                             IReaderLog.info("Auto-categorized book $bookId to ${assignedCategories.size} categories", "AddToLibrary")
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     IReaderLog.warn("Failed to auto-categorize book: $bookId - ${e.message}", tag = "AddToLibrary")
                 }
@@ -185,6 +193,8 @@ class AddToLibrary(
                     if (assignedCategories.isNotEmpty()) {
                         IReaderLog.info("Auto-categorized book $bookId to ${assignedCategories.size} categories", "AddToLibrary")
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     IReaderLog.warn("Failed to auto-categorize book: $bookId - ${e.message}", tag = "AddToLibrary")
                 }
@@ -194,6 +204,8 @@ class AddToLibrary(
                 IReaderLog.warn("Failed to add book to library: $bookId (favorite status not updated)", tag = "AddToLibrary")
                 -1L
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Error adding book to library: ${book.title}", e, "AddToLibrary")
             -1L
@@ -238,6 +250,8 @@ class AddToLibrary(
                             IReaderLog.info("Auto-categorized book $bookId to ${assignedCategories.size} categories", "AddToLibrary")
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     IReaderLog.warn("Failed to auto-categorize book: $bookId - ${e.message}", tag = "AddToLibrary")
                 }
@@ -245,6 +259,8 @@ class AddToLibrary(
                 IReaderLog.warn("Failed to add book to library: $bookId", tag = "AddToLibrary")
             }
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Error adding book to library: $bookId", e, "AddToLibrary")
             false
@@ -278,6 +294,8 @@ class AddToLibrary(
                             IReaderLog.info("Auto-categorized ${categorizedBooks.size} books", "AddToLibrary")
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     IReaderLog.warn("Failed to auto-categorize books - ${e.message}", tag = "AddToLibrary")
                 }
@@ -285,6 +303,8 @@ class AddToLibrary(
                 IReaderLog.warn("Failed to add ${bookIds.size} books to library", tag = "AddToLibrary")
             }
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Error adding ${bookIds.size} books to library", e, "AddToLibrary")
             false

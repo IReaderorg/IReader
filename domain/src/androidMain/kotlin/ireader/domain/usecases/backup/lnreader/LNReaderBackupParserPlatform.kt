@@ -36,6 +36,8 @@ actual suspend fun parseBackupPlatform(bytes: ByteArray): LNReaderBackup {
                     val content = zipIn.readBytes().decodeToString()
                     version = try {
                         json.decodeFromString<LNReaderVersion>(content)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         LNReaderVersion("unknown")
                     }
@@ -44,6 +46,8 @@ actual suspend fun parseBackupPlatform(bytes: ByteArray): LNReaderBackup {
                     val content = zipIn.readBytes().decodeToString()
                     categories = try {
                         json.decodeFromString<List<LNReaderCategory>>(content)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         emptyList()
                     }
@@ -52,6 +56,8 @@ actual suspend fun parseBackupPlatform(bytes: ByteArray): LNReaderBackup {
                     val content = zipIn.readBytes().decodeToString()
                     settings = try {
                         json.decodeFromString<Map<String, String>>(content)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         emptyMap()
                     }
@@ -61,6 +67,8 @@ actual suspend fun parseBackupPlatform(bytes: ByteArray): LNReaderBackup {
                     try {
                         val novel = json.decodeFromString<LNReaderNovel>(content)
                         novels.add(novel)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to parse novel: $entryName")
                     }
@@ -124,6 +132,8 @@ suspend fun parseBackupStreamingPlatform(
                     val content = zipIn.readBytes().decodeToString()
                     val version = try {
                         json.decodeFromString<LNReaderVersion>(content)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         LNReaderVersion("unknown")
                     }
@@ -133,6 +143,8 @@ suspend fun parseBackupStreamingPlatform(
                     val content = zipIn.readBytes().decodeToString()
                     val categories = try {
                         json.decodeFromString<List<LNReaderCategory>>(content)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         emptyList()
                     }
@@ -142,6 +154,8 @@ suspend fun parseBackupStreamingPlatform(
                     val content = zipIn.readBytes().decodeToString()
                     val settings = try {
                         json.decodeFromString<Map<String, String>>(content)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to parse Setting.json")
                         emptyMap()
@@ -156,6 +170,8 @@ suspend fun parseBackupStreamingPlatform(
                         callback.onNovel(novel)
                         novelCount++
                         callback.onProgress(novelCount, novelCount)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         ireader.core.log.Log.warn(e, "Failed to parse novel: $entryName")
                     }
@@ -241,6 +257,8 @@ fun extractChapterContentFromDownloadZip(backupBytes: ByteArray): Map<Int, Strin
                                             chapterContentMap[chapterId] = htmlContent
                                         }
                                     }
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     ireader.core.log.Log.warn(e, "Failed to extract chapter content from: $entryName")
                                 }
@@ -266,6 +284,8 @@ fun extractChapterContentFromDownloadZip(backupBytes: ByteArray): Map<Int, Strin
                 entry = zipIn.nextEntry
             }
         }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         ireader.core.log.Log.warn(e, "Failed to extract download.zip content", e)
     }
@@ -363,6 +383,8 @@ actual fun isLNReaderBackupPlatform(bytes: ByteArray): Boolean {
             // LNReader backups should have Version.json and NovelAndChapters directory
             hasVersionJson || hasNovelAndChapters
         }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         false
     }

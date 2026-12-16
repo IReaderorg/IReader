@@ -21,7 +21,8 @@ class DesktopTTSDelegatesTest {
         assertTrue(cache.isCached(1))
         assertTrue(cache.isCached(2))
 
-        // Adding paragraph 0 pushes size to 120 > 100 -> evicts newest (index 2) first, keeps earlier paragraph 1 & new 0
+        // Adding paragraph 0 pushes size to 120 > 100 -> evicts newest (index 2) first,
+        // keeping earlier paragraph 1 and newly inserted paragraph 0.
         cache.put(0, ByteArray(40) { 0 })
         assertTrue(cache.isCached(0))
         assertTrue(cache.isCached(1))

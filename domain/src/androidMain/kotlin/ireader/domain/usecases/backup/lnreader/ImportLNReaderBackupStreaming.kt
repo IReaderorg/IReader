@@ -57,6 +57,8 @@ private fun importFromUriStreaming(
             context.contentResolver.openInputStream(android.net.Uri.parse(uri.toString()))
                 ?: throw LNReaderImportException.ReadFailedException("Cannot open file")
         }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         throw LNReaderImportException.ReadFailedException(e.message ?: "Unable to open file", e)
     }
@@ -129,6 +131,8 @@ private suspend fun parseZipAndImport(
                         val cats = json.decodeFromString<List<LNReaderCategory>>(content)
                         categories.addAll(cats)
                         Log.info { "LNReader: Found ${cats.size} categories" }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn(e, "Failed to parse Category.json")
                     }
@@ -146,6 +150,8 @@ private suspend fun parseZipAndImport(
                         Log.info { "LNReader: Read ${downloadZipBytes.size} bytes from download.zip" }
                         extractChapterContentFromDownloadZipBytes(downloadZipBytes, chapterContentMap)
                         Log.info { "LNReader: Extracted content for ${chapterContentMap.size} chapters" }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn(e, "Failed to extract download.zip content")
                     }
@@ -157,6 +163,8 @@ private suspend fun parseZipAndImport(
                         val novel = json.decodeFromString<LNReaderNovel>(content)
                         bufferedNovels.add(novel)
                         Log.info { "LNReader: Buffered novel '${novel.name}' (${novel.chapters.size} chapters)" }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         errors.add(ImportLNReaderBackup.ImportError("Novel", entryName, e.message ?: "Unknown"))
                         Log.warn(e, "Failed to parse novel: $entryName")
@@ -208,6 +216,8 @@ private suspend fun parseZipAndImport(
             emitProgress(ImportLNReaderBackup.ImportProgress.ImportingNovels(
                 current = processed, total = bufferedNovels.size, novelName = novel.name
             ))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             novelsFailed++
             errors.add(ImportLNReaderBackup.ImportError("Novel", novel.name, e.message ?: "Unknown error"))
@@ -235,6 +245,8 @@ private suspend fun parseZipAndImport(
                     val bookId = novelIdMap[lnNovelId] ?: continue
                     try { instance.bookCategoryRepository.insert(ireader.domain.models.entities.BookCategory(bookId, categoryId)) } catch (_: Exception) {}
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errors.add(ImportLNReaderBackup.ImportError("Category", category.name, e.message ?: "Unknown"))
                 Log.warn(e, "Failed to import category: ${category.name}")
@@ -330,6 +342,8 @@ private fun extractChapterContentFromDownloadZipBytes(
                                 chapterContentMap[chapterId] = htmlContent
                             }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn(e, "Failed to extract chapter content from: $entryName")
                     }
@@ -341,6 +355,8 @@ private fun extractChapterContentFromDownloadZipBytes(
                 downloadEntry = downloadZipIn.nextEntry
             }
         }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         Log.warn(e, "Failed to parse download.zip", e)
     }

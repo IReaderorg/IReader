@@ -28,6 +28,8 @@ class PerformFullSyncUseCase(
             } else {
                 Result.success(Unit) // Not authenticated, skip sync
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to perform full sync")
             Result.failure(e)

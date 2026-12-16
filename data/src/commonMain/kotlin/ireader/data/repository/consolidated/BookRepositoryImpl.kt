@@ -31,6 +31,8 @@ class BookRepositoryImpl(
             handler.awaitOneOrNull { 
                 bookQueries.findBookById(id, booksMapper) 
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get book by id: $id", e, "BookRepository")
             throw IReaderError.DatabaseError("Failed to retrieve book")
@@ -51,6 +53,8 @@ class BookRepositoryImpl(
             handler.awaitOneOrNull { 
                 bookQueries.getBookByKey(url, sourceId, booksMapper) 
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get book by URL and source: $url, $sourceId", e, "BookRepository")
             null
@@ -71,6 +75,8 @@ class BookRepositoryImpl(
             handler.awaitList { 
                 bookQueries.getFavorites(booksMapper) 
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get favorite books", e, "BookRepository")
             emptyList()
@@ -91,6 +97,8 @@ class BookRepositoryImpl(
             handler.awaitList { 
                 bookQueries.getLibrary(getLibraryMapper) 
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get library books", e, "BookRepository")
             emptyList()
@@ -111,6 +119,8 @@ class BookRepositoryImpl(
             handler.awaitList { 
                 bookQueries.getDuplicateLibraryManga(title, id, booksMapper) 
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to get duplicate books for: $title", e, "BookRepository")
             emptyList()
@@ -129,6 +139,8 @@ class BookRepositoryImpl(
                 }
             }
             IReaderLog.debug("Successfully set categories for book: $bookId", "BookRepository")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to set categories for book: $bookId", e, "BookRepository")
             throw IReaderError.DatabaseError("Failed to update book categories")
@@ -142,6 +154,8 @@ class BookRepositoryImpl(
             }
             IReaderLog.debug("Successfully updated book: ${update.id}", "BookRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to update book: ${update.id}", e, "BookRepository")
             false
@@ -157,6 +171,8 @@ class BookRepositoryImpl(
             }
             IReaderLog.debug("Successfully updated ${updates.size} books", "BookRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to update ${updates.size} books", e, "BookRepository")
             false
@@ -199,6 +215,8 @@ class BookRepositoryImpl(
             }
             IReaderLog.debug("Successfully inserted ${books.size} network books", "BookRepository")
             insertedBooks
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to insert ${books.size} network books", e, "BookRepository")
             emptyList()
@@ -214,6 +232,8 @@ class BookRepositoryImpl(
             }
             IReaderLog.debug("Successfully deleted ${bookIds.size} books", "BookRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to delete ${bookIds.size} books", e, "BookRepository")
             false
@@ -227,6 +247,8 @@ class BookRepositoryImpl(
             }
             IReaderLog.debug("Successfully deleted non-library books", "BookRepository")
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Failed to delete non-library books", e, "BookRepository")
             false
@@ -257,4 +279,5 @@ class BookRepositoryImpl(
             isArchived = update.isArchived
         )
     }
-}
+}
+

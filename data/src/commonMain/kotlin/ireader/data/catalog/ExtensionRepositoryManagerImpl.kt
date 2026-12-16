@@ -103,6 +103,8 @@ class ExtensionRepositoryManagerImpl(
                     extensionCount = 0
                 )
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to add repository", e)
             Result.failure(e)
@@ -122,6 +124,8 @@ class ExtensionRepositoryManagerImpl(
             } else {
                 Result.failure(IllegalArgumentException("Repository not found: $repositoryId"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to remove repository", e)
             Result.failure(e)
@@ -139,6 +143,8 @@ class ExtensionRepositoryManagerImpl(
             }
             log.info("Updated repository: ${repository.name}")
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to update repository", e)
             Result.failure(e)
@@ -150,6 +156,8 @@ class ExtensionRepositoryManagerImpl(
             log.info("Syncing repository: $repositoryId")
             // Sync logic would go here
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to sync repository", e)
             Result.failure(e)
@@ -161,6 +169,8 @@ class ExtensionRepositoryManagerImpl(
             log.info("Syncing all repositories")
             // Sync all repositories
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to sync all repositories", e)
             Result.failure(e)
@@ -176,6 +186,8 @@ class ExtensionRepositoryManagerImpl(
                 ?: return false
             
             verifyFingerprint(extensionSource.key, cachedFingerprint)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to verify repository fingerprint", e)
             false
@@ -186,6 +198,8 @@ class ExtensionRepositoryManagerImpl(
         return try {
             log.info("Set repository $repositoryId enabled: $enabled")
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to set repository enabled state", e)
             Result.failure(e)
@@ -196,6 +210,8 @@ class ExtensionRepositoryManagerImpl(
         return try {
             log.info("Set repository $repositoryId auto-update: $autoUpdate")
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Failed to set repository auto-update", e)
             Result.failure(e)
@@ -218,6 +234,8 @@ class ExtensionRepositoryManagerImpl(
 
             log.warn("Fingerprint verification failed for $url: untrusted fingerprint")
             false
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.error("Error verifying fingerprint for $url", e)
             false
@@ -278,6 +296,8 @@ class ExtensionRepositoryManagerImpl(
             } else {
                 "Unknown"
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             "Unknown"
         }
@@ -292,6 +312,8 @@ class ExtensionRepositoryManagerImpl(
             } else {
                 "Unknown"
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             "Unknown"
         }

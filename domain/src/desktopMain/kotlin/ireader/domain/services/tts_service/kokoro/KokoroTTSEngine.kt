@@ -122,6 +122,8 @@ class KokoroTTSEngine(
             Log.info { "Kokoro TTS engine initialized successfully" }
             Result.success(Unit)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to initialize Kokoro: ${e.message}" }
             Result.failure(KokoroException("Initialization failed: ${e.message}", e))
@@ -159,6 +161,8 @@ class KokoroTTSEngine(
             // For short text, use single process
             return@withContext synthesizeSingle(text, voice, speed)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Synthesis error: ${e.message}" }
             Result.failure(KokoroException("Synthesis failed: ${e.message}", e))
@@ -229,6 +233,8 @@ class KokoroTTSEngine(
             
             Result.success(mergedAudio)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Parallel synthesis error: ${e.message}" }
             Result.failure(KokoroException("Parallel synthesis failed: ${e.message}", e))
@@ -335,6 +341,8 @@ class KokoroTTSEngine(
                 // Read error output only after process completes
                 val error = try {
                     process?.inputStream?.bufferedReader()?.use { it.readText() } ?: "No error output available"
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     "Unable to read error output: ${e.message}"
                 }
@@ -362,6 +370,8 @@ class KokoroTTSEngine(
 
             Result.success(audioData)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Synthesis error: ${e.message}" }
             // Make sure to unregister process on error
@@ -419,6 +429,8 @@ class KokoroTTSEngine(
                     if (process.isAlive) {
                         process.destroyForcibly()
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "Failed to kill process: ${e.message}" }
                 }
@@ -502,6 +514,8 @@ class KokoroTTSEngine(
                             Log.info { "Found compatible Python: ${pythonExe.absolutePath} ($versionOutput)" }
                             return pythonExe.absolutePath
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         // Try next version
                     }
@@ -537,6 +551,8 @@ class KokoroTTSEngine(
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Try next candidate
             }
@@ -571,6 +587,8 @@ class KokoroTTSEngine(
             
             Log.info { "Kokoro repository cloned successfully" }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (e is KokoroException) throw e
             throw KokoroException("Git clone error: ${e.message}", e)
@@ -660,6 +678,8 @@ class KokoroTTSEngine(
                             Log.info { "✓ Dependencies installed successfully!" }
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Still installing, continue waiting
                 }
@@ -675,6 +695,8 @@ class KokoroTTSEngine(
                 Log.warn { "Please check the terminal window for errors" }
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "Error installing dependencies: ${e.message}" }
         }
@@ -720,6 +742,8 @@ class KokoroTTSEngine(
                 return false
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Verification failed: ${e.message}" }
             return false

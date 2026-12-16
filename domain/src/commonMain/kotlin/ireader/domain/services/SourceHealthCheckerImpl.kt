@@ -56,6 +56,8 @@ class SourceHealthCheckerImpl(
                     // Source is available
                     createHealthResult(sourceId, SourceStatus.Online, responseTime)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Source health check failed for source $sourceId" }
                 val responseTime = currentTimeToLong() - startTime
@@ -84,6 +86,8 @@ class SourceHealthCheckerImpl(
             }
             
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Unexpected error during source health check" }
             createHealthResult(
@@ -108,6 +112,8 @@ class SourceHealthCheckerImpl(
                 } else {
                     checkStatus(sourceId)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Failed to check source $sourceId" }
                 createHealthResult(

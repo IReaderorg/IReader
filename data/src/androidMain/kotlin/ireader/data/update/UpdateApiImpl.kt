@@ -49,6 +49,8 @@ class UpdateApiImpl(
             val release = json.decodeFromString<Release>(responseText)
             Log.info { "UpdateApi: Parsed release - tag_name: ${release.tag_name}, name: ${release.name}, html_url: ${release.html_url}" }
             release
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("UpdateApi: Failed to parse release JSON", e)
             throw e

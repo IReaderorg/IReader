@@ -33,6 +33,8 @@ class DesktopDownloadStore : DownloadStore {
                 val jsonString = json.encodeToString(downloads)
                 queueFile.writeText(jsonString)
                 Log.debug { "DownloadStore: Saved ${downloads.size} downloads to queue" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "DownloadStore: Failed to save queue - ${e.message}" }
             }
@@ -55,6 +57,8 @@ class DesktopDownloadStore : DownloadStore {
                 val items = json.decodeFromString<List<DownloadQueueItem>>(jsonString)
                 Log.debug { "DownloadStore: Restored ${items.size} downloads from queue" }
                 items
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "DownloadStore: Failed to restore queue, returning empty - ${e.message}" }
                 // Clear corrupted data
@@ -71,6 +75,8 @@ class DesktopDownloadStore : DownloadStore {
                     queueFile.delete()
                 }
                 Log.debug { "DownloadStore: Cleared queue" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "DownloadStore: Failed to clear queue - ${e.message}" }
             }

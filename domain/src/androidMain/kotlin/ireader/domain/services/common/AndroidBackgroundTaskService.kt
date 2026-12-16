@@ -61,6 +61,8 @@ class AndroidBackgroundTaskService(
             
             observeWorkStatus(taskId, workRequest.id)
             ServiceResult.Success(taskId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to schedule task: ${e.message}", e)
         }
@@ -92,6 +94,8 @@ class AndroidBackgroundTaskService(
             
             observeWorkStatus(taskId, workRequest.id)
             ServiceResult.Success(taskId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to schedule periodic task: ${e.message}", e)
         }
@@ -104,6 +108,8 @@ class AndroidBackgroundTaskService(
                 taskStatusMap[taskId]?.value = TaskStatus.Cancelled
             }
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to cancel task: ${e.message}", e)
         }
@@ -113,6 +119,8 @@ class AndroidBackgroundTaskService(
         return try {
             workManager.cancelAllWorkByTag(taskType.name)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to cancel tasks: ${e.message}", e)
         }

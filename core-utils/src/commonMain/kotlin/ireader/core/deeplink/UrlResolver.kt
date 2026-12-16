@@ -25,6 +25,8 @@ class UrlResolver(
                         tag = "UrlResolver"
                     )
                     content
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     IReaderLog.error(
                         "Error resolving URL with ${resolver.sourceName}",

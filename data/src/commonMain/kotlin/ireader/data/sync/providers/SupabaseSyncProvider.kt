@@ -98,6 +98,8 @@ class SupabaseSyncProvider(
 
             readDestination = destination
             Result.success(manifest)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "$TAG: Failed to fetch remote manifest: ${e.message}" }
             Result.failure(e)
@@ -119,6 +121,8 @@ class SupabaseSyncProvider(
             // The complete manifest lives in the configured personal library database.
             // Per-row mirrors can target a separate project and overwrite newer progress.
             remoteRepository.saveSyncManifest(userId, json.encodeToString(manifest))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: Failed to upload manifest: ${e.message}" }
             Result.failure(e)
@@ -138,6 +142,8 @@ class SupabaseSyncProvider(
                 updatedAt = progress.lastModified
             )
             remoteRepository.syncReadingProgress(readingProgress)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "$TAG: Failed to push realtime progress: ${e.message}" }
             Result.failure(e)

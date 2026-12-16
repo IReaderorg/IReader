@@ -53,6 +53,8 @@ class AndroidGoogleDriveAuthenticator(
                     "Use Activity context to start OAuth2 flow with browser intent."
                 )
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Authentication failed: ${e.message}", e))
         }
@@ -107,6 +109,8 @@ class AndroidGoogleDriveAuthenticator(
                     Exception("Token exchange failed: ${errorResponse.error} - ${errorResponse.error_description}")
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Token exchange failed: ${e.message}", e))
         }
@@ -157,6 +161,8 @@ class AndroidGoogleDriveAuthenticator(
                     Exception("Token refresh failed: ${errorResponse.error} - ${errorResponse.error_description}")
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Token refresh failed: ${e.message}", e))
         }
@@ -185,6 +191,8 @@ class AndroidGoogleDriveAuthenticator(
                     val connection = url.openConnection() as HttpURLConnection
                     connection.requestMethod = "POST"
                     connection.responseCode // Execute request
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Continue even if revocation fails
                 }
@@ -199,6 +207,8 @@ class AndroidGoogleDriveAuthenticator(
             )
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Disconnect failed: ${e.message}", e))
         }
@@ -245,6 +255,8 @@ class AndroidGoogleDriveAuthenticator(
             encryptedPrefs.putString(KEY_USER_EMAIL, email)
             
             email
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             "unknown@example.com"
         }

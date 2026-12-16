@@ -95,6 +95,8 @@ class HuggingFaceImageGenerator(
                     Result.failure(Exception("Generation failed: ${response.status} - $errorBody"))
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

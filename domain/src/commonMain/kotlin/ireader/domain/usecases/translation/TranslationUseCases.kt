@@ -129,6 +129,8 @@ class ApplyGlossaryToTextUseCase {
                     // Fallback: simple case-insensitive replacement (works for all scripts)
                     result = result.replace(source, target, ignoreCase = true)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // If regex fails, use simple replacement
                 result = result.replace(source, target, ignoreCase = true)

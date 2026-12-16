@@ -79,6 +79,8 @@ class UpdateService constructor(
             }
 
             Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Log error and retry later
             ireader.core.log.Log.error("UpdateService: Error checking for updates", e)

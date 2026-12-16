@@ -55,6 +55,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
                         player.setOnErrorListener(null)
                         player.stop()
                         player.release()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn { "$TAG: play() - Error releasing old player: ${e.message}" }
                     }
@@ -64,6 +66,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
                 // Delete old temp file
                 tempFile?.delete()
                 tempFile = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "$TAG: play() - Cleanup error: ${e.message}" }
             }
@@ -130,6 +134,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
                                 val params = player.playbackParams
                                 params.speed = currentSpeed
                                 player.playbackParams = params
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.warn { "$TAG: Failed to set playback params speed: ${e.message}" }
                             }
@@ -140,6 +146,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
                         cleanupPlayer()
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "$TAG: play() - Exception: ${e.message} (playId=$thisPlayId)" }
                 withContext(Dispatchers.Main) {
@@ -168,12 +176,16 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
                 player.setOnErrorListener(null)
                 try {
                     player.stop()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.warn { "$TAG: stop() - Error stopping player: ${e.message}" }
                 }
                 player.release()
             }
             mediaPlayer = null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "$TAG: stop() - Exception: ${e.message}" }
         }
@@ -181,6 +193,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
         try {
             tempFile?.delete()
             tempFile = null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Ignore
         }
@@ -191,6 +205,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
         Log.info { "$TAG: pause()" }
         try {
             mediaPlayer?.pause()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: pause() error: ${e.message}" }
         }
@@ -200,6 +216,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
         Log.info { "$TAG: resume()" }
         try {
             mediaPlayer?.start()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: resume() error: ${e.message}" }
         }
@@ -222,6 +240,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
                     player.playbackParams = params
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "$TAG: Failed to update playback params speed: ${e.message}" }
         }
@@ -233,6 +253,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
     fun getCurrentPosition(): Long {
         return try {
             mediaPlayer?.currentPosition?.toLong() ?: 0L
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             0L
         }
@@ -244,6 +266,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
     fun getDuration(): Long {
         return try {
             mediaPlayer?.duration?.toLong() ?: 0L
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             0L
         }
@@ -255,6 +279,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
     fun seekTo(positionMs: Long) {
         try {
             mediaPlayer?.seekTo(positionMs.toInt())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "$TAG: seekTo() error: ${e.message}" }
         }
@@ -266,6 +292,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
     fun isPlaying(): Boolean {
         return try {
             mediaPlayer?.isPlaying ?: false
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -278,6 +306,8 @@ class AndroidGradioAudioPlayer(private val context: Context) : GradioAudioPlayer
             mediaPlayer = null
             tempFile?.delete()
             tempFile = null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "$TAG: cleanupPlayer() error: ${e.message}" }
         }

@@ -202,6 +202,8 @@ class AdvancedFilterRepositoryImpl(
                     key = book.key
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to apply filters: ${e.message}" }
             emptyList()
@@ -220,6 +222,8 @@ class AdvancedFilterRepositoryImpl(
                 filterPresets[name] = filterState
             }
             Log.info { "Filter preset saved: $name" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to save filter preset: ${e.message}" }
         }
@@ -228,6 +232,8 @@ class AdvancedFilterRepositoryImpl(
     override suspend fun getFilterPresets(): List<Pair<String, AdvancedFilterState>> {
         return try {
             synchronized(lock) { filterPresets.toList() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to get filter presets: ${e.message}" }
             emptyList()
@@ -240,6 +246,8 @@ class AdvancedFilterRepositoryImpl(
                 filterPresets.remove(name)
             }
             Log.info { "Filter preset deleted: $name" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to delete filter preset: ${e.message}" }
         }
@@ -255,6 +263,8 @@ class AdvancedFilterRepositoryImpl(
             books.flatMap { it.genres }
                 .distinct()
                 .sorted()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to get available genres: ${e.message}" }
             emptyList()
@@ -271,6 +281,8 @@ class AdvancedFilterRepositoryImpl(
             books.map { it.author }
                 .distinct()
                 .sorted()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to get available authors: ${e.message}" }
             emptyList()

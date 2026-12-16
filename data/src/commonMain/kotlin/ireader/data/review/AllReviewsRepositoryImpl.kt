@@ -80,6 +80,8 @@ class AllReviewsRepositoryImpl(
         if (timestamp == null) return currentTimeToLong()
         return try {
            kotlin.time.Instant.parse(timestamp).toEpochMilliseconds()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             timestamp.toLongOrNull() ?: currentTimeToLong()
         }
@@ -135,6 +137,8 @@ class AllReviewsRepositoryImpl(
                         }
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Fallback to simple query without badges
                 val queryResult = backendService.query(
@@ -215,6 +219,8 @@ class AllReviewsRepositoryImpl(
                         }
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Fallback to simple query without badges
                 val queryResult = backendService.query(

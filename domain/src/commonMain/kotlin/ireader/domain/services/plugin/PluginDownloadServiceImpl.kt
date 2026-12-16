@@ -132,6 +132,8 @@ class PluginDownloadServiceImpl(
                     showErrorNotification(pluginId, pluginName, error.message ?: "Unknown error")
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateProgress(pluginId, getProgress(pluginId)?.copy(
                     status = PluginDownloadStatus.FAILED,

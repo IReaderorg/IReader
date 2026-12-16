@@ -74,6 +74,8 @@ class ReviewRepositoryImpl(
             // Try to parse ISO 8601 timestamp to milliseconds
             // Format: 2024-01-15T10:30:00Z or 2024-01-15T10:30:00.123Z
            kotlin.time.Instant.parse(timestamp).toEpochMilliseconds()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Fallback: try to parse as long
             timestamp.toLongOrNull() ?: currentTimeToLong()

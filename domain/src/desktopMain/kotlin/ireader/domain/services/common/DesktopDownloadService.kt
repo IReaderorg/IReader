@@ -288,6 +288,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
             downloadServiceState.setPaused(false)
             
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to queue chapters: ${e.message}", e)
         }
@@ -348,6 +350,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
             downloadServiceState.setPaused(false)
             
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to queue books: ${e.message}", e)
         }
@@ -421,6 +425,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
             downloadServiceState.setDownloadProgress(currentProgress)
             
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to cancel download: ${e.message}", e)
         }
@@ -446,6 +452,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
             
             _state.value = ServiceState.IDLE
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to cancel all downloads: ${e.message}", e)
         }
@@ -474,6 +482,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
             }
             
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to retry download: ${e.message}", e)
         }
@@ -534,6 +544,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
         return try {
             downloadManager.retryAllFailed()
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to retry all downloads: ${e.message}", e)
         }
@@ -546,6 +558,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
         return try {
             downloadManager.clearCompleted()
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to clear completed downloads: ${e.message}", e)
         }
@@ -558,6 +572,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
         return try {
             downloadManager.clearFailed()
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to clear failed downloads: ${e.message}", e)
         }

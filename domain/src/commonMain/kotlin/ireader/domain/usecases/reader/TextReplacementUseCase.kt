@@ -151,6 +151,8 @@ class TextReplacementUseCase(
                     caseSensitive = replacement.caseSensitive,
                     regex = regex
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "$TAG: Failed to compile slash-delimited regex '$pattern': ${e.message}" }
             }
@@ -171,6 +173,8 @@ class TextReplacementUseCase(
                     caseSensitive = replacement.caseSensitive,
                     regex = regex
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "$TAG: Regex compilation failed for '$pattern', falling back to literal: ${e.message}" }
             }
@@ -301,6 +305,8 @@ class TextReplacementUseCase(
                 } else {
                     repository.getEnabledGlobalReplacements()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "$TAG: Failed to load replacements from repository: ${e.message}" }
                 emptyList()
@@ -483,6 +489,8 @@ class TextReplacementUseCase(
             try {
                 // Get the first emission from the Flow
                 repo.getGlobalReplacements().first()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to export replacements")
                 emptyList()
@@ -518,6 +526,8 @@ class TextReplacementUseCase(
             }
             
             Result.success(count)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to import replacements")
             Result.failure(e)

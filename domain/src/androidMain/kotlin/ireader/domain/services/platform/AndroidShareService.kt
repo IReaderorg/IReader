@@ -48,6 +48,8 @@ class AndroidShareService(
             
             context.startActivity(chooser)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to share text: ${e.message}")
         }
@@ -78,6 +80,8 @@ class AndroidShareService(
             
             context.startActivity(chooser)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to share file: ${e.message}")
         }
@@ -110,6 +114,8 @@ class AndroidShareService(
             
             context.startActivity(chooser)
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to share files: ${e.message}")
         }

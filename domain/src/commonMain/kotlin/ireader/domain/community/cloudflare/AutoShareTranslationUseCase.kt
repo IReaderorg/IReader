@@ -102,6 +102,8 @@ class AutoShareTranslationUseCase(
                     contributorName = supabaseUsername
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Silently use preference name if Supabase user info unavailable
         }
@@ -123,6 +125,8 @@ class AutoShareTranslationUseCase(
                 contributorId = contributorId,
                 contributorName = contributorName
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AutoShare: Failed to share translation", e)
             Result.failure(e)
@@ -158,6 +162,8 @@ class AutoShareTranslationUseCase(
                 targetLanguage = targetLanguage,
                 engineId = engineName
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AutoShare: Failed to check existing translation", e)
             TranslationLookupResult(found = false)
@@ -192,6 +198,8 @@ class AutoShareTranslationUseCase(
                 chapterNumber = chapterNumber,
                 targetLanguage = targetLanguage
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("AutoShare: Failed to check existing translation by chapter", e)
             TranslationLookupResult(found = false)

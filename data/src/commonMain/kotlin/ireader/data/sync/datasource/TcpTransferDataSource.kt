@@ -130,6 +130,8 @@ class TcpTransferDataSource(
             }
             
             Result.success(port)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[TcpTransferDataSource] Failed to start server: ${e.message}")
             // Reset network binding on failure
@@ -160,6 +162,8 @@ class TcpTransferDataSource(
             
             Log.info { "[TcpTransferDataSource] TCP server stopped" }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[TcpTransferDataSource] Error stopping server: ${e.message}")
             Result.failure(e)
@@ -218,6 +222,8 @@ class TcpTransferDataSource(
             delay(100)
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[TcpTransferDataSource] Failed to connect: ${e.message}")
             // Reset network binding on failure
@@ -247,6 +253,8 @@ class TcpTransferDataSource(
                             
                             Log.debug { "[TcpTransferDataSource] $role: Data sent (${compressed.size} bytes)" }
                             request.completion.complete(Result.success(Unit))
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error(e, "[TcpTransferDataSource] $role: Send failed: ${e.message}")
                             request.completion.complete(Result.failure(e))
@@ -271,6 +279,8 @@ class TcpTransferDataSource(
                             
                             Log.debug { "[TcpTransferDataSource] $role: Manifest sent (${bytes.size} bytes)" }
                             request.completion.complete(Result.success(Unit))
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error(e, "[TcpTransferDataSource] $role: Manifest send failed: ${e.message}")
                             request.completion.complete(Result.failure(e))
@@ -362,6 +372,8 @@ class TcpTransferDataSource(
             socketConfigurator?.resetNetworkBinding()
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -377,6 +389,8 @@ class TcpTransferDataSource(
             val request = SendRequest(data, completion)
             sendChannel.send(request)
             completion.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -415,6 +429,8 @@ class TcpTransferDataSource(
                 transferProgressFlow.value = 0f
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -439,6 +455,8 @@ class TcpTransferDataSource(
             val request = ManifestSendRequest(manifest, completion)
             manifestSendChannel.send(request)
             completion.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[TcpTransferDataSource] Failed to send manifest: ${e.message}")
             Result.failure(e)
@@ -485,6 +503,8 @@ class TcpTransferDataSource(
             
             // Give pending operations time to complete cancellation
             delay(100)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Channels might already be closed
             Log.debug { "[TcpTransferDataSource] Channel closure: ${e.message}" }

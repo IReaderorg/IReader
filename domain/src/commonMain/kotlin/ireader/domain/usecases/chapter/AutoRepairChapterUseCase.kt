@@ -93,6 +93,8 @@ class AutoRepairChapterUseCase(
             )
             
             Result.failure(Exception("No working chapter found from any source"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -199,6 +201,8 @@ class AutoRepairChapterUseCase(
                     return repairedChapter
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Log and continue to next source
             ireader.core.log.Log.debug("Failed to repair from source ${catalog.sourceId}: ${e.message}")

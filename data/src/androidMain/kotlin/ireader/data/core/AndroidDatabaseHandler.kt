@@ -33,6 +33,8 @@ class AndroidDatabaseHandler(
                 // Execute WAL checkpoint to flush data to main database file
                 driver.execute(null, "PRAGMA wal_checkpoint(TRUNCATE)", 0)
                 Log.debug { "[AndroidDatabaseHandler] WAL checkpoint completed successfully" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn(e, "[AndroidDatabaseHandler] WAL checkpoint failed")
             }
@@ -53,12 +55,16 @@ class AndroidDatabaseHandler(
                     // Update the stored version
                     preferencesHelper.database_version().set(currentVersion)
                     Log.info { "[AndroidDatabaseHandler] Migrated database from v$oldVersion to v$currentVersion" }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.warn(e, "[AndroidDatabaseHandler] Migration failed, attempting recovery")
                     // Try to recover by forcing view creation
                     try {
                         DatabaseMigrations.ensureRequiredColumns(driver)
                         DatabaseMigrations.forceViewReinit(driver)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (recErr: Exception) {
                         Log.error(recErr, "[AndroidDatabaseHandler] Migration recovery failed")
                     }
@@ -68,6 +74,8 @@ class AndroidDatabaseHandler(
                 DatabaseMigrations.ensureRequiredColumns(driver)
                 DatabaseMigrations.initializeViewsDirectly(driver)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[AndroidDatabaseHandler] Database initialization failed")
         }
@@ -91,6 +99,8 @@ class AndroidDatabaseHandler(
                 parameters = 0
             )
             Log.info { "[AndroidDatabaseHandler] Database repaired successfully" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "[AndroidDatabaseHandler] Database repair failed")
         }
@@ -120,6 +130,8 @@ class AndroidDatabaseHandler(
             
             // All tables exist and are accessible
             true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Database corruption detected - one or more tables are missing or corrupted
             ireader.core.log.Log.error("Database integrity check failed: ${e.message}", e)

@@ -342,6 +342,8 @@ class MultiSupabaseClientProvider(
                 SupabaseEndpoint.COMMUNITY -> getAnalyticsConfig()
             }
             url.isNotBlank() && key.isNotBlank() && url != PLACEHOLDER_URL
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to check endpoint availability for $endpoint")
             false
@@ -359,6 +361,8 @@ class MultiSupabaseClientProvider(
     suspend fun getCurrentUserId(): String? {
         return try {
             authClient.auth.currentUserOrNull()?.id
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get current user ID")
             null
@@ -372,6 +376,8 @@ class MultiSupabaseClientProvider(
         val userId = getCurrentUserId() ?: return null
         return try {
             "User_${userId.take(8)}"
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to get current username")
             null
@@ -390,6 +396,8 @@ class MultiSupabaseClientProvider(
         clientsToClose.forEach { client ->
             try {
                 client.close()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to close Supabase client")
             }

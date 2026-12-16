@@ -48,6 +48,8 @@ class CoquiTTSPlayerAdapter(
                 Log.error { "Gradio TTS service not available" }
                 Result.failure(Exception("Gradio TTS service not available"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to initialize Gradio TTS: ${e.message}" }
             Result.failure(e)
@@ -135,6 +137,8 @@ class CoquiTTSPlayerAdapter(
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Gradio TTS playback error: ${e.message}" }
             }
@@ -145,6 +149,8 @@ class CoquiTTSPlayerAdapter(
             callback?.onDone(utteranceId)
             
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to speak with Gradio TTS: ${e.message}" }
             isSpeakingNow = false
@@ -191,6 +197,8 @@ class CoquiTTSPlayerAdapter(
             }
             
             mediaPlayer.prepareAsync()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to play MP3: ${e.message}" }
             onComplete()

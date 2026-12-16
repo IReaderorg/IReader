@@ -696,7 +696,7 @@ private fun ApiKeyField(
             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                 Icon(
                     imageVector = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                    contentDescription = null
+                    contentDescription = if (passwordVisible) "Hide API key" else "Show API key"
                 )
             }
         },

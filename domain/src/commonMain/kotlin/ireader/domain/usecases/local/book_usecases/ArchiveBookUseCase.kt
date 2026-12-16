@@ -18,6 +18,8 @@ class ArchiveBookUseCase(
         return try {
             bookRepository.updateArchiveStatus(bookId, isArchived)
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -34,6 +36,8 @@ class ArchiveBookUseCase(
                 bookRepository.updateArchiveStatus(bookId, true)
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -50,6 +54,8 @@ class ArchiveBookUseCase(
                 bookRepository.updateArchiveStatus(bookId, false)
             }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

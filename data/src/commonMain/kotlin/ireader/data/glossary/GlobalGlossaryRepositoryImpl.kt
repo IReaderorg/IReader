@@ -403,6 +403,8 @@ class GlobalGlossaryRepositoryImpl(
             }
             
             Result.success(count)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -433,6 +435,8 @@ class GlobalGlossaryRepositoryImpl(
             )
             
             Result.success(json.encodeToString(GlobalGlossaryExport.serializer(), export))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

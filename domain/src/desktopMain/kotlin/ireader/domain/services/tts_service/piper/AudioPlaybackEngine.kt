@@ -59,6 +59,8 @@ class AudioPlaybackEngine : AudioPlayback {
             } catch (e: LineUnavailableException) {
                 Log.error { "Audio line unavailable: ${e.message}" }
                 throw AudioPlaybackException("Audio device unavailable: ${e.message}", e)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Audio playback error: ${e.message}" }
                 throw AudioPlaybackException("Audio playback failed: ${e.message}", e)
@@ -101,6 +103,8 @@ class AudioPlaybackEngine : AudioPlayback {
             } catch (e: LineUnavailableException) {
                 Log.error { "Audio line unavailable during streaming: ${e.message}" }
                 throw AudioPlaybackException("Audio device unavailable: ${e.message}", e)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Audio stream playback error: ${e.message}" }
                 throw AudioPlaybackException("Audio stream playback failed: ${e.message}", e)
@@ -192,6 +196,8 @@ class AudioPlaybackEngine : AudioPlayback {
             try {
                 val mixerInstance = AudioSystem.getMixer(mixer)
                 mixerInstance.getLine(info) as SourceDataLine
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "Failed to use preferred mixer, falling back to default: ${e.message}" }
                 AudioSystem.getLine(info) as SourceDataLine

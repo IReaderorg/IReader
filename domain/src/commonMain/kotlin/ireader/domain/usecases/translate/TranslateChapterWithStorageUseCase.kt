@@ -101,6 +101,8 @@ class TranslateChapterWithStorageUseCase(
                         )
                         return@launch
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.warn { "Failed to check community translations: ${e.message}" }
                     // Continue with normal translation
@@ -224,6 +226,8 @@ class TranslateChapterWithStorageUseCase(
                             Log.warn { "Failed to share translation: ${shareResult.exceptionOrNull()?.message}" }
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Don't fail the translation if sharing fails
                     Log.warn { "Auto-share failed: ${e.message}" }
@@ -245,6 +249,8 @@ class TranslateChapterWithStorageUseCase(
                 Log.error { "TranslateChapterWithStorageUseCase: Failed to retrieve saved translation!" }
                 onError(UiText.MStringResource(Res.string.api_response_error))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "TranslateChapterWithStorageUseCase: Error in handleTranslationSuccess: ${e.message}" }
             ireader.core.log.Log.error(e, "Unexpected error")

@@ -126,6 +126,8 @@ class ChapterAudioDownloader(
             
             Result.success(outputFile)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to download chapter audio: ${e.message}" }
             Result.failure(e)

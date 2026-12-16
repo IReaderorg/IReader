@@ -20,6 +20,8 @@ class RetryPolicy(
         repeat(maxRetries) { attempt ->
             try {
                 return block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastException = e
                 

@@ -222,6 +222,8 @@ class ReadingStatisticsRepositoryImpl(
                 try {
                     syncService.syncStatistics()
                     syncService.checkAndAwardAchievements()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "Background sync failed")
                 }
@@ -245,6 +247,8 @@ class ReadingStatisticsRepositoryImpl(
                     syncService.startPeriodicSync()
                     
                     Log.info("Statistics sync initialized")
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "Failed to initialize statistics sync")
                 }

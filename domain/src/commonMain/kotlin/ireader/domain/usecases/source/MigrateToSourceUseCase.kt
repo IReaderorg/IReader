@@ -108,6 +108,8 @@ class MigrateToSourceUseCase(
         
         val matchedBook = try {
             searchForBookInSource(targetSource, book)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to search for book: ${e.message}" }
             emit(MigrationProgress(
@@ -140,6 +142,8 @@ class MigrateToSourceUseCase(
         
         val newChapters = try {
             targetSource.getChapterList(matchedBook, emptyList())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to fetch chapters: ${e.message}" }
             emit(MigrationProgress(
@@ -208,6 +212,8 @@ class MigrateToSourceUseCase(
             bookRepository.updateBook(updatedBook)
             
             Log.info { "Book updated successfully: ${book.id}" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Database error during migration: ${e.message}" }
             emit(MigrationProgress(
@@ -227,6 +233,8 @@ class MigrateToSourceUseCase(
         
         try {
             sourceComparisonRepository.deleteSourceComparison(bookId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "Failed to clear comparison cache: ${e.message}" }
             // Non-critical error, continue
@@ -356,6 +364,8 @@ class MigrateToSourceUseCase(
             }
             
             null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Error searching for book: ${e.message}" }
             throw e

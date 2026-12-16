@@ -41,6 +41,8 @@ class LocalSourceImpl(
             try {
                 val novelInfo = parseNovelFolder(novelFolder)
                 novels.add(novelInfo)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // Silently ignore parse errors
             }
@@ -58,6 +60,8 @@ class LocalSourceImpl(
         val details = if (detailsFile.exists()) {
             try {
                 json.decodeFromString<LocalNovelDetails>(detailsFile.readText())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -92,6 +96,8 @@ class LocalSourceImpl(
                 try {
                     val chapterInfo = parseChapterFile(file, novelKey, index)
                     chapters.add(chapterInfo)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     // Silently ignore parse errors
                 }
@@ -172,11 +178,15 @@ class LocalSourceImpl(
                                 pages.add(Text(text))
                             }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         // Silently ignore content read errors
                     }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             // Silently ignore EPUB read errors
         }
@@ -191,6 +201,8 @@ class LocalSourceImpl(
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
                 .map { Text(it) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList()
         }

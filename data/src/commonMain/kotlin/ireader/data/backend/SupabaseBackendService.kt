@@ -125,6 +125,8 @@ class SupabaseBackendService(
                 else -> buildJsonArray { }
             }
             Result.success(jsonArray)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -189,6 +191,8 @@ class SupabaseBackendService(
             } else {
                 Result.success(null)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -259,6 +263,8 @@ class SupabaseBackendService(
             } else {
                 Result.success(null)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -279,6 +285,8 @@ class SupabaseBackendService(
                     }
                 }
             Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -341,6 +349,8 @@ class SupabaseBackendService(
             }
             
             Result.success(jsonElement)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -421,6 +431,8 @@ class SupabaseBackendService(
             } else {
                 Result.success(null)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

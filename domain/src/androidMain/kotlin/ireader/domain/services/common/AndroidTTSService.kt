@@ -49,6 +49,8 @@ class AndroidTTSService(
             // Delegate to existing TTS implementation
             _playbackState.value = TTSPlaybackState.IDLE
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _playbackState.value = TTSPlaybackState.ERROR
             ServiceResult.Error("Failed to initialize TTS: ${e.message}", e)
@@ -61,6 +63,8 @@ class AndroidTTSService(
             _currentChapter.value = chapterInfo
             // Delegate to existing TTS implementation
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _playbackState.value = TTSPlaybackState.ERROR
             ServiceResult.Error("Failed to speak: ${e.message}", e)
@@ -72,6 +76,8 @@ class AndroidTTSService(
             _playbackState.value = TTSPlaybackState.PLAYING
             // Delegate to existing TTS implementation
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _playbackState.value = TTSPlaybackState.ERROR
             ServiceResult.Error("Failed to speak chapter: ${e.message}", e)
@@ -112,6 +118,8 @@ class AndroidTTSService(
             val voice = _availableVoices.value.find { it.id == voiceId }
             _currentVoice.value = voice
             ServiceResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to set voice: ${e.message}", e)
         }
@@ -123,6 +131,8 @@ class AndroidTTSService(
             val voices = emptyList<TTSVoice>() // Placeholder
             _availableVoices.value = voices
             ServiceResult.Success(voices)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to fetch voices: ${e.message}", e)
         }

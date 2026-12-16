@@ -75,6 +75,8 @@ class CategoriesUseCases  internal constructor(
             val smartCategories = if (showSmartCategories) {
                 try {
                     getSmartCategoriesWithCounts()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Fallback to empty list if count queries fail
                     emptyList()

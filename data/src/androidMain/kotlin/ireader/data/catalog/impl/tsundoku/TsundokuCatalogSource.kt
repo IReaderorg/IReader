@@ -59,6 +59,8 @@ class TsundokuCatalogSource(
     override fun getFilters(): List<Filter<*>> {
         val tsundokuFilters = try {
             source.getFilterList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "Tsundoku[$name]: getFilterList() failed: ${e.message}" }
             emptyList()
@@ -85,6 +87,8 @@ class TsundokuCatalogSource(
             }
             Log.info { "Tsundoku[$name]: got ${result.mangas.size} mangas, hasNextPage=${result.hasNextPage}" }
             result.toMangasPageInfo()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Tsundoku[$name]: getMangaList(sort) failed", e)
             MangasPageInfo.empty()
@@ -132,6 +136,8 @@ class TsundokuCatalogSource(
             // 2. Fetch a fresh FilterList instance from the source
             val freshFilterList = try {
                 source.getFilterList()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "Tsundoku[$name]: getFilterList() failed: ${e.message}" }
                 FilterList()
@@ -152,6 +158,8 @@ class TsundokuCatalogSource(
 
             Log.info { "Tsundoku[$name]: got ${result.mangas.size} search results, hasNextPage=${result.hasNextPage}" }
             result.toMangasPageInfo()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Tsundoku[$name]: getMangaList(filters) failed", e)
             MangasPageInfo.empty()
@@ -222,6 +230,8 @@ class TsundokuCatalogSource(
                 }
             }
             result.toMangaInfo()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Tsundoku[$name]: getMangaDetails failed", e)
             manga
@@ -290,6 +300,8 @@ class TsundokuCatalogSource(
             }
             Log.info { "Tsundoku[$name]: got ${result.size} chapters" }
             result.map { it.toChapterInfo() }.reversed()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Tsundoku[$name]: getChapterList failed", e)
             emptyList()
@@ -331,6 +343,8 @@ class TsundokuCatalogSource(
             }
 
             result.map { it.toPage() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Tsundoku[$name]: getPageList failed", e)
             emptyList()

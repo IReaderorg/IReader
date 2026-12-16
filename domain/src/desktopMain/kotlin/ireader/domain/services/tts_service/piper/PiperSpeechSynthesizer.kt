@@ -80,6 +80,8 @@ class PiperSpeechSynthesizer : SpeechSynthesizer {
                 Log.info { "Piper JNI (v1.2.0-a0f09cd) initialized successfully with sample rate: $sampleRate Hz" }
                 Result.success(Unit)
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to initialize Piper speech synthesizer")
                 initialized = false
@@ -117,6 +119,8 @@ class PiperSpeechSynthesizer : SpeechSynthesizer {
                 
                 Result.success(audioData)
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to synthesize text")
                 Result.failure(e)
@@ -231,6 +235,8 @@ class PiperSpeechSynthesizer : SpeechSynthesizer {
                 sampleRate = 22050
                 
                 Log.info { "Piper shutdown complete - all resources released" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Error during Piper shutdown")
                 // Ensure state is reset even if shutdown fails

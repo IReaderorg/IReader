@@ -113,6 +113,8 @@ class ExtensionController(
                     // Fatal error - don't try to recover
                     Log.error(e, "$TAG: Fatal error processing command")
                     _state.update { it.copy(error = ExtensionError.LoadFailed(e.message ?: "Fatal error")) }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "$TAG: Error processing command")
                     val error = ExtensionError.LoadFailed(e.message ?: "Unknown error")
@@ -221,6 +223,8 @@ class ExtensionController(
                 // Success - exit retry loop
                 return
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastException = e
                 if (attempt < MAX_RETRY_ATTEMPTS) {
@@ -280,12 +284,16 @@ class ExtensionController(
                         _events.emit(ExtensionEvent.InstallComplete(catalog))
                         try {
                             catalogStore.reloadCatalogs()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error(e, "$TAG: Failed to reload catalogs after install")
                             // Don't fail the whole operation - install was successful
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "$TAG: Failed to install ${catalog.pkgName}")
                 val error = ExtensionError.InstallFailed(catalog.pkgName, e.message ?: "Unknown error")
@@ -322,6 +330,8 @@ class ExtensionController(
             // The CatalogStore.onUninstalled() handler removes the catalog via catalogUpdateChannel
             delay(500)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to uninstall ${catalog.pkgName}")
             val error = ExtensionError.UninstallFailed(catalog.pkgName, e.message ?: "Unknown error")
@@ -354,6 +364,8 @@ class ExtensionController(
                         refreshCatalogsQuietly()
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "$TAG: Failed to update ${catalog.pkgName}")
                 val error = ExtensionError.UpdateFailed(catalog.pkgName, e.message ?: "Unknown error")
@@ -518,6 +530,8 @@ class ExtensionController(
                 _events.emit(ExtensionEvent.AllUpToDate)
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to check for updates")
             val error = ExtensionError.CheckUpdatesFailed(e.message ?: "Unknown error")
@@ -548,6 +562,8 @@ class ExtensionController(
                 _events.emit(ExtensionEvent.RefreshComplete)
                 return
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastError = e
                 if (attempt < MAX_RETRY_ATTEMPTS) {
@@ -588,6 +604,8 @@ class ExtensionController(
                         successCount++
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "$TAG: Failed to update ${catalog.pkgName} during batch update")
                 failedExtensions.add(catalog.pkgName)
@@ -613,6 +631,8 @@ class ExtensionController(
         
         try {
             togglePinnedCatalog.await(catalog)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "$TAG: Failed to toggle pinned status")
             // Non-critical - don't update error state
@@ -626,6 +646,8 @@ class ExtensionController(
         scope.launch {
             try {
                 catalogStore.reloadCatalogs()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "$TAG: Failed to refresh catalogs quietly")
             }

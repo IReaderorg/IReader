@@ -172,6 +172,8 @@ class PackageInstaller(
                         
                         InstallStep.Downloading // We've started a manual installation
                         return@withContext
+                      } catch (e: kotlinx.coroutines.CancellationException) {
+                          throw e
                       } catch (fallbackException: Exception) {
                         Log.error(fallbackException, "Fallback installation method also failed: ${fallbackException.message}")
                       }
@@ -183,6 +185,8 @@ class PackageInstaller(
                     InstallStep.Error(errorMsg)
                     return@withContext
                   }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                   Log.error(e, "Failed to commit session: ${e.message}")
                   val errorMsg = "Session commit failed: ${e.message}"
@@ -192,6 +196,8 @@ class PackageInstaller(
                   InstallStep.Error(errorMsg)
                   return@withContext
                 }
+              } catch (e: kotlinx.coroutines.CancellationException) {
+                  throw e
               } catch (e: Exception) {
                 Log.error(e, "Session operation failed: ${e.message}")
                 val errorMsg = "Session operation failed: ${e.message}"
@@ -202,6 +208,8 @@ class PackageInstaller(
                 return@withContext
               }
             }
+          } catch (e: kotlinx.coroutines.CancellationException) {
+              throw e
           } catch (e: Exception) {
             Log.error(e, "Failed to create or use session: ${e.message}")
             val errorMsg = "Failed to create or use session: ${e.message}"
@@ -215,6 +223,8 @@ class PackageInstaller(
           // If we reach here, we've initiated the installation process
           Log.info("Installation process initiated, waiting for user confirmation")
           InstallStep.Downloading
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
           Log.error(e, "Failed to install package: ${e.message}")
           val errorMsg = localizeHelper.localize(Res.string.installation_error) + ": ${e.message}"

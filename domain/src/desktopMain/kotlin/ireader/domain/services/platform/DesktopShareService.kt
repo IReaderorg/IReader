@@ -58,6 +58,8 @@ class DesktopShareService(
             } else {
                 ServiceResult.Error("Desktop operations are not supported on this system")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to open file: ${e.message}")
         }
@@ -87,6 +89,8 @@ class DesktopShareService(
             } else {
                 ServiceResult.Error("Desktop operations are not supported on this system")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to open files: ${e.message}")
         }
@@ -108,6 +112,8 @@ class DesktopShareService(
                 // Fallback: copy URL to clipboard
                 clipboardService.copyText(url, title)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ServiceResult.Error("Failed to open URL: ${e.message}")
         }

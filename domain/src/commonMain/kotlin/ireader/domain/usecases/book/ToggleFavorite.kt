@@ -35,6 +35,8 @@ class ToggleFavorite(
             }
             
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Error toggling favorite for book: $bookId", e, "ToggleFavorite")
             false
@@ -58,6 +60,8 @@ class ToggleFavorite(
             }
             
             result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             IReaderLog.error("Error toggling favorite for book '${book.title}'", e, "ToggleFavorite")
             false

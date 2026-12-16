@@ -372,6 +372,8 @@ open class WebscrapingTranslateEngine(
             _translationInProgress.value = false
             onSuccess(results)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _translationInProgress.value = false
             // Use TranslationError for user-friendly error messages
@@ -683,6 +685,8 @@ open class WebscrapingTranslateEngine(
             } else {
                 Result.failure(Exception("API error: ${response.statusCode}"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -720,6 +724,8 @@ open class WebscrapingTranslateEngine(
         for (modelName in geminiModels) {
             try {
                 return tryGeminiModel(apiKey, modelName, prompt)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastException = e
                 
@@ -791,6 +797,8 @@ open class WebscrapingTranslateEngine(
                             isLenient = true
                         }
                         json.decodeFromString<GeminiResponse>(responseText)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         throw Exception("Failed to parse Gemini API response: ${e.message}")
                     }
@@ -856,6 +864,8 @@ open class WebscrapingTranslateEngine(
                         else -> throw Exception("Gemini API error (${response.statusCode}): $errorBody")
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Check for network-related errors that can be retried
                 val isRetryableError = e.message?.contains("stream was reset") == true || 
@@ -988,6 +998,8 @@ class GeminiTranslateEngine(httpClients: HttpClients, readerPreferences: ReaderP
             } else {
                 Result.success(generatedText.trim())
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(Exception("Gemini API error: ${e.message}"))
         }

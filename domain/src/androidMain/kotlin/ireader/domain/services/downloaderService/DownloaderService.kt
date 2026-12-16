@@ -160,6 +160,8 @@ class DownloaderService constructor(
             // Set foreground immediately to prevent 10-minute timeout
             try {
                 setForeground(getForegroundInfo())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Continue without foreground - some devices may not support it
                 ireader.core.log.Log.warn { "DownloaderService: Failed to set foreground: ${e.message}" }

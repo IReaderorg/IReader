@@ -22,6 +22,8 @@ class SyncBooksToRemoteUseCase(
             } else {
                 Result.success(Unit) // Not authenticated, skip sync
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to sync books to remote")
             Result.failure(e)

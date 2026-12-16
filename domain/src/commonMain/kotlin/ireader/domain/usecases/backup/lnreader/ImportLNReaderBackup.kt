@@ -121,6 +121,8 @@ class ImportLNReaderBackup(
         } catch (e: OutOfMemoryError) {
             Log.error(e, "LNReader import failed: Out of memory")
             emit(ImportProgress.Error(LNReaderImportException.OutOfMemoryException(cause = e)))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "LNReader import failed")
             emit(ImportProgress.Error(LNReaderImportException.fromException(e)))
@@ -167,6 +169,8 @@ class ImportLNReaderBackup(
         val bytes = try {
             val source = fileSaver.readSource(uri).buffer()
             try { source.readByteArray() } finally { source.close() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (ex: Exception) {
             throw LNReaderImportException.ReadFailedException(ex.message ?: "Unable to read file", ex)
         }
@@ -178,6 +182,8 @@ class ImportLNReaderBackup(
         emit(ImportProgress.Parsing("Parsing backup data..."))
         val backup = try {
             parser.parseBackup(bytes)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (ex: Exception) {
             throw LNReaderImportException.ParseFailedException(ex.message ?: "Unable to parse backup", ex)
         }
@@ -241,6 +247,8 @@ class ImportLNReaderBackup(
                         errors.add(ImportError("Novel", novel.name, result.error))
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 novelsFailed++
                 errors.add(ImportError("Novel", novel.name, e.message ?: "Unknown error"))
@@ -435,6 +443,8 @@ class ImportLNReaderBackup(
                     val bookId = novelIdMap[lnNovelId] ?: continue
                     try { bookCategoryRepository.insert(BookCategory(bookId, categoryId)) } catch (_: Exception) {}
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn(e, "Failed to import category: ${category.name}")
             }
@@ -464,6 +474,8 @@ class ImportLNReaderBackup(
         if (dateString.isNullOrBlank()) return 0L
         return try {
             Instant.parse(dateString).toEpochMilliseconds()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             try {
                 val normalized = dateString.trim().replace(" ", "T")

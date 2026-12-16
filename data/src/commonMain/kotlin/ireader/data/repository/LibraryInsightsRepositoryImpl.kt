@@ -113,6 +113,8 @@ class LibraryInsightsRepositoryImpl(
                 topAuthors = topAuthors,
                 sourceDistribution = sourceDistribution
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to get library insights: ${e.message}" }
             LibraryInsights()
@@ -190,6 +192,8 @@ class LibraryInsightsRepositoryImpl(
                 weeklyReadingTime = weeklyReadingTime,
                 monthlyReadingTime = monthlyReadingTime
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to get reading analytics: ${e.message}" }
             ReadingAnalytics()
@@ -206,6 +210,8 @@ class LibraryInsightsRepositoryImpl(
         try {
             // Reading sessions are tracked through history
             Log.info { "Reading session tracked: ${session.bookId}" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to track reading session: ${e.message}" }
         }
@@ -244,6 +250,8 @@ class LibraryInsightsRepositoryImpl(
                 .filter { it.estimatedNextRelease != null }
                 .sortedBy { it.estimatedNextRelease }
                 .take(50)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to get upcoming releases: ${e.message}" }
             emptyList()
@@ -319,6 +327,8 @@ class LibraryInsightsRepositoryImpl(
                 .take(limit)
 
             recommendations
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to get recommendations: ${e.message}" }
             emptyList()
@@ -360,6 +370,8 @@ class LibraryInsightsRepositoryImpl(
                 upcomingReleases = upcomingReleases,
                 recommendations = recommendations
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to export statistics: ${e.message}" }
             EntitiesStatisticsExport(

@@ -111,6 +111,8 @@ class FontRepositoryImpl(
                 }
                 
                 Result.success(customFont)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -161,6 +163,8 @@ class FontRepositoryImpl(
                 }
                 
                 Result.success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -219,6 +223,8 @@ class FontRepositoryImpl(
                 }
                 
                 Result.success(customFont)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }

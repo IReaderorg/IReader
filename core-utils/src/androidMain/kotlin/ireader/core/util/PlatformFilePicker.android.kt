@@ -41,6 +41,8 @@ actual object PlatformFilePicker {
                             try {
                                 // Copy file to cache and return path
                                 copyUriToCache(activity, uri)
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 null
                             }
@@ -56,6 +58,8 @@ actual object PlatformFilePicker {
                         try {
                             val path = copyUriToCache(activity, uri)
                             continuation.resume(listOfNotNull(path))
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             continuation.resume(null)
                         }

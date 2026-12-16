@@ -106,6 +106,8 @@ class AndroidQuoteCardGenerator : QuoteCardGenerator {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
             
             return outputStream.toByteArray()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw Exception("Failed to generate quote card: ${e.message}", e)
         } finally {

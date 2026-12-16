@@ -36,6 +36,8 @@ import ireader.domain.utils.extensions.ioDispatcher
             )
             
             Result.success(reportId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

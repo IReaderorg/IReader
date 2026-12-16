@@ -260,6 +260,8 @@ class AniListApi(
             
             val responseText = response.bodyAsText()
             return json.parseToJsonElement(responseText).jsonObject
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "AniList API error")
             return buildJsonObject { }
@@ -297,6 +299,8 @@ class AniListApi(
                     startDate = parseStartDate(obj["startDate"]?.jsonObject)
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse AniList search results")
             emptyList()
@@ -314,6 +318,8 @@ class AniListApi(
                 scoreFormat = viewer["mediaListOptions"]?.jsonObject
                     ?.get("scoreFormat")?.jsonPrimitive?.contentOrNull ?: "POINT_100"
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse AniList user")
             null
@@ -325,6 +331,8 @@ class AniListApi(
             response["data"]?.jsonObject
                 ?.get("SaveMediaListEntry")?.jsonObject
                 ?.get("id")?.jsonPrimitive?.longOrNull
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse AniList add result")
             null
@@ -351,6 +359,8 @@ class AniListApi(
                     ?.get("userPreferred")?.jsonPrimitive?.contentOrNull ?: "",
                 totalChapters = mediaList["media"]?.jsonObject?.get("chapters")?.jsonPrimitive?.intOrNull ?: 0
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to parse AniList media list entry")
             null
