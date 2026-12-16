@@ -32,40 +32,43 @@ jobs:
       - name: Setup Cl
         run: ./.github/scripts/SetupClUnix.sh
 
-      - name: Run KMP Desktop Unit Tests & Static Analysis
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Run KMP Desktop Unit Tests & Static Analysis
+        shell: bash
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx5120m -XX:+UseG1GC -XX:MaxMetaspaceSize=768m"
-        with:
-          arguments: >
-            -PSKIP_DETEKT=false
-            checkArchitecture
-            detekt
-            :source-api:checkKotlinAbi
-            :plugin-api:checkKotlinAbi
-            :data:verifyCommonMainDatabaseMigration
-            :core-utils:desktopTest
-            :source-api:desktopTest
-            :domain-plugins:desktopTest
-            :domain:desktopTest
-            :data:desktopTest
-            :feature:characterart:desktopTest
-            :feature:developerportal:desktopTest
-            :feature:leaderboard:desktopTest
-            :feature:pluginrepository:desktopTest
-            :feature:plugins:desktopTest
-            :feature:reader:desktopTest
-            :feature:readingbuddy:desktopTest
-            :feature:readinghub:desktopTest
-            :feature:settings:desktopTest
-            :feature:sourcecreator:desktopTest
-            :feature:sync:desktopTest
-            :presentation:desktopTest
-            :desktop:test
-            :core-utils:koverXmlReport
-            :domain:koverXmlReport
-            :data:koverXmlReport
-            --continue
+        run: >
+          ./gradlew
+          -PSKIP_DETEKT=false
+          checkArchitecture
+          detekt
+          :source-api:checkKotlinAbi
+          :plugin-api:checkKotlinAbi
+          :data:verifyCommonMainDatabaseMigration
+          :core-utils:desktopTest
+          :source-api:desktopTest
+          :domain-plugins:desktopTest
+          :domain:desktopTest
+          :data:desktopTest
+          :feature:characterart:desktopTest
+          :feature:developerportal:desktopTest
+          :feature:leaderboard:desktopTest
+          :feature:pluginrepository:desktopTest
+          :feature:plugins:desktopTest
+          :feature:reader:desktopTest
+          :feature:readingbuddy:desktopTest
+          :feature:readinghub:desktopTest
+          :feature:settings:desktopTest
+          :feature:sourcecreator:desktopTest
+          :feature:sync:desktopTest
+          :presentation:desktopTest
+          :desktop:test
+          :core-utils:koverXmlReport
+          :domain:koverXmlReport
+          :data:koverXmlReport
+          --continue
 
       - name: Upload Coverage Reports
         if: always()
@@ -214,9 +217,13 @@ jobs:
             ./gradlew ${{ matrix.build }} --stacktrace
           "
 
-      - name: Build
+      - name: Set up Gradle
         if: ${{ matrix.runtime != 'linux-fedora-x64' }}
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Build
+        if: ${{ matrix.runtime != 'linux-fedora-x64' }}
+        shell: bash
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx5120m -XX:+UseG1GC -XX:MaxMetaspaceSize=768m"
           # 7-Project Supabase Configuration
@@ -236,9 +243,7 @@ jobs:
           SUPABASE_ANALYTICS_KEY: ${{ secrets.SUPABASE_ANALYTICS_KEY }}
           # Community Proxy Worker (replaces client-side Cloudflare API tokens, R2 keys & Discord webhooks)
           COMMUNITY_PROXY_URL: ${{ secrets.COMMUNITY_PROXY_URL }}
-        with:
-          arguments: >
-            ${{ matrix.build }}
+        run: ./gradlew ${{ matrix.build }}
 
   # ==================== Summary Job ====================
   
