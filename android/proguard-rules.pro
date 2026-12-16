@@ -21,7 +21,14 @@
     kotlinx.coroutines.flow.MutableSharedFlow flow;
     <methods>;
 }
--keep,allowoptimization class ireader.** { public protected *; }
+# Keep public extension/plugin/model surfaces for dynamically loaded extensions & plugins.
+# Internal UI/presentation classes (ireader.presentation.**) are intentionally left shrinkable by R8.
+-keep,allowoptimization class ireader.core.** { public protected *; }
+-keep,allowoptimization class ireader.plugin.** { public protected *; }
+-keep,allowoptimization class ireader.domain.models.** { public protected *; }
+-keep,allowoptimization class ireader.domain.plugins.** { public protected *; }
+-keep,allowoptimization class ireader.domain.catalogs.** { public protected *; }
+-keep,allowoptimization class ireader.data.catalog.** { public protected *; }
 -keep,allowoptimization class kotlinx.coroutines.** { public protected *; }
 -keep,allowoptimization class androidx.preference.** { public protected *; }
 -keep,allowoptimization class okhttp3.** { public protected *; }
@@ -90,13 +97,11 @@
 -keep class com.fleeksoft.ksoup.nodes.** { *; }
 -keep class com.fleeksoft.ksoup.select.** { *; }
 -keep class com.fleeksoft.ksoup.parser.** { *; }
--keep,allowoptimization class kotlin.** { public protected *; }
+# Keep targeted runtime reflection dependencies (removed blanket kotlin.** / unused hilt / blanket gson rules)
 -keep,allowoptimization class io.ktor.** { public protected *; }
 -keep,allowoptimization class android.content.pm.** { public protected *; }
--keep,allowoptimization class com.google.gson.** { public protected *; }
 -keep,allowoptimization class androidx.lifecycle.** { public protected *; }
 -keep,allowoptimization class androidx.work.** { public protected *; }
--keep,allowoptimization class androidx.hilt.** { public protected *; }
 -keep,allowoptimization class androidx.datastore.** { public protected *; }
 -keep,allowoptimization class org.jetbrains.kotlinx.** { public protected *; }
 -keep,allowoptimization class app.cash.quickjs.** { public protected *; }

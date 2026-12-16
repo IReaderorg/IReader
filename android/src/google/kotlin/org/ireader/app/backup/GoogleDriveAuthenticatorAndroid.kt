@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -118,10 +119,27 @@ class GoogleDriveAuthenticatorAndroid : AndroidGoogleDriveSignInBridge {
     }
 
     override fun startSignIn(activity: Activity, requestCode: Int) {
+        startSignIn(activity) { intentSender ->
+            try {
+                activity.startIntentSenderForResult(
+                    intentSender,
+                    requestCode,
+                    null,
+                    0,
+                    0,
+                    0,
+                )
+            } catch (e: Exception) {
+                Log.warn(e, "GoogleDriveAuthenticatorAndroid: Failed to launch authorization UI")
+            }
+        }
+    }
+
+    override fun startSignIn(activity: Activity, launchIntentSender: (IntentSender) -> Unit) {
         val cachedResolution = pendingResolution
         pendingResolution = null
         if (cachedResolution != null) {
-            launchResolution(activity, cachedResolution, requestCode)
+            launchResolution(cachedResolution, launchIntentSender)
             return
         }
 
@@ -130,7 +148,7 @@ class GoogleDriveAuthenticatorAndroid : AndroidGoogleDriveSignInBridge {
             .addOnSuccessListener { result ->
                 val resolution = result.pendingIntent
                 if (result.hasResolution() && resolution != null) {
-                    launchResolution(activity, resolution, requestCode)
+                    launchResolution(resolution, launchIntentSender)
                 } else if (!result.accessToken.isNullOrBlank()) {
                     getPrefs(activity).putString(KEY_ACCESS_TOKEN, result.accessToken!!)
                     getPrefs(activity).putLong(
@@ -144,16 +162,9 @@ class GoogleDriveAuthenticatorAndroid : AndroidGoogleDriveSignInBridge {
             }
     }
 
-    private fun launchResolution(activity: Activity, pendingIntent: PendingIntent, requestCode: Int) {
+    private fun launchResolution(pendingIntent: PendingIntent, launchIntentSender: (IntentSender) -> Unit) {
         try {
-            activity.startIntentSenderForResult(
-                pendingIntent.intentSender,
-                requestCode,
-                null,
-                0,
-                0,
-                0,
-            )
+            launchIntentSender(pendingIntent.intentSender)
         } catch (e: Exception) {
             Log.warn(e, "GoogleDriveAuthenticatorAndroid: Failed to launch authorization UI")
         }

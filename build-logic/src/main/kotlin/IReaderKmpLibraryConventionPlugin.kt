@@ -14,6 +14,7 @@ class IReaderKmpLibraryConventionPlugin : Plugin<Project> {
         pluginManager.apply("ireader.base")
         pluginManager.apply("org.jetbrains.kotlin.multiplatform")
         pluginManager.apply("com.android.kotlin.multiplatform.library")
+        pluginManager.apply("org.jetbrains.kotlinx.kover")
 
         extensions.configure<KotlinMultiplatformExtension> {
             extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {

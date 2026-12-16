@@ -415,6 +415,7 @@ dependencies {
     androidTestImplementation(libs.androidx.work.testing)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:${composeLib.versions.ui.get()}")
     debugImplementation("androidx.compose.ui:ui-test-manifest:${composeLib.versions.ui.get()}")
+    debugImplementation(libs.leakcanary.android)
 }
 composeCompiler {
     // Use stability configuration file for marking external classes as stable

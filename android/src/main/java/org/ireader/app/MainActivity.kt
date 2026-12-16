@@ -8,6 +8,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +87,12 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
     private val automaticBackup: AutomaticBackup by inject()
     private val localeHelper: LocaleHelper by inject()
 
+    private val googleDriveAuthLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        handleGoogleDriveActivityResult(result.data)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (ireader.presentation.ui.reader.AndroidVolumeKeyDispatcher.handleKeyEvent(event)) {
             return true
@@ -123,15 +132,8 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
             setKeepOnScreenCondition { !isContentReady }
         }
         
-        // Critical UI setup
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-            val params = window.attributes
-            params.layoutInDisplayCutoutMode =
-                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            window.attributes = params
-        }
-        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        // Edge-to-edge display (handles decorFitsSystemWindows, system bars & display cutouts)
+        enableEdgeToEdge()
         
         // MUST be on main thread
         registerSecureActivity(this, uiPreferences, initializers)
@@ -282,21 +284,16 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
         super.onResume()
         // Trigger lazy initialization when app becomes visible
         (application as? MyApplication)?.onAppVisible()
-        // Set activity reference for Google Drive OAuth flow
-        setGoogleDriveOAuthActivity(this)
+        // Set activity reference & Activity Result launcher for Google Drive OAuth flow
+        setGoogleDriveOAuthActivity(this) { intentSender ->
+            googleDriveAuthLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+        }
     }
-    
+
     override fun onPause() {
         super.onPause()
         // Clear activity reference when paused
         setGoogleDriveOAuthActivity(null)
-    }
-    
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        // Handle Google Drive sign-in result
-        handleGoogleDriveActivityResult(requestCode, resultCode, data)
     }
 
     // Note: SimpleStorage lifecycle methods removed - FileKit handles file picking via Compose
