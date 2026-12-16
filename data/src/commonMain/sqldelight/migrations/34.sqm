@@ -1,0 +1,4 @@
+-- Migration 34: Historical no-op placeholder.
+-- Schema version 34 was skipped when migration 35 introduced local_quote;
+-- keeping this placeholder preserves contiguous migration numbering without renumbering v35..v39.
+SELECT 1;

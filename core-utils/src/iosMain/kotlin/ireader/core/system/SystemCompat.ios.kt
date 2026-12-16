@@ -20,25 +20,22 @@ actual object SystemCompat {
 
 actual class RuntimeCompat {
     actual fun totalMemory(): Long {
-        // TODO: Implement using mach_task_basic_info
-        return 0L
+        return platform.Foundation.NSProcessInfo.processInfo.physicalMemory.toLong()
     }
-    
+
     actual fun freeMemory(): Long {
-        // TODO: Implement using mach_task_basic_info
+        // iOS does not expose JVM-style heap free memory; return 0L rather than an estimate
         return 0L
     }
-    
+
     actual fun maxMemory(): Long {
-        // TODO: Implement using NSProcessInfo.processInfo.physicalMemory
-        return Long.MAX_VALUE
+        return platform.Foundation.NSProcessInfo.processInfo.physicalMemory.toLong()
     }
-    
+
     actual fun availableProcessors(): Int {
-        // TODO: Implement using NSProcessInfo.processInfo.processorCount
-        return 1
+        return platform.Foundation.NSProcessInfo.processInfo.processorCount.toInt().coerceAtLeast(1)
     }
-    
+
     actual companion object {
         actual fun getRuntime(): RuntimeCompat = RuntimeCompat()
     }

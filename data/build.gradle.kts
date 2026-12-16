@@ -172,7 +172,7 @@ sqldelight {
             packageName.set("ir.kazemcodes.infinityreader")
             schemaOutputDirectory = file("src/commonMain/sqldelight/databases")
             dialect("app.cash.sqldelight:sqlite-3-24-dialect:${libs.versions.sqldelight.get()}")
-            verifyMigrations = false
+            verifyMigrations = true
             migrationOutputDirectory = file("src/commonMain/sqldelight/migrations")
             deriveSchemaFromMigrations = false
             srcDirs(file("src/commonMain/sqldelight"))

@@ -43,6 +43,7 @@ jobs:
             detekt
             :source-api:checkKotlinAbi
             :plugin-api:checkKotlinAbi
+            :data:verifyCommonMainDatabaseMigration
             :core-utils:desktopTest
             :source-api:desktopTest
             :domain:desktopTest
