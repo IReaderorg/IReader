@@ -183,7 +183,7 @@ androidx-work-testing = { group = "androidx.work", name = "work-testing", versio
 injekt = "com.github.mihonapp:injekt:91edab2317"
 rxjava = "io.reactivex:rxjava:1.3.8"
 jmdns = "org.jmdns:jmdns:3.6.5"
-play-services-auth = "com.google.android.gms:play-services-auth:21.6.0"
+play-services-auth = "com.google.android.gms:play-services-auth:22.0.0"
 
 # Desktop android-compat libraries (centralized from android-compat/build.gradle.kts)
 xmlpull = "xmlpull:xmlpull:1.1.3.1"
