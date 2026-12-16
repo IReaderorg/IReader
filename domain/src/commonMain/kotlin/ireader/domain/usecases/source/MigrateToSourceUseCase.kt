@@ -99,8 +99,14 @@ class MigrateToSourceUseCase(
             return@flow
         }
         
-        val book = bookRepository.findBookById(bookId)!!
-        val targetCatalog = catalogStore.get(targetSourceId)!!
+        val book = bookRepository.findBookById(bookId) ?: run {
+            emit(MigrationProgress("Migration failed", 0.0f, isComplete = true, error = "Book not found"))
+            return@flow
+        }
+        val targetCatalog = catalogStore.get(targetSourceId) ?: run {
+            emit(MigrationProgress("Migration failed", 0.0f, isComplete = true, error = "Target source not found"))
+            return@flow
+        }
         val targetSource = targetCatalog.source as ireader.core.source.CatalogSource
         
         // Step 2: Search for book in target source

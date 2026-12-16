@@ -721,8 +721,8 @@ private fun ModernPluginCard(
             // Action button
             if (downloadProgress != null && downloadProgress.status != DownloadStatus.COMPLETED) {
                 DownloadProgressButton(progress = downloadProgress, onCancel = onCancelDownload)
-            } else if (hasUpdate) {
-                UpdateButton(updateInfo = updateInfo!!, onUpdate = onUpdate)
+            } else if (hasUpdate && updateInfo != null) {
+                UpdateButton(updateInfo = updateInfo, onUpdate = onUpdate)
             } else {
                 PluginActionButton(
                     status = plugin.status,

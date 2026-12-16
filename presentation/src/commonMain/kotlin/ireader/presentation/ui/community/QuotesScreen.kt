@@ -89,12 +89,12 @@ fun QuotesScreen(vm: MyQuotesViewModel, onBack: () -> Unit, onCreateQuote: () ->
     }
     
     // Show edit dialog for existing quote
-    if (vm.selectedQuote != null) {
+    vm.selectedQuote?.let { selectedQuote ->
         QuoteStoryEditorScreen(
-            initialQuote = vm.selectedQuote,
+            initialQuote = selectedQuote,
             onDismiss = { vm.clearSelectedQuote() },
             onSave = { text, bookTitle, author, style ->
-                vm.updateQuote(vm.selectedQuote!!.id, text, bookTitle, author)
+                vm.updateQuote(selectedQuote.id, text, bookTitle, author)
             },
             onShare = { text, bookTitle, author, style ->
                 vm.showShareConfirmation(text, bookTitle, author, style)

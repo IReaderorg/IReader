@@ -58,8 +58,9 @@ class MyAnimeListRepositoryImpl(
      */
     fun getAuthUrl(): String {
         // Generate random code verifier (43-128 characters)
-        codeVerifier = generateCodeVerifier()
-        return api.getAuthUrl(codeVerifier!!)
+        val verifier = generateCodeVerifier()
+        codeVerifier = verifier
+        return api.getAuthUrl(verifier)
     }
     
     /**

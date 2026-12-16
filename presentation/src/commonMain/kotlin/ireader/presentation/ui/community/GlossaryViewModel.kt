@@ -211,17 +211,21 @@ class GlossaryViewModel(
 
     fun updateSearchQuery(query: String) {
         state = state.copy(searchQuery = query)
+        val bookId = state.selectedBookId
+        val bookKey = state.selectedBookKey
         when {
-            state.selectedBookId != null -> loadGlossaryForBook(state.selectedBookId!!)
-            state.selectedBookKey != null -> loadGlobalGlossary(state.selectedBookKey!!)
+            bookId != null -> loadGlossaryForBook(bookId)
+            bookKey != null -> loadGlobalGlossary(bookKey)
         }
     }
 
     fun setFilterType(type: GlossaryTermType?) {
         state = state.copy(filterType = type)
+        val bookId = state.selectedBookId
+        val bookKey = state.selectedBookKey
         when {
-            state.selectedBookId != null -> loadGlossaryForBook(state.selectedBookId!!)
-            state.selectedBookKey != null -> loadGlobalGlossary(state.selectedBookKey!!)
+            bookId != null -> loadGlossaryForBook(bookId)
+            bookKey != null -> loadGlobalGlossary(bookKey)
         }
     }
 

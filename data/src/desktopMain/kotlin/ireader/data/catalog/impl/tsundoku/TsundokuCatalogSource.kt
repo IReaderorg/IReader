@@ -510,14 +510,17 @@ class TsundokuCatalogSource(
         )
     }
 
-    private fun TPage.toPage(): Page = when {
-        !this.text.isNullOrBlank() -> {
-            val textRes = Ksoup.parse(this.text ?: "").text()
-            ireader.core.source.model.Text(textRes)
+    private fun TPage.toPage(): Page {
+        val imgUrl = this.imageUrl
+        return when {
+            !this.text.isNullOrBlank() -> {
+                val textRes = Ksoup.parse(this.text ?: "").text()
+                ireader.core.source.model.Text(textRes)
+            }
+            !imgUrl.isNullOrBlank() -> ImageUrl(imgUrl)
+            this.url.isNotBlank() -> PageUrl(this.url)
+            else -> PageUrl("")
         }
-        !this.imageUrl.isNullOrBlank() -> ImageUrl(this.imageUrl!!)
-        this.url.isNotBlank() -> PageUrl(this.url)
-        else -> PageUrl("")
     }
 
     private fun MangasPage.toMangasPageInfo(): MangasPageInfo = MangasPageInfo(

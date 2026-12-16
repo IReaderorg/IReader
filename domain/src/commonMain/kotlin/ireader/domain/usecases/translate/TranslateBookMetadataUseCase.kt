@@ -169,10 +169,11 @@ class TranslateBookMetadataUseCase(
                     }
                 )
 
-                if (translatedText != null && translatedText != text) {
+                val resolved = translatedText
+                if (resolved != null && resolved != text) {
                     // Cache the result
-                    translationCache[cacheKey] = CachedTranslation(translatedText!!, Clock.System.now().toEpochMilliseconds())
-                    translatedText!!
+                    translationCache[cacheKey] = CachedTranslation(resolved, Clock.System.now().toEpochMilliseconds())
+                    resolved
                 } else {
                     if (error != null) {
                         Log.error { "$TAG: Translation error: $error" }

@@ -175,7 +175,7 @@ actual fun DeepSeekWebViewImpl(
         }
         
         // Error message
-        if (errorMessage != null) {
+        errorMessage?.let { currentError ->
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -183,7 +183,7 @@ actual fun DeepSeekWebViewImpl(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = errorMessage!!,
+                    text = currentError,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -237,7 +237,7 @@ actual fun DeepSeekWebViewImpl(
                         setLayerType(WebView.LAYER_TYPE_HARDWARE, null)
                         
                         // Force desktop mode
-                        setDesktopMode(webView!!)
+                        setDesktopMode(this)
                         
                         // Set client
                         webViewClient = object : WebViewClient() {

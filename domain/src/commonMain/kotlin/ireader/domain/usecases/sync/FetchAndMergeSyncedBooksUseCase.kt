@@ -57,7 +57,8 @@ class FetchAndMergeSyncedBooksUseCase(
                     } else {
                         // Book doesn't exist locally, try to fetch from source
                         val catalog = catalogStore.get(syncedBook.sourceId)
-                        if (catalog != null) {
+                        val source = catalog?.source
+                        if (source != null) {
                             try {
                                 // Create a minimal book object for fetching details
                                 val tempBook = Book(
@@ -70,7 +71,7 @@ class FetchAndMergeSyncedBooksUseCase(
                                 
                                 // Fetch book details from source
                                 val bookInfo = tempBook.toBookInfo()
-                                val bookDetail = catalog.source!!.getMangaDetails(bookInfo, emptyList())
+                                val bookDetail = source.getMangaDetails(bookInfo, emptyList())
                                 
                                 // Convert to Book entity
                                 val newBook = bookDetail.toBook(

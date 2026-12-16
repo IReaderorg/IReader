@@ -82,9 +82,8 @@ class SourceHealthCheckerImpl(
         val startTime = currentTimeToLong()
         
         return try {
-            val catalog = catalogStore.get(sourceId)
-            
-            if (catalog == null || catalog.source == null) {
+            val source = catalogStore.get(sourceId)?.source
+            if (source == null) {
                 return SourceHealth(
                     sourceId = sourceId,
                     status = SourceStatus.Error("Source not found"),
@@ -92,8 +91,6 @@ class SourceHealthCheckerImpl(
                     responseTime = null
                 )
             }
-            
-            val source = catalog.source!!
             
             // Perform health check with timeout
             val result = withTimeoutOrNull(10.seconds) {

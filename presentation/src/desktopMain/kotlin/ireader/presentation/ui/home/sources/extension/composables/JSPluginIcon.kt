@@ -67,15 +67,16 @@ fun JSPluginIcon(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
+        val bitmap = iconBitmap
         when {
             isLoading -> {
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp)
                 )
             }
-            iconBitmap != null -> {
+            bitmap != null -> {
                 Image(
-                    bitmap = iconBitmap!!,
+                    bitmap = bitmap,
                     contentDescription = catalog.name,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Fit

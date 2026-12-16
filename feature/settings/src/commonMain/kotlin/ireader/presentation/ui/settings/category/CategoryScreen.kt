@@ -146,10 +146,11 @@ fun CategoryScreen(
     }
     
     // Rename dialog using unified component
-    if (showRenameDialog && categoryToRename != null) {
+    val renameTarget = categoryToRename
+    if (showRenameDialog && renameTarget != null) {
         SettingsTextInputDialog(
             title = localizeHelper.localize(Res.string.rename_category),
-            initialValue = categoryToRename!!.name,
+            initialValue = renameTarget.name,
             label = localizeHelper.localize(Res.string.category_name),
             placeholder = "Enter new category name",
             confirmText = "Rename",
@@ -158,7 +159,7 @@ fun CategoryScreen(
                 when {
                     newName.isEmpty() -> "Category name cannot be empty"
                     newName.length < 2 -> "Category name must be at least 2 characters"
-                    newName == categoryToRename!!.name -> "Please enter a different name"
+                    newName == renameTarget.name -> "Please enter a different name"
                     data.any { it.name.equals(newName, ignoreCase = true) } -> 
                         "A category with this name already exists"
                     else -> null
@@ -166,7 +167,7 @@ fun CategoryScreen(
             },
             onConfirm = { newName ->
                 vm.scope.launch {
-                    vm.renameCategory(categoryToRename!!.id, newName)
+                    vm.renameCategory(renameTarget.id, newName)
                 }
                 showRenameDialog = false
                 categoryToRename = null
@@ -179,8 +180,9 @@ fun CategoryScreen(
     }
     
     // Delete confirmation dialog using unified component
-    if (showDeleteConfirmation && categoryToDelete != null) {
-        val category = categoryToDelete!!
+    val deleteTarget = categoryToDelete
+    if (showDeleteConfirmation && deleteTarget != null) {
+        val category = deleteTarget
         val message = buildString {
             append("Are you sure you want to delete \"${category.name}\"?")
             if (category.bookCount > 0) {
@@ -198,7 +200,7 @@ fun CategoryScreen(
             icon = Icons.Default.DeleteForever,
             isDestructive = true,
             onConfirm = {
-                val deletedCategory = categoryToDelete!!
+                val deletedCategory = deleteTarget
                 vm.scope.launch {
                     vm.categoriesUseCase.deleteCategory(deletedCategory.category)
                     
@@ -225,15 +227,16 @@ fun CategoryScreen(
     }
     
     // Auto-categorization rules dialog
-    if (vm.showAutoRulesDialog && vm.selectedCategoryForRules != null) {
+    val rulesCategory = vm.selectedCategoryForRules
+    if (vm.showAutoRulesDialog && rulesCategory != null) {
         AutoCategorizationRulesDialog(
-            category = vm.selectedCategoryForRules!!,
-            rules = vm.getRulesForCategory(vm.selectedCategoryForRules!!.id),
+            category = rulesCategory,
+            rules = vm.getRulesForCategory(rulesCategory.id),
             onAddGenreRule = { genre ->
-                vm.addGenreRule(vm.selectedCategoryForRules!!.id, genre)
+                vm.addGenreRule(rulesCategory.id, genre)
             },
             onAddSourceRule = { sourceId, sourceName ->
-                vm.addSourceRule(vm.selectedCategoryForRules!!.id, sourceId, sourceName)
+                vm.addSourceRule(rulesCategory.id, sourceId, sourceName)
             },
             onToggleRule = { ruleId, enabled -> vm.toggleRule(ruleId, enabled) },
             onDeleteRule = { ruleId -> vm.deleteRule(ruleId) },

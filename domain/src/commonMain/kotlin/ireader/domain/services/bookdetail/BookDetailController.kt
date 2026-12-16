@@ -537,8 +537,9 @@ class BookDetailController(
         val state = _state.value
         val chapter = state.getContinueReadingChapter()
         
-        if (chapter != null && state.book != null) {
-            _events.emit(BookDetailEvent.NavigateToReader(state.book!!.id, chapter.id))
+        val book = state.book
+        if (chapter != null && book != null) {
+            _events.emit(BookDetailEvent.NavigateToReader(book.id, chapter.id))
         } else {
             _events.emit(BookDetailEvent.ShowSnackbar("No chapters available"))
         }

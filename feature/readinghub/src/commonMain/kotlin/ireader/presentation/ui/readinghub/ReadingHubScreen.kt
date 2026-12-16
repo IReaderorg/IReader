@@ -72,9 +72,10 @@ fun ReadingHubScreen(
     }
     
     // Achievement dialog
-    if (state.showAchievementDialog && state.newAchievement != null) {
+    val achievement = state.newAchievement
+    if (state.showAchievementDialog && achievement != null) {
         AchievementUnlockedDialog(
-            achievement = state.newAchievement!!,
+            achievement = achievement,
             onDismiss = { vm.dismissAchievementDialog() }
         )
     }

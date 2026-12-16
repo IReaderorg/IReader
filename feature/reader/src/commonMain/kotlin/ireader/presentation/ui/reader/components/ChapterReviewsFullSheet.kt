@@ -217,7 +217,7 @@ fun ChapterReviewsFullSheet(
                         color = MaterialTheme.colorScheme.error
                     )
                     Text(
-                        text = errorMessage!!,
+                        text = errorMessage.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

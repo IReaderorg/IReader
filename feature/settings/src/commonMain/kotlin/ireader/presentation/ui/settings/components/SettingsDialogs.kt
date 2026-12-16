@@ -211,15 +211,15 @@ fun SettingsTextInputDialog(
                         )
                     },
                     isError = errorMessage != null,
-                    supportingText = if (errorMessage != null) {
+                    supportingText = errorMessage?.let { currentError ->
                         {
                             Text(
-                                text = errorMessage!!,
+                                text = currentError,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
-                    } else null,
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(

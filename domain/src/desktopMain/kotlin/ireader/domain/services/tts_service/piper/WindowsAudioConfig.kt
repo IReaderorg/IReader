@@ -58,10 +58,11 @@ class WindowsAudioConfig : PlatformAudioConfig {
     
     override fun initialize() {
         // Find the best available mixer for Windows
-        preferredMixer = findBestMixer()
+        val mixer = findBestMixer()
+        preferredMixer = mixer
         
-        if (preferredMixer != null) {
-            Log.info { "Windows audio: Using mixer '${preferredMixer!!.name}'" }
+        if (mixer != null) {
+            Log.info { "Windows audio: Using mixer '${mixer.name}'" }
         } else {
             Log.warn { "Windows audio: No preferred mixer found, using system default" }
         }

@@ -94,10 +94,11 @@ class LinuxAudioConfig : PlatformAudioConfig {
         Log.info { "Audio server detected: $audioServer" }
         
         // Find the best available mixer
-        preferredMixer = findBestMixer()
+        val mixer = findBestMixer()
+        preferredMixer = mixer
         
-        if (preferredMixer != null) {
-            Log.info { "Linux audio: Using mixer '${preferredMixer!!.name}'" }
+        if (mixer != null) {
+            Log.info { "Linux audio: Using mixer '${mixer.name}'" }
         } else {
             Log.warn { "Linux audio: No preferred mixer found, using system default" }
         }

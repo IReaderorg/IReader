@@ -141,7 +141,7 @@ class AndroidCacheService(
     }
     
     override suspend fun contains(key: String): Boolean {
-        return cacheMetadata.containsKey(key) && !cacheMetadata[key]!!.isExpired()
+        return cacheMetadata[key]?.isExpired() == false
     }
     
     override suspend fun remove(key: String): ServiceResult<Unit> {

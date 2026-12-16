@@ -116,7 +116,7 @@ class AdvanceSettingViewModel(
                     val result = categoryUseCases.createCategory(baseCategory.name)
                     result.onFailure { error ->
                         // Category might already exist, that's okay
-                        if (!error.message?.contains("already exists")!!) {
+                        if (error.message?.contains("already exists") != true) {
                             throw error
                         }
                     }

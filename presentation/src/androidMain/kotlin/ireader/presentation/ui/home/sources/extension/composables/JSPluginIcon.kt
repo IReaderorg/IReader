@@ -65,32 +65,21 @@ fun JSPluginIcon(
         }
     }
     
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
-    ) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        val bitmap = iconBitmap
         when {
-            isLoading -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            iconBitmap != null -> {
-                Image(
-                    bitmap = iconBitmap!!,
-                    contentDescription = catalog.name,
-                    modifier = Modifier.matchParentSize(),
-                    contentScale = ContentScale.Fit
-                )
-            }
-            else -> {
-                // Show default icon on error
-                Icon(
-                    imageVector = Icons.Default.Extension,
-                    contentDescription = catalog.name,
-                    modifier = Modifier.matchParentSize()
-                )
-            }
+            isLoading -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            bitmap != null -> Image(
+                bitmap = bitmap,
+                contentDescription = catalog.name,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Fit
+            )
+            else -> Icon(
+                imageVector = Icons.Default.Extension,
+                contentDescription = catalog.name,
+                modifier = Modifier.matchParentSize()
+            )
         }
     }
 }

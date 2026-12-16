@@ -280,10 +280,13 @@ class KokoroTTSEngine(
                 out.write(text.toByteArray(Charsets.UTF_8))
             }
             
+            val python = checkNotNull(pythonExecutable) { "Python executable not initialized" }
+            val scriptPath = checkNotNull(kokoroScriptPath) { "Kokoro script path not initialized" }
+
             // Build command - use python -m kokoro with input file
             // Note: Kokoro uses short flags: -i for input file, -m for voice, -s for speed, -o for output
             val command = buildList {
-                add(pythonExecutable!!)
+                add(python)
                 add("-m")
                 add("kokoro")
                 add("-m")
@@ -300,7 +303,7 @@ class KokoroTTSEngine(
             
             // Execute Kokoro from the repository directory
             process = ProcessBuilder(command)
-                .directory(File(kokoroScriptPath!!))
+                .directory(File(scriptPath))
                 .redirectErrorStream(true)
                 .start()
             
@@ -661,27 +664,9 @@ class KokoroTTSEngine(
                 waitTime += 5
                 
                 // Check if kokoro module is installed
-                try {
-                    val checkProcess = ProcessBuilder(
-                        pythonExecutable!!,
-                        "-c",
-                        "import kokoro; print('OK')"
-                    ).directory(kokoroPath)
-                        .redirectErrorStream(true)
-                        .start()
-                    
-                    val checkCompleted = checkProcess.waitFor(10, TimeUnit.SECONDS)
-                    if (checkCompleted && checkProcess.exitValue() == 0) {
-                        val output = checkProcess.inputStream.bufferedReader().readText().trim()
-                        if (output.contains("OK")) {
-                            installationComplete = true
-                            Log.info { "✓ Dependencies installed successfully!" }
-                        }
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Still installing, continue waiting
+                if (checkKokoroModuleInstalled(kokoroPath)) {
+                    installationComplete = true
+                    Log.info { "✓ Dependencies installed successfully!" }
                 }
                 
                 // Log progress every 30 seconds
@@ -702,12 +687,31 @@ class KokoroTTSEngine(
         }
     }
     
+    private fun checkKokoroModuleInstalled(kokoroPath: File): Boolean {
+        val python = pythonExecutable ?: return false
+        return try {
+            val checkProcess = ProcessBuilder(python, "-c", "import kokoro; print('OK')")
+                .directory(kokoroPath)
+                .redirectErrorStream(true)
+                .start()
+            val checkCompleted = checkProcess.waitFor(10, TimeUnit.SECONDS)
+            checkCompleted && checkProcess.exitValue() == 0 &&
+                checkProcess.inputStream.bufferedReader().readText().trim().contains("OK")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /**
      * Verify Kokoro installation
      */
     private fun verifyInstallation(): Boolean {
         try {
-            val repoDir = File(kokoroScriptPath!!)
+            val scriptPath = kokoroScriptPath ?: return false
+            val python = pythonExecutable ?: return false
+            val repoDir = File(scriptPath)
             if (!repoDir.exists()) {
                 Log.error { "Kokoro repository not found: ${repoDir.absolutePath}" }
                 return false
@@ -715,7 +719,7 @@ class KokoroTTSEngine(
             
             // Try to run with --help using python -m kokoro
             val process = ProcessBuilder(
-                pythonExecutable!!,
+                python,
                 "-m",
                 "kokoro",
                 "--help"

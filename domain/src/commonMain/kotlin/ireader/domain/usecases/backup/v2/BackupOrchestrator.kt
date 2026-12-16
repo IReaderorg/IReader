@@ -193,7 +193,8 @@ class BackupOrchestrator(
         // at stale IDs (and the FK ON DELETE CASCADE removes it entirely).
         var pendingHistories: List<HistorySnapshot> = emptyList()
 
-        archiveStreamer!!.extractArchive(
+        val streamer = checkNotNull(archiveStreamer) { "ArchiveStreamer is required to extract archive" }
+        streamer.extractArchive(
             uri = uri,
             onMetadata = { metaBytes ->
                 onProgress(RestoreProgress.Validating)

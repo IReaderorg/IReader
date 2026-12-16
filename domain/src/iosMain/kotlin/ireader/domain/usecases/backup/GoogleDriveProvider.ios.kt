@@ -113,8 +113,9 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
         }
         
         // Generate PKCE code verifier and challenge
-        codeVerifier = generateCodeVerifier()
-        val codeChallenge = generateCodeChallenge(codeVerifier!!)
+        val verifier = generateCodeVerifier()
+        codeVerifier = verifier
+        val codeChallenge = generateCodeChallenge(verifier)
         
         // Build authorization URL
         val scopeString = scopes.joinToString(" ")
@@ -167,17 +168,15 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
             val responseText = response.bodyText
             val tokenResponse = json.parseToJsonElement(responseText).jsonObject
             
-            accessToken = tokenResponse["access_token"]?.jsonPrimitive?.content
+            val resolvedAccessToken = tokenResponse["access_token"]?.jsonPrimitive?.content
+                ?: return Result.failure(Exception("No access token in response"))
+            accessToken = resolvedAccessToken
             refreshToken = tokenResponse["refresh_token"]?.jsonPrimitive?.content
             val expiresIn = tokenResponse["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600
             tokenExpiry = currentTimeMillis() + (expiresIn * 1000)
             
-            if (accessToken == null) {
-                return Result.failure(Exception("No access token in response"))
-            }
-            
             // Save tokens to Keychain
-            saveTokenToKeychain(keychainAccountToken, accessToken!!)
+            saveTokenToKeychain(keychainAccountToken, resolvedAccessToken)
             refreshToken?.let { saveTokenToKeychain(keychainAccountRefresh, it) }
             
             // Clear PKCE verifier

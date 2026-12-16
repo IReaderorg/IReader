@@ -218,7 +218,7 @@ fun SafFolderRequiredScreen(
                 }
                 
                 // Selected path display
-                if (selectedPath != null) {
+                selectedPath?.let { path ->
                     Spacer(modifier = Modifier.height(16.dp))
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -246,7 +246,7 @@ fun SafFolderRequiredScreen(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    text = selectedPath!!,
+                                    text = path,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                                     maxLines = 1

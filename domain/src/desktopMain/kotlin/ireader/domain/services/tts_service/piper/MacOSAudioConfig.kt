@@ -69,10 +69,11 @@ class MacOSAudioConfig : PlatformAudioConfig {
         Log.info { "macOS architecture detected: $architecture" }
         
         // Find the best available mixer for macOS
-        preferredMixer = findBestMixer()
+        val mixer = findBestMixer()
+        preferredMixer = mixer
         
-        if (preferredMixer != null) {
-            Log.info { "macOS audio: Using mixer '${preferredMixer!!.name}'" }
+        if (mixer != null) {
+            Log.info { "macOS audio: Using mixer '${mixer.name}'" }
         } else {
             Log.warn { "macOS audio: No preferred mixer found, using system default" }
         }

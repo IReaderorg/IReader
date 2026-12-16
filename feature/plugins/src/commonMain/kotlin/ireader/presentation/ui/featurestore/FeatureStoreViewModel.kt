@@ -194,11 +194,12 @@ class FeatureStoreViewModel(
      */
     fun loadPlugins(forceRefresh: Boolean = false) {
         // Check if we have valid cached data
-        if (!forceRefresh && cachedPlugins != null && isCacheValid()) {
+        val cached = cachedPlugins
+        if (!forceRefresh && cached != null && isCacheValid()) {
             val lastFetch = uiPreferences.featureStoreLastFetchTime().get()
             _state.value = _state.value.copy(
-                plugins = cachedPlugins!!,
-                featuredPlugins = getFeaturedPlugins(cachedPlugins!!),
+                plugins = cached,
+                featuredPlugins = getFeaturedPlugins(cached),
                 isLoading = false,
                 error = null,
                 lastFetchTime = lastFetch,

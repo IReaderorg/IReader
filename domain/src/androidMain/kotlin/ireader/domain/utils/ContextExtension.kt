@@ -57,7 +57,10 @@ fun Context.copyToClipboard(label: String, content: String) {
     if (content.isBlank()) return
 
     try {
-        val clipboard = getSystemService<ClipboardManager>()!!
+        val clipboard = getSystemService<ClipboardManager>() ?: run {
+            toast("Can't copy this text")
+            return
+        }
         clipboard.setPrimaryClip(ClipData.newPlainText(label, content))
 
         toast("Copied to clipboard")

@@ -79,15 +79,13 @@ class PluginRepositoryViewModel(
                 _state.value = _state.value.copy(isRefreshing = true)
                 val indexResult = indexFetcher.fetchIndex(trimmedUrl)
 
-                indexResult.onFailure { e ->
+                val index = indexResult.getOrElse { e ->
                     _state.value = _state.value.copy(
                         isRefreshing = false,
                         error = "Invalid repository: ${e.message}"
                     )
                     return@launch
                 }
-
-                val index = indexResult.getOrNull()!!
                 val repoName = extractRepoName(trimmedUrl, index)
 
                 val entity = PluginRepositoryEntity(

@@ -35,10 +35,7 @@ fun DeveloperPortalScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        if (state.selectedPlugin != null) state.selectedPlugin!!.name
-                        else "Developer Portal"
-                    )
+                    Text(state.selectedPlugin?.name ?: "Developer Portal")
                 },
                 navigationIcon = {
                     IconButton(
@@ -65,13 +62,15 @@ fun DeveloperPortalScreen(
             when {
                 state.isLoading -> LoadingState()
                 !state.isDeveloper -> NotDeveloperState(state.error)
-                state.selectedPlugin != null -> PluginDetailContent(
-                    plugin = state.selectedPlugin!!,
-                    grants = state.pluginGrants,
-                    stats = state.pluginStats,
-                    remainingGrants = state.remainingGrants,
-                    onRevokeAccess = viewModel::revokeAccess
-                )
+                state.selectedPlugin != null -> state.selectedPlugin?.let { plugin ->
+                    PluginDetailContent(
+                        plugin = plugin,
+                        grants = state.pluginGrants,
+                        stats = state.pluginStats,
+                        remainingGrants = state.remainingGrants,
+                        onRevokeAccess = viewModel::revokeAccess
+                    )
+                }
                 else -> PluginListContent(
                     plugins = state.plugins,
                     onPluginClick = viewModel::selectPlugin

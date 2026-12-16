@@ -65,8 +65,9 @@ fun VoiceModelManagementPanel(
                 model.name.contains(searchQuery, ignoreCase = true) ||
                 model.language.contains(searchQuery, ignoreCase = true)
             
-            val matchesLanguage = selectedLanguageFilter == null || 
-                model.language.startsWith(selectedLanguageFilter!!)
+            val langFilter = selectedLanguageFilter
+            val matchesLanguage = langFilter == null || 
+                model.language.startsWith(langFilter)
             
             val matchesQuality = selectedQualityFilter == null || 
                 model.quality == selectedQualityFilter
@@ -168,8 +169,9 @@ fun VoiceModelManagementPanel(
             }
             
             // Auto-select if no model is currently selected
-            if (selectedModelId.isEmpty() && modelToDownload != null) {
-                onModelSelected(modelToDownload!!)
+            val downloaded = modelToDownload
+            if (selectedModelId.isEmpty() && downloaded != null) {
+                onModelSelected(downloaded)
             }
         }
     }
@@ -384,10 +386,12 @@ fun VoiceModelManagementPanel(
     }
     
     // Download dialog
-    if (showDownloadDialog && modelToDownload != null && downloadFlow != null) {
+    val activeDownloadModel = modelToDownload
+    val activeDownloadFlow = downloadFlow
+    if (showDownloadDialog && activeDownloadModel != null && activeDownloadFlow != null) {
         ModelDownloadDialog(
-            model = modelToDownload!!,
-            downloadFlow = downloadFlow!!,
+            model = activeDownloadModel,
+            downloadFlow = activeDownloadFlow,
             onDismiss = {
                 showDownloadDialog = false
                 modelToDownload = null
@@ -403,7 +407,8 @@ fun VoiceModelManagementPanel(
     }
     
     // Delete confirmation dialog
-    if (showDeleteConfirmation && modelToDelete != null) {
+    val deleteModel = modelToDelete
+    if (showDeleteConfirmation && deleteModel != null) {
         AlertDialog(
             onDismissRequest = {
                 showDeleteConfirmation = false
@@ -413,7 +418,11 @@ fun VoiceModelManagementPanel(
                 Text(localizeHelper.localize(Res.string.delete_voice_model))
             },
             text = {
-                Text("Are you sure you want to delete ${modelToDelete!!.name}? This will free up ${formatFileSize(modelToDelete!!.sizeBytes)} of storage.")
+                val formattedSize = formatFileSize(deleteModel.sizeBytes)
+                Text(
+                    "Are you sure you want to delete ${deleteModel.name}? " +
+                        "This will free up $formattedSize of storage."
+                )
             },
             confirmButton = {
                 Button(

@@ -51,9 +51,10 @@ fun HelpScreen(
             )
         }
     ) { padding ->
-        if (selectedTopic != null) {
+        val activeTopic = selectedTopic
+        if (activeTopic != null) {
             HelpTopicDetail(
-                topic = selectedTopic!!,
+                topic = activeTopic,
                 onRelatedTopicClick = { topicId ->
                     selectedTopic = SourceCreatorHelp.getTopicById(topicId)
                 },

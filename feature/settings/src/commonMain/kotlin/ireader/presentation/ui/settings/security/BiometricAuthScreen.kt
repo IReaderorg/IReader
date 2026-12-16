@@ -58,10 +58,10 @@ fun BiometricAuthScreen(
                 textAlign = TextAlign.Center
             )
             
-            if (errorMessage != null) {
+            errorMessage?.let { currentError ->
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = errorMessage!!,
+                    text = currentError,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center

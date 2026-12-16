@@ -67,7 +67,9 @@ internal suspend fun <T> JvmDatabaseHandler.withTransaction(block: suspend () ->
     val transactionContext =
         coroutineContext[TransactionElement]?.transactionDispatcher ?: createTransactionContext()
     return withContext(transactionContext) {
-        val transactionElement = coroutineContext[TransactionElement]!!
+        val transactionElement = checkNotNull(coroutineContext[TransactionElement]) {
+            "TransactionElement missing from transaction context"
+        }
         transactionElement.acquire()
         try {
             db.transactionWithResult {
@@ -135,7 +137,11 @@ private suspend fun CoroutineDispatcher.acquireTransactionThread(
             dispatch(EmptyCoroutineContext) {
                 runBlocking {
                     // Thread acquired, resume coroutine.
-                    continuation.resume(coroutineContext[ContinuationInterceptor]!!)
+                    continuation.resume(
+                        checkNotNull(coroutineContext[ContinuationInterceptor]) {
+                            "ContinuationInterceptor missing from runBlocking context"
+                        }
+                    )
                     controlJob.join()
                 }
             }

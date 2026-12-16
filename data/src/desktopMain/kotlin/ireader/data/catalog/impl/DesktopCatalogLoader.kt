@@ -204,7 +204,7 @@ class DesktopCatalogLoader(
             versionName = data.versionName,
             versionCode = data.versionCode,
             nsfw = data.nsfw,
-            installDir = file.parentFile!!.absolutePath.toPath(),
+            installDir = (file.parentFile ?: ExtensionDir).absolutePath.toPath(),
             iconUrl = data.icon
         )
 
@@ -280,7 +280,7 @@ class DesktopCatalogLoader(
                     versionName = data.versionName,
                     versionCode = data.versionCode,
                     nsfw = data.nsfw,
-                    installDir = file.parentFile!!.absolutePath.toPath(),
+                    installDir = (file.parentFile ?: ExtensionDir).absolutePath.toPath(),
                     iconUrl = iconUrl
                 )
             }

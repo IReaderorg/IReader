@@ -58,21 +58,20 @@ object PlatformAudioConfigFactory {
      * Get the appropriate audio configuration for the current platform
      */
     fun getConfig(): PlatformAudioConfig {
-        if (cachedConfig != null) {
-            return cachedConfig!!
-        }
+        cachedConfig?.let { return it }
         
         val osName = System.getProperty("os.name").lowercase()
         
-        cachedConfig = when {
+        val config = when {
             osName.contains("win") -> WindowsAudioConfig()
             osName.contains("mac") || osName.contains("darwin") -> MacOSAudioConfig()
             osName.contains("nux") || osName.contains("nix") -> LinuxAudioConfig()
             else -> DefaultAudioConfig() // Fallback
         }
         
-        cachedConfig?.initialize()
-        return cachedConfig!!
+        config.initialize()
+        cachedConfig = config
+        return config
     }
     
     /**

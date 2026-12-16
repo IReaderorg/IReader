@@ -109,16 +109,13 @@ class DesktopDownloadService : DownloadService, KoinComponent {
                     val download = downloadState.download
                     val chapterId = download.chapterId
                     val existingEntry = existing[chapterId]
-                    val legacyHasLiveStatus = existingEntry != null &&
-                        existingEntry.status != DownloadStatus.QUEUED
+                    val liveExisting = existingEntry?.takeIf { it.status != DownloadStatus.QUEUED }
                     merged[chapterId] = DownloadProgress(
                         chapterId = chapterId,
                         chapterName = download.chapterName,
                         bookName = download.bookTitle,
-                        status = if (legacyHasLiveStatus) existingEntry!!.status
-                        else mapNewStatusToServiceStatus(download.status),
-                        progress = if (legacyHasLiveStatus) existingEntry!!.progress
-                        else download.progressFloat,
+                        status = liveExisting?.status ?: mapNewStatusToServiceStatus(download.status),
+                        progress = liveExisting?.progress ?: download.progressFloat,
                         errorMessage = existingEntry?.errorMessage ?: download.errorMessage,
                         retryCount = existingEntry?.retryCount ?: download.retryCount,
                         totalRetries = 3

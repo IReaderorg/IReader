@@ -343,7 +343,7 @@ class Downloader(
             }
         )
         
-        if (downloadError != null) throw downloadError!!
+        downloadError?.let { throw it }
         if (downloadedChapter == null) throw Exception("No content received from source")
         
         val downloadedContent = downloadedChapter?.content?.joinToString("") ?: ""

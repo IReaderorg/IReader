@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 
 fun launchMainActivityIntent(context: Context): Intent {
-    val packageName = context.packageManager
-    return packageName.getLaunchIntentForPackage(context.packageName)!!
+    val packageManager = context.packageManager
+    return checkNotNull(packageManager.getLaunchIntentForPackage(context.packageName)) {
+        "No launch intent found for package ${context.packageName}"
+    }
 }

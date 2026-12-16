@@ -347,9 +347,7 @@ class JSPluginSource(
     
     override fun getFilters(): FilterList {
         // Return cached filters if available
-        if (cachedFilters != null) {
-            return cachedFilters!!
-        }
+        cachedFilters?.let { return it }
         
         return try {
             // Try to get filters from plugin
@@ -360,9 +358,9 @@ class JSPluginSource(
                 val convertedFilters = filterConverter.convertToIReaderFilters(jsFilters)
                 
                 // Add search filter at the beginning
-                cachedFilters = listOf(Filter.Title()) + convertedFilters
-                
-                cachedFilters!!
+                val filters = listOf(Filter.Title()) + convertedFilters
+                cachedFilters = filters
+                filters
             } else {
                 // No filters available, return just search
                 listOf(Filter.Title())

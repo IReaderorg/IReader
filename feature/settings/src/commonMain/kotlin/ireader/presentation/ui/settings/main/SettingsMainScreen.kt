@@ -69,27 +69,6 @@ fun SettingsMainScreen(
     
     val listState = rememberLazyListState()
 
-    
-    // Pre-compute click handlers map to avoid lambda recreation
-    val clickHandlers = remember {
-        mapOf(
-            "appearance" to onAppearanceSettings,
-            "reader" to onReaderSettings,
-            "library" to onLibrarySettings,
-            "downloads" to onDownloadSettings,
-            "tracking" to onTrackingSettings,
-            "wifiSync" to onWifiSyncSettings,
-            "unifiedSync" to onUnifiedSyncSettings,
-            "backup" to onBackupSettings,
-            "data" to onDataSettings,
-            "extensions" to onExtensionSettings,
-            "security" to onSecuritySettings,
-            "notifications" to onNotificationSettings,
-            "advanced" to onAdvancedSettings,
-            "network" to onNetworkSettings
-        )
-    }
-
     IScaffold(
         modifier = modifier,
         topBar = { scrollBehavior ->
@@ -122,7 +101,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.appearance),
                     description = "Theme, colors, and visual customization",
                     icon = Icons.Outlined.Palette,
-                    onClick = clickHandlers["appearance"]!!
+                    onClick = onAppearanceSettings
                 )
             }
             
@@ -139,7 +118,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.reader),
                     description = "Reading mode, controls, and display preferences",
                     icon = Icons.AutoMirrored.Outlined.ChromeReaderMode,
-                    onClick = clickHandlers["reader"]!!
+                    onClick = onReaderSettings
                 )
             }
             
@@ -156,7 +135,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.library),
                     description = "Sorting, filtering, and update preferences",
                     icon = Icons.AutoMirrored.Outlined.LibraryBooks,
-                    onClick = clickHandlers["library"]!!
+                    onClick = onLibrarySettings
                 )
             }
 
@@ -166,7 +145,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.downloads),
                     description = "Download management and storage settings",
                     icon = Icons.Outlined.Download,
-                    onClick = clickHandlers["downloads"]!!
+                    onClick = onDownloadSettings
                 )
             }
             
@@ -175,7 +154,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.tracking),
                     description = "External service integration (MyAnimeList, AniList, etc.)",
                     icon = Icons.Outlined.Sync,
-                    onClick = clickHandlers["tracking"]!!
+                    onClick = onTrackingSettings
                 )
             }
             
@@ -184,7 +163,7 @@ fun SettingsMainScreen(
                     title = "Sync & Cloud Backup",
                     description = "Sync library & progress across Google Drive, Supabase, and devices",
                     icon = Icons.Outlined.CloudSync,
-                    onClick = clickHandlers["unifiedSync"]!!
+                    onClick = onUnifiedSyncSettings
                 )
             }
 
@@ -193,7 +172,7 @@ fun SettingsMainScreen(
                     title = "Wi-Fi Device Sync",
                     description = "Direct device-to-device synchronization, local discovery & pairing",
                     icon = Icons.Outlined.Wifi,
-                    onClick = clickHandlers["wifiSync"]!!
+                    onClick = onWifiSyncSettings
                 )
             }
             
@@ -210,7 +189,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.backup_restore),
                     description = "Automatic backups and cloud storage integration",
                     icon = Icons.Outlined.SettingsBackupRestore,
-                    onClick = clickHandlers["backup"]!!
+                    onClick = onBackupSettings
                 )
             }
             
@@ -219,7 +198,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.data_storage),
                     description = "Cache management and data usage settings",
                     icon = Icons.Outlined.Storage,
-                    onClick = clickHandlers["data"]!!
+                    onClick = onDataSettings
                 )
             }
             
@@ -236,7 +215,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.extensions_1),
                     description = "Extension repository management and updates",
                     icon = Icons.Outlined.Extension,
-                    onClick = clickHandlers["extensions"]!!
+                    onClick = onExtensionSettings
                 )
             }
             
@@ -253,7 +232,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.security_privacy),
                     description = "App lock, incognito mode, and secure screen options",
                     icon = Icons.Outlined.Security,
-                    onClick = clickHandlers["security"]!!
+                    onClick = onSecuritySettings
                 )
             }
             
@@ -270,7 +249,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.notifications),
                     description = "Granular control over notification types and channels",
                     icon = Icons.Outlined.Notifications,
-                    onClick = clickHandlers["notifications"]!!
+                    onClick = onNotificationSettings
                 )
             }
             
@@ -279,7 +258,7 @@ fun SettingsMainScreen(
                     title = localizeHelper.localize(Res.string.advanced),
                     description = "Developer options and advanced configurations",
                     icon = Icons.Outlined.DeveloperMode,
-                    onClick = clickHandlers["advanced"]!!
+                    onClick = onAdvancedSettings
                 )
             }
             
@@ -288,7 +267,7 @@ fun SettingsMainScreen(
                     title = "Advanced Network",
                     description = "User agent, cookies, and proxy settings",
                     icon = Icons.Outlined.Wifi,
-                    onClick = clickHandlers["network"]!!
+                    onClick = onNetworkSettings
                 )
             }
         }

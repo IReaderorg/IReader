@@ -22,8 +22,8 @@ actual fun OnShowThemeExport(
     val context = LocalContext.current
     val onExport =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { resultIntent ->
-            if (resultIntent.resultCode == Activity.RESULT_OK && resultIntent.data != null) {
-                val uri = resultIntent.data!!.data!!
+            val uri = resultIntent.data?.data
+            if (resultIntent.resultCode == Activity.RESULT_OK && uri != null) {
                 globalScope.launchIO {
                     try {
                         context.contentResolver.openOutputStream(uri)?.use { outputStream ->

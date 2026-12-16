@@ -277,8 +277,9 @@ class OllamaTranslateEngine(
         val now = Clock.System.now().toEpochMilliseconds()
         
         // Return cached models if still valid
-        if (!forceRefresh && cachedModels != null && (now - lastModelFetchTime) < modelCacheDurationMs) {
-            return cachedModels!!
+        val cached = cachedModels
+        if (!forceRefresh && cached != null && (now - lastModelFetchTime) < modelCacheDurationMs) {
+            return cached
         }
         
         return try {

@@ -40,17 +40,19 @@ fun AdminUserPanelScreen(
     
     // Show snackbar for messages
     LaunchedEffect(state.successMessage, state.error) {
+        val successMessage = state.successMessage
+        val errorMessage = state.error
         when {
-            state.successMessage != null -> {
+            successMessage != null -> {
                 snackbarHostState.showSnackbar(
-                    message = state.successMessage!!,
+                    message = successMessage,
                     duration = SnackbarDuration.Short
                 )
                 viewModel.clearSuccessMessage()
             }
-            state.error != null -> {
+            errorMessage != null -> {
                 snackbarHostState.showSnackbar(
-                    message = state.error!!,
+                    message = errorMessage,
                     duration = SnackbarDuration.Long
                 )
                 viewModel.clearError()
@@ -142,9 +144,9 @@ fun AdminUserPanelScreen(
     }
     
     // User Detail Bottom Sheet
-    if (state.selectedUser != null) {
+    state.selectedUser?.let { selectedUser ->
         UserDetailBottomSheet(
-            user = state.selectedUser!!,
+            user = selectedUser,
             userBadges = state.selectedUserBadges,
             availableBadges = state.availableBadges,
             isProcessing = state.isProcessing,

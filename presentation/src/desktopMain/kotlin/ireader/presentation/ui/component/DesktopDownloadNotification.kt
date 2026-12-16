@@ -553,9 +553,10 @@ private fun DownloadListItem(
                 )
             }
             
-            if (download.status == DownloadStatus.FAILED && download.errorMessage != null) {
+            val errorMsg = download.errorMessage
+            if (download.status == DownloadStatus.FAILED && errorMsg != null) {
                 Text(
-                    text = download.errorMessage!!,
+                    text = errorMsg,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
                     maxLines = 1,

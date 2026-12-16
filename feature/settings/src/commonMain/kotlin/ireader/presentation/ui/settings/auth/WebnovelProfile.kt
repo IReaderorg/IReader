@@ -632,9 +632,10 @@ private fun ActivityPanel(activity: List<ReadingActivityItem>) {
                         Text(a.description.ifBlank { "${s.verb} ${a.bookTitle ?: ""}".trim() },
                             color = cs.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val bookTitle = a.bookTitle
                         val sub = when {
-                            a.chapterNumber != null && a.bookTitle != null -> "${a.bookTitle} · Ch ${a.chapterNumber}"
-                            a.bookTitle != null -> a.bookTitle!!
+                            a.chapterNumber != null && bookTitle != null -> "$bookTitle · Ch ${a.chapterNumber}"
+                            bookTitle != null -> bookTitle
                             else -> s.verb
                         }
                         Text(sub, color = cs.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

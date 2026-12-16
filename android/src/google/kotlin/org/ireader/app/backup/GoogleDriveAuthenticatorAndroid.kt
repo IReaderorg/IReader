@@ -147,10 +147,11 @@ class GoogleDriveAuthenticatorAndroid : AndroidGoogleDriveSignInBridge {
             .authorize(buildAuthorizationRequest())
             .addOnSuccessListener { result ->
                 val resolution = result.pendingIntent
+                val token = result.accessToken
                 if (result.hasResolution() && resolution != null) {
                     launchResolution(resolution, launchIntentSender)
-                } else if (!result.accessToken.isNullOrBlank()) {
-                    getPrefs(activity).putString(KEY_ACCESS_TOKEN, result.accessToken!!)
+                } else if (!token.isNullOrBlank()) {
+                    getPrefs(activity).putString(KEY_ACCESS_TOKEN, token)
                     getPrefs(activity).putLong(
                         KEY_TOKEN_EXPIRY,
                         System.currentTimeMillis() + DEFAULT_TOKEN_TTL_MS,

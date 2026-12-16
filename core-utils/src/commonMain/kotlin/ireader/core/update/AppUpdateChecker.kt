@@ -26,9 +26,10 @@ class AppUpdateChecker(
      */
     suspend fun checkForUpdates(force: Boolean = false): UpdateCheckResult {
         // Check if we should skip based on last check time
-        if (!force && lastCheckTime != null) {
+        val previousCheck = lastCheckTime
+        if (!force && previousCheck != null) {
             val timeSinceLastCheck = kotlin.time.Clock.System.now().toEpochMilliseconds() -
-                lastCheckTime!!.toEpochMilliseconds()
+                previousCheck.toEpochMilliseconds()
             if (timeSinceLastCheck < minCheckIntervalMs) {
                 IReaderLog.info("Skipping update check, last check was recent", tag = "AppUpdate")
                 return UpdateCheckResult.SkippedRecentCheck

@@ -17,7 +17,7 @@ suspend fun WebView.getHtml(): String = suspendCancellableCoroutine { continuati
         "(function() { return ('<html>'+document.getElementsByTagName('html')[0].innerHTML+'</html>'); })();"
     ) {
         continuation.resume(
-            it!!.replace("\\u003C", "<")
+            (it ?: "").replace("\\u003C", "<")
                 .replace("\\n", "")
                 .replace("\\t", "")
                 .replace("\\\"", "\"")

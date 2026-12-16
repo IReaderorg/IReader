@@ -224,9 +224,10 @@ fun TextReplacementScreen(
                 editingReplacement = null
             },
             onSave = { name, findText, replaceText, caseSensitive ->
-                if (editingReplacement != null) {
+                val currentEditing = editingReplacement
+                if (currentEditing != null) {
                     vm.updateReplacement(
-                        editingReplacement!!.copy(
+                        currentEditing.copy(
                             name = name,
                             findText = findText,
                             replaceText = replaceText,
@@ -433,9 +434,10 @@ fun TextReplacementDialog(
                     isError = findTextError != null,
                     supportingText = {
                         Column {
-                            if (findTextError != null) {
+                            val currentError = findTextError
+                            if (currentError != null) {
                                 Text(
-                                    text = findTextError!!,
+                                    text = currentError,
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall
                                 )

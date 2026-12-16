@@ -1525,8 +1525,8 @@ class TTSV2ScreenSpec(
                                             chapterCache.removeAllChunksForChapter(chapter.id)
                                         } else {
                                             // Start download using chunks
-                                            val paragraphs = if (state.showTranslation && state.translatedParagraphs != null) {
-                                                state.translatedParagraphs!!
+                                            val paragraphs = if (state.showTranslation) {
+                                                state.translatedParagraphs ?: state.paragraphs
                                             } else {
                                                 state.paragraphs
                                             }

@@ -58,8 +58,9 @@ class ReadingBuddyUseCases(
         }
         
         // Only generate a new message if mood changed to prevent flickering
-        val message = if (mood == cachedMood && cachedMessage != null) {
-            cachedMessage!!
+        val existingMessage = cachedMessage
+        val message = if (mood == cachedMood && existingMessage != null) {
+            existingMessage
         } else {
             val newMessage = getMessageForMood(mood, stats.readingStreak)
             cachedMood = mood

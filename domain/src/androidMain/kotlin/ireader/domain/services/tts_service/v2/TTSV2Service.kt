@@ -292,7 +292,7 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
     
     private fun requestAudioFocus(): Boolean {
         val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -301,7 +301,8 @@ class TTSV2Service : Service(), AudioManager.OnAudioFocusChangeListener {
                 )
                 .setOnAudioFocusChangeListener(this)
                 .build()
-            audioManager.requestAudioFocus(focusRequest!!)
+            focusRequest = request
+            audioManager.requestAudioFocus(request)
         } else {
             @Suppress("DEPRECATION")
             audioManager.requestAudioFocus(

@@ -12,7 +12,7 @@ import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 
-fun String.decodeBase64() = decodeBase64()!!
+fun String.decodeBase64() = requireNotNull(decodeBase64()) { "Invalid Base64 input" }
 
 fun String.md5() = encodeUtf8().md5().hex()
 

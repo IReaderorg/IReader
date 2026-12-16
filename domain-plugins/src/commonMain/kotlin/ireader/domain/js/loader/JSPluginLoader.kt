@@ -156,7 +156,7 @@ class JSPluginLoader(
         
         try {
             // First try to load saved metadata (fastest)
-            val metadataFile = file.parent!! / "${pluginId}.meta.json"
+            val metadataFile = (file.parent ?: pluginsDirectory) / "${pluginId}.meta.json"
             val savedMetadata = if (fileSystem.exists(metadataFile)) {
                 try {
                     val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -319,7 +319,7 @@ class JSPluginLoader(
         
         pluginFiles.forEach { file ->
             val pluginId = file.name.substringBeforeLast(".")
-            val metadataFile = file.parent!! / "${pluginId}.meta.json"
+            val metadataFile = (file.parent ?: pluginsDirectory) / "${pluginId}.meta.json"
             
             if (!fileSystem.exists(metadataFile)) {
                 try {
@@ -373,7 +373,7 @@ class JSPluginLoader(
                 Log.info { "JSPluginLoader: Found ${newPluginFiles.size} new plugin files not in cache" }
                 val newStubs = newPluginFiles.mapNotNull { (pluginId, file) ->
                     try {
-                        val metadataFile = file.parent!! / "${pluginId}.meta.json"
+                        val metadataFile = (file.parent ?: pluginsDirectory) / "${pluginId}.meta.json"
                         val metadata = if (fileSystem.exists(metadataFile)) {
                             try {
                                 val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -411,7 +411,7 @@ class JSPluginLoader(
         val stubCatalogs = pluginFiles.mapNotNull { (pluginId, file) ->
             try {
                 // Try to load metadata from .meta.json file first (fastest)
-                val metadataFile = file.parent!! / "${pluginId}.meta.json"
+                val metadataFile = (file.parent ?: pluginsDirectory) / "${pluginId}.meta.json"
                 val metadata = if (fileSystem.exists(metadataFile)) {
                     try {
                         val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -505,7 +505,7 @@ class JSPluginLoader(
             }
             
             // Try to load saved metadata first (contains language from remote catalog)
-            val metadataFile = file.parent!! / "${pluginId}.meta.json"
+            val metadataFile = (file.parent ?: pluginsDirectory) / "${pluginId}.meta.json"
             val savedMetadata = if (fileSystem.exists(metadataFile)) {
                 try {
                     val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
@@ -599,7 +599,7 @@ class JSPluginLoader(
             // Save metadata file if it doesn't exist (for plugins without saved metadata)
             if (savedMetadata == null) {
                 try {
-                    val metadataFilePath = file.parent!! / "${pluginId}.meta.json"
+                    val metadataFilePath = (file.parent ?: pluginsDirectory) / "${pluginId}.meta.json"
                     val json = kotlinx.serialization.json.Json { 
                         prettyPrint = true
                         ignoreUnknownKeys = true 

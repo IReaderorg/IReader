@@ -95,9 +95,7 @@ fun FilterGroupItem(
                             )
                             state = value
                         },
-                        currentValue = if (state != null) {
-                            filter.options[state!!]
-                        } else filter.options[0],
+                        currentValue = state?.let { filter.options.getOrNull(it) } ?: filter.options[0],
                         items = filter.options.map { it }.toTypedArray()
                     )
                 }

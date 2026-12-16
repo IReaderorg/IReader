@@ -60,9 +60,9 @@ fun PluginDetailsScreen(
             )
         },
         bottomBar = {
-            if (state.plugin != null) {
+            state.plugin?.let { plugin ->
                 ModernInstallBar(
-                    plugin = state.plugin!!,
+                    plugin = plugin,
                     installationState = state.installationState,
                     installProgress = state.installProgress,
                     updateAvailable = state.updateAvailable,
@@ -95,9 +95,10 @@ fun PluginDetailsScreen(
         }
     }
     
-    if (state.showPurchaseDialog && state.plugin != null) {
+    val purchasePlugin = state.plugin
+    if (state.showPurchaseDialog && purchasePlugin != null) {
         PurchaseDialog(
-            plugin = state.plugin!!,
+            plugin = purchasePlugin,
             onPurchase = viewModel::purchasePlugin,
             onStartTrial = viewModel::startTrial,
             onDismiss = viewModel::dismissPurchaseDialog

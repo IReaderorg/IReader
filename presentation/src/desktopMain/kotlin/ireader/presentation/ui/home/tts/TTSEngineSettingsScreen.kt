@@ -697,18 +697,18 @@ private fun CoquiConfigDialog(
                 )
                 
                 // Test result
-                if (testResult != null) {
+                testResult?.let { resultText ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (testResult!!.startsWith("✓"))
+                            containerColor = if (resultText.startsWith("✓"))
                                 MaterialTheme.colorScheme.primaryContainer
                             else
                                 MaterialTheme.colorScheme.errorContainer
                         )
                     ) {
                         Text(
-                            text = testResult!!,
+                            text = resultText,
                             modifier = Modifier.padding(12.dp),
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -939,18 +939,18 @@ private fun GradioConfigDialog(
                 }
                 
                 // Test result
-                if (testResult != null) {
+                testResult?.let { resultText ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (testResult!!.startsWith("✓"))
+                            containerColor = if (resultText.startsWith("✓"))
                                 MaterialTheme.colorScheme.primaryContainer
                             else
                                 MaterialTheme.colorScheme.errorContainer
                         )
                     ) {
                         Text(
-                            text = testResult!!,
+                            text = resultText,
                             modifier = Modifier.padding(12.dp),
                             style = MaterialTheme.typography.bodySmall
                         )

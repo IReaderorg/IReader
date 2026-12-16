@@ -721,9 +721,7 @@ class TranslationServiceImpl(
                 }
             )
             
-            if (chunkError != null) {
-                throw chunkError!!
-            }
+            chunkError?.let { throw it }
             
             return chunkResult ?: throw Exception("Translation returned no result")
         } catch (e: kotlinx.coroutines.CancellationException) {

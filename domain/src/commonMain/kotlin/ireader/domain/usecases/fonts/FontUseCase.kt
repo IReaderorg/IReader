@@ -29,9 +29,7 @@ class FontUseCase(
     suspend fun getRemoteFonts(): List<String> {
         val currentTime = currentTimeToLong()
 
-        if (cachedFonts != null && (currentTime - lastFetchTime) < cacheValidityDuration) {
-            return cachedFonts!!
-        }
+        cachedFonts?.takeIf { (currentTime - lastFetchTime) < cacheValidityDuration }?.let { return it }
 
         val persistedTime = fontListTimePref.get()
         if ((currentTime - persistedTime) < cacheValidityDuration) {

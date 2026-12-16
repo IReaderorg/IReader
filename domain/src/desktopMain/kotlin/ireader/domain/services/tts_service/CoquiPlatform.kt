@@ -190,14 +190,15 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
     private fun playWithExternalDecoder(audioData: ByteArray, extension: String, onComplete: () -> Unit) {
         try {
             // Write to temp file with correct extension
-            tempFile = File.createTempFile("gradio_tts_", ".$extension")
-            FileOutputStream(tempFile).use { it.write(audioData) }
+            val audioTempFile = File.createTempFile("gradio_tts_", ".$extension")
+            tempFile = audioTempFile
+            FileOutputStream(audioTempFile).use { it.write(audioData) }
             
             // Try to use ffmpeg to convert to WAV
             val wavFile = File.createTempFile("gradio_tts_converted_", ".wav")
             
             val ffmpegArgs = mutableListOf(
-                "ffmpeg", "-y", "-i", tempFile!!.absolutePath,
+                "ffmpeg", "-y", "-i", audioTempFile.absolutePath,
                 "-acodec", "pcm_s16le", "-ar", "22050", "-ac", "1"
             )
             if (currentSpeed != 1.0f) {
@@ -230,8 +231,9 @@ class DesktopGradioAudioPlayer : GradioAudioPlayer {
     
     private fun tryDirectPlayback(onComplete: () -> Unit) {
         try {
-            if (tempFile != null && tempFile!!.exists()) {
-                val audioInputStream = AudioSystem.getAudioInputStream(tempFile)
+            val currentTempFile = tempFile
+            if (currentTempFile != null && currentTempFile.exists()) {
+                val audioInputStream = AudioSystem.getAudioInputStream(currentTempFile)
                 clip = AudioSystem.getClip().apply {
                     open(audioInputStream)
                     addLineListener { event ->

@@ -60,8 +60,8 @@ fun MenuScope.TTSTrayMenu(
     val notificationData by ttsNotification.notificationState
     
     // Only show menu items if TTS is active
-    if (notificationData != null && ttsNotification.isNotificationVisible()) {
-        val data = notificationData!!
+    val data = notificationData
+    if (data != null && ttsNotification.isNotificationVisible()) {
         
         Separator()
         

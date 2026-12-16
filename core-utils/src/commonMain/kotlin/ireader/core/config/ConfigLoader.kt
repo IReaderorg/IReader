@@ -18,7 +18,7 @@ object ConfigLoader {
     private var config: Map<String, String>? = null
     
     fun load(): Map<String, String> {
-        if (config != null) return config!!
+        config?.let { return it }
         
         val properties = mutableMapOf<String, String>()
         

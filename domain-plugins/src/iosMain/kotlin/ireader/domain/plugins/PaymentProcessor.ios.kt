@@ -35,8 +35,9 @@ class IosPaymentProcessor : PaymentProcessor {
     private var transactionObserver: TransactionObserver? = null
     
     init {
-        transactionObserver = TransactionObserver()
-        paymentQueue.addTransactionObserver(transactionObserver!!)
+        val observer = TransactionObserver()
+        transactionObserver = observer
+        paymentQueue.addTransactionObserver(observer)
     }
     
     /**

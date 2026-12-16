@@ -294,7 +294,7 @@ class ChapterController(
                 updateProgressUseCase.updateLastRead(book.id, chapterId)
             }
             
-            _events.emit(ChapterEvent.ChapterLoaded(chapter!!))
+            chapter?.let { _events.emit(ChapterEvent.ChapterLoaded(it)) }
             
             // Notify observers that current chapter changed
             val bookId = _state.value.book?.id

@@ -39,9 +39,10 @@ actual fun GlossaryDialogWithFilePickers(
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
-        if (uri != null && exportJson != null) {
+        val jsonToExport = exportJson
+        if (uri != null && jsonToExport != null) {
             try {
-                writeToUri(context, uri, exportJson!!)
+                writeToUri(context, uri, jsonToExport)
                 onShowSnackBar(UiText.DynamicString("Glossary exported successfully"))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

@@ -162,8 +162,9 @@ class JSPluginUpdateChecker(
                 return@withContext false
             }
             
+            val pluginParent = pluginFile.parent ?: return@withContext false
             // Backup current plugin
-            val backupFile = pluginFile.parent!! / "${pluginFile.name}.backup"
+            val backupFile = pluginParent / "${pluginFile.name}.backup"
             fileSystem.copy(pluginFile, backupFile)
             
             try {
@@ -217,7 +218,8 @@ class JSPluginUpdateChecker(
                 return@withContext false
             }
             
-            val backupFile = pluginFile.parent!! / "${pluginFile.name}.backup"
+            val pluginParent = pluginFile.parent ?: return@withContext false
+            val backupFile = pluginParent / "${pluginFile.name}.backup"
             if (!fileSystem.exists(backupFile)) {
                 JSPluginLogger.logError(
                     pluginId,

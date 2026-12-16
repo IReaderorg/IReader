@@ -199,9 +199,9 @@ fun ReaderPluginPanel(
                             }
                         )
                     }
-                    currentScreen != null -> {
+                    currentScreen != null -> currentScreen?.let { activeScreen ->
                         PluginUIRenderer(
-                            screen = currentScreen!!,
+                            screen = activeScreen,
                             onEvent = handleEvent,
                             modifier = Modifier.fillMaxWidth()
                         )

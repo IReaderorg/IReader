@@ -99,10 +99,11 @@ fun LinearBookItem(
                     )
                 }
                 
-                if (book.unread != null && book.unread!! > 0) {
+                val unreadCount = book.unread ?: 0
+                if (unreadCount > 0) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${book.unread} unread",
+                        text = "$unreadCount unread",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1

@@ -53,21 +53,9 @@ class MigrateBookUseCase(
             // Perform migration
             val migrationResult = performMigration(originalBook, targetBook, request.flags)
             
-            if (migrationResult.success) {
-                // Save migration history
-                val history = MigrationHistory(
-                    id = generateMigrationId(),
-                    oldBookId = originalBook.id,
-                    newBookId = migrationResult.newNovelId!!,
-                    oldSourceId = request.sourceId,
-                    newSourceId = request.targetSourceId,
-                    timestamp = currentTimeToLong(),
-                    chaptersTransferred = migrationResult.transferredData?.chaptersTransferred ?: 0,
-                    progressPreserved = migrationResult.transferredData?.progressPreserved ?: false,
-                    flags = request.flags,
-                    transferredData = migrationResult.transferredData!!
-                )
-                
+            val newBookId = migrationResult.newNovelId
+            val transferredData = migrationResult.transferredData
+            if (migrationResult.success && newBookId != null && transferredData != null) {
                 // Show completion notification
                 notificationRepository.showMigrationNotification(
                     MigrationNotification(
@@ -163,10 +151,6 @@ class MigrateBookUseCase(
                 error = e.message
             )
         }
-    }
-    
-    private fun generateMigrationId(): String {
-        return "migration_${currentTimeToLong()}_${(1000..9999).random()}"
     }
 }
 

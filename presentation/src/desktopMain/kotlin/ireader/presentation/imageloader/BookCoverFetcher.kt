@@ -228,9 +228,11 @@ class BookCoverFetcher(
     }
 
     private fun newRequest(): Request {
+        val coverUrl = checkNotNull(url) { "Book cover URL must not be null" }
         val request = Request.Builder().apply {
-            url(url!!)
-            val sourceHeaders = sourceLazy.value?.getCoverRequest(url)?.second?.build()?.convertToOkHttpRequest()?.headers ?: DefaultHeader()
+            url(coverUrl)
+            val sourceHeaders = sourceLazy.value?.getCoverRequest(coverUrl)
+                ?.second?.build()?.convertToOkHttpRequest()?.headers ?: DefaultHeader()
             headers(sourceHeaders)
         }
 

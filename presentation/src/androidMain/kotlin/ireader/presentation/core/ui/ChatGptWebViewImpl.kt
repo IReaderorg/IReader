@@ -145,11 +145,12 @@ actual fun ChatGptWebViewImpl(
                 // Show refresh button
                 IconButton(
                     onClick = { 
-                        if (isCaptchaRequired.value && webView != null) {
+                        val currentWebView = webView
+                        if (isCaptchaRequired.value && currentWebView != null) {
                             // Try to automatically bypass Cloudflare
-                            injectCloudflareHelper(webView!!)
+                            injectCloudflareHelper(currentWebView)
                         } else {
-                            webView?.reload() 
+                            currentWebView?.reload() 
                         }
                     },
                     modifier = Modifier.align(Alignment.CenterEnd)
@@ -177,7 +178,7 @@ actual fun ChatGptWebViewImpl(
         }
         
         // Error message
-        if (errorMessage != null) {
+        errorMessage?.let { currentError ->
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -185,7 +186,7 @@ actual fun ChatGptWebViewImpl(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = errorMessage!!,
+                    text = currentError,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -197,7 +198,8 @@ actual fun ChatGptWebViewImpl(
             AndroidView(
                 factory = { ctx ->
                     WebView(ctx).apply {
-                        webView = this
+                        val currentWebView = this
+                        webView = currentWebView
                         
                         // WebView settings
                         settings.apply {
@@ -226,7 +228,7 @@ actual fun ChatGptWebViewImpl(
                             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                             
                             // Force desktop mode
-                            setDesktopMode(webView!!)
+                            setDesktopMode(currentWebView)
                             
                             // Enable debugging
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT) {

@@ -79,8 +79,9 @@ class GoogleDriveAuthenticatorIos : GoogleDriveAuthenticator {
      * Start OAuth flow - returns URL to open in browser
      */
     fun startOAuthFlow(): String {
-        codeVerifier = generateCodeVerifier()
-        val codeChallenge = generateCodeChallenge(codeVerifier!!)
+        val verifier = generateCodeVerifier()
+        codeVerifier = verifier
+        val codeChallenge = generateCodeChallenge(verifier)
         
         return buildString {
             append("https://accounts.google.com/o/oauth2/v2/auth?")

@@ -124,11 +124,11 @@ class ProfileScreen {
             )
         }
 
-        if (state.error != null) {
+        state.error?.let { errorMsg ->
             val needsSignIn = state.requiresSignIn ||
-                state.error!!.contains("not found", true) ||
-                state.error!!.contains("unauthorized", true) ||
-                state.error!!.contains("session", true)
+                errorMsg.contains("not found", true) ||
+                errorMsg.contains("unauthorized", true) ||
+                errorMsg.contains("session", true)
             AlertDialog(
                 onDismissRequest = { viewModel.clearError() },
                 confirmButton = {

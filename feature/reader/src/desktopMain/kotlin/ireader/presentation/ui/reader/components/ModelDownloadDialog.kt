@@ -72,9 +72,10 @@ fun ModelDownloadDialog(
                     style = MaterialTheme.typography.bodyLarge
                 )
                 
-                if (error != null) {
+                val errorText = error
+                if (errorText != null) {
                     Text(
-                        text = error!!,
+                        text = errorText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error
                     )

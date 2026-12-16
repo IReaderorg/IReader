@@ -74,8 +74,8 @@ data class TTSState(
     
     // Translation helpers
     val hasTranslation: Boolean get() = translatedParagraphs != null && translatedParagraphs.isNotEmpty()
-    val displayContent: List<String> get() = if (showTranslation && hasTranslation) 
-        translatedParagraphs!! else paragraphs
+    val displayContent: List<String> get() =
+        if (showTranslation) translatedParagraphs?.takeIf { it.isNotEmpty() } ?: paragraphs else paragraphs
     
     // Chunk mode helpers
     val canGoNextChunk: Boolean get() = chunkModeEnabled && currentChunkIndex < totalChunks - 1
