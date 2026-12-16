@@ -137,6 +137,12 @@ kotlin {
             }
         }
 
+        getByName("androidHostTest") {
+            dependencies {
+                implementation(libs.mock)
+            }
+        }
+
         getByName("desktopTest") {
             dependencies {
                 implementation(libs.mock)

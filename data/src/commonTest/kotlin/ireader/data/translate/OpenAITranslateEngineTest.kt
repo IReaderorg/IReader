@@ -1,5 +1,6 @@
 package ireader.data.translate
 
+import io.mockk.mockk
 import ireader.core.http.HttpClients
 import ireader.domain.data.engines.TranslateEngine
 import ireader.domain.preferences.prefs.ReaderPreferences
@@ -16,7 +17,7 @@ class OpenAITranslateEngineTest {
     fun testOpenAIEngineProperties() {
         val store = InMemoryPreferenceStore()
         val prefs = ReaderPreferences(store)
-        val httpClients = HttpClients(store)
+        val httpClients = mockk<HttpClients>(relaxed = true)
         val engine = OpenAITranslateEngine(httpClients, prefs)
 
         assertEquals(2L, engine.id)
@@ -31,7 +32,7 @@ class OpenAITranslateEngineTest {
     fun testOpenAIChunksSixtyOneParagraphsIntoSmallChunks() {
         val store = InMemoryPreferenceStore()
         val prefs = ReaderPreferences(store)
-        val httpClients = HttpClients(store)
+        val httpClients = mockk<HttpClients>(relaxed = true)
         val engine = OpenAITranslateEngine(httpClients, prefs)
 
         val sixtyOneParagraphs = (1..61).map { "Paragraph $it: A novel sentence with some text." }
@@ -51,7 +52,7 @@ class OpenAITranslateEngineTest {
     fun testOpenAIEmptyTextsReturnsError() = runTest {
         val store = InMemoryPreferenceStore()
         val prefs = ReaderPreferences(store)
-        val httpClients = HttpClients(store)
+        val httpClients = mockk<HttpClients>(relaxed = true)
         val engine = OpenAITranslateEngine(httpClients, prefs)
 
         var errorReceived: UiText? = null
