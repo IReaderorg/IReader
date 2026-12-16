@@ -102,3 +102,13 @@ kotlin {
         }
     }
 }
+
+kover {
+    reports {
+        verify {
+            rule("Minimum line coverage floor") {
+                minBound(5)
+            }
+        }
+    }
+}

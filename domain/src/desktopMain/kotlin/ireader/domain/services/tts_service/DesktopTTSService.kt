@@ -39,6 +39,7 @@ class DesktopTTSService : KoinComponent {
     val appPrefs: AppPreferences by inject()
     private val getTranslatedChapterUseCase: ireader.domain.usecases.translation.GetTranslatedChapterUseCase by inject()
     private val gradioTTSManager: GradioTTSManager by inject()
+    private val domainHttpClient: ireader.domain.http.DomainHttpClient by inject()
     
     // Piper TTS components
     val synthesizer: ireader.domain.services.tts_service.piper.PiperSpeechSynthesizer by inject()
@@ -1473,7 +1474,7 @@ class DesktopTTSService : KoinComponent {
             gradioAudioPlayer?.release()
             
             // Resolve shared DomainHttpClient
-            val httpClient: ireader.domain.http.DomainHttpClient = org.koin.core.context.GlobalContext.get().get()
+            val httpClient = domainHttpClient
             val audioPlayer = DesktopGradioAudioPlayer()
             val adapter = GradioTTSEngineAdapter(
                 config = config,

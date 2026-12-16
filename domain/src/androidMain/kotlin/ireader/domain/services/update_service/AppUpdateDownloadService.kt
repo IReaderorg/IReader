@@ -19,23 +19,17 @@ import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.coroutines.*
 import java.io.File
 
+import org.koin.android.ext.android.inject
+
 /**
  * Foreground service for downloading APK updates with progress notifications
  */
 class AppUpdateDownloadService : Service() {
-    
+
     private val serviceScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private var downloadJob: Job? = null
-    
-    // Pre-initialize DomainHttpClient to avoid Koin lookup delay during download
-    private val httpClient: DomainHttpClient by lazy {
-        try {
-            org.koin.core.context.GlobalContext.get().get<DomainHttpClient>()
-        } catch (e: Exception) {
-            Log.error("$TAG: Failed to get DomainHttpClient from Koin during initialization", e)
-            throw e
-        }
-    }
+
+    private val httpClient: DomainHttpClient by inject()
     
     companion object {
         private const val TAG = "AppUpdateDownloadService"

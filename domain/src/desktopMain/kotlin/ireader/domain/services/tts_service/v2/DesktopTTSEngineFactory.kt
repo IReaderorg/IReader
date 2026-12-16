@@ -27,6 +27,7 @@ actual object TTSEngineFactory : KoinComponent {
     private val piperSynthesizer: PiperSpeechSynthesizer by inject()
     private val piperModelManager: PiperModelManager by inject()
     private val appPreferences: AppPreferences by inject()
+    private val domainHttpClient: ireader.domain.http.DomainHttpClient by inject()
     
     // Shared audio cache instance (500MB limit by default)
     private val audioCache: TTSAudioCache by lazy {
@@ -45,7 +46,7 @@ actual object TTSEngineFactory : KoinComponent {
     
     actual fun createGradioEngine(config: GradioConfig): TTSEngine? {
         return if (config.spaceUrl.isNotEmpty() && config.enabled) {
-            DesktopGradioTTSEngineV2(config, audioCache)
+            DesktopGradioTTSEngineV2(config, domainHttpClient, audioCache)
         } else {
             null
         }
@@ -262,15 +263,14 @@ class DesktopPiperTTSEngineV2(
  */
 class DesktopGradioTTSEngineV2(
     private val config: GradioConfig,
-    private val audioCache: TTSAudioCache? = null
+    private val httpClient: ireader.domain.http.DomainHttpClient,
+    private val audioCache: TTSAudioCache? = null,
 ) : TTSEngine {
     companion object {
         private const val TAG = "DesktopGradioTTSV2"
     }
-    
+
     private val _events = MutableSharedFlow<EngineEvent>(extraBufferCapacity = 10)
-    private val httpClient: ireader.domain.http.DomainHttpClient =
-        org.koin.core.context.GlobalContext.get().get()
     private val audioPlayer = DesktopGradioAudioPlayer()
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     

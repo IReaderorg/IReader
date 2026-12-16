@@ -87,6 +87,7 @@ class FullKoinGraphVerificationTest {
             val koin = app.koin
 
             // Core / Data layer
+            assertNotNull(koin.get<ireader.core.util.DispatcherProvider>())
             assertNotNull(koin.get<HttpClients>())
             assertNotNull(koin.get<DomainHttpClient>())
             assertNotNull(koin.get<BookRepository>())

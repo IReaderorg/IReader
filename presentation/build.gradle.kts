@@ -105,7 +105,9 @@ kotlin {
         getByName("desktopMain") {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
-                api(compose.desktop.currentOs)
+                api(libs.compose.ui)
+                api(libs.compose.foundation)
+                api(libs.compose.material3)
                 api(libs.kotlinx.coroutines.swing)
                 // Preview only available on Android/Desktop
                 api(libs.compose.ui.tooling.preview)

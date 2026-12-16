@@ -14,6 +14,8 @@ configurations.configureEach {
 }
 
 kotlin {
+    explicitApiWarning()
+
     @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
     abiValidation()
 

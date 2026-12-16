@@ -48,7 +48,9 @@ dependencies {
     implementation(project(Modules.domain))
     implementation(project(Modules.presentation))
     implementation(project(Modules.commonResources))
-    implementation(compose.desktop.currentOs)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
     implementation(libs.navigation.compose)
     implementation(libs.kermit)
 

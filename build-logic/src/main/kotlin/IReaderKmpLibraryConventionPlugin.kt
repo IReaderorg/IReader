@@ -24,6 +24,7 @@ class IReaderKmpLibraryConventionPlugin : Plugin<Project> {
                     }
                 }
                 minSdk = ProjectConfig.minSdk
+                withHostTest {}
                 compilerOptions {
                     jvmTarget.set(JvmTarget.fromTarget(ProjectConfig.androidJvmTarget.toString()))
                 }

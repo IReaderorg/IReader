@@ -46,6 +46,7 @@ fun GradioConfigEditDialog(
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val scope = rememberCoroutineScope()
+    val domainHttpClient: DomainHttpClient = org.koin.compose.koinInject()
 
     var name by remember { mutableStateOf(config.name) }
     var spaceUrl by remember { mutableStateOf(config.spaceUrl) }
@@ -214,8 +215,7 @@ fun GradioConfigEditDialog(
                                             }
                                         } else {
                                             scope.launch {
-                                                val client = GlobalContext.get().get<DomainHttpClient>()
-                                                val res = GradioSpaceDetector.detectSpace(client, rawInputUrl, apiKey.ifBlank { null })
+                                                val res = GradioSpaceDetector.detectSpace(domainHttpClient, rawInputUrl, apiKey.ifBlank { null })
                                                 isAutoDetecting = false
                                                 res.onSuccess { detected ->
                                                     name = detected.name

@@ -63,6 +63,7 @@ fun CustomTTSEngineScreen(
     var isTestSuccess by remember { mutableStateOf(false) }
 
     var showAdvanced by remember { mutableStateOf(false) }
+    val domainHttpClient: DomainHttpClient = org.koin.compose.koinInject()
     val isNew = config.spaceUrl.isEmpty()
 
     fun buildCurrentDraft(): GradioTTSConfig {
@@ -221,8 +222,7 @@ fun CustomTTSEngineScreen(
                                     }
                                 } else {
                                     scope.launch {
-                                        val client = GlobalContext.get().get<DomainHttpClient>()
-                                        val res = GradioSpaceDetector.detectSpace(client, rawInputUrl, apiKey.ifBlank { null })
+                                        val res = GradioSpaceDetector.detectSpace(domainHttpClient, rawInputUrl, apiKey.ifBlank { null })
                                         isAutoDetecting = false
                                         res.onSuccess { detected ->
                                             name = detected.name

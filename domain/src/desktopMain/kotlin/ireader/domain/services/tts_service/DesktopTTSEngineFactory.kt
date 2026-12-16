@@ -13,20 +13,21 @@ import org.koin.core.component.inject
 actual object TTSEngineFactory : KoinComponent {
     private val piperSynthesizer: PiperSpeechSynthesizer by inject()
     private val kokoroEngine: KokoroTTSEngine by inject()
-    
+    private val domainHttpClient: ireader.domain.http.DomainHttpClient by inject()
+
     actual fun createNativeEngine(): TTSEngine {
         // Default to Piper as the primary engine
         return DesktopPiperTTSEngine(piperSynthesizer)
     }
-    
+
     /**
      * Create a Gradio TTS engine from configuration.
-     * 
+     *
      * For Coqui TTS, use: GradioTTSPresets.COQUI_IREADER
      */
     actual fun createGradioEngine(config: GradioTTSConfig): TTSEngine? {
         return if (config.spaceUrl.isNotEmpty() && config.enabled) {
-            DesktopGradioTTSEngine(config)
+            DesktopGradioTTSEngine(config, domainHttpClient)
         } else {
             null
         }
@@ -191,10 +192,9 @@ private class DesktopKokoroTTSEngine(
  * Uses the common GenericGradioTTSEngine with Desktop-specific audio player
  */
 private class DesktopGradioTTSEngine(
-    config: GradioTTSConfig
+    config: GradioTTSConfig,
+    httpClient: ireader.domain.http.DomainHttpClient,
 ) : TTSEngine {
-    private val httpClient: ireader.domain.http.DomainHttpClient =
-        org.koin.core.context.GlobalContext.get().get()
     private val audioPlayer = DesktopGradioAudioPlayer()
     private val engine = GenericGradioTTSEngine(config, httpClient, audioPlayer)
     
