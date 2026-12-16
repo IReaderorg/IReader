@@ -456,12 +456,6 @@ class GoogleDriveProvider(
         )
     }
 
-    private fun String.encodeURLParameter(): String =
-        NSString.create(string = this)
-            .stringByAddingPercentEncodingWithAllowedCharacters(
-                NSCharacterSet.URLQueryAllowedCharacterSet,
-            ) ?: this
-    
     // PKCE helpers
     private fun generateCodeVerifier(): String {
         val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
