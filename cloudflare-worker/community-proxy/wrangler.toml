@@ -1,17 +1,38 @@
 name = "ireader-community-proxy"
+account_id = "0faa920c847723869803da35f09375ad"
+workers_dev = true
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
+
+[observability]
+enabled = false
+head_sampling_rate = 1
+redact_query_string = false
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+[observability.issues]
+enabled = true
 
 # Bind your Cloudflare D1 database directly — no Cloudflare API token needed on clients!
 [[d1_databases]]
 binding = "DB"
-database_name = "ireader-community-translations"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_name = "community-translations"
+database_id = "a6f8fd22-f4b6-461c-9308-b9de1fbee03c"
 
 # Bind your Cloudflare R2 bucket directly — no S3 keys or API token needed on clients!
 [[r2_buckets]]
 binding = "TRANSLATIONS_BUCKET"
-bucket_name = "ireader-translations"
+bucket_name = "ireader-community-translations"
 
 # Set sensitive secrets via CLI (NEVER commit them):
 #   wrangler secret put DISCORD_CHARACTER_ART_WEBHOOK_URL

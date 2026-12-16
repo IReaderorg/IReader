@@ -42,7 +42,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 function sanitizeObjectKey(raw: string): string | null {
   const decoded = decodeURIComponent(raw).replace(/^\/+/, "");
   if (!decoded || decoded.includes("..") || decoded.length > 512) return null;
-  if (!/^[a-zA-Z0-9._/\-]+$/.test(decoded)) return null;
+  if (!/^[a-zA-Z0-9._/ -]+$/.test(decoded)) return null;
   return decoded;
 }
 
