@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Moderate issues
-        uses: tachiyomiorg/issue-moderator-action@4467c3bd6a46e0518c55ae55098e58642652d366 # v1
+        uses: tachiyomiorg/issue-moderator-action@32a31ab12ad6e68ebf4c65408f47bef132d4fd3c # v2.6.1
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           auto-close-rules: |
