@@ -57,6 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ireader.domain.models.gamification.ReaderTier
 import ireader.presentation.ui.core.ui.AsyncImage
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.reading_stats
 
 private val HeaderGradient = Brush.verticalGradient(listOf(Color(0xFF7B2FF7), Color(0xFF4A1FB0)))
 private val Gold = Color(0xFFFFC73C)
@@ -157,7 +160,7 @@ fun UserProfileScreen(
             }
 
             // Stats title
-            item(span = { GridItemSpan(2) }) { Text("Reading Stats", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp)) }
+            item(span = { GridItemSpan(2) }) { Text(localize(Res.string.reading_stats), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp)) }
 
             // Stats tiles
             item { StatTile(icon = Icons.Filled.EmojiEvents, value = "#${userEntry.rank}", label = "Rank", accent = rc) }

@@ -121,6 +121,8 @@ import ireader.presentation.ui.settings.general.TestConnectionState
 import ireader.presentation.ui.settings.general.TranslationSettingsViewModel
 import org.koin.compose.koinInject
 import ireader.presentation.core.PerformanceExposedDropdownMenu
+import ireader.i18n.localize
+import ireader.i18n.resources.custom
 
 /**
  * Compact engine-specific configuration sections
@@ -296,7 +298,7 @@ fun ContextSizeSelector(
                 onClick = {
                     showCustomInput = true
                 },
-                label = { Text("Custom", style = MaterialTheme.typography.labelSmall) }
+                label = { Text(localize(Res.string.custom), style = MaterialTheme.typography.labelSmall) }
             )
         }
 
@@ -381,7 +383,7 @@ fun ParagraphChunkSizeSelector(
                 onClick = {
                     showCustomInput = true
                 },
-                label = { Text("Custom", style = MaterialTheme.typography.labelSmall) }
+                label = { Text(localize(Res.string.custom), style = MaterialTheme.typography.labelSmall) }
             )
         }
 

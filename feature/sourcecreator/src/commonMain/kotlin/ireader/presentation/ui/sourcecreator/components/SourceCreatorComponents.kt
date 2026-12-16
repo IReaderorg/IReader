@@ -14,6 +14,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Section title component.
@@ -222,7 +224,7 @@ fun UserSourceCard(
                     Text(localizeHelper.localize(Res.string.edit))
                 }
                 TextButton(onClick = onDelete) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(localize(Res.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             }
         }

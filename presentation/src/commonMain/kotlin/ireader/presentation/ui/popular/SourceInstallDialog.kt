@@ -28,6 +28,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.SourceGroup
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.install
 
 /**
  * Dialog shown when a popular book's source is not installed.
@@ -151,12 +155,12 @@ fun SourceInstallDialog(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Install")
+                Text(localize(Res.string.install))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )

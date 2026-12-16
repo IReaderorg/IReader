@@ -20,6 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.domain.usecases.backup.v2.BackupOptions
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.deselect_all
+import ireader.i18n.resources.select_all
 
 @Composable
 fun BackupOptionsDialog(
@@ -56,10 +61,10 @@ fun BackupOptionsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     TextButton(onClick = onSelectAll) {
-                        Text("Select All")
+                        Text(localize(Res.string.select_all))
                     }
                     TextButton(onClick = onDeselectAll) {
-                        Text("Deselect All")
+                        Text(localize(Res.string.deselect_all))
                     }
                 }
 
@@ -143,7 +148,7 @@ fun BackupOptionsDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )

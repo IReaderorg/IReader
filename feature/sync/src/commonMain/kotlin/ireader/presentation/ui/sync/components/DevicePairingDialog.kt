@@ -14,6 +14,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ireader.domain.models.sync.DeviceInfo
 import ireader.presentation.ui.component.components.IAlertDialog
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.confirm
 
 /**
  * Dialog for device pairing with PIN code verification.
@@ -103,12 +107,12 @@ fun DevicePairingDialog(
         },
         confirmButton = {
             Button(onClick = onConfirm) {
-                Text("Confirm")
+                Text(localize(Res.string.confirm))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         },
         modifier = modifier

@@ -52,6 +52,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ireader.presentation.ui.core.ui.AsyncImage
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.purchase
+import ireader.i18n.resources.spirit_stone_shop
 
 private val GoldColor = Color(0xFFFFD700)
 private val DiamondColor = Color(0xFFE91E63)
@@ -83,7 +88,7 @@ fun SpiritStoneShopScreen(
                             modifier = Modifier.size(28.dp).clip(CircleShape)
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text("Spirit Stone Shop", fontWeight = FontWeight.Bold)
+                        Text(localize(Res.string.spirit_stone_shop), fontWeight = FontWeight.Bold)
                     }
                 },
                 navigationIcon = {
@@ -251,12 +256,12 @@ fun SpiritStoneShopScreen(
                         showConfirmDialog = false
                         selectedItem = null
                     }) {
-                        Text("Purchase")
+                        Text(localize(Res.string.purchase))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showConfirmDialog = false }) {
-                        Text("Cancel")
+                        Text(localize(Res.string.cancel))
                     }
                 }
             )

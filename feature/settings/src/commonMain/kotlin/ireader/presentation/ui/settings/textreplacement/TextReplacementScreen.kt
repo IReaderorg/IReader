@@ -29,6 +29,12 @@ import ireader.presentation.core.safePopBackStack
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.close
+import ireader.i18n.resources.import_action
+import ireader.i18n.resources.name
+import ireader.i18n.resources.paste_json_here
+import ireader.i18n.resources.retry
+import ireader.i18n.resources.system_default
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,7 +119,7 @@ fun TextReplacementScreen(
                             style = MaterialTheme.typography.bodyLarge
                         )
                         Button(onClick = { vm.loadReplacements() }) {
-                            Text("Retry")
+                            Text(localize(Res.string.retry))
                         }
                     }
                 }
@@ -288,7 +294,7 @@ fun TextReplacementItem(
                             color = MaterialTheme.colorScheme.tertiaryContainer
                         ) {
                             Text(
-                                text = "Default",
+                                text = localize(Res.string.system_default),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -394,7 +400,7 @@ fun TextReplacementDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(localize(Res.string.name)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text("e.g., Fix Khan") }
@@ -552,7 +558,7 @@ fun ImportDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(200.dp),
-                    placeholder = { Text("Paste JSON here...") },
+                    placeholder = { Text(localize(Res.string.paste_json_here)) },
                     maxLines = 10
                 )
             }
@@ -562,12 +568,12 @@ fun ImportDialog(
                 onClick = { onImport(jsonInput) },
                 enabled = jsonInput.isNotBlank()
             ) {
-                Text("Import")
+                Text(localize(Res.string.import_action))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )
@@ -604,7 +610,7 @@ fun ExportDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(localize(Res.string.close))
             }
         }
     )

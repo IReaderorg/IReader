@@ -29,6 +29,7 @@ import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
 import kotlinx.coroutines.launch
 import ireader.presentation.core.PerformanceExposedDropdownMenu
+import ireader.i18n.localize
 
 /**
  * Smart Dialog for adding and editing Gradio Cloud TTS configurations.
@@ -280,7 +281,7 @@ fun GradioConfigEditDialog(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Display Name") },
+                        label = { Text(localize(Res.string.display_name)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -312,7 +313,7 @@ fun GradioConfigEditDialog(
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text("Description") },
+                        label = { Text(localize(Res.string.description)) },
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 2
                     )
@@ -435,7 +436,7 @@ fun GradioConfigEditDialog(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add Parameter", maxLines = 1)
+                            Text(localize(Res.string.add_parameter), maxLines = 1)
                         }
                     }
                 }
@@ -685,7 +686,7 @@ private fun ParameterEditor(
             OutlinedTextField(
                 value = param.defaultValue ?: "",
                 onValueChange = { onUpdate(param.copy(defaultValue = it)) },
-                label = { Text("Default Value") },
+                label = { Text(localize(Res.string.default_value)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )

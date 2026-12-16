@@ -37,6 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.skip
+import ireader.i18n.resources.update
+import ireader.i18n.resources.update_all
 
 /**
  * Dialog shown when incompatible plugins are detected.
@@ -128,7 +133,7 @@ fun IncompatiblePluginDialog(
                     contentDescription = null,
                     modifier = Modifier.padding(end = 8.dp)
                 )
-                Text("Update All")
+                Text(localize(Res.string.update_all))
             }
         },
         dismissButton = {
@@ -193,10 +198,10 @@ private fun IncompatiblePluginItem(
             } else {
                 Row {
                     TextButton(onClick = onSkip) {
-                        Text("Skip")
+                        Text(localize(Res.string.skip))
                     }
                     OutlinedButton(onClick = onUpdate) {
-                        Text("Update")
+                        Text(localize(Res.string.update))
                     }
                 }
             }

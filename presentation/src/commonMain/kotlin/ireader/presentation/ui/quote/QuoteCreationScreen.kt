@@ -42,6 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.IScaffold
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.save
+import ireader.i18n.resources.share
 
 /**
  * Screen for creating a new quote from copied text
@@ -246,7 +250,7 @@ fun QuoteCreationScreen(
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Save")
+                    Text(localize(Res.string.save))
                 }
                 
                 // Share to Discord button
@@ -273,7 +277,7 @@ fun QuoteCreationScreen(
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Share")
+                    Text(localize(Res.string.share))
                 }
             }
             

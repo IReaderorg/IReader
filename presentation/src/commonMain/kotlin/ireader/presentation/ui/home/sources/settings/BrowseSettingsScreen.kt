@@ -37,6 +37,7 @@ import ireader.presentation.ui.home.sources.extension.LocaleHelper
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 /**
  * Browse Settings Screen - Modern UI
@@ -255,7 +256,7 @@ private fun LanguageSelectionHeader(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("All", style = MaterialTheme.typography.labelMedium)
+                Text(localize(Res.string.all), style = MaterialTheme.typography.labelMedium)
             }
 
             // Clear button
@@ -271,7 +272,7 @@ private fun LanguageSelectionHeader(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Clear", style = MaterialTheme.typography.labelMedium)
+                    Text(localize(Res.string.clear_1), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

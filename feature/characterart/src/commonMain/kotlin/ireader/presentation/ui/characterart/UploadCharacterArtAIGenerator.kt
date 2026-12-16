@@ -89,6 +89,8 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 
 /**
@@ -618,7 +620,7 @@ internal fun GeneratedImagePreview(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    "Save",
+                                    localize(Res.string.save),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Color.White
                                 )

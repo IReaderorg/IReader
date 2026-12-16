@@ -10,6 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.sync.DiscoveredDevice
 import ireader.presentation.ui.component.components.IAlertDialog
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
 
 /**
  * Dialog for confirming device pairing before sync.
@@ -87,7 +90,7 @@ fun PairingDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         },
         modifier = modifier

@@ -68,6 +68,8 @@ import ireader.i18n.resources.completed
 import ireader.i18n.resources.failed
 import ireader.i18n.resources.remaining
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 @Stable
 data class MigrationProgressState(
@@ -162,7 +164,7 @@ fun ModernMigrationProgressScreen(
             if (state.completedMigrations.isNotEmpty()) {
                 item {
                     Text(
-                        "Completed",
+                        localize(Res.string.completed),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 8.dp)
@@ -177,7 +179,7 @@ fun ModernMigrationProgressScreen(
             if (state.failedMigrations.isNotEmpty()) {
                 item {
                     Text(
-                        "Failed",
+                        localize(Res.string.failed),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.error,
@@ -225,7 +227,7 @@ private fun OverallProgressCard(state: MigrationProgressState) {
             ) {
                 Column {
                     Text(
-                        "Overall Progress",
+                        localize(Res.string.overall_progress),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer

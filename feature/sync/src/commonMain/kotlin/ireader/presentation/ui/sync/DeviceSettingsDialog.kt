@@ -11,6 +11,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.sync.DeviceType
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.downloaded_chapters_1
+import ireader.i18n.resources.library
+import ireader.i18n.resources.reading_progress
+import ireader.i18n.resources.save
+import ireader.i18n.resources.settings
 
 /**
  * Dialog for configuring device settings for WiFi sync.
@@ -109,7 +117,7 @@ fun DeviceSettingsDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
-                        Text("Library", style = MaterialTheme.typography.bodyMedium)
+                        Text(localize(Res.string.library), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             "Sync books and categories",
                             style = MaterialTheme.typography.bodySmall,
@@ -129,7 +137,7 @@ fun DeviceSettingsDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
-                        Text("Reading Progress", style = MaterialTheme.typography.bodyMedium)
+                        Text(localize(Res.string.reading_progress), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             "Sync where you left off reading",
                             style = MaterialTheme.typography.bodySmall,
@@ -149,7 +157,7 @@ fun DeviceSettingsDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
-                        Text("Downloaded Chapters", style = MaterialTheme.typography.bodyMedium)
+                        Text(localize(Res.string.downloaded_chapters_1), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             "Sync downloaded chapter content",
                             style = MaterialTheme.typography.bodySmall,
@@ -169,7 +177,7 @@ fun DeviceSettingsDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
-                        Text("Settings", style = MaterialTheme.typography.bodyMedium)
+                        Text(localize(Res.string.settings), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             "Sync app preferences",
                             style = MaterialTheme.typography.bodySmall,
@@ -181,12 +189,12 @@ fun DeviceSettingsDialog(
         },
         confirmButton = {
             TextButton(onClick = onSave) {
-                Text("Save")
+                Text(localize(Res.string.save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )

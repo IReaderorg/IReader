@@ -24,6 +24,12 @@ import ireader.plugin.api.*
 import ireader.presentation.ui.plugins.PluginUIRenderer
 import ireader.core.log.Log
 import kotlinx.coroutines.launch
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.loading_1
+import ireader.i18n.resources.no_plugins_available
+import ireader.i18n.resources.retry
+import ireader.i18n.resources.tools
 
 /**
  * Panel that displays feature plugins in the reader screen.
@@ -308,7 +314,7 @@ private fun LoadingContent() {
         ) {
             CircularProgressIndicator()
             Text(
-                text = "Loading...",
+                text = localize(Res.string.loading_1),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -346,7 +352,7 @@ private fun ErrorContent(
                 color = MaterialTheme.colorScheme.onErrorContainer
             )
             TextButton(onClick = onRetry) {
-                Text("Retry")
+                Text(localize(Res.string.retry))
             }
         }
     }
@@ -374,7 +380,7 @@ private fun EmptyPluginsContent() {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "No plugins available",
+                text = localize(Res.string.no_plugins_available),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -445,7 +451,7 @@ fun ReaderPluginFab(
                 contentDescription = null
             )
         },
-        text = { Text("Tools") },
+        text = { Text(localize(Res.string.tools)) },
         modifier = modifier,
         containerColor = if (hasPlugins) {
             MaterialTheme.colorScheme.primary

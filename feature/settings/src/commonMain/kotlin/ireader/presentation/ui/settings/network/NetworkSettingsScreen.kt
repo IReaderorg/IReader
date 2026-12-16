@@ -16,6 +16,11 @@ import ireader.presentation.ui.settings.components.SettingsDivider
 import ireader.presentation.ui.settings.components.SettingsItem
 import ireader.presentation.ui.settings.components.SettingsSectionHeader
 import ireader.presentation.ui.settings.components.SettingsSwitchItem
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.advanced_network
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.clear_1
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,7 +33,7 @@ fun NetworkSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Advanced Network") },
+                title = { Text(localize(Res.string.advanced_network)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -150,12 +155,12 @@ fun NetworkSettingsScreen(
             text = { Text("Are you sure you want to clear all cookies? This may log you out of some sources.") },
             confirmButton = {
                 TextButton(onClick = viewModel::clearCookies) {
-                    Text("Clear")
+                    Text(localize(Res.string.clear_1))
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::hideClearCookiesDialog) {
-                    Text("Cancel")
+                    Text(localize(Res.string.cancel))
                 }
             }
         )

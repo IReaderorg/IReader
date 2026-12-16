@@ -917,7 +917,7 @@ private fun GlobalGlossaryEntryItem(
                     onDelete()
                     showDeleteConfirm = false
                 }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(localize(Res.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {

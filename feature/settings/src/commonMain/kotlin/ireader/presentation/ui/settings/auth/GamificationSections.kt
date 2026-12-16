@@ -39,6 +39,10 @@ import androidx.compose.ui.unit.sp
 import ireader.domain.models.gamification.AchievementView
 import ireader.domain.models.gamification.OwnedTitle
 import ireader.domain.models.gamification.ReadingActivityItem
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.achievements
+import ireader.i18n.resources.awesome
 
 /** Celebration dialog shown when achievements are freshly unlocked, with a Share-to-Discord CTA. */
 @Composable
@@ -53,7 +57,7 @@ fun AchievementUnlockDialog(
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Awesome!") }
+            TextButton(onClick = onDismiss) { Text(localize(Res.string.awesome)) }
         },
         dismissButton = if (shareEnabled) {
             { TextButton(onClick = { onShare(first.name, first.tier); onDismiss() }) { Text("Share to Discord") } }
@@ -161,7 +165,7 @@ fun AchievementShowcaseSection(achievements: List<AchievementView>) {
     val sorted = achievements.sortedWith(compareByDescending<AchievementView> { it.isCompleted }.thenByDescending { it.fraction })
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text("Achievements", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(localize(Res.string.achievements), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(sorted) { a ->

@@ -35,6 +35,15 @@ import ireader.presentation.ui.settings.general.MlKitInitState
 import ireader.presentation.ui.settings.general.TestConnectionState
 import ireader.presentation.ui.settings.translation.ContextSizeSelector
 import ireader.presentation.ui.settings.translation.ParagraphChunkSizeSelector
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.add
+import ireader.i18n.resources.add_rule
+import ireader.i18n.resources.ai_model
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.content_type
+import ireader.i18n.resources.deepseek_configuration
+import ireader.i18n.resources.tone_type
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -349,7 +358,7 @@ private fun EngineSelectionHeader(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
-                text = "AI Model",
+                text = localize(Res.string.ai_model),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -473,7 +482,7 @@ private fun ActiveEngineDetailCard(
                 }
                 3L -> {
                     // DeepSeek
-                    Text("DeepSeek Configuration", style = MaterialTheme.typography.titleSmall)
+                    Text(localize(Res.string.deepseek_configuration), style = MaterialTheme.typography.titleSmall)
                     ApiKeyField(
                         value = state.deepSeekApiKey,
                         onValueChange = onDeepSeekApiKeyChange,
@@ -726,7 +735,7 @@ private fun ContextAndStyleSection(
             Text("Translation Context & Tone", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
 
             // Content Type
-            Text("Content Type", style = MaterialTheme.typography.titleSmall)
+            Text(localize(Res.string.content_type), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     ContentType.GENERAL to "General",
@@ -743,7 +752,7 @@ private fun ContextAndStyleSection(
             }
 
             // Tone
-            Text("Tone", style = MaterialTheme.typography.titleSmall)
+            Text(localize(Res.string.tone_type), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     ToneType.NEUTRAL to "Neutral",
@@ -933,7 +942,7 @@ private fun CustomReplacementRulesHeader(
         Button(onClick = onAddRuleClick) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(4.dp))
-            Text("Add Rule")
+            Text(localize(Res.string.add_rule))
         }
     }
 }
@@ -1008,11 +1017,11 @@ private fun AddGlossaryDialog(
                 },
                 enabled = source.isNotBlank() && target.isNotBlank()
             ) {
-                Text("Add")
+                Text(localize(Res.string.add))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(localize(Res.string.cancel)) }
         }
     )
 }
@@ -1058,11 +1067,11 @@ private fun AddReplacementRuleDialog(
                 },
                 enabled = findText.isNotBlank()
             ) {
-                Text("Add")
+                Text(localize(Res.string.add))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(localize(Res.string.cancel)) }
         }
     )
 }

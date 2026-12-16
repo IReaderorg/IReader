@@ -35,6 +35,8 @@ import ireader.domain.models.backup.BackupInfo
 import ireader.i18n.resources.*
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.domain.utils.extensions.formatDateTime
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Modern unified Cloud Backup Screen
@@ -764,7 +766,7 @@ private fun RestoreConfirmationDialog(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "This action cannot be undone.",
+                    text = localize(Res.string.action_cannot_be_undone),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.Medium

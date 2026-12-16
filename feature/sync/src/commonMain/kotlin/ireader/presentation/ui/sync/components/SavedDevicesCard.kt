@@ -18,6 +18,10 @@ import androidx.compose.ui.unit.dp
 import ireader.domain.models.sync.DiscoveredDevice
 import ireader.domain.models.sync.SavedDevice
 import ireader.presentation.ui.component.components.IAlertDialog
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.save
 
 /**
  * Section displaying the user's saved/trusted devices ("Your Devices")
@@ -208,12 +212,12 @@ fun SavedDevicesCard(
                         deviceToEdit = null
                     }
                 ) {
-                    Text("Save")
+                    Text(localize(Res.string.save))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deviceToEdit = null }) {
-                    Text("Cancel")
+                    Text(localize(Res.string.cancel))
                 }
             }
         )

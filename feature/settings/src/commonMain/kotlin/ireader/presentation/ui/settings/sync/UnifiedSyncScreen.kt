@@ -34,6 +34,8 @@ import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.TitleToolbar
 
 import ireader.presentation.ui.settings.backups.GoogleDriveCredentialsDialog
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /** The navigation host owns this job so leaving the sync screen does not stop it. */
 @Composable
@@ -340,7 +342,7 @@ fun UnifiedSyncScreen(
             // 4. Sync Triggers & Settings
             item {
                 Text(
-                    text = "Sync Settings",
+                    text = localize(Res.string.sync_settings),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 8.dp)
@@ -484,13 +486,13 @@ private fun SyncStatusCard(
                 if (state.selectedProvider != SyncProviderType.NONE) {
                     if (isSyncing) {
                         OutlinedButton(onClick = onCancelSync) {
-                            Text("Cancel")
+                            Text(localize(Res.string.cancel))
                         }
                     } else {
                         Button(onClick = onSyncNow) {
                             Icon(Icons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Sync Now")
+                            Text(localize(Res.string.sync_now))
                         }
                     }
                 }
@@ -723,7 +725,7 @@ fun CustomCloudCredentialsDialog(
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Username") },
+                    label = { Text(localize(Res.string.username)) },
                     placeholder = { Text("admin / username") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -770,7 +772,7 @@ fun CustomCloudCredentialsDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )

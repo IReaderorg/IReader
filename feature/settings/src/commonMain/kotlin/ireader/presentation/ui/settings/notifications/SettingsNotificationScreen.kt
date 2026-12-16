@@ -370,7 +370,7 @@ private fun TimePickerDialog(
                 ) {
                     // Hour picker
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                        Text("Hour", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.days), style = MaterialTheme.typography.labelMedium)
                         OutlinedTextField(
                             value = selectedHour.toString().padStart(2, '0'),
                             onValueChange = { value ->
@@ -392,7 +392,7 @@ private fun TimePickerDialog(
                     
                     // Minute picker
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                        Text("Minute", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.minutes), style = MaterialTheme.typography.labelMedium)
                         OutlinedTextField(
                             value = selectedMinute.toString().padStart(2, '0'),
                             onValueChange = { value ->

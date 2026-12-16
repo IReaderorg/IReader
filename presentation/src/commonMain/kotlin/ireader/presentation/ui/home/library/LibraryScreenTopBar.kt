@@ -273,7 +273,7 @@ private fun RegularTopBar(
                             }
                         )
                         ireader.presentation.ui.component.components.IDropdownMenuItem(
-                            text = { Text("Update All Books") }, // TODO: Use localize(Res.string.update_all_books) after resource generation
+                            text = { Text(localize(Res.string.update_all_books)) }, // TODO: Use localize(Res.string.update_all_books) after resource generation
                             onClick = {
                                 onUpdateAllBooks()
                                 setShowMoreMenu(false)

@@ -796,7 +796,7 @@ private fun KitsuLoginDialog(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = { Text(localize(Res.string.password)) },
                     placeholder = { Text("Enter your password") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -871,7 +871,7 @@ private fun MangaUpdatesLoginDialog(
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Username") },
+                    label = { Text(localize(Res.string.username)) },
                     placeholder = { Text("Enter your username") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -881,7 +881,7 @@ private fun MangaUpdatesLoginDialog(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = { Text(localize(Res.string.password)) },
                     placeholder = { Text("Enter your password") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -964,7 +964,7 @@ private fun MyNovelListLoginDialog(
                 OutlinedTextField(
                     value = apiKey,
                     onValueChange = { apiKey = it },
-                    label = { Text("API Key") },
+                    label = { Text(localize(Res.string.api_key)) },
                     placeholder = { Text("mnl_xxxxxxxx...") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -998,7 +998,7 @@ private fun MyNovelListLoginDialog(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Advanced Settings",
+                        text = localize(Res.string.advance_setting),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -1177,7 +1177,7 @@ private fun SyncHistoryDialog(
             ) {
                 // Statistics section
                 Text(
-                    text = "Statistics",
+                    text = localize(Res.string.statistics),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -1202,7 +1202,7 @@ private fun SyncHistoryDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Last Sync",
+                        text = localize(Res.string.last_sync),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(

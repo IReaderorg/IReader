@@ -202,7 +202,7 @@ private fun TrackingServiceCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add", fontSize = 14.sp)
+                            Text(localize(Res.string.add), fontSize = 14.sp)
                         }
                     }
                 } else {
@@ -217,7 +217,7 @@ private fun TrackingServiceCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Login", fontSize = 14.sp)
+                        Text(localize(Res.string.login), fontSize = 14.sp)
                     }
                 }
             }

@@ -30,6 +30,7 @@ import ireader.presentation.ui.component.WriteReviewDialog
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 @Composable
 fun ReviewSection(
@@ -74,7 +75,7 @@ fun ReviewSection(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, tint =  MaterialTheme.colorScheme.background)
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Write Review", color = MaterialTheme.colorScheme.onPrimary)
+                Text(localize(Res.string.write_review), color = MaterialTheme.colorScheme.onPrimary)
             }
         }
         

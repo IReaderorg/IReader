@@ -487,7 +487,7 @@ private fun EnhancedCategoryItem(
                         .padding(start = 56.dp, end = 12.dp, bottom = 12.dp)
                 ) {
                     Text(
-                        text = "Auto-categorization Rules",
+                        text = localize(Res.string.auto_categorization_rules),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp)
@@ -603,7 +603,7 @@ private fun AutoCategorizationRulesDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Novels matching these rules will be automatically added to this category.",
+                    text = localize(Res.string.auto_categorization_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -611,7 +611,7 @@ private fun AutoCategorizationRulesDialog(
                 // Existing rules
                 if (rules.isNotEmpty()) {
                     Text(
-                        text = "Current Rules",
+                        text = localize(Res.string.current_rules),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -630,7 +630,7 @@ private fun AutoCategorizationRulesDialog(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                     ) {
                         Text(
-                            text = "No rules configured. Add a rule to automatically categorize novels.",
+                            text = localize(Res.string.no_rules_configured),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(12.dp)
@@ -646,7 +646,7 @@ private fun AutoCategorizationRulesDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Add New Rule",
+                            text = localize(Res.string.add_new_rule),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -659,7 +659,7 @@ private fun AutoCategorizationRulesDialog(
                             FilterChip(
                                 selected = selectedRuleType == CategoryAutoRule.RuleType.GENRE,
                                 onClick = { selectedRuleType = CategoryAutoRule.RuleType.GENRE },
-                                label = { Text("Genre") },
+                                label = { Text(localize(Res.string.genre_rule)) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.Label,
@@ -672,7 +672,7 @@ private fun AutoCategorizationRulesDialog(
                             FilterChip(
                                 selected = selectedRuleType == CategoryAutoRule.RuleType.SOURCE,
                                 onClick = { selectedRuleType = CategoryAutoRule.RuleType.SOURCE },
-                                label = { Text("Source") },
+                                label = { Text(localize(Res.string.source)) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Default.Source,
@@ -716,7 +716,7 @@ private fun AutoCategorizationRulesDialog(
                                 showAddRuleSection = false
                                 ruleValue = ""
                             }) {
-                                Text("Cancel")
+                                Text(localize(Res.string.cancel))
                             }
                             
                             Button(
@@ -742,7 +742,7 @@ private fun AutoCategorizationRulesDialog(
                                 },
                                 enabled = ruleValue.isNotBlank()
                             ) {
-                                Text("Add Rule")
+                                Text(localize(Res.string.add_rule))
                             }
                         }
                     }
@@ -760,14 +760,14 @@ private fun AutoCategorizationRulesDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Add Rule")
+                        Text(localize(Res.string.add_rule))
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done")
+                Text(localize(Res.string.done))
             }
         }
     )

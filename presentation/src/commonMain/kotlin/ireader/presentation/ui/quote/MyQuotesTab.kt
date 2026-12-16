@@ -39,6 +39,12 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.quote.LocalQuote
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.action_cannot_be_undone
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.delete
+import ireader.i18n.resources.share
 
 /**
  * My Quotes tab content for Reading Buddy screen
@@ -110,15 +116,15 @@ fun MyQuotesTab(
         AlertDialog(
             onDismissRequest = { vm.dismissDeleteDialog() },
             title = { Text("Delete Quote?") },
-            text = { Text("This action cannot be undone.") },
+            text = { Text(localize(Res.string.action_cannot_be_undone)) },
             confirmButton = {
                 TextButton(onClick = { vm.deleteQuote() }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(localize(Res.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { vm.dismissDeleteDialog() }) {
-                    Text("Cancel")
+                    Text(localize(Res.string.cancel))
                 }
             }
         )
@@ -162,14 +168,14 @@ fun MyQuotesTab(
                         if (vm.isSharing) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp))
                         } else {
-                            Text("Share")
+                            Text(localize(Res.string.share))
                         }
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { vm.dismissShareDialog() }) {
-                    Text("Cancel")
+                    Text(localize(Res.string.cancel))
                 }
             }
         )

@@ -121,6 +121,10 @@ import ireader.presentation.ui.settings.general.TestConnectionState
 import ireader.presentation.ui.settings.general.TranslationSettingsViewModel
 import org.koin.compose.koinInject
 import ireader.presentation.core.PerformanceExposedDropdownMenu
+import ireader.i18n.localize
+import ireader.i18n.resources.downloading_1
+import ireader.i18n.resources.initialize
+import ireader.i18n.resources.model
 
 @Composable
 internal fun OllamaConfig(
@@ -165,7 +169,7 @@ internal fun OllamaConfig(
             OutlinedTextField(
                 value = ollamaModel,
                 onValueChange = onModelChange,
-                label = { Text("Model", maxLines = 1) },
+                label = { Text(localize(Res.string.model), maxLines = 1) },
                 placeholder = { Text("mistral, llama2, gemma", maxLines = 1) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -210,7 +214,7 @@ internal fun OllamaConfig(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Test", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.test), style = MaterialTheme.typography.labelMedium)
                     }
                 }
 
@@ -679,7 +683,7 @@ internal fun GoogleMlKitConfig(
                             strokeWidth = 2.dp
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Downloading...", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.downloading_1), style = MaterialTheme.typography.labelMedium)
                     } else {
                         Icon(
                             imageVector = Icons.Default.Download,
@@ -687,7 +691,7 @@ internal fun GoogleMlKitConfig(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Initialize", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.initialize), style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 

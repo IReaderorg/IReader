@@ -36,6 +36,7 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.domain.utils.formatRatingShort
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 @Composable
 fun ChapterReviewSection(
@@ -78,7 +79,7 @@ fun ChapterReviewSection(
                     onClick = { showWriteDialog = true },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Text("Review", style = MaterialTheme.typography.labelMedium)
+                    Text(localize(Res.string.review), style = MaterialTheme.typography.labelMedium)
                 }
             }
             

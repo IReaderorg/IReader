@@ -20,6 +20,7 @@ import org.koin.compose.koinInject
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 /**
  * Integration component for chapter reviews with bottom sheet
@@ -168,7 +169,7 @@ fun ChapterReviewsIntegration(
                         onClick = { showWriteDialog = true },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Text("Review", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.review), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

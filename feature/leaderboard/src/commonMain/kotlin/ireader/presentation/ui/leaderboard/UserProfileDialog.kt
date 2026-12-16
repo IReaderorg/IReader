@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ireader.domain.models.entities.LeaderboardEntry
 import ireader.presentation.ui.core.ui.AsyncImage
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.reading_stats
 
 private fun rankColor(rank: Int): Color = when (rank) {
     1 -> Color(0xFFFFC73C); 2 -> Color(0xFFC6CCD6); 3 -> Color(0xFFD08B4B); else -> Color(0xFF8C7BAE)
@@ -144,7 +147,7 @@ fun UserProfileSheet(
                 Spacer(Modifier.height(20.dp))
 
                 // Stats grid
-                Text("Reading Stats", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(localize(Res.string.reading_stats), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile(icon = Icons.Filled.EmojiEvents, value = "#${entry.rank}", label = "Rank", accent = rc, modifier = Modifier.weight(1f))

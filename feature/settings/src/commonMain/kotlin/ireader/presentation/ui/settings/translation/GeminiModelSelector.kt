@@ -19,6 +19,8 @@ import ireader.presentation.ui.component.animations.fadeOut
 import ireader.presentation.ui.component.animations.expandVertically
 import ireader.presentation.ui.component.animations.shrinkVertically
 import ireader.presentation.ui.component.animations.AnimatedVisibility
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Compact Gemini model selection with refresh capability
@@ -81,7 +83,7 @@ fun GeminiModelSelector(
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Refresh", style = MaterialTheme.typography.labelSmall)
+                    Text(localize(Res.string.refresh), style = MaterialTheme.typography.labelSmall)
                 }
             }
 

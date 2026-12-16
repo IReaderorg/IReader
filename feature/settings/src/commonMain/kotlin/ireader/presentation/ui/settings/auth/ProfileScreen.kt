@@ -31,6 +31,13 @@ import ireader.presentation.core.LocalNavigator
 import ireader.presentation.core.NavigationRoutes
 import ireader.presentation.core.safePopBackStack
 import org.koin.compose.koinInject
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.dismiss
+import ireader.i18n.resources.ok
+import ireader.i18n.resources.save
+import ireader.i18n.resources.something_went_wrong
 
 /**
  * Profile entry point. The visual screen is fully custom (WebnovelProfileScreen);
@@ -103,7 +110,7 @@ class ProfileScreen {
             AlertDialog(
                 onDismissRequest = { viewModel.clearPasswordUpdateSuccess() },
                 confirmButton = {
-                    TextButton(onClick = { viewModel.clearPasswordUpdateSuccess() }) { Text("OK") }
+                    TextButton(onClick = { viewModel.clearPasswordUpdateSuccess() }) { Text(localize(Res.string.ok)) }
                 },
                 icon = { Icon(Icons.Filled.Security, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp)) },
                 title = { Text("Password updated", fontWeight = FontWeight.Bold) },
@@ -129,10 +136,10 @@ class ProfileScreen {
                         }
 
                     } else {
-                        TextButton(onClick = { viewModel.clearError() }) { Text("Dismiss") }
+                        TextButton(onClick = { viewModel.clearError() }) { Text(localize(Res.string.dismiss)) }
                     }
                 },
-                title = { Text("Something went wrong", fontWeight = FontWeight.Bold) },
+                title = { Text(localize(Res.string.something_went_wrong), fontWeight = FontWeight.Bold) },
                 text = { Text(state.error ?: "") },
             )
         }
@@ -153,8 +160,8 @@ private fun EditProfileDialog(
     var cover by remember { mutableStateOf(initialCover) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { Button(onClick = { onSave(bio, avatar, cover) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { Button(onClick = { onSave(bio, avatar, cover) }) { Text(localize(Res.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(localize(Res.string.cancel)) } },
         title = { Text("Edit profile", fontWeight = FontWeight.Bold) },
         text = {
             androidx.compose.foundation.layout.Column {
@@ -185,9 +192,9 @@ private fun TextEntryDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            Button(onClick = { if (value.isNotBlank()) onConfirm(value) }) { Text("Save") }
+            Button(onClick = { if (value.isNotBlank()) onConfirm(value) }) { Text(localize(Res.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(localize(Res.string.cancel)) } },
         title = { Text(title, fontWeight = FontWeight.Bold) },
         text = {
             OutlinedTextField(

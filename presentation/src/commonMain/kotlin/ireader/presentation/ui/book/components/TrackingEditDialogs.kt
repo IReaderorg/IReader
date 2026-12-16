@@ -20,6 +20,7 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.domain.utils.formatDecimal
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import ireader.i18n.localize
 
 /**
  * Dialog for selecting tracking status
@@ -125,7 +126,7 @@ fun TrackingProgressDialog(
                             progressText = newValue
                         }
                     },
-                    label = { Text("Chapters Read") },
+                    label = { Text(localize(Res.string.chapters_read)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

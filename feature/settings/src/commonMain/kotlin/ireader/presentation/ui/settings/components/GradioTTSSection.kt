@@ -22,6 +22,7 @@ import ireader.presentation.ui.core.modifier.supportDesktopHorizontalLazyListScr
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 /**
  * Gradio TTS Section - Common UI component for both Android and Desktop
@@ -314,7 +315,7 @@ private fun GradioConfigCard(
                             )
                         }
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Test", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.test), style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 
@@ -329,7 +330,7 @@ private fun GradioConfigCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Edit", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.edit), style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 

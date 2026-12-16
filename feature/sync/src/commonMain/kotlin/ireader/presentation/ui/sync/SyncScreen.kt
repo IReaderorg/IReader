@@ -40,6 +40,13 @@ import ireader.presentation.ui.sync.components.SyncStatusCard
 import ireader.presentation.ui.sync.components.getDeviceIcon
 import ireader.presentation.ui.sync.viewmodel.SyncViewModel
 import org.koin.compose.koinInject
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.completed
+import ireader.i18n.resources.edit
+import ireader.i18n.resources.failed
+import ireader.i18n.resources.refresh
+import ireader.i18n.resources.wifi_sync
 
 /**
  * Main screen for WiFi sync functionality.
@@ -95,7 +102,7 @@ fun SyncScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("WiFi Sync") },
+                title = { Text(localize(Res.string.wifi_sync)) },
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
@@ -191,7 +198,7 @@ fun SyncScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Edit")
+                            Text(localize(Res.string.edit))
                         }
                     }
                 }
@@ -250,7 +257,7 @@ fun SyncScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Refresh")
+                                Text(localize(Res.string.refresh))
                             }
                         }
                     }
@@ -607,7 +614,7 @@ private fun SyncStatusIndicator(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Completed",
+                    text = localize(Res.string.completed),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -621,7 +628,7 @@ private fun SyncStatusIndicator(
                     tint = MaterialTheme.colorScheme.error
                 )
                 Text(
-                    text = "Failed",
+                    text = localize(Res.string.failed),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error
                 )

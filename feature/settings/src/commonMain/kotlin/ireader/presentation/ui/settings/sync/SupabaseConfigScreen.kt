@@ -81,6 +81,7 @@ import androidx.compose.ui.text.AnnotatedString
 import kotlinx.coroutines.launch
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.presentation.core.safePopBackStack
+import ireader.i18n.localize
 class SupabaseConfigScreen  {
     
     @OptIn(ExperimentalMaterial3Api::class)
@@ -314,12 +315,12 @@ class SupabaseConfigScreen  {
                         },
                         enabled = state.importInputText.isNotBlank()
                     ) {
-                        Text("Import")
+                        Text(localize(Res.string.import_action))
                     }
                 },
                 dismissButton = {
                     OutlinedButton(onClick = { viewModel.setShowImportDialog(false) }) {
-                        Text("Cancel")
+                        Text(localize(Res.string.cancel))
                     }
                 }
             )
@@ -424,7 +425,7 @@ internal fun SingleProjectCard(
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Share", style = MaterialTheme.typography.labelSmall)
+                    Text(localize(Res.string.share), style = MaterialTheme.typography.labelSmall)
                 }
 
                 OutlinedButton(
@@ -433,7 +434,7 @@ internal fun SingleProjectCard(
                 ) {
                     Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Import", style = MaterialTheme.typography.labelSmall)
+                    Text(localize(Res.string.import_action), style = MaterialTheme.typography.labelSmall)
                 }
             }
 
@@ -548,7 +549,7 @@ internal fun SingleProjectCard(
                         Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Test")
+                    Text(localize(Res.string.test))
                 }
 
                 Button(

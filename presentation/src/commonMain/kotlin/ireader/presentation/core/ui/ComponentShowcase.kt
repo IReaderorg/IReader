@@ -18,6 +18,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.add
 
 /**
  * Component showcase demonstrating the enhanced UI components.
@@ -51,7 +54,7 @@ fun ComponentShowcase() {
             ExtendedFloatingActionButton(
                 onClick = { },
                 icon = { androidx.compose.material3.Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Add") }
+                text = { Text(localize(Res.string.add)) }
             )
         }
     ) { paddingValues ->

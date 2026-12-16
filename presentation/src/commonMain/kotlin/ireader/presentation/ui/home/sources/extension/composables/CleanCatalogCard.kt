@@ -243,7 +243,7 @@ private fun CleanActions(
                 onClick = onLogin,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
             ) {
-                Text("Login", style = MaterialTheme.typography.labelMedium)
+                Text(localize(Res.string.login), style = MaterialTheme.typography.labelMedium)
             }
         } else if (installStep != null && !installStep.isFinished()) {
             Box(contentAlignment = Alignment.Center) {

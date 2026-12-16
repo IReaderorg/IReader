@@ -22,6 +22,8 @@ import ireader.presentation.ui.component.animations.fadeOut
 import ireader.presentation.ui.component.animations.expandVertically
 import ireader.presentation.ui.component.animations.shrinkVertically
 import ireader.presentation.ui.component.animations.AnimatedVisibility
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Compact API key input with visibility toggle and test connection
@@ -106,7 +108,7 @@ fun ApiKeyConfigSection(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Test", style = MaterialTheme.typography.labelMedium)
+                        Text(localize(Res.string.test), style = MaterialTheme.typography.labelMedium)
                     }
                 }
 

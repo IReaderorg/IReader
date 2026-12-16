@@ -20,6 +20,8 @@ import ireader.presentation.ui.sourcecreator.components.UserSourceCard
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import kotlinx.coroutines.launch
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * State for the user sources list screen.
@@ -193,7 +195,7 @@ fun UserSourcesListScreen(
             text = { Text("Are you sure you want to delete \"${state.sourceToDelete.sourceName}\"?") },
             confirmButton = {
                 TextButton(onClick = onConfirmDelete) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(localize(Res.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -223,7 +225,7 @@ fun UserSourcesListScreen(
             },
             confirmButton = {
                 TextButton(onClick = onConfirmDeleteAll) {
-                    Text("Delete All", color = MaterialTheme.colorScheme.error)
+                    Text(localize(Res.string.delete_all), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {

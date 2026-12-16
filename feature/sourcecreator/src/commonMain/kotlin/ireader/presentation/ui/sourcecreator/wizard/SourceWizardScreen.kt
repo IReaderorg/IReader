@@ -22,6 +22,8 @@ import ireader.presentation.ui.component.animations.fadeIn
 import ireader.presentation.ui.component.animations.fadeOut
 import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.ui.component.animations.AnimatedContent
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Step-by-step wizard for creating sources.
@@ -791,7 +793,7 @@ private fun SelectorFieldWithSuggestions(
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     Text(
-                        "Common selectors:",
+                        localize(Res.string.common_selectors),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

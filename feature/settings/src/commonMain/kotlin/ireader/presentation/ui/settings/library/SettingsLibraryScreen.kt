@@ -507,7 +507,7 @@ fun SettingsLibraryScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Always ask",
+                            text = localize(Res.string.always_ask),
                             modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically)
                         )
                     }

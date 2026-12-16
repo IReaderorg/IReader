@@ -160,6 +160,7 @@ import ireader.presentation.core.NavigationRoutes
 import kotlinx.coroutines.launch
 
 import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
+import ireader.i18n.resources.Res
 
 
 @Composable
@@ -277,7 +278,7 @@ fun TranslationEngineStatusCard(
                     OutlinedTextField(
                         value = tempKey,
                         onValueChange = { tempKey = it },
-                        label = { Text("API Key") },
+                        label = { Text(localize(Res.string.api_key)) },
                         placeholder = { Text("sk-...") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -304,7 +305,7 @@ fun TranslationEngineStatusCard(
             },
             dismissButton = {
                 TextButton(onClick = { showKeyInputDialog = false }) {
-                    Text("Cancel")
+                    Text(localize(Res.string.cancel))
                 }
             }
         )

@@ -48,6 +48,7 @@ import ireader.presentation.ui.settings.components.GradioConfigEditDialog
 import ireader.presentation.ui.settings.components.GradioTTSSection
 import ireader.presentation.ui.settings.components.TTSMergeAndCacheSection
 import ireader.presentation.ui.settings.viewmodels.TestResult
+import ireader.i18n.localize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -349,7 +350,7 @@ fun AudioStudioScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showPiperCatalogDialog = false }) {
-                    Text("Done")
+                    Text(localize(Res.string.done))
                 }
             }
         )
@@ -720,7 +721,7 @@ private fun VoiceAndSpeedSection(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Pitch", style = MaterialTheme.typography.titleSmall)
+                Text(localize(Res.string.pitch), style = MaterialTheme.typography.titleSmall)
                 Text("${((state.speechPitch * 10).toInt() / 10f)}x", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             Slider(
@@ -806,7 +807,7 @@ private fun PlaybackControlsSection(
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 
             // Sleep Timer
-            Text("Sleep Timer", style = MaterialTheme.typography.bodyLarge)
+            Text(localize(Res.string.sleep_timer), style = MaterialTheme.typography.bodyLarge)
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -942,7 +943,7 @@ private fun FeatureStoreTTSPluginsCard(
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                             ) {
                                 Text(
-                                    text = "Active",
+                                    text = localize(Res.string.active_downloads),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1108,7 +1109,7 @@ private fun LocalServerTTSCard(
                     } else {
                         Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Test Connection")
+                        Text(localize(Res.string.test_connection))
                     }
                 }
 

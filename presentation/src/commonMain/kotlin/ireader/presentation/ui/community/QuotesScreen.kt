@@ -41,6 +41,13 @@ import ireader.presentation.ui.component.animations.fadeOut
 import ireader.presentation.ui.component.animations.expandVertically
 import ireader.presentation.ui.component.animations.shrinkVertically
 import ireader.presentation.ui.component.animations.AnimatedVisibility
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.delete
+import ireader.i18n.resources.edit
+import ireader.i18n.resources.no_quotes_yet
+import ireader.i18n.resources.share
 
 /**
  * Instagram-style quote cards gallery with masonry layout
@@ -383,7 +390,7 @@ private fun InstagramQuoteCard(
                     onDismissRequest = { showMenu = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Edit") },
+                        text = { Text(localize(Res.string.edit)) },
                         onClick = { showMenu = false; onClick() },
                         leadingIcon = { Icon(Icons.Default.Edit, null) }
                     )
@@ -401,12 +408,12 @@ private fun InstagramQuoteCard(
                         leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
                     )
                     DropdownMenuItem(
-                        text = { Text("Share") },
+                        text = { Text(localize(Res.string.share)) },
                         onClick = { showMenu = false; onShare() },
                         leadingIcon = { Icon(Icons.Default.Share, null) }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        text = { Text(localize(Res.string.delete), color = MaterialTheme.colorScheme.error) },
                         onClick = { showMenu = false; onDelete() },
                         leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }
                     )
@@ -466,7 +473,7 @@ private fun InstagramEmptyState(
             }
             
             Text(
-                "No quotes yet",
+                localize(Res.string.no_quotes_yet),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -522,12 +529,12 @@ private fun ModernDeleteDialog(
                 ),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Delete", fontWeight = FontWeight.Bold)
+                Text(localize(Res.string.delete), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )
@@ -613,14 +620,14 @@ private fun ModernShareDialog(
                     if (isSharing) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
-                        Text("Share", fontWeight = FontWeight.Bold)
+                        Text(localize(Res.string.share), fontWeight = FontWeight.Bold)
                     }
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )

@@ -20,6 +20,10 @@ import androidx.compose.ui.unit.dp
 import ireader.domain.models.sync.ConflictResolutionStrategy
 import ireader.domain.models.sync.DeviceInfo
 import ireader.domain.models.sync.DeviceType
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.sync_settings
 
 /**
  * Settings screen for configuring sync preferences.
@@ -58,7 +62,7 @@ fun SyncSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Sync Settings") },
+                title = { Text(localize(Res.string.sync_settings)) },
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
@@ -374,7 +378,7 @@ private fun ConflictStrategyDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         },
         modifier = modifier

@@ -44,6 +44,7 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.plugins.marketplace.PriceFilter
 import ireader.presentation.ui.plugins.marketplace.components.FilterBottomSheet
 import ireader.presentation.ui.component.animations.AnimatedContent
+import ireader.i18n.localize
 
 private val ItemPlacementSpec = spring<IntOffset>(
     stiffness = Spring.StiffnessMedium,
@@ -554,7 +555,7 @@ private fun ModernFeaturedCard(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    "Installed",
+                                    localize(Res.string.installed),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
@@ -774,7 +775,7 @@ private fun UpdateButton(
         ) {
             Icon(Icons.Default.Update, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(4.dp))
-            Text("Update", style = MaterialTheme.typography.labelMedium)
+            Text(localize(Res.string.update), style = MaterialTheme.typography.labelMedium)
         }
         Text(
             text = "v${updateInfo.newVersion}",
@@ -813,7 +814,7 @@ private fun PluginActionButton(
             ) {
                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Open", style = MaterialTheme.typography.labelMedium)
+                Text(localize(Res.string.open), style = MaterialTheme.typography.labelMedium)
             }
         }
         PluginStatus.UPDATING -> {
@@ -829,7 +830,7 @@ private fun PluginActionButton(
                     containerColor = MaterialTheme.colorScheme.errorContainer
                 )
             ) {
-                Text("Retry", style = MaterialTheme.typography.labelLarge)
+                Text(localize(Res.string.retry), style = MaterialTheme.typography.labelLarge)
             }
         }
     }

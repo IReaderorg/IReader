@@ -13,6 +13,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.quote.QuoteCardConstants
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.author_optional
+import ireader.i18n.resources.book_title
+import ireader.i18n.resources.cancel
 
 /**
  * Dialog for creating a new quote manually (without book context)
@@ -75,7 +80,7 @@ fun QuoteCreationDialog(
                 OutlinedTextField(
                     value = bookTitle,
                     onValueChange = { bookTitle = it },
-                    label = { Text("Book Title") },
+                    label = { Text(localize(Res.string.book_title)) },
                     placeholder = { Text("Enter book title...") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -89,7 +94,7 @@ fun QuoteCreationDialog(
                 OutlinedTextField(
                     value = author,
                     onValueChange = { author = it },
-                    label = { Text("Author (optional)") },
+                    label = { Text(localize(Res.string.author_optional)) },
                     placeholder = { Text("Enter author name...") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -130,7 +135,7 @@ fun QuoteCreationDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )

@@ -283,7 +283,7 @@ private fun ModernCatalogActions(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Login", style = MaterialTheme.typography.labelMedium)
+                Text(localize(Res.string.login), style = MaterialTheme.typography.labelMedium)
             }
         }
         

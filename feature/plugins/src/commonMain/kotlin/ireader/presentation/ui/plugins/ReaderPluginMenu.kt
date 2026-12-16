@@ -17,6 +17,8 @@ import ireader.plugin.api.PluginScreen
 import ireader.plugin.api.PluginScreenContext
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Bottom sheet showing available plugin menu items in the reader.
@@ -66,7 +68,7 @@ fun ReaderPluginMenuSheet(
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "No plugins available",
+                            localize(Res.string.no_plugins_available),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -14,6 +14,9 @@ import androidx.compose.ui.unit.dp
 import ireader.domain.models.sync.ConflictResolutionStrategy
 import ireader.domain.models.sync.DataConflict
 import ireader.presentation.ui.component.components.IAlertDialog
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
 
 /**
  * Dialog for resolving data conflicts during sync.
@@ -129,7 +132,7 @@ fun ConflictResolutionDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         },
         modifier = modifier

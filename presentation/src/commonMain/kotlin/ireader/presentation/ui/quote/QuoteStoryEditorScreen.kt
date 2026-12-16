@@ -41,6 +41,11 @@ import ireader.presentation.ui.component.animations.infiniteRepeatable
 import ireader.presentation.ui.component.animations.animateDpAsState
 
 import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.save
+import ireader.i18n.resources.share
 /**
  * Instagram Story-style quote editor with live preview
  * Swipe through styles, tap to edit text, beautiful animations
@@ -492,7 +497,7 @@ private fun TopActionBar(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "Share",
+                        localize(Res.string.share),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -519,7 +524,7 @@ private fun TopActionBar(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Save",
+                    localize(Res.string.save),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge
                 )
@@ -614,12 +619,12 @@ private fun EditTextDialog(
                 enabled = text.length >= minLength && (mode != EditMode.Book || text.isNotBlank()),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Save", fontWeight = FontWeight.Bold)
+                Text(localize(Res.string.save), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )
@@ -722,7 +727,7 @@ private fun ShareConfirmationDialog(
                 )
 
                 Spacer(Modifier.width(8.dp))
-                Text("Share", fontWeight = FontWeight.Bold)
+                Text(localize(Res.string.share), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -730,7 +735,7 @@ private fun ShareConfirmationDialog(
                 onClick = onDismiss,
                 enabled = !isSharing
             ) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )

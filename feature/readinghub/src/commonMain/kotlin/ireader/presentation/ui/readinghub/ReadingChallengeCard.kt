@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ireader.domain.models.gamification.ChallengeType
 import ireader.domain.models.gamification.ReadingChallenge
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
 
 private val ChallengeGreen = Color(0xFF4CAF50)
 private val ChallengeBlue = Color(0xFF2196F3)
@@ -368,7 +371,7 @@ private fun CreateChallengeDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )

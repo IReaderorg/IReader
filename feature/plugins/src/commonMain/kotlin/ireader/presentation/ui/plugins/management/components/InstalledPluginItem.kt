@@ -20,6 +20,7 @@ import ireader.domain.plugins.PluginStatus
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.localize
 
 /**
  * Item displaying an installed plugin with controls
@@ -74,7 +75,7 @@ fun InstalledPluginItem(
                             Badge(
                                 containerColor = MaterialTheme.colorScheme.primary
                             ) {
-                                Text("Update Available", style = MaterialTheme.typography.labelSmall)
+                                Text(localize(Res.string.notification_update_available), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }

@@ -26,6 +26,13 @@ import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.TitleToolbar
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import kotlinx.coroutines.launch
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.clear_1
+import ireader.i18n.resources.configure
+import ireader.i18n.resources.save
+import ireader.i18n.resources.test_connection
 
 /**
  * Settings screen for Cloudflare bypass configuration.
@@ -322,7 +329,7 @@ private fun FlareSolverrConfigCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Configure")
+                    Text(localize(Res.string.configure))
                 }
                 
                 Button(
@@ -343,7 +350,7 @@ private fun FlareSolverrConfigCard(
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Test Connection")
+                    Text(localize(Res.string.test_connection))
                 }
             }
             
@@ -497,7 +504,7 @@ private fun CacheCard(
             }
             
             TextButton(onClick = onClearCache) {
-                Text("Clear")
+                Text(localize(Res.string.clear_1))
             }
         }
     }
@@ -546,12 +553,12 @@ private fun FlareSolverrUrlDialog(
                 onClick = { onConfirm(url) },
                 enabled = url.isNotBlank()
             ) {
-                Text("Save")
+                Text(localize(Res.string.save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )

@@ -37,6 +37,8 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.animations.spring
 import ireader.presentation.ui.component.animations.animateFloatAsState
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Detail screen for viewing character art
@@ -166,7 +168,7 @@ fun CharacterArtDetailScreen(
                                 )
                                 if (isOwner && onDeleteClick != null) {
                                     DropdownMenuItem(
-                                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                        text = { Text(localize(Res.string.delete), color = MaterialTheme.colorScheme.error) },
                                         onClick = {
                                             showMoreMenu = false
                                             showDeleteDialog = true
@@ -688,7 +690,7 @@ private fun ReportDialog(
                 enabled = selectedReason != null && 
                          (selectedReason != "Other" || customReason.isNotBlank())
             ) {
-                Text("Report")
+                Text(localize(Res.string.report))
             }
         },
         dismissButton = {

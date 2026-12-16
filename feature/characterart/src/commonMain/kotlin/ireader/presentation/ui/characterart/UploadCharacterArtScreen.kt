@@ -89,6 +89,8 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 
 /**
  * Image source mode for upload
@@ -494,7 +496,7 @@ fun UploadCharacterArtScreen(
                                 Icon(Icons.Default.CloudUpload, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "Submit for Review",
+                                    localize(Res.string.submit_for_review),
                                     style = MaterialTheme.typography.titleMedium
                                 )
                             }

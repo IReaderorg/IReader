@@ -301,7 +301,7 @@ fun FontPicker(
                         fontToDelete = null
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(localize(Res.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {

@@ -81,6 +81,7 @@ import androidx.compose.ui.text.AnnotatedString
 import kotlinx.coroutines.launch
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.presentation.core.safePopBackStack
+import ireader.i18n.localize
 
 
 @Composable
@@ -964,7 +965,7 @@ internal fun CommunityServerCard(
                         if (isTesting) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         } else {
-                            Text("Test")
+                            Text(localize(Res.string.test))
                         }
                     }
 
@@ -972,7 +973,7 @@ internal fun CommunityServerCard(
                         onClick = onReset,
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("Reset")
+                        Text(localize(Res.string.reset))
                     }
                 }
             } else if (defaultUrl.isNotBlank()) {

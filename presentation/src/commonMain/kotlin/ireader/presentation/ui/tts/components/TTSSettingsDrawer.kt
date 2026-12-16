@@ -68,6 +68,8 @@ import ireader.i18n.resources.voice
 import ireader.presentation.ui.component.components.ColorPickerDialog
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.domain.utils.formatMultiplier
+import ireader.i18n.localize
+import ireader.i18n.resources.settings
 
 /**
  * TTS Settings Drawer - Right-side drawer containing all TTS settings
@@ -192,7 +194,7 @@ fun TTSSettingsDrawer(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Settings", style = MaterialTheme.typography.bodySmall)
+                                        Text(localize(Res.string.settings), style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                                 

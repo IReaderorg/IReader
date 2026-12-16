@@ -32,6 +32,7 @@ import ireader.presentation.ui.component.components.Components
 import ireader.presentation.ui.component.components.PreferenceRow
 import ireader.presentation.ui.component.components.SetupSettingComponents
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.localize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -297,10 +298,10 @@ private fun NumberPreference(
                 TextButton(onClick = {
                     input.toIntOrNull()?.coerceIn(min, max)?.let(onValueChange)
                     showDialog = false
-                }) { Text("OK") }
+                }) { Text(localize(Res.string.ok)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDialog = false }) { Text(localize(Res.string.cancel)) }
             },
         )
     }

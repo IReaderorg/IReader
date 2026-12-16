@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.sp
 import ireader.domain.models.entities.LeaderboardEntry
 import ireader.domain.models.gamification.ReaderTier
 import kotlin.math.roundToInt
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.retry
 
 private val Gold = Color(0xFFFFC73C)
 private val Silver = Color(0xFFC6CCD6)
@@ -346,7 +349,7 @@ private fun ErrorHall(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(onClick = onRetry) {
-                Text("Retry")
+                Text(localize(Res.string.retry))
             }
             Button(
                 onClick = onSync,

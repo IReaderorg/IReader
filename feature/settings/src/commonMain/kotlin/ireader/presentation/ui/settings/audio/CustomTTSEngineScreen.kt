@@ -22,6 +22,15 @@ import ireader.domain.services.tts_service.*
 import ireader.presentation.ui.component.IScaffold
 import kotlinx.coroutines.launch
 import ireader.presentation.core.PerformanceExposedDropdownMenu
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.add_parameter
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.default_value
+import ireader.i18n.resources.display_name
+import ireader.i18n.resources.name
+import ireader.i18n.resources.sample_text
+import ireader.i18n.resources.type
 
 /**
  * Dedicated full-screen Custom TTS Engine Studio.
@@ -395,7 +404,7 @@ fun CustomTTSEngineScreen(
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it },
-                            label = { Text("Display Name") },
+                            label = { Text(localize(Res.string.display_name)) },
                             placeholder = { Text("e.g. Kokoro 82M Space") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
@@ -470,7 +479,7 @@ fun CustomTTSEngineScreen(
                         OutlinedTextField(
                             value = testSentence,
                             onValueChange = { testSentence = it },
-                            label = { Text("Sample Text") },
+                            label = { Text(localize(Res.string.sample_text)) },
                             placeholder = { Text("Enter text to synthesize...") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
@@ -601,7 +610,7 @@ fun CustomTTSEngineScreen(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Add Parameter", maxLines = 1)
+                            Text(localize(Res.string.add_parameter), maxLines = 1)
                         }
 
                         if (parameters.isEmpty()) {
@@ -778,7 +787,7 @@ fun CustomTTSEngineScreen(
                         modifier = Modifier.weight(1f).height(48.dp),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Cancel")
+                        Text(localize(Res.string.cancel))
                     }
 
                     Button(
@@ -878,7 +887,7 @@ private fun ParameterEditorCard(
                 OutlinedTextField(
                     value = param.name,
                     onValueChange = { onUpdate(param.copy(name = it)) },
-                    label = { Text("Name") },
+                    label = { Text(localize(Res.string.name)) },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     shape = RoundedCornerShape(8.dp)
@@ -893,7 +902,7 @@ private fun ParameterEditorCard(
                         value = param.type.name,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Type") },
+                        label = { Text(localize(Res.string.type)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
                         modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                         shape = RoundedCornerShape(8.dp)
@@ -918,7 +927,7 @@ private fun ParameterEditorCard(
             OutlinedTextField(
                 value = param.defaultValue ?: "",
                 onValueChange = { onUpdate(param.copy(defaultValue = it)) },
-                label = { Text("Default Value") },
+                label = { Text(localize(Res.string.default_value)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(8.dp)

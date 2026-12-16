@@ -26,6 +26,11 @@ import ireader.domain.models.sync.DiscoveredDevice
 import ireader.domain.models.sync.SyncTransferScope
 import ireader.domain.models.sync.TransferPreset
 import ireader.presentation.ui.component.components.IAlertDialog
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.library
+import ireader.i18n.resources.progress
 
 /**
  * Quick Share / ShareMe style modal sheet for choosing exactly what to transfer
@@ -123,7 +128,7 @@ fun QuickShareTransferSheet(
                         onClick = {
                             scope = SyncTransferScope.LibraryAndProgress
                         },
-                        label = { Text("Library") },
+                        label = { Text(localize(Res.string.library)) },
                         modifier = Modifier.weight(1f)
                     )
 
@@ -132,7 +137,7 @@ fun QuickShareTransferSheet(
                         onClick = {
                             scope = SyncTransferScope.ProgressOnly
                         },
-                        label = { Text("Progress") },
+                        label = { Text(localize(Res.string.progress)) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -198,7 +203,7 @@ fun QuickShareTransferSheet(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(localize(Res.string.cancel))
             }
         }
     )
