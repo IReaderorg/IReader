@@ -1,4 +1,5 @@
 package ireader.presentation.ui.home.tts
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -359,7 +360,7 @@ private fun AudioPlaybackProgressBar(
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         // Slider
-        Slider(
+        IReaderSlider(
             value = sliderPosition,
             onValueChange = { 
                 isDragging = true
@@ -551,7 +552,7 @@ private fun DesktopTTSControls(
                     )
                 }
                 
-                Slider(
+                IReaderSlider(
                     value = state.speechSpeed,
                     onValueChange = actions::onSpeedChange,
                     valueRange = 0.5f..2.0f,

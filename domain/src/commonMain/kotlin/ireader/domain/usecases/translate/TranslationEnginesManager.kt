@@ -6,6 +6,7 @@ import ireader.domain.data.engines.ContentType
 import ireader.domain.data.engines.ToneType
 import ireader.domain.data.engines.TranslateEngine
 import ireader.domain.data.engines.TranslationContext
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.plugins.PluginManager
 import ireader.domain.plugins.PluginType
 import ireader.domain.plugins.TranslationPlugin
@@ -36,6 +37,7 @@ class TranslationEnginesManager(
     private val httpClients: HttpClients,
     private val pluginManager: PluginManager? = null,
     private val engineProvider: TranslationEngineProvider? = null,
+    private val domainHttpClient: DomainHttpClient? = null,
 ) {
 
     // Built-in translation engines / AI models:
@@ -45,7 +47,7 @@ class TranslationEnginesManager(
         add(GoogleTranslateML())                                    // id=0, offline
         add(GoogleTranslateFree())                                  // id=11, online free, no setup required
         add(GeminiNano())                                           // id=12, offline AI, Android 14+
-        add(GeminiTranslateEngine(httpClients, readerPreferences))  // id=8, Google Gemini API
+        add(GeminiTranslateEngine(httpClients, readerPreferences, domainHttpClient))  // id=8, Google Gemini API
         engineProvider?.createEngines()?.let { addAll(it) }
     }
 

@@ -1,4 +1,5 @@
 package ireader.presentation.ui.book.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -270,7 +271,7 @@ fun EpubExportDialog(
                                 text = "${localize(Res.string.paragraph_spacing)}: ${ireader.domain.utils.toDecimalString(paragraphSpacing.toDouble(), 1)}em",
                                 style = MaterialTheme.typography.bodyLarge
                             )
-                            Slider(
+                            IReaderSlider(
                                 value = paragraphSpacing,
                                 onValueChange = { paragraphSpacing = it },
                                 valueRange = 0.5f..2.0f,
@@ -286,7 +287,7 @@ fun EpubExportDialog(
                                 text = "${localize(Res.string.chapter_heading_size)}: ${ireader.domain.utils.toDecimalString(chapterHeadingSize.toDouble(), 1)}em",
                                 style = MaterialTheme.typography.bodyLarge
                             )
-                            Slider(
+                            IReaderSlider(
                                 value = chapterHeadingSize,
                                 onValueChange = { chapterHeadingSize = it },
                                 valueRange = 1.5f..3.0f,

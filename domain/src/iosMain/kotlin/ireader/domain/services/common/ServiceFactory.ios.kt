@@ -6,52 +6,50 @@ import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.SavedDownload
 
 /**
- * iOS implementation of ServiceFactory
- * 
- * TODO: Full implementation using iOS background tasks
+ * iOS implementation of core platform services.
  */
-actual object ServiceFactory {
-    actual fun createBackgroundTaskService(): BackgroundTaskService {
+internal object ServiceFactory {
+    fun createBackgroundTaskService(): BackgroundTaskService {
         return IosBackgroundTaskService()
     }
     
-    actual fun createDownloadService(): DownloadService {
+    fun createDownloadService(): DownloadService {
         return IosDownloadService()
     }
     
-    actual fun createFileService(): FileService {
+    fun createFileService(): FileService {
         return IosFileService()
     }
     
-    actual fun createNotificationService(): NotificationService {
+    fun createNotificationService(): NotificationService {
         return IosNotificationService()
     }
     
-    actual fun createLibraryUpdateService(): LibraryUpdateService {
+    fun createLibraryUpdateService(): LibraryUpdateService {
         return IosLibraryUpdateService()
     }
     
-    actual fun createExtensionService(): ExtensionService {
+    fun createExtensionService(): ExtensionService {
         return IosExtensionService()
     }
     
-    actual fun createBackupService(): BackupService {
+    fun createBackupService(): BackupService {
         return IosBackupService()
     }
     
-    actual fun createTTSService(): TTSService {
+    fun createTTSService(): TTSService {
         return IosTTSService()
     }
     
-    actual fun createSyncService(): SyncService {
+    fun createSyncService(): SyncService {
         return IosSyncService()
     }
     
-    actual fun createCacheService(): CacheService {
+    fun createCacheService(): CacheService {
         return IosCacheService()
     }
     
-    actual fun createTranslationService(): TranslationService {
+    fun createTranslationService(): TranslationService {
         return IosTranslationService()
     }
 }

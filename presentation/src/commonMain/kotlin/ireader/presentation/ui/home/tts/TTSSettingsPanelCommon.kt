@@ -1,4 +1,5 @@
 package ireader.presentation.ui.home.tts
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,7 +61,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -307,7 +307,7 @@ fun TTSSettingsPanelCommon(
                 
                 // Speed Control
                 SettingSectionCommon(title = "Speech Speed: ${ireader.domain.utils.formatMultiplier(speechSpeed)}") {
-                    Slider(
+                    IReaderSlider(
                         value = speechSpeed,
                         onValueChange = onSpeedChange,
                         valueRange = 0.5f..2.0f,
@@ -318,7 +318,7 @@ fun TTSSettingsPanelCommon(
                 
                 // Pitch Control
                 SettingSectionCommon(title = "Speech Pitch: ${ireader.domain.utils.formatMultiplier(speechPitch)}") {
-                    Slider(
+                    IReaderSlider(
                         value = speechPitch,
                         onValueChange = onPitchChange,
                         valueRange = 0.5f..2.0f,
@@ -567,7 +567,7 @@ fun TTSSettingsPanelCommon(
                 
                 // Font Size
                 SettingSectionCommon(title = "Font Size: ${fontSize}sp") {
-                    Slider(
+                    IReaderSlider(
                         value = fontSize.toFloat(),
                         onValueChange = { onFontSizeChange(it.toInt()) },
                         valueRange = 12f..32f,
@@ -642,7 +642,7 @@ fun TTSSettingsPanelCommon(
                                     text = "Sleep after: $sleepTimeMinutes minutes",
                                     style = MaterialTheme.typography.bodyMedium
                                 )
-                                Slider(
+                                IReaderSlider(
                                     value = sleepTimeMinutes.toFloat(),
                                     onValueChange = { onSleepTimeChange(it.toInt()) },
                                     valueRange = 5f..120f,

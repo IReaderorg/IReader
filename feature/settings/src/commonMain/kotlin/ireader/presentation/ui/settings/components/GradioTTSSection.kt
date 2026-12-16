@@ -1,4 +1,5 @@
 package ireader.presentation.ui.settings.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -112,7 +113,7 @@ fun GradioTTSSection(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Slider(
+                    IReaderSlider(
                         value = globalSpeed,
                         onValueChange = onGlobalSpeedChange,
                         valueRange = 0.5f..2.0f,

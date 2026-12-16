@@ -1,4 +1,5 @@
 package ireader.presentation.ui.reader.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.layout.*
 import ireader.core.icons.Icons
@@ -164,7 +165,7 @@ fun TTSControlPanel(
                 
                 Spacer(modifier = Modifier.width(12.dp))
                 
-                Slider(
+                IReaderSlider(
                     value = speechRate,
                     onValueChange = onSpeechRateChanged,
                     valueRange = 0.5f..2.0f,

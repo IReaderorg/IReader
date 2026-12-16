@@ -1,4 +1,5 @@
 package ireader.presentation.ui.reader.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -423,7 +424,7 @@ private fun ConfigurationSlider(
                 color = MaterialTheme.colorScheme.primary
             )
         }
-        Slider(
+        IReaderSlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,

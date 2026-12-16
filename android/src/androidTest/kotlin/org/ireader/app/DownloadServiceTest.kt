@@ -71,7 +71,13 @@ class DownloadServiceTest : KoinComponent {
     
     @Test
     fun test_initial_state_is_idle() = runBlocking {
-        val downloadService = AndroidDownloadService(context)
+        val downloadService = AndroidDownloadService(
+            context = context,
+            downloadServiceState = downloadStateHolder,
+            bookRepository = getKoin().get(),
+            chapterRepository = getKoin().get(),
+            downloadRepository = getKoin().get(),
+        )
         downloadService.initialize()
         
         assertEquals(ServiceState.IDLE, downloadService.state.value)
@@ -80,7 +86,13 @@ class DownloadServiceTest : KoinComponent {
     
     @Test
     fun test_state_changes_to_running_when_downloads_queued() = runBlocking {
-        val downloadService = AndroidDownloadService(context)
+        val downloadService = AndroidDownloadService(
+            context = context,
+            downloadServiceState = downloadStateHolder,
+            bookRepository = getKoin().get(),
+            chapterRepository = getKoin().get(),
+            downloadRepository = getKoin().get(),
+        )
         downloadService.initialize()
         
         // Simulate queueing chapters (this will fail without real data, but state should change)
@@ -96,7 +108,13 @@ class DownloadServiceTest : KoinComponent {
     
     @Test
     fun test_pause_changes_state_to_paused() = runBlocking {
-        val downloadService = AndroidDownloadService(context)
+        val downloadService = AndroidDownloadService(
+            context = context,
+            downloadServiceState = downloadStateHolder,
+            bookRepository = getKoin().get(),
+            chapterRepository = getKoin().get(),
+            downloadRepository = getKoin().get(),
+        )
         downloadService.initialize()
         
         // Set running first
@@ -115,7 +133,13 @@ class DownloadServiceTest : KoinComponent {
     
     @Test
     fun test_resume_changes_state_back_to_running() = runBlocking {
-        val downloadService = AndroidDownloadService(context)
+        val downloadService = AndroidDownloadService(
+            context = context,
+            downloadServiceState = downloadStateHolder,
+            bookRepository = getKoin().get(),
+            chapterRepository = getKoin().get(),
+            downloadRepository = getKoin().get(),
+        )
         downloadService.initialize()
         
         // Set paused state
@@ -135,7 +159,13 @@ class DownloadServiceTest : KoinComponent {
     
     @Test
     fun test_cancel_all_resets_state() = runBlocking {
-        val downloadService = AndroidDownloadService(context)
+        val downloadService = AndroidDownloadService(
+            context = context,
+            downloadServiceState = downloadStateHolder,
+            bookRepository = getKoin().get(),
+            chapterRepository = getKoin().get(),
+            downloadRepository = getKoin().get(),
+        )
         downloadService.initialize()
         
         // Set running state with some progress
@@ -162,7 +192,13 @@ class DownloadServiceTest : KoinComponent {
     
     @Test
     fun test_only_one_worker_runs_at_a_time() = runBlocking {
-        val downloadService = AndroidDownloadService(context)
+        val downloadService = AndroidDownloadService(
+            context = context,
+            downloadServiceState = downloadStateHolder,
+            bookRepository = getKoin().get(),
+            chapterRepository = getKoin().get(),
+            downloadRepository = getKoin().get(),
+        )
         downloadService.initialize()
         
         // Queue downloads multiple times rapidly
@@ -182,7 +218,13 @@ class DownloadServiceTest : KoinComponent {
     
     @Test
     fun test_download_progress_updates_correctly() = runBlocking {
-        val downloadService = AndroidDownloadService(context)
+        val downloadService = AndroidDownloadService(
+            context = context,
+            downloadServiceState = downloadStateHolder,
+            bookRepository = getKoin().get(),
+            chapterRepository = getKoin().get(),
+            downloadRepository = getKoin().get(),
+        )
         downloadService.initialize()
         
         // Simulate download progress updates
@@ -229,7 +271,13 @@ class DownloadServiceTest : KoinComponent {
     
     @Test
     fun test_pause_updates_downloading_items_to_paused() = runBlocking {
-        val downloadService = AndroidDownloadService(context)
+        val downloadService = AndroidDownloadService(
+            context = context,
+            downloadServiceState = downloadStateHolder,
+            bookRepository = getKoin().get(),
+            chapterRepository = getKoin().get(),
+            downloadRepository = getKoin().get(),
+        )
         downloadService.initialize()
         
         // Set up some downloading items
@@ -266,7 +314,13 @@ class DownloadServiceTest : KoinComponent {
     
     @Test
     fun test_resume_updates_paused_items_to_downloading() = runBlocking {
-        val downloadService = AndroidDownloadService(context)
+        val downloadService = AndroidDownloadService(
+            context = context,
+            downloadServiceState = downloadStateHolder,
+            bookRepository = getKoin().get(),
+            chapterRepository = getKoin().get(),
+            downloadRepository = getKoin().get(),
+        )
         downloadService.initialize()
         
         // Set up some paused items
@@ -298,7 +352,13 @@ class DownloadServiceTest : KoinComponent {
     
     @Test
     fun test_stop_cancels_all_work() = runBlocking {
-        val downloadService = AndroidDownloadService(context)
+        val downloadService = AndroidDownloadService(
+            context = context,
+            downloadServiceState = downloadStateHolder,
+            bookRepository = getKoin().get(),
+            chapterRepository = getKoin().get(),
+            downloadRepository = getKoin().get(),
+        )
         downloadService.initialize()
         
         // Set running state

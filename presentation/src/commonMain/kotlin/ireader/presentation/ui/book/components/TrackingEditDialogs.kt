@@ -1,4 +1,5 @@
 package ireader.presentation.ui.book.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -219,7 +220,7 @@ fun TrackingScoreDialog(
                 )
                 
                 // Slider
-                Slider(
+                IReaderSlider(
                     value = scoreValue,
                     onValueChange = { scoreValue = it },
                     valueRange = 0f..10f,

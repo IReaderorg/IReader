@@ -1,4 +1,5 @@
 package ireader.presentation.ui.plugins.marketplace.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -116,7 +117,7 @@ fun FilterBottomSheet(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
                 
-                Slider(
+                IReaderSlider(
                     value = currentMinRating,
                     onValueChange = onMinRatingChange,
                     valueRange = 0f..5f,

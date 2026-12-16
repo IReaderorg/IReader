@@ -1,16 +1,16 @@
 package ireader.domain.usecases.backup
 
+import ireader.core.util.DefaultDispatcherProvider
+import ireader.core.util.DispatcherProvider
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.models.BackupResult
 import ireader.domain.services.backup.GoogleDriveBackupService
 import ireader.domain.utils.extensions.currentTimeToLong
-import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
 import okio.use
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 /**
  * Desktop implementation of Google Drive provider
@@ -18,14 +18,14 @@ import org.koin.core.component.inject
  * Delegates to GoogleDriveBackupService which handles the actual
  * Google Drive API operations, loopback OAuth 2.0 authentication, and Drive uploads/downloads.
  */
-class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
+class GoogleDriveProvider(
+    private val googleDriveService: GoogleDriveBackupService,
+    private val fileSystem: FileSystem,
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
+) : CloudStorageProvider {
     override val providerName: String = "Google Drive"
     
-    // Use the service from data module via DI
-    private val googleDriveService: GoogleDriveBackupService by inject()
-    private val fileSystem: FileSystem by inject()
-    
-    override suspend fun isAuthenticated(): Boolean = withContext(ioDispatcher) {
+    override suspend fun isAuthenticated(): Boolean = withContext(dispatchers.io) {
         try {
             googleDriveService.isAuthenticated()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -46,7 +46,7 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
         }
     }
     
-    override suspend fun signOut(): Result<Unit> = withContext(ioDispatcher) {
+    override suspend fun signOut(): Result<Unit> = withContext(dispatchers.io) {
         try {
             googleDriveService.disconnect()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -59,7 +59,7 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
     override suspend fun uploadBackup(
         localFilePath: String,
         fileName: String
-    ): BackupResult = withContext(ioDispatcher) {
+    ): BackupResult = withContext(dispatchers.io) {
         try {
             val path = localFilePath.toPath()
             if (!fileSystem.exists(path)) {
@@ -82,7 +82,7 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
     override suspend fun downloadBackup(
         cloudFileName: String,
         localFilePath: String
-    ): BackupResult = withContext(ioDispatcher) {
+    ): BackupResult = withContext(dispatchers.io) {
         try {
             val listResult = googleDriveService.listBackups()
             if (listResult.isFailure) {
@@ -109,7 +109,7 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
         }
     }
     
-    override suspend fun listBackups(): Result<List<CloudBackupFile>> = withContext(ioDispatcher) {
+    override suspend fun listBackups(): Result<List<CloudBackupFile>> = withContext(dispatchers.io) {
         try {
             val result = googleDriveService.listBackups()
             result.map { backupInfoList ->
@@ -129,7 +129,7 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
         }
     }
     
-    override suspend fun deleteBackup(fileName: String): Result<Unit> = withContext(ioDispatcher) {
+    override suspend fun deleteBackup(fileName: String): Result<Unit> = withContext(dispatchers.io) {
         try {
             // The service uses backup ID, but we receive fileName
             // Try to find the backup by name first
@@ -155,4 +155,13 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
 /**
  * Creates a GoogleDriveProvider instance for Desktop
  */
-actual fun createGoogleDriveProvider(): CloudStorageProvider = GoogleDriveProvider()
+actual fun createGoogleDriveProvider(
+    googleDriveService: GoogleDriveBackupService?,
+    fileSystem: FileSystem?,
+    httpClient: DomainHttpClient?
+): CloudStorageProvider =
+    if (googleDriveService != null && fileSystem != null) {
+        GoogleDriveProvider(googleDriveService, fileSystem)
+    } else {
+        GoogleDriveProviderStub()
+    }

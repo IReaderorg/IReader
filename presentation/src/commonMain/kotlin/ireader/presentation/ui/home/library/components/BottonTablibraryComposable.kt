@@ -1,4 +1,5 @@
 package ireader.presentation.ui.home.library.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.ui.component.animations.expandVertically
@@ -28,7 +29,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
@@ -296,9 +296,14 @@ private fun LazyListScope.DispalyPage(
         )
     }
     item {
-        Slider(modifier = Modifier.padding(horizontal = 20.dp), value = vm.columnInPortrait.lazyValue.toFloat().coerceIn(1f, 10f), onValueChange = {
-            vm.columnInPortrait.lazyValue = it.toInt().coerceIn(1, 10)
-        }, valueRange = 1f..10f)
+        IReaderSlider(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            value = vm.columnInPortrait.lazyValue.toFloat().coerceIn(1f, 10f),
+            onValueChange = {
+                vm.columnInPortrait.lazyValue = it.toInt().coerceIn(1, 10)
+            },
+            valueRange = 1f..10f
+        )
     }
     item {
         TextSection(

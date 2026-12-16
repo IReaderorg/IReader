@@ -20,20 +20,21 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 /**
  * WebscrapingTranslateEngine
  * Uses WebView to access ChatGPT and other AI models directly
  * without API keys
  */
+@Suppress("TooManyFunctions")
 open class WebscrapingTranslateEngine(
     protected val client: HttpClients,
-    val readerPreferences: ReaderPreferences
-) : TranslateEngine(), KoinComponent {
+    val readerPreferences: ReaderPreferences,
+    protected val domainHttpClient: DomainHttpClient? = null,
+) : TranslateEngine() {
 
-    protected val domainHttpClient: DomainHttpClient by inject()
+    protected fun requireHttpClient(): DomainHttpClient =
+        checkNotNull(domainHttpClient) { "DomainHttpClient is required for HTTP requests" }
 
     override val id: Long = 6L
     override val engineName: String
@@ -647,7 +648,7 @@ open class WebscrapingTranslateEngine(
         return try {
             val endpoint = "https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey"
             
-            val response = domainHttpClient.getText(
+            val response = requireHttpClient().getText(
                 url = endpoint,
                 timeoutMs = 30_000L,
             )
@@ -781,7 +782,7 @@ open class WebscrapingTranslateEngine(
         while (retryCount < maxRetries) {
             try {
                 val encodedBody = Json.encodeToString(GeminiRequest.serializer(), requestBody)
-                val response = domainHttpClient.postText(
+                val response = requireHttpClient().postText(
                     url = endpoint,
                     body = encodedBody,
                     contentType = "application/json",
@@ -899,8 +900,11 @@ open class WebscrapingTranslateEngine(
 }
 
 
-class DeepSeekWebViewTranslateEngine(httpClients: HttpClients, readerPreferences: ReaderPreferences) :
-    WebscrapingTranslateEngine(httpClients, readerPreferences) {
+class DeepSeekWebViewTranslateEngine(
+    httpClients: HttpClients,
+    readerPreferences: ReaderPreferences,
+    domainHttpClient: DomainHttpClient? = null,
+) : WebscrapingTranslateEngine(httpClients, readerPreferences, domainHttpClient) {
     init{
         setAIService(AI_SERVICE.DEEPSEEK)
     }
@@ -917,8 +921,11 @@ class DeepSeekWebViewTranslateEngine(httpClients: HttpClients, readerPreferences
     
     override val isOffline: Boolean = false
 }
-class GeminiTranslateEngine(httpClients: HttpClients, readerPreferences: ReaderPreferences) :
-    WebscrapingTranslateEngine(httpClients, readerPreferences) {
+class GeminiTranslateEngine(
+    httpClients: HttpClients,
+    readerPreferences: ReaderPreferences,
+    domainHttpClient: DomainHttpClient? = null,
+) : WebscrapingTranslateEngine(httpClients, readerPreferences, domainHttpClient) {
     init{
         setAIService(WebscrapingTranslateEngine.AI_SERVICE.GEMINI)
     }
@@ -977,7 +984,7 @@ class GeminiTranslateEngine(httpClients: HttpClients, readerPreferences: ReaderP
                 )
             )
             
-            val response = domainHttpClient.postText(
+            val response = requireHttpClient().postText(
                 url = apiUrl,
                 body = requestBody,
                 contentType = "application/json",

@@ -1,4 +1,5 @@
 package ireader.presentation.ui.settings
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -161,7 +162,7 @@ private fun SliderPreferenceItem(
                 style = MaterialTheme.typography.bodyMedium
             )
         }
-        Slider(
+        IReaderSlider(
             value = value.toFloat(),
             onValueChange = { preference.set(it.toInt()) },
             valueRange = valueRange,

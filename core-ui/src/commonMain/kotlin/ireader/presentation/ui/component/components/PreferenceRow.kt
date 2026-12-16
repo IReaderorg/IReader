@@ -574,7 +574,7 @@ fun SliderPreference(
         
         // Slider with enhanced visual feedback
         // Uses lazyValue for immediate UI updates, commits on drag end for persistence
-        Slider(
+        IReaderSlider(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = if (icon != null) 56.dp else 16.dp),

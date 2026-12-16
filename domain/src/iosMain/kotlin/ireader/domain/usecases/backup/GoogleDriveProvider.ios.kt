@@ -11,8 +11,6 @@ import okio.Path.Companion.toPath
 import okio.SYSTEM
 import okio.buffer
 import okio.use
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 /**
  * iOS implementation of GoogleDriveProvider
@@ -34,12 +32,14 @@ import org.koin.core.component.inject
  * - `https://www.googleapis.com/auth/drive.file` - Access to files created by the app
  * - `https://www.googleapis.com/auth/drive.appdata` - Access to app-specific folder
  */
+@Suppress("TooManyFunctions")
 @OptIn(ExperimentalForeignApi::class)
-class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
+class GoogleDriveProvider(
+    private val httpClient: DomainHttpClient,
+) : CloudStorageProvider {
     
     override val providerName: String = "Google Drive"
     
-    private val httpClient: DomainHttpClient by inject()
     private val json = Json { ignoreUnknownKeys = true }
     private val fileSystem = FileSystem.SYSTEM
     
@@ -530,4 +530,9 @@ class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
 /**
  * Creates a GoogleDriveProvider instance for iOS
  */
-actual fun createGoogleDriveProvider(): CloudStorageProvider = GoogleDriveProvider()
+actual fun createGoogleDriveProvider(
+    googleDriveService: ireader.domain.services.backup.GoogleDriveBackupService?,
+    fileSystem: okio.FileSystem?,
+    httpClient: DomainHttpClient?
+): CloudStorageProvider =
+    if (httpClient != null) GoogleDriveProvider(httpClient) else GoogleDriveProviderStub()

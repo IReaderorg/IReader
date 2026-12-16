@@ -102,7 +102,13 @@ val DomainServices = module {
     }
 
     // Cloud Backup Providers - lazy loaded when user accesses backup
-    factory<CloudStorageProvider> { createGoogleDriveProvider() }
+    factory<CloudStorageProvider> {
+        createGoogleDriveProvider(
+            googleDriveService = getOrNull(),
+            fileSystem = getOrNull(),
+            httpClient = getOrNull()
+        )
+    }
     
     // CloudBackupManager - lazy loaded
     factory {
@@ -244,7 +250,8 @@ val DomainServices = module {
             readerPreferences = get(),
             httpClients = get(),
             pluginManager = get(), // PluginManager is a singleton, safe to use get()
-            engineProvider = getOrNull()
+            engineProvider = getOrNull(),
+            domainHttpClient = getOrNull()
         )
     }
     

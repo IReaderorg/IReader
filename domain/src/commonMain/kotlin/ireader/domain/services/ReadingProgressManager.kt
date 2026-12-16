@@ -1,8 +1,10 @@
 package ireader.domain.services
 
+import ireader.core.util.DefaultDispatcherProvider
+import ireader.core.util.DispatcherProvider
 import ireader.domain.data.repository.HistoryRepository
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlin.time.ExperimentalTime
 
@@ -12,8 +14,9 @@ import kotlin.time.ExperimentalTime
  */
 class ReadingProgressManager(
     private val historyRepository: HistoryRepository,
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
     private val coroutineScope: CoroutineScope = CoroutineScope(
-        kotlinx.coroutines.SupervisorJob() + Dispatchers.Default
+        SupervisorJob() + dispatchers.default
     )
 ) {
     /**

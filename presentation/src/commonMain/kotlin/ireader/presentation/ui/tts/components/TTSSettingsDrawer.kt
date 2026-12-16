@@ -1,4 +1,5 @@
 package ireader.presentation.ui.tts.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -235,7 +235,7 @@ fun TTSSettingsDrawer(
                         
                         // Speed
                         SettingSection(title = "Speed: ${formatMultiplier(speechSpeed)}") {
-                            Slider(
+                            IReaderSlider(
                                 value = speechSpeed,
                                 onValueChange = onSpeedChange,
                                 valueRange = 0.5f..2.0f,
@@ -245,7 +245,7 @@ fun TTSSettingsDrawer(
                         
                         // Pitch
                         SettingSection(title = "Pitch: ${formatMultiplier(speechPitch)}") {
-                            Slider(
+                            IReaderSlider(
                                 value = speechPitch,
                                 onValueChange = onPitchChange,
                                 valueRange = 0.5f..2.0f,
@@ -396,7 +396,7 @@ fun TTSSettingsDrawer(
                         
                         // Font Size
                         SettingSection(title = "Font Size: ${fontSize}sp") {
-                            Slider(
+                            IReaderSlider(
                                 value = fontSize.toFloat(),
                                 onValueChange = { onFontSizeChange(it.toInt()) },
                                 valueRange = 12f..32f,
@@ -448,7 +448,7 @@ fun TTSSettingsDrawer(
                                 
                                 if (sleepModeEnabled) {
                                     Text("Sleep after: $sleepTimeMinutes min", style = MaterialTheme.typography.bodySmall)
-                                    Slider(
+                                    IReaderSlider(
                                         value = sleepTimeMinutes.toFloat(),
                                         onValueChange = { onSleepTimeChange(it.toInt()) },
                                         valueRange = 5f..120f,

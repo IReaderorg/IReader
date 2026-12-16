@@ -1,8 +1,10 @@
 package ireader.data.remote
 
+import ireader.core.util.DefaultDispatcherProvider
+import ireader.core.util.DispatcherProvider
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,8 +19,9 @@ import java.net.Socket
  */
 actual class NetworkConnectivityMonitor {
     
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider
     private var monitoringJob: Job? = null
-    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
     
     private val _isConnected = MutableStateFlow(true)
     actual val isConnected: StateFlow<Boolean> = _isConnected

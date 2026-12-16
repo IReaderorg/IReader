@@ -51,7 +51,7 @@ val downloadModule = module {
             downloader = get(),
             downloadStore = get(),
             downloadCache = get(),
-            downloadUseCases = get(),
+            downloadRepository = get(),
             bookRepository = get(),
             chapterRepository = get()
         )

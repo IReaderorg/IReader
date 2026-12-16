@@ -7,8 +7,6 @@ import ireader.i18n.resources.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import java.lang.reflect.Method
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
@@ -22,7 +20,7 @@ import kotlin.coroutines.suspendCoroutine
  * 2. Per-paragraph parallel fallback with cached reflection.
  * 3. Automatic online fallback for any dropped or failed paragraph to eliminate untranslated gaps.
  */
-actual class GoogleTranslateML : TranslateEngine(), KoinComponent {
+actual class GoogleTranslateML : TranslateEngine() {
     override val id: Long
         get() = 0
     

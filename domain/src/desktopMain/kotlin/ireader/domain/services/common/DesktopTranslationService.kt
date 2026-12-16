@@ -1,8 +1,7 @@
 package ireader.domain.services.common
 
+import ireader.domain.services.translationService.TranslationServiceImpl
 import kotlinx.coroutines.flow.StateFlow
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 /**
  * Desktop implementation of TranslationService.
@@ -11,10 +10,9 @@ import org.koin.core.component.inject
  * IMPORTANT: This class delegates all state flows to TranslationServiceImpl
  * to ensure progress updates are properly propagated to observers.
  */
-class DesktopTranslationService : TranslationService, KoinComponent {
-    
-    // Lazy inject dependencies to avoid circular dependency issues
-    private val translationServiceImpl: ireader.domain.services.translationService.TranslationServiceImpl by inject()
+class DesktopTranslationService(
+    private val translationServiceImpl: TranslationServiceImpl,
+) : TranslationService {
     
     // Delegate state to the impl (same pattern as AndroidTranslationService)
     override val state: StateFlow<ServiceState>

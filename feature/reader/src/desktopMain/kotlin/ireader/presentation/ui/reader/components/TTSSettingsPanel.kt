@@ -1,4 +1,5 @@
 package ireader.presentation.ui.reader.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -151,7 +152,7 @@ fun TTSSettingsPanel(
                     
                     // Font Size
                     SettingSection(title = "Font Size: ${fontSize}sp") {
-                        Slider(
+                        IReaderSlider(
                             value = fontSize.toFloat(),
                             onValueChange = { onFontSizeChange(it.toInt()) },
                             valueRange = 12f..32f,
@@ -217,7 +218,7 @@ fun TTSSettingsPanel(
                                         text = "Sleep after: $sleepTimeMinutes minutes",
                                         style = MaterialTheme.typography.bodyMedium
                                     )
-                                    Slider(
+                                    IReaderSlider(
                                         value = sleepTimeMinutes.toFloat(),
                                         onValueChange = { onSleepTimeChange(it.toInt()) },
                                         valueRange = 5f..120f,

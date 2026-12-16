@@ -1,4 +1,5 @@
 package ireader.presentation.ui.home.sources.browse
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -216,7 +217,7 @@ private fun ConcurrentSearchesControl(
             )
         }
         
-        Slider(
+        IReaderSlider(
             value = value.toFloat(),
             onValueChange = { onValueChange(it.toInt()) },
             valueRange = 1f..10f,
@@ -256,7 +257,7 @@ private fun SearchTimeoutControl(
             )
         }
         
-        Slider(
+        IReaderSlider(
             value = (value / 1000).toFloat(),
             onValueChange = { onValueChange((it * 1000).toLong()) },
             valueRange = 10f..60f,
@@ -296,7 +297,7 @@ private fun MaxResultsControl(
             )
         }
         
-        Slider(
+        IReaderSlider(
             value = value.toFloat(),
             onValueChange = { onValueChange(it.toInt()) },
             valueRange = 10f..100f,

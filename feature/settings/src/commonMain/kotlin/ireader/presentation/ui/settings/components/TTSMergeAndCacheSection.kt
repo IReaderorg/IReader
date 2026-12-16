@@ -1,4 +1,5 @@
 package ireader.presentation.ui.settings.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.layout.*
 import ireader.core.icons.Icons
@@ -120,7 +121,7 @@ fun TTSMergeAndCacheSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 
-                Slider(
+                IReaderSlider(
                     value = mergeWordsRemote.toFloat(),
                     onValueChange = { onMergeWordsRemoteChange(it.roundToInt()) },
                     valueRange = 0f..500f,
@@ -189,7 +190,7 @@ fun TTSMergeAndCacheSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 
-                Slider(
+                IReaderSlider(
                     value = mergeWordsNative.toFloat(),
                     onValueChange = { onMergeWordsNativeChange(it.roundToInt()) },
                     valueRange = 0f..500f,
@@ -306,7 +307,7 @@ fun TTSMergeAndCacheSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     
-                    Slider(
+                    IReaderSlider(
                         value = chapterCacheDays.toFloat(),
                         onValueChange = { onChapterCacheDaysChange(it.roundToInt()) },
                         valueRange = 1f..30f,

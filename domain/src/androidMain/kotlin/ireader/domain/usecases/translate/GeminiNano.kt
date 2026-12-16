@@ -5,7 +5,6 @@ import androidx.annotation.RequiresApi
 import ireader.domain.data.engines.TranslateEngine
 import ireader.i18n.UiText
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.koin.core.component.KoinComponent
 import kotlin.coroutines.resume
 
 /**
@@ -19,7 +18,7 @@ import kotlin.coroutines.resume
  * - Device with AICore support (Pixel 8+, Samsung S24+, etc.)
  * - Google Play Services
  */
-actual class GeminiNano actual constructor() : TranslateEngine(), KoinComponent {
+actual class GeminiNano actual constructor() : TranslateEngine() {
 
     override val id: Long = 12L
     override val engineName: String = "Gemini Nano (On-Device AI)"

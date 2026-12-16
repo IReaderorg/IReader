@@ -1,4 +1,5 @@
 package ireader.presentation.ui.reader.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -7,7 +8,6 @@ import ireader.core.icons.Icons
 import ireader.core.icons.filled.Brightness7
 import ireader.core.icons.filled.LightMode
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,7 +47,7 @@ fun BrightnessSliderComposable(
                 imageVector = Icons.Default.LightMode,
                 contentDescription = localize(Res.string.less_brightness),
             )
-            Slider(
+            IReaderSlider(
                 viewModel.brightness.value,
                 onValueChange = onChangeBrightness,
                 modifier = Modifier

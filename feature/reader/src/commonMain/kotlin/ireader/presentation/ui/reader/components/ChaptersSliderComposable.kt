@@ -1,4 +1,5 @@
 package ireader.presentation.ui.reader.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +11,6 @@ import ireader.core.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.IconButton
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,17 +44,17 @@ fun ChaptersSliderComposable(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
 
             IconButton(
-                modifier = modifier.weight(1f),
+                modifier = Modifier.weight(1f),
                 onClick = {
                     onPrev()
                 },
             ) {
                 AppIcon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizeHelper.localize(Res.string.previous_chapter_1))
             }
-            Slider(
+            IReaderSlider(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(6f),
@@ -74,7 +74,7 @@ fun ChaptersSliderComposable(
                     activeTickColor = MaterialTheme.colorScheme.primary.copy(alpha = .6f)
                 ),
             )
-            IconButton(modifier = modifier.weight(1f), onClick = {
+            IconButton(modifier = Modifier.weight(1f), onClick = {
                 onNext()
             }) {
                 AppIcon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = localizeHelper.localize(Res.string.next_chapter_1))

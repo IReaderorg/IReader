@@ -1,4 +1,5 @@
 package ireader.presentation.ui.home.tts
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import android.content.Context
 import androidx.compose.foundation.clickable
@@ -393,7 +394,7 @@ private fun PitchSlider(
         
         Spacer(modifier = Modifier.height(4.dp))
         
-        Slider(
+        IReaderSlider(
             value = pitch,
             onValueChange = onPitchChange,
             valueRange = 0.5f..2.0f,

@@ -8,7 +8,7 @@ import ireader.domain.models.download.DownloadState
 import ireader.domain.models.download.DownloadStatus
 import ireader.domain.models.entities.Chapter
 import ireader.domain.models.entities.SavedDownload
-import ireader.domain.usecases.download.DownloadUseCases
+import ireader.domain.data.repository.DownloadRepository
 import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -30,7 +30,7 @@ class DownloadManager(
     private val downloader: Downloader,
     private val downloadStore: DownloadStore,
     private val downloadCache: DownloadCache,
-    private val downloadUseCases: DownloadUseCases,
+    private val downloadRepository: DownloadRepository,
     private val bookRepository: BookRepository,
     private val chapterRepository: ChapterRepository
 ) {
@@ -173,7 +173,7 @@ class DownloadManager(
                 bookName = download.bookTitle
             )
         }
-        downloadUseCases.insertDownloads(savedDownloads.map { it.toDownload() })
+        downloadRepository.insertDownloads(savedDownloads.map { it.toDownload() })
         
         Log.debug { "DownloadManager: Added ${newDownloads.size} chapters to queue" }
     }
@@ -195,7 +195,7 @@ class DownloadManager(
         
         // Remove from database - find the download first
         if (download != null) {
-            downloadUseCases.deleteSavedDownload(
+            downloadRepository.deleteSavedDownload(
                 ireader.domain.models.entities.Download(
                     chapterId = download.chapterId,
                     bookId = download.bookId,
@@ -219,7 +219,7 @@ class DownloadManager(
         downloadStore.clear()
         
         // Clear from database
-        downloadUseCases.deleteAllSavedDownload()
+        downloadRepository.deleteAllSavedDownload()
         
         Log.debug { "DownloadManager: Cleared queue" }
     }
@@ -349,7 +349,7 @@ class DownloadManager(
         
         // Remove from database
         failedDownloads.forEach { downloadState ->
-            downloadUseCases.deleteSavedDownload(
+            downloadRepository.deleteSavedDownload(
                 ireader.domain.models.entities.Download(
                     chapterId = downloadState.download.chapterId,
                     bookId = downloadState.download.bookId,
@@ -425,7 +425,7 @@ class DownloadManager(
             .filter { it.download.status == DownloadStatus.DOWNLOADED }
         
         completedDownloads.forEach { downloadState ->
-            downloadUseCases.deleteSavedDownload(
+            downloadRepository.deleteSavedDownload(
                 ireader.domain.models.entities.Download(
                     chapterId = downloadState.download.chapterId,
                     bookId = downloadState.download.bookId,

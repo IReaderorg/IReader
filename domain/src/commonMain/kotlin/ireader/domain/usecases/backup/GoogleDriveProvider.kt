@@ -1,13 +1,20 @@
 package ireader.domain.usecases.backup
 
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.models.BackupResult
+import ireader.domain.services.backup.GoogleDriveBackupService
+import okio.FileSystem
 
 /**
  * Google Drive cloud storage provider
  * Platform-specific implementation required
  * Use createGoogleDriveProvider() to get a platform-specific implementation
  */
-expect fun createGoogleDriveProvider(): CloudStorageProvider
+expect fun createGoogleDriveProvider(
+    googleDriveService: GoogleDriveBackupService? = null,
+    fileSystem: FileSystem? = null,
+    httpClient: DomainHttpClient? = null
+): CloudStorageProvider
 
 /**
  * Default implementation for platforms without Google Drive support

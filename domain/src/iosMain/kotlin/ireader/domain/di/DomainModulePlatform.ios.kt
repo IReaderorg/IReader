@@ -89,7 +89,7 @@ actual val DomainModule: Module = module {
     // Cloud providers
     // Note: These require OAuth tokens to be set via setAccessToken()
     // OAuth flow should be implemented in the presentation layer
-    single { GoogleDriveProvider() }
+    single { GoogleDriveProvider(httpClient = get()) }
     
     // Background services
     // These services use KoinComponent to inject dependencies via Service Locator pattern

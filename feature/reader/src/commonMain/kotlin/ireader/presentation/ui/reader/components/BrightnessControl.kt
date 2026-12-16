@@ -1,4 +1,5 @@
 package ireader.presentation.ui.reader.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.ui.component.animations.fadeIn
@@ -94,7 +95,7 @@ fun BrightnessControl(
                                 modifier = Modifier.size(24.dp)
                             )
                             
-                            Slider(
+                            IReaderSlider(
                                 value = brightness,
                                 onValueChange = onBrightnessChange,
                                 valueRange = 0.1f..1f,

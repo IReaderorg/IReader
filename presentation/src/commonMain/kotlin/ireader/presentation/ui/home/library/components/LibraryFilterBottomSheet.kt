@@ -1,4 +1,5 @@
 package ireader.presentation.ui.home.library.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import ireader.presentation.core.ModalBottomSheet
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -429,7 +429,7 @@ private fun DisplaySection(
                     )
                 }
                 
-                Slider(
+                IReaderSlider(
                     value = sliderValue,
                     onValueChange = { newValue ->
                         val intValue = newValue.toInt()

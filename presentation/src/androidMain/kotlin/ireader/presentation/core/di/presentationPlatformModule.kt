@@ -37,7 +37,7 @@ actual val presentationPlatformModule = module  {
     }
 
     // Register WebscrapingTranslateEngine for Android platform
-    factory { WebscrapingTranslateEngine(get(), get()) }
+    factory { WebscrapingTranslateEngine(get(), get(), getOrNull()) }
 
     factory <WebViewPageStateImpl> { WebViewPageStateImpl() }
 

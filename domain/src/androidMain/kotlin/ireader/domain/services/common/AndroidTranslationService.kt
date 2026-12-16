@@ -10,26 +10,26 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import ireader.core.log.Log
+import ireader.core.util.DefaultDispatcherProvider
+import ireader.core.util.DispatcherProvider
 import ireader.domain.notification.NotificationsIds
+import ireader.domain.services.translationService.TranslationServiceImpl
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 /**
  * Android implementation of TranslationService.
  * Uses WorkManager for background translation tasks and shows notifications.
  */
+@Suppress("TooManyFunctions")
 class AndroidTranslationService(
-    private val context: Context
-) : TranslationService, KoinComponent {
-    
-    // Lazy inject dependencies to avoid circular dependency issues
-    private val translationServiceImpl: ireader.domain.services.translationService.TranslationServiceImpl by inject()
+    private val context: Context,
+    private val translationServiceImpl: TranslationServiceImpl,
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
+) : TranslationService {
     
     // Delegate state to the impl
     override val state: StateFlow<ServiceState>
@@ -42,7 +42,7 @@ class AndroidTranslationService(
         get() = translationServiceImpl.currentBookId
     
     private val notificationManager = NotificationManagerCompat.from(context)
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val serviceScope = CoroutineScope(SupervisorJob() + dispatchers.main)
     
     private var observerStarted = false
     

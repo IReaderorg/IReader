@@ -1,5 +1,7 @@
 package ireader.domain.services
 
+import ireader.core.util.DefaultDispatcherProvider
+import ireader.core.util.DispatcherProvider
 import ireader.domain.data.repository.RemoteRepository
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
@@ -8,8 +10,8 @@ import ireader.domain.preferences.prefs.SupabasePreferences
 import ireader.domain.usecases.sync.GetSyncedDataUseCase
 import ireader.domain.usecases.sync.SyncBooksUseCase
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,9 +27,10 @@ class SyncManager(
     private val remoteRepository: RemoteRepository,
     private val supabasePreferences: SupabasePreferences,
     private val syncBooksUseCase: SyncBooksUseCase,
-    private val getSyncedDataUseCase: GetSyncedDataUseCase
+    private val getSyncedDataUseCase: GetSyncedDataUseCase,
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
 ) {
-    private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
     private var autoSyncJob: Job? = null
     private var debounceSyncJob: Job? = null
     

@@ -1,4 +1,5 @@
 package ireader.presentation.ui.settings.audio
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.ui.component.animations.animateColorAsState
@@ -707,7 +708,7 @@ private fun VoiceAndSpeedSection(
                 Text(localize(Res.string.speech_speed), style = MaterialTheme.typography.titleSmall)
                 Text("${((state.speechRate * 10).toInt() / 10f)}x", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-            Slider(
+            IReaderSlider(
                 value = state.speechRate,
                 onValueChange = onSpeechRateChange,
                 valueRange = 0.5f..3.0f,
@@ -724,7 +725,7 @@ private fun VoiceAndSpeedSection(
                 Text(localize(Res.string.pitch), style = MaterialTheme.typography.titleSmall)
                 Text("${((state.speechPitch * 10).toInt() / 10f)}x", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-            Slider(
+            IReaderSlider(
                 value = state.speechPitch,
                 onValueChange = onSpeechPitchChange,
                 valueRange = 0.5f..2.0f,

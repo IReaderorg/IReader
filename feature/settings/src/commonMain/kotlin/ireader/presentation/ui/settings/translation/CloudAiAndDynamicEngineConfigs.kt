@@ -1,4 +1,5 @@
 package ireader.presentation.ui.settings.translation
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,7 +56,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -901,7 +901,7 @@ private fun RenderConfigField(
                     )
                 }
                 
-                Slider(
+                IReaderSlider(
                     value = sliderValue,
                     onValueChange = { newValue ->
                         sliderValue = newValue

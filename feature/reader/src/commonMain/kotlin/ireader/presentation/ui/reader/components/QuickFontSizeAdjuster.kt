@@ -1,4 +1,5 @@
 package ireader.presentation.ui.reader.components
+import ireader.presentation.ui.component.components.IReaderSlider
 
 import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.ui.component.animations.fadeIn
@@ -107,7 +108,7 @@ fun QuickFontSizeAdjuster(
                                 )
                             }
                             
-                            Slider(
+                            IReaderSlider(
                                 value = fontSize.toFloat(),
                                 onValueChange = { onFontSizeChange(it.toInt()) },
                                 valueRange = 8f..36f,

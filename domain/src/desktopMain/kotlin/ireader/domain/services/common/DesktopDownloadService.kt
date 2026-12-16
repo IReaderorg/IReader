@@ -1,15 +1,16 @@
 package ireader.domain.services.common
 
+import ireader.core.util.DefaultDispatcherProvider
+import ireader.core.util.DispatcherProvider
 import ireader.domain.data.repository.BookRepository
 import ireader.domain.data.repository.ChapterRepository
+import ireader.domain.data.repository.DownloadRepository
 import ireader.domain.models.entities.SavedDownload
 import ireader.domain.models.entities.buildSavedDownload
 import ireader.domain.services.download.DownloadManager
 import ireader.domain.services.downloaderService.DownloadStateHolder
-import ireader.domain.usecases.download.DownloadUseCases
 import ireader.domain.usecases.services.StartDownloadServicesUseCase
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,8 +18,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import ireader.domain.models.download.DownloadStatus as NewDownloadStatus
 import ireader.domain.services.downloaderService.DownloadStatus as LegacyDownloadStatus
 
@@ -36,23 +35,19 @@ import ireader.domain.services.downloaderService.DownloadStatus as LegacyDownloa
  * - Network-aware downloads
  * - Disk space validation
  */
-class DesktopDownloadService : DownloadService, KoinComponent {
+@Suppress("TooManyFunctions")
+class DesktopDownloadService(
+    private val downloadManager: DownloadManager,
+    private val downloadServiceState: DownloadStateHolder,
+    private val startDownloadServicesUseCaseProvider: () -> StartDownloadServicesUseCase,
+    private val bookRepository: BookRepository,
+    private val chapterRepository: ChapterRepository,
+    private val downloadRepository: DownloadRepository,
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
+) : DownloadService {
+    private val startDownloadServicesUseCase: StartDownloadServicesUseCase by lazy(startDownloadServicesUseCaseProvider)
     
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    
-    // New DownloadManager for enhanced functionality
-    private val downloadManager: DownloadManager by inject()
-    
-    // Legacy state holder for backward compatibility
-    private val downloadServiceState: DownloadStateHolder by inject()
-    
-    // Inject the use case for starting downloads (legacy)
-    private val startDownloadServicesUseCase: StartDownloadServicesUseCase by inject()
-    
-    // Repositories for chapter/book lookup
-    private val bookRepository: BookRepository by inject()
-    private val chapterRepository: ChapterRepository by inject()
-    private val downloadUseCases: DownloadUseCases by inject()
+    private val scope = CoroutineScope(dispatchers.default + SupervisorJob())
     
     // Map legacy state to new ServiceState
     private val _state = MutableStateFlow<ServiceState>(ServiceState.IDLE)
@@ -229,7 +224,7 @@ class DesktopDownloadService : DownloadService, KoinComponent {
         }
         
         return try {
-            val chaptersToDownload = withContext(Dispatchers.IO) {
+            val chaptersToDownload = withContext(dispatchers.io) {
                 chapterIds.mapNotNull { chapterId ->
                     val chapter = chapterRepository.findChapterById(chapterId) ?: return@mapNotNull null
                     val contentText = chapter.content.joinToString("")
@@ -257,8 +252,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
                 buildSavedDownload(book, chapter)
             }
             
-            withContext(Dispatchers.IO) {
-                downloadUseCases.insertDownloads(savedDownloads.map { it.toDownload() })
+            withContext(dispatchers.io) {
+                downloadRepository.insertDownloads(savedDownloads.map { it.toDownload() })
             }
             
             val initialProgress = savedDownloads.associate { download ->
@@ -298,7 +293,7 @@ class DesktopDownloadService : DownloadService, KoinComponent {
         }
         
         return try {
-            val chaptersToDownload = withContext(Dispatchers.IO) {
+            val chaptersToDownload = withContext(dispatchers.io) {
                 bookIds.flatMap { bookId ->
                     val book = bookRepository.findBookById(bookId) ?: return@flatMap emptyList()
                     chapterRepository.findChaptersByBookId(bookId)
@@ -319,8 +314,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
                 buildSavedDownload(book, chapter)
             }
             
-            withContext(Dispatchers.IO) {
-                downloadUseCases.insertDownloads(savedDownloads.map { it.toDownload() })
+            withContext(dispatchers.io) {
+                downloadRepository.insertDownloads(savedDownloads.map { it.toDownload() })
             }
             
             val initialProgress = savedDownloads.associate { download ->
@@ -443,8 +438,8 @@ class DesktopDownloadService : DownloadService, KoinComponent {
             downloadServiceState.setDownloadProgress(emptyMap())
             downloadServiceState.setDownloads(emptyList())
             
-            withContext(Dispatchers.IO) {
-                downloadUseCases.deleteAllSavedDownload()
+            withContext(dispatchers.io) {
+                downloadRepository.deleteAllSavedDownload()
             }
             
             _state.value = ServiceState.IDLE

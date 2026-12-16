@@ -9,18 +9,19 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import ireader.core.log.Log
+import ireader.core.util.DefaultDispatcherProvider
+import ireader.core.util.DispatcherProvider
 import ireader.domain.data.repository.BookRepository
 import ireader.domain.data.repository.ChapterRepository
+import ireader.domain.data.repository.DownloadRepository
 import ireader.domain.models.entities.SavedDownload
 import ireader.domain.models.entities.buildSavedDownload
 import ireader.domain.services.downloaderService.DownloadServiceConstants
 import ireader.domain.services.downloaderService.DownloadServiceConstants.DOWNLOADER_SERVICE_NAME
 import ireader.domain.services.downloaderService.DownloadStateHolder
 import ireader.domain.services.downloaderService.DownloaderService
-import ireader.domain.usecases.download.DownloadUseCases
 import ireader.domain.services.downloaderService.DownloadStatus as LegacyDownloadStatus
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,8 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 /**
  * Android implementation of DownloadService using WorkManager.
@@ -37,17 +36,18 @@ import org.koin.core.component.inject
  * Rebuilt from scratch for complete synchronization, non-destructive pause/resume,
  * and reliable background execution.
  */
+@Suppress("TooManyFunctions")
 class AndroidDownloadService(
-    private val context: Context
-) : DownloadService, KoinComponent {
+    private val context: Context,
+    private val downloadServiceState: DownloadStateHolder,
+    private val bookRepository: BookRepository,
+    private val chapterRepository: ChapterRepository,
+    private val downloadRepository: DownloadRepository,
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
+) : DownloadService {
 
     private val workManager = WorkManager.getInstance(context)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-
-    private val downloadServiceState: DownloadStateHolder by inject()
-    private val bookRepository: BookRepository by inject()
-    private val chapterRepository: ChapterRepository by inject()
-    private val downloadUseCases: DownloadUseCases by inject()
+    private val scope = CoroutineScope(SupervisorJob() + dispatchers.main)
 
     private val _state = MutableStateFlow<ServiceState>(ServiceState.IDLE)
     override val state: StateFlow<ServiceState> = _state.asStateFlow()
@@ -172,7 +172,7 @@ class AndroidDownloadService(
         if (chapterIds.isEmpty()) return ServiceResult.Error("Empty queue")
 
         return try {
-            val chaptersToDownload = withContext(Dispatchers.IO) {
+            val chaptersToDownload = withContext(dispatchers.io) {
                 chapterIds.mapNotNull { chapterId ->
                     val chapter = chapterRepository.findChapterById(chapterId) ?: return@mapNotNull null
                     val contentText = chapter.content.joinToString("")
@@ -192,8 +192,8 @@ class AndroidDownloadService(
                 buildSavedDownload(book, chapter)
             }
 
-            withContext(Dispatchers.IO) {
-                downloadUseCases.insertDownloads(savedDownloads.map { it.toDownload() })
+            withContext(dispatchers.io) {
+                downloadRepository.insertDownloads(savedDownloads.map { it.toDownload() })
             }
 
             val initialProgress = savedDownloads.associate { download ->
@@ -220,7 +220,7 @@ class AndroidDownloadService(
         if (bookIds.isEmpty()) return ServiceResult.Error("Empty queue")
 
         return try {
-            val chaptersToDownload = withContext(Dispatchers.IO) {
+            val chaptersToDownload = withContext(dispatchers.io) {
                 bookIds.flatMap { bookId ->
                     val book = bookRepository.findBookById(bookId) ?: return@flatMap emptyList()
                     chapterRepository.findChaptersByBookId(bookId)
@@ -237,8 +237,8 @@ class AndroidDownloadService(
                 buildSavedDownload(book, chapter)
             }
 
-            withContext(Dispatchers.IO) {
-                downloadUseCases.insertDownloads(savedDownloads.map { it.toDownload() })
+            withContext(dispatchers.io) {
+                downloadRepository.insertDownloads(savedDownloads.map { it.toDownload() })
             }
 
             val initialProgress = savedDownloads.associate { download ->
@@ -308,8 +308,8 @@ class AndroidDownloadService(
                 current.filter { it.chapterId != chapterId }
             }
 
-            withContext(Dispatchers.IO) {
-                downloadUseCases.deleteSavedDownload(
+            withContext(dispatchers.io) {
+                downloadRepository.deleteSavedDownload(
                     ireader.domain.models.entities.Download(
                         chapterId = chapterId,
                         bookId = 0,
@@ -343,8 +343,8 @@ class AndroidDownloadService(
             downloadServiceState.setDownloadProgress(emptyMap())
             downloadServiceState.setDownloads(emptyList())
 
-            withContext(Dispatchers.IO) {
-                downloadUseCases.deleteAllSavedDownload()
+            withContext(dispatchers.io) {
+                downloadRepository.deleteAllSavedDownload()
             }
 
             _state.value = ServiceState.IDLE
@@ -435,9 +435,9 @@ class AndroidDownloadService(
                 current.filter { it.chapterId !in completedChapterIds }
             }
 
-            withContext(Dispatchers.IO) {
+            withContext(dispatchers.io) {
                 completedChapterIds.forEach { chapterId ->
-                    downloadUseCases.deleteSavedDownload(
+                    downloadRepository.deleteSavedDownload(
                         ireader.domain.models.entities.Download(chapterId = chapterId, bookId = 0, priority = 0)
                     )
                 }
@@ -467,9 +467,9 @@ class AndroidDownloadService(
                 current.filter { it.chapterId !in failedChapterIds }
             }
 
-            withContext(Dispatchers.IO) {
+            withContext(dispatchers.io) {
                 failedChapterIds.forEach { chapterId ->
-                    downloadUseCases.deleteSavedDownload(
+                    downloadRepository.deleteSavedDownload(
                         ireader.domain.models.entities.Download(chapterId = chapterId, bookId = 0, priority = 0)
                     )
                 }
