@@ -3,10 +3,12 @@ package ireader.presentation.ui.developerportal
 import ireader.domain.plugins.DeveloperPlugin
 import ireader.domain.plugins.PluginAccessGrant
 import ireader.domain.plugins.PluginStats
+import androidx.compose.runtime.Stable
 
 /**
  * State for Developer Portal screen
  */
+@Stable
 data class DeveloperPortalState(
     val isDeveloper: Boolean = false,
     val isLoading: Boolean = true,

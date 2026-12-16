@@ -32,7 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.platform.LocalClipboardManager
+import ireader.presentation.ui.core.ui.rememberClipboardCopy
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +62,7 @@ fun AboutSettingScreen(
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val uriHandler = LocalUriHandler.current
-    val clipboardManager = LocalClipboardManager.current
+    val copyToClipboard = rememberClipboardCopy()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var isCheckingUpdate by remember { mutableStateOf(false) }
@@ -130,7 +130,7 @@ fun AboutSettingScreen(
                         // Copy to clipboard button
                         IconButton(
                             onClick = {
-                                clipboardManager.setText(AnnotatedString(versionInfo))
+                                copyToClipboard(versionInfo)
                                 scope.launch {
                                     snackbarHostState.showSnackbar(
                                         message = "Version info copied to clipboard",

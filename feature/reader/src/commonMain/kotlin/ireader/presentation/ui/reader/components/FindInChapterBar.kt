@@ -17,6 +17,7 @@ import ireader.i18n.resources.Res
 /**
  * State for find in chapter functionality
  */
+@Stable
 data class FindInChapterState(
     val query: String = "",
     val matches: List<IntRange> = emptyList(),

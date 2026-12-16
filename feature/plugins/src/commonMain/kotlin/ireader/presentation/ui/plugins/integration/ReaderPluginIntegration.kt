@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
 import ireader.domain.plugins.ReaderContext
 import kotlinx.coroutines.CoroutineScope
+import androidx.compose.runtime.Stable
 
 /**
  * Composable integration point for feature plugins in the reader screen
@@ -56,6 +57,7 @@ fun rememberReaderPluginIntegration(
 /**
  * State for reader plugin integration
  */
+@Stable
 data class ReaderPluginState(
     val menuItems: List<ireader.domain.plugins.PluginMenuItem>,
     val contextHandler: ReaderContextHandler,

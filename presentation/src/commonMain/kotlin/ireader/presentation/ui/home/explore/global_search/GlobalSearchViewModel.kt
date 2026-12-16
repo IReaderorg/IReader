@@ -10,6 +10,7 @@ import ireader.presentation.ui.core.viewmodel.BaseViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Stable
 
 data class SearchResult(
     val sourceId: Long,
@@ -102,6 +103,7 @@ class GlobalSearchViewModel(
     }
 }
 
+@Stable
 data class GlobalSearchState(
     val searchQuery: String = "",
     val results: List<SearchResult> = emptyList(),

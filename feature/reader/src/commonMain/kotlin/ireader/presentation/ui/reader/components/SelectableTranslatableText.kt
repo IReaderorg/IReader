@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboardManager
+import ireader.presentation.ui.core.ui.rememberClipboardCopy
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +39,7 @@ fun SelectableTranslatableText(
     onTextSelected: (String) -> Unit = {},
     onTranslateRequest: (String) -> Unit = {}
 ) {
-    val clipboardManager = LocalClipboardManager.current
+    val copyToClipboard = rememberClipboardCopy()
     var showContextMenu by remember { mutableStateOf(false) }
     var selectedText by remember { mutableStateOf("") }
     var menuPosition by remember { mutableStateOf(Offset.Zero) }
@@ -129,7 +129,7 @@ fun SelectableTranslatableText(
                     onTranslateRequest(selectedText)
                 },
                 onCopy = {
-                    clipboardManager.setText(AnnotatedString(selectedText))
+                    copyToClipboard(selectedText)
                 },
                 onDismiss = {
                     showContextMenu = false

@@ -7,7 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Stable
 
+@Stable
 data class NetworkSettingsState(
     val customUserAgent: String = NetworkPreferences.DEFAULT_USER_AGENT,
     val useDefaultUserAgent: Boolean = true,

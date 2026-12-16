@@ -4,10 +4,12 @@ import ireader.domain.plugins.PluginInfo
 import ireader.domain.plugins.PluginType
 import ireader.presentation.ui.plugins.marketplace.PriceFilter
 import ireader.presentation.ui.plugins.marketplace.SortOrder
+import androidx.compose.runtime.Stable
 
 /**
  * State for the Feature Store screen
  */
+@Stable
 data class FeatureStoreState(
     val plugins: List<PluginInfo> = emptyList(),
     val filteredPlugins: List<PluginInfo> = emptyList(),

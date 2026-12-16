@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import ireader.i18n.resources.*
 import ireader.i18n.resources.language_added
+import androidx.compose.runtime.Stable
 
 class BrowseSettingsViewModel(
     private val browsePreferences: BrowsePreferences,
@@ -92,6 +93,7 @@ class BrowseSettingsViewModel(
     }
 }
 
+@Stable
 data class BrowseSettingsState(
     val availableLanguages: List<String> = emptyList(),
     val selectedLanguages: Set<String> = emptySet() // Empty = all languages

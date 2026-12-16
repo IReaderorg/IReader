@@ -129,7 +129,7 @@ private fun ResourceUsageItem(
         Spacer(modifier = Modifier.height(8.dp))
         
         LinearProgressIndicator(
-            progress = percentage.coerceIn(0f, 1f),
+            progress = { percentage.coerceIn(0f, 1f) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp),

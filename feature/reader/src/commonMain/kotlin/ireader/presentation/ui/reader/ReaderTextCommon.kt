@@ -85,6 +85,7 @@ import ireader.presentation.imageloader.IImageLoader
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.reader.components.SelectableTranslatableText
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
+import androidx.compose.runtime.Stable
 
 internal val ReaderScreenViewModel.readerForeground: Color
     @Composable get() = if (LocalEInkMode.current) Color.Black else textColor.value.toComposeColor()
@@ -93,6 +94,7 @@ internal val ReaderScreenViewModel.readerBackground: Color
     @Composable get() = if (LocalEInkMode.current) Color.White else backgroundColor.value.toComposeColor()
 
 @androidx.compose.runtime.Immutable
+@Stable
 data class ReaderTextPreferencesState(
     val fontSize: Int,
     val lineHeight: Int,

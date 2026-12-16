@@ -21,6 +21,7 @@ import org.koin.compose.koinInject
 /**
  * State for broken plugin/source handling.
  */
+@Stable
 data class BrokenItemState(
     val showBrokenPlugin: Boolean = false,
     val showUnavailableSource: Boolean = false,

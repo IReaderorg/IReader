@@ -149,7 +149,7 @@ fun ChapterArtPromptResultDialog(
     onCopyPrompt: () -> Unit
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+    val copyToClipboard = ireader.presentation.ui.core.ui.rememberClipboardCopy()
     var copied by remember { mutableStateOf(false) }
     
     AlertDialog(
@@ -199,7 +199,7 @@ fun ChapterArtPromptResultDialog(
             Row {
                 TextButton(
                     onClick = {
-                        clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(prompt))
+                        copyToClipboard(prompt)
                         copied = true
                         onCopyPrompt()
                     }

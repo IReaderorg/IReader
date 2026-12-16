@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
+import androidx.compose.runtime.Stable
 
 /**
  * ViewModel for managing cloud backup state and operations
@@ -25,6 +26,7 @@ class CloudBackupViewModel(
     private val credentialsRepository: SourceCredentialsRepository
 ) : StateViewModel<CloudBackupViewModel.State>(State()) {
 
+    @Stable
     data class State(
         val selectedProvider: CloudProvider? = null,
         val isAuthenticated: Boolean = false,

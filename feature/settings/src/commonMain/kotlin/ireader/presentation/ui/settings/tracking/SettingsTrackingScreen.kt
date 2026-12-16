@@ -602,10 +602,10 @@ private fun AniListLoginDialog(
                         }
                         
                         // Copy URL button
-                        val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+                        val copyToClipboard = ireader.presentation.ui.core.ui.rememberClipboardCopy()
                         TextButton(
                             onClick = {
-                                clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(authUrl))
+                                copyToClipboard(authUrl)
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {

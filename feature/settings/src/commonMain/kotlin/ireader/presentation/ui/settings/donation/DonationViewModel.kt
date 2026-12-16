@@ -5,6 +5,7 @@ import ireader.domain.usecases.donation.DonationUseCases
 import ireader.domain.usecases.donation.GetFundingGoalsUseCase
 import ireader.presentation.ui.core.viewmodel.StateViewModel
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Stable
 
 /**
  * ViewModel for the DonationScreen
@@ -15,6 +16,7 @@ class DonationViewModel(
     private val donationUseCases: DonationUseCases
 ) : StateViewModel<DonationViewModel.State>(State()) {
     
+    @Stable
     data class State(
         val fundingGoals: List<FundingGoal> = emptyList(),
         val isLoading: Boolean = false,

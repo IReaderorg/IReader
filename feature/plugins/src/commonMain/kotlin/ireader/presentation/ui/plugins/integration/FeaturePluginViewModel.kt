@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Stable
 
 /**
  * ViewModel for managing feature plugin integration state
@@ -79,6 +80,7 @@ class FeaturePluginViewModel(
 /**
  * State holder for feature plugin integration
  */
+@Stable
 data class FeaturePluginState(
     val menuItems: List<PluginMenuItem> = emptyList(),
     val screens: List<PluginScreen> = emptyList(),

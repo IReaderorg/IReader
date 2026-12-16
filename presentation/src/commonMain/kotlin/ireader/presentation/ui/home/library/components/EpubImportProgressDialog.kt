@@ -20,6 +20,7 @@ import ireader.i18n.resources.Res
 /**
  * State for individual file import
  */
+@Stable
 data class FileImportState(
     val fileName: String,
     val status: ImportStatus,

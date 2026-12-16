@@ -15,7 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import ireader.presentation.ui.core.ui.rememberClipboardCopy
 import androidx.compose.ui.text.AnnotatedString
 import ireader.presentation.core.LocalNavigator
 import ireader.presentation.core.safePopBackStack
@@ -34,7 +34,7 @@ class CharacterArtDetailScreenSpec(
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
         val vm: CharacterArtViewModel = getIViewModel()
         val state by vm.state.collectAsState()
-        val clipboardManager = LocalClipboardManager.current
+        val copyToClipboard = rememberClipboardCopy()
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         
@@ -64,7 +64,7 @@ class CharacterArtDetailScreenSpec(
                         }
                     }
                     // Copy to clipboard as a simple share mechanism
-                    clipboardManager.setText(AnnotatedString(shareText))
+                    copyToClipboard(shareText)
                     scope.launch {
                         snackbarHostState.showSnackbar("Art info copied to clipboard!")
                     }

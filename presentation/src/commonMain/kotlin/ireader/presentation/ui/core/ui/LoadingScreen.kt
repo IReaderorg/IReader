@@ -24,7 +24,7 @@ fun LoadingScreen(
     ) {
         if (disableAnimation) {
             // Static progress indicator - just shows a circle without animation
-            CircularProgressIndicator(progress = 0.75f)
+            CircularProgressIndicator(progress = { 0.75f })
         } else {
             // Animated progress indicator (default behavior)
             CircularProgressIndicator()

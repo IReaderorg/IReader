@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import ireader.core.source.model.Page
 import ireader.domain.models.entities.Glossary
 import ireader.domain.models.entities.TranslatedChapter
+import androidx.compose.runtime.Stable
 
+@Stable
 data class ChapterTranslationState(
     val isShowingTranslation: Boolean = false,
     val hasTranslation: Boolean = false,

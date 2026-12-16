@@ -10,6 +10,7 @@ import ireader.presentation.ui.core.viewmodel.BaseViewModel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Stable
 
 class BrowseSettingsViewModel(
     private val browsePreferences: BrowsePreferences
@@ -97,6 +98,7 @@ class BrowseSettingsViewModel(
     }
 }
 
+@Stable
 data class BrowseSettingsState(
     val concurrentSearches: Int = 3,
     val selectedLanguages: Set<String> = setOf("en"),

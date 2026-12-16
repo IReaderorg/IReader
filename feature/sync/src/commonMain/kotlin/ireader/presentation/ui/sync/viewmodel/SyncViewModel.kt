@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Stable
 
 /**
  * ViewModel for the Local WiFi Book Sync feature.
@@ -50,6 +51,7 @@ class SyncViewModel(
     /**
      * State for the sync screen.
      */
+    @Stable
     data class State(
         val discoveredDevices: List<DiscoveredDevice> = emptyList(),
         val savedDevices: List<SavedDevice> = emptyList(),

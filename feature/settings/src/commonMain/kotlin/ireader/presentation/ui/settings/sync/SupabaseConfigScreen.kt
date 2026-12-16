@@ -76,7 +76,7 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalClipboardManager
+import ireader.presentation.ui.core.ui.rememberClipboardCopy
 import androidx.compose.ui.text.AnnotatedString
 import kotlinx.coroutines.launch
 import ireader.domain.utils.extensions.currentTimeToLong
@@ -93,7 +93,7 @@ class SupabaseConfigScreen  {
         val state by viewModel.state.collectAsState()
         val snackbarHostState = remember { SnackbarHostState() }
         val coroutineScope = rememberCoroutineScope()
-        val clipboardManager = LocalClipboardManager.current
+        val copyToClipboard = rememberClipboardCopy()
         var advancedExpanded by remember { mutableStateOf(false) }
         
         Scaffold(
@@ -140,14 +140,14 @@ class SupabaseConfigScreen  {
                             }
                         },
                         onCopySetupSql = {
-                            clipboardManager.setText(AnnotatedString(viewModel.getSetupSqlScript()))
+                            copyToClipboard(viewModel.getSetupSqlScript())
                             coroutineScope.launch {
                                 snackbarHostState.showSnackbar("Setup SQL script copied to clipboard!")
                             }
                         },
                         onShareConfig = {
                             val exported = viewModel.exportConfig()
-                            clipboardManager.setText(AnnotatedString(exported))
+                            copyToClipboard(exported)
                             coroutineScope.launch {
                                 snackbarHostState.showSnackbar("Configuration copied to clipboard!")
                             }

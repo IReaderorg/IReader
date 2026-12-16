@@ -9,7 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import ireader.presentation.ui.core.ui.rememberClipboardCopy
+import ireader.presentation.ui.core.ui.rememberClipboardPaste
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
@@ -89,7 +90,8 @@ fun JsonDialog(
 
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var editableJson by remember(jsonContent) { mutableStateOf(jsonContent) }
-    val clipboardManager = LocalClipboardManager.current
+    val copyToClipboard = rememberClipboardCopy()
+    val pasteFromClipboard = rememberClipboardPaste()
     
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -107,7 +109,7 @@ fun JsonDialog(
                 ) {
                     TextButton(
                         onClick = {
-                            clipboardManager.setText(AnnotatedString(editableJson))
+                            copyToClipboard(editableJson)
                         }
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -116,8 +118,8 @@ fun JsonDialog(
                     }
                     TextButton(
                         onClick = {
-                            clipboardManager.getText()?.let {
-                                editableJson = it.text
+                            pasteFromClipboard { pasted ->
+                                editableJson = pasted
                             }
                         }
                     ) {

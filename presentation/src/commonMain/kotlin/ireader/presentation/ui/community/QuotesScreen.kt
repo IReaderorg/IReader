@@ -21,7 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
+import ireader.presentation.ui.core.ui.rememberClipboardCopy
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -282,7 +282,7 @@ private fun InstagramQuoteCard(
     modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val clipboardManager = LocalClipboardManager.current
+    val copyToClipboard = rememberClipboardCopy()
     
     // Random gradient for visual variety
     val gradients = remember {
@@ -413,7 +413,7 @@ private fun InstagramQuoteCard(
                             } else {
                                 "\"${quote.text}\" — ${quote.bookTitle}"
                             }
-                            clipboardManager.setText(AnnotatedString(quoteWithInfo))
+                            copyToClipboard(quoteWithInfo)
                         },
                         leadingIcon = { Icon(Icons.Default.ContentCopy, null) }
                     )

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ireader.domain.utils.extensions.currentTimeToLong
+import androidx.compose.runtime.Stable
 
 class GoogleDriveViewModel(
     private val googleDriveService: GoogleDriveBackupService,
@@ -26,6 +27,7 @@ class GoogleDriveViewModel(
     private val insertUseCases: LocalInsertUseCases
 ) : StateViewModel<GoogleDriveViewModel.State>(State()) {
     
+    @Stable
     data class State(
         val isConnected: Boolean = false,
         val accountEmail: String? = null,

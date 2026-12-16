@@ -3,11 +3,13 @@ package ireader.presentation.ui.plugins.marketplace
 import ireader.domain.plugins.PluginInfo
 import ireader.domain.plugins.PluginRepositoryEntity
 import ireader.domain.plugins.PluginType
+import androidx.compose.runtime.Stable
 
 /**
  * State for the Plugin Marketplace screen
  * Requirements: 2.1, 2.2, 2.3, 16.1, 16.2, 16.3, 16.4, 16.5
  */
+@Stable
 data class PluginMarketplaceState(
     val plugins: List<PluginInfo> = emptyList(),
     val filteredPlugins: List<PluginInfo> = emptyList(),

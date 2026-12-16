@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Stable
 
 /**
  * Screen model for download queue management following Mihon's pattern
@@ -19,6 +20,7 @@ class DownloadQueueScreenModel(
     private val downloadManagerUseCase: DownloadManagerUseCase
 ) : IReaderStateScreenModel<DownloadQueueScreenModel.State>(State()) {
     
+    @Stable
     data class State(
         val downloadQueue: List<DownloadItem> = emptyList(),
         val downloadStats: DownloadStats = DownloadStats(),
@@ -234,6 +236,7 @@ class DownloadSettingsScreenModel(
     private val downloadCacheUseCase: DownloadCacheUseCase
 ) : IReaderStateScreenModel<DownloadSettingsScreenModel.State>(State()) {
     
+    @Stable
     data class State(
         val config: DownloadQueueConfig = DownloadQueueConfig(),
         val cacheSize: Long = 0L,

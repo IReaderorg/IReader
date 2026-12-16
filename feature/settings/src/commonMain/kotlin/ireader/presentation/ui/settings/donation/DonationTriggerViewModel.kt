@@ -12,6 +12,7 @@ import ireader.domain.models.donation.toPromptMessage
 import ireader.domain.usecases.donation.DonationUseCases
 import ireader.presentation.ui.core.viewmodel.StateViewModel
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Stable
 
 /**
  * ViewModel for managing donation trigger state
@@ -43,6 +44,7 @@ class DonationTriggerViewModel(
     private val donationUseCases: DonationUseCases
 ) : StateViewModel<DonationTriggerViewModel.State>(State()) {
     
+    @Stable
     data class State(
         val currentPrompt: DonationPromptMessage? = null,
         val isLoading: Boolean = false

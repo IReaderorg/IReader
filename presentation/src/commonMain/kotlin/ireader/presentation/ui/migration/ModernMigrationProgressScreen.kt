@@ -250,7 +250,7 @@ private fun OverallProgressCard(state: MigrationProgressState) {
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
-                        progress = animatedProgress,
+                        progress = { animatedProgress },
                         modifier = Modifier.fillMaxSize(),
                         strokeWidth = 6.dp,
                         color = MaterialTheme.colorScheme.primary,
@@ -266,7 +266,7 @@ private fun OverallProgressCard(state: MigrationProgressState) {
             }
 
             LinearProgressIndicator(
-                progress = animatedProgress,
+                progress = { animatedProgress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp)
@@ -399,7 +399,7 @@ private fun CurrentMigrationCard(
                     }
 
                     LinearProgressIndicator(
-                        progress = progress,
+                        progress = { progress },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
