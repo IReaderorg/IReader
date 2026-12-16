@@ -54,6 +54,11 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation(kotlin("test-junit"))
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.compose.ui.test)
+    testImplementation(libs.sqldelight.jvm)
+    testImplementation(project(Modules.coreUi))
+    testImplementation(project(Modules.coreIcons))
 }
 
 val isPreview: Boolean

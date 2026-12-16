@@ -61,6 +61,7 @@ jobs:
             :feature:sourcecreator:desktopTest
             :feature:sync:desktopTest
             :presentation:desktopTest
+            :desktop:test
             :core-utils:koverXmlReport
             :domain:koverXmlReport
             :data:koverXmlReport
