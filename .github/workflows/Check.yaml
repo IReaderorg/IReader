@@ -48,6 +48,8 @@ jobs:
           :plugin-api:checkKotlinAbi
           :data:verifyCommonMainDatabaseMigration
           :core-utils:desktopTest
+          :core-utils:testAndroidHostTest
+          :core-utils:koverVerify
           :source-api:desktopTest
           :domain-plugins:desktopTest
           :domain:desktopTest

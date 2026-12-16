@@ -118,6 +118,8 @@ fun VoiceSelectionDialog(
                                                     ttsService.kokoroAdapter.setVoice(voice.id)
                                                     
                                                     Log.info { "Kokoro voice selected: ${voice.name}" }
+                                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                                    throw e
                                                 } catch (e: Exception) {
                                                     Log.error("Failed to set Kokoro voice", e)
                                                 }

@@ -234,6 +234,8 @@ class DownloaderViewModel(
                     if (book != null) {
                         loaded[bookId] = BookCover.from(book)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Ignore lookup error
                 }

@@ -111,6 +111,8 @@ class ReaderContentViewModel(
 
                 loadGlossary(bookId)
 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to initialize reader", e)
                 setState(
@@ -256,6 +258,8 @@ class ReaderContentViewModel(
                         )
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Failed to refresh chapters: ${e.message}" }
             }
@@ -626,6 +630,8 @@ class ReaderContentViewModel(
                 scrollToEnd = null,
                 forceRemote = true
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to fetch chapter from remote")
             updateSuccessState { it.copy(isLoadingContent = false) }
@@ -697,6 +703,8 @@ class ReaderContentViewModel(
                 }
 
                 preloadChapter(next, knownDbChapter = dbChapter)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
             }
         }
@@ -760,6 +768,8 @@ class ReaderContentViewModel(
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Error preloading multiple chapters: ${e.message}")
             }
@@ -789,6 +799,8 @@ class ReaderContentViewModel(
                         showRepairBanner = isBroken
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to check chapter health", e)
             }
@@ -823,6 +835,8 @@ class ReaderContentViewModel(
                     updateSuccessState { it.copy(isRepairing = false) }
                     showSnackBar(UiText.DynamicString("Repair failed: ${error.message}"))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateSuccessState { it.copy(isRepairing = false) }
                 showSnackBar(UiText.DynamicString("Repair failed: ${e.message}"))
@@ -864,6 +878,8 @@ class ReaderContentViewModel(
                 } else {
                     showSnackBar(UiText.DynamicString("Failed to report chapter"))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Failed to report chapter: ${e.message}"))
             }
@@ -877,6 +893,8 @@ class ReaderContentViewModel(
             try {
                 getGlossaryByBookIdUseCase.subscribe(bookId).collect { _ ->
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to load glossary", e)
             }

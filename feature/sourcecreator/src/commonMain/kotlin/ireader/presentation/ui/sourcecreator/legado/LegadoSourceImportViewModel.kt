@@ -102,6 +102,8 @@ class LegadoSourceImportViewModel(
                 val resolvedUrl = sourceImporter.parseImportUrl(url) ?: url
                 val response = httpClient.getText(resolvedUrl)
                 parseJson(response.bodyText)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update { 
                     it.copy(
@@ -121,6 +123,8 @@ class LegadoSourceImportViewModel(
                 val resolvedUrl = sourceImporter.parseImportUrl(repository.url) ?: repository.url
                 val response = httpClient.getText(resolvedUrl)
                 parseJson(response.bodyText)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update { 
                     it.copy(
@@ -212,6 +216,8 @@ class LegadoSourceImportViewModel(
                         snackbarMessage = "Imported ${sourcesToImport.size} source(s)"
                     ) 
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update { 
                     it.copy(

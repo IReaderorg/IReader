@@ -85,6 +85,8 @@ class ScreenContentViewModel(
                     )
                     Log.error("$TAG: Failed to check for updates", error)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _appUpdateState.value = _appUpdateState.value.copy(
                     isLoading = false,
@@ -236,6 +238,8 @@ class ScreenContentViewModel(
                         Log.error { "$TAG: Download failed: $error" }
                     }
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _appUpdateState.update { current ->
                     current.copy(
@@ -260,6 +264,8 @@ class ScreenContentViewModel(
         
         try {
             appUpdateChecker.installApk(filePath)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _appUpdateState.update { current -> current.copy(error = e.message) }
         }

@@ -35,11 +35,15 @@ class TrackingSyncWorker(
                         try {
                             val success = trackingRepository.syncTrack(track.mangaId, service.id)
                             if (success) syncedCount++ else failedCount++
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error(e, "Failed to sync track ${track.id}")
                             failedCount++
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error(e, "Failed to get tracks for service ${service.name}")
                 }
@@ -47,6 +51,8 @@ class TrackingSyncWorker(
             
             Log.info { "Tracking sync completed: $syncedCount synced, $failedCount failed" }
             Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Tracking sync failed")
             Result.retry()

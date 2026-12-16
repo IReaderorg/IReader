@@ -28,6 +28,8 @@ data class GlobalSearchScreenSpec(
         val decodedQuery = query?.let { 
             try {
                 it.decodeURLPart()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 it // fallback to original if decode fails
             }

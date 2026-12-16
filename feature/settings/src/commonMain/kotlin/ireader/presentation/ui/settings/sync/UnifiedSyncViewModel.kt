@@ -209,6 +209,8 @@ class UnifiedSyncViewModel(
         scope.launch {
             try {
                 remoteRepository?.signOut()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
             }
             supabasePreferences.userSupabaseUrl().set("")

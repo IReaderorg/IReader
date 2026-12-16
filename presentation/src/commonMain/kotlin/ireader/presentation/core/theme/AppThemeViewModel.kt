@@ -102,6 +102,8 @@ class AppThemeViewModel(
                 } else {
                     dynamicColorScheme.darkColorScheme()
                 } ?: baseTheme.materialColors.toComposeColorScheme()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 baseTheme.materialColors.toComposeColorScheme()
             }

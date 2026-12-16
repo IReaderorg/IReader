@@ -97,6 +97,8 @@ class AppUpdateViewModel(
                     )
                     Log.error("$TAG: Failed to check for updates", error)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -262,6 +264,8 @@ class AppUpdateViewModel(
                         Log.error { "$TAG: Download failed: $error" }
                     }
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update { current ->
                     current.copy(
@@ -286,6 +290,8 @@ class AppUpdateViewModel(
         
         try {
             updateChecker.installApk(filePath)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _state.update { current -> current.copy(error = e.message) }
             Log.error("$TAG: Install failed", e)

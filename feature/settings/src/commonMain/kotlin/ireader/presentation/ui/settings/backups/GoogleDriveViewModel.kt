@@ -91,6 +91,8 @@ class GoogleDriveViewModel(
                 _isConnected.value = isAuth
                 if (isAuth) loadBackups()
                 updateState { it.copy(isConnected = isAuth) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _isConnected.value = false
                 updateState { it.copy(isConnected = false) }
@@ -254,6 +256,8 @@ class GoogleDriveViewModel(
                 }.onFailure { error ->
                     _errorMessage.value = "Failed to create backup: ${error.message}"
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _errorMessage.value = "Failed to create backup: ${e.message}"
             } finally {
@@ -297,12 +301,16 @@ class GoogleDriveViewModel(
                         }
                         
                         _successMessage.value = "Backup restored successfully. Please restart the app."
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         _errorMessage.value = "Failed to restore data: ${e.message}"
                     }
                 }.onFailure { error ->
                     _errorMessage.value = "Failed to download backup: ${error.message}"
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _errorMessage.value = "Failed to restore backup: ${e.message}"
             } finally {

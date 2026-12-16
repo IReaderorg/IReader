@@ -145,6 +145,8 @@ class ExploreViewModel(
                 // Initialize filters from source - wrapped in try-catch for plugin compatibility
                 val filters = try {
                     source.getFilters()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Plugin compatibility error (IllegalAccessError, NoSuchMethodError, etc.)
                     Log.error { "[ExploreViewModel] Plugin compatibility error loading filters: ${e.message}" }
@@ -167,6 +169,8 @@ class ExploreViewModel(
                     // Start with default listing - also wrapped for safety
                     val listings = try {
                         source.getListings()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.error { "[ExploreViewModel] Plugin error getting listings: ${e.message}" }
                         handlePluginCompatibilityError(catalog.name, e)
@@ -183,6 +187,8 @@ class ExploreViewModel(
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Catch-all for any other plugin errors
                 Log.error { "[ExploreViewModel] Unexpected error initializing source: ${e.message}" }
@@ -393,6 +399,8 @@ class ExploreViewModel(
                         translateTitles = true,
                         translateDescriptions = false // Don't translate descriptions in explore screen
                     )
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "[ExploreViewModel] Auto-translation failed: ${e.message}" }
                     pageInfo // Return original on error
@@ -795,6 +803,8 @@ class ExploreViewModel(
     fun openLocalFolderAction(): Boolean {
         return try {
             exploreUseCases.openLocalFolder.open()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to open local folder" }
             false

@@ -159,6 +159,8 @@ suspend fun <T> retryWithExponentialBackoff(
                 return result
             }
             lastException = result.exceptionOrNull()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             lastException = e
         }

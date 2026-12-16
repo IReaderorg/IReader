@@ -234,6 +234,8 @@ fun AboutSettingScreen(
                                         message = "Opening releases page. Check if a newer version is available.",
                                         duration = androidx.compose.material3.SnackbarDuration.Long
                                     )
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
                                 } catch (uriException: Exception) {
                                     // Failed to open browser
                                     snackbarHostState.showSnackbar(
@@ -243,6 +245,8 @@ fun AboutSettingScreen(
                                 }
                                 
                                 isCheckingUpdate = false
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 isCheckingUpdate = false
                                 // Network or other error

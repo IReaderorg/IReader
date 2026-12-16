@@ -240,13 +240,16 @@ class PiperJNISynthesizer {
             // Write input text
             inputFile.writeText(text)
             
+            val exe = requireNotNull(piperExecutable) { "Piper executable not initialized" }
+            val resolvedModelPath = requireNotNull(modelPath) { "Piper model path not initialized" }
+            val resolvedConfigPath = requireNotNull(configPath) { "Piper config path not initialized" }
             // Build command
             val command = buildList {
-                add(piperExecutable!!.absolutePath)
+                add(exe.absolutePath)
                 add("--model")
-                add(modelPath!!)
+                add(resolvedModelPath)
                 add("--config")
-                add(configPath!!)
+                add(resolvedConfigPath)
                 add("--output_file")
                 add(outputFile.toString())
                 
@@ -267,7 +270,7 @@ class PiperJNISynthesizer {
             Log.info { "PiperJNISynthesizer: Running command: ${command.joinToString(" ")}" }
             
             // Execute piper with working directory set to where the executable is
-            val workingDir = piperExecutable!!.parentFile
+            val workingDir = exe.parentFile
             val process = ProcessBuilder(command)
                 .directory(workingDir)
                 .redirectInput(inputFile)

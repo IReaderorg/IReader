@@ -116,6 +116,8 @@ class ReaderSettingsViewModel(
                 val remoteFonts = fontUseCase.getRemoteFonts()
                 val popularFonts = listOf("Lora", "Merriweather", "Roboto", "Open Sans", "Lato", "Montserrat", "Poppins", "Raleway", "PT Serif", "Playfair Display", "Noto Sans", "Ubuntu", "Nunito", "Source Sans Pro")
                 fonts = (popularFonts + remoteFonts).distinct().sorted()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.error("Failed to load fonts", e)
                 fonts = listOf("Lora", "Merriweather", "Roboto", "Open Sans", "Lato", "Montserrat", "Poppins", "Raleway", "PT Serif", "Playfair Display", "Noto Sans", "Ubuntu", "Nunito", "Source Sans Pro", "Crimson Text", "Libre Baskerville")

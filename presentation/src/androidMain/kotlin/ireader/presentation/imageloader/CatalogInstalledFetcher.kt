@@ -36,6 +36,8 @@ class CatalogInstalledFetcher(
                     try {
                         val icon = packageManger.getApplicationIcon(data.pkgName) as Drawable
                         return ImageFetchResult(image = icon.asImage(), isSampled = true, DataSource.DISK)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         // If app icon fails, return null to let mapper handle iconUrl
                         return null

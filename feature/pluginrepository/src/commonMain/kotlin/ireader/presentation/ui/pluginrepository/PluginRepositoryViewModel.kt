@@ -109,6 +109,8 @@ class PluginRepositoryViewModel(
                 
                 // Auto-fetch catalogs for the newly added repository
                 triggerDebouncedAutoFetch()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isRefreshing = false,
@@ -132,6 +134,8 @@ class PluginRepositoryViewModel(
                 synchronized(cacheLock) {
                     pluginCache.remove(url)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     error = "Failed to remove repository: ${e.message}"
@@ -149,6 +153,8 @@ class PluginRepositoryViewModel(
                     // Auto-fetch catalogs when repository is toggled (debounced)
                     triggerDebouncedAutoFetch()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     error = "Failed to update repository: ${e.message}"
@@ -189,6 +195,8 @@ class PluginRepositoryViewModel(
                         error = "Failed to refresh: ${e.message}"
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val entity = repository.getByUrl(url)
                 entity?.let {
@@ -266,6 +274,8 @@ class PluginRepositoryViewModel(
                     "Plugins from $domain"
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             "Custom Repository"
         }

@@ -51,6 +51,8 @@ class FeaturePluginViewModel(
                 val pluginScreens = featurePluginIntegration.getPluginScreens()
                 _screens.value = pluginScreens
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _error.value = "Failed to load plugin data: ${e.message}"
             } finally {

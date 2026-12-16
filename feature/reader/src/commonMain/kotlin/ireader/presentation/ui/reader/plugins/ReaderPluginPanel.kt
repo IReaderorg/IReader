@@ -76,6 +76,8 @@ fun ReaderPluginPanel(
                 Log.debug { "ReaderPluginPanel: Loading screen for plugin ${selectedPlugin?.manifest?.id}" }
                 currentScreen = uiProvider.getScreen("main", context)
                 Log.debug { "ReaderPluginPanel: Screen loaded: ${currentScreen?.id}, components: ${currentScreen?.components?.size}" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "ReaderPluginPanel: Failed to load plugin screen" }
                 error = e.message ?: "Failed to load plugin screen"
@@ -102,6 +104,8 @@ fun ReaderPluginPanel(
                     if (updatedScreen != null) {
                         currentScreen = updatedScreen
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     error = e.message ?: "Failed to handle event"
                 }
@@ -175,6 +179,8 @@ fun ReaderPluginPanel(
                                         error = null
                                         try {
                                             currentScreen = uiProvider.getScreen("main", context)
+                                        } catch (e: kotlinx.coroutines.CancellationException) {
+                                            throw e
                                         } catch (e: Exception) {
                                             error = e.message ?: "Failed to load plugin screen"
                                         }

@@ -27,8 +27,9 @@ class PiperSubprocessSynthesizer {
     suspend fun initialize(modelPath: String, configPath: String): Boolean = withContext(Dispatchers.IO) {
         try {
             // Find piper.exe
-            piperExecutable = findPiperExecutable()
-            if (piperExecutable == null || !piperExecutable!!.exists()) {
+            val exe = findPiperExecutable()
+            piperExecutable = exe
+            if (exe == null || !exe.exists()) {
                 throw IllegalStateException("piper.exe not found")
             }
             
@@ -59,7 +60,10 @@ class PiperSubprocessSynthesizer {
      * Synthesize text to audio using piper.exe subprocess
      */
     suspend fun synthesize(text: String): ByteArray = withContext(Dispatchers.IO) {
-        if (piperExecutable == null || currentModelPath == null) {
+        val exe = piperExecutable
+        val modelPath = currentModelPath
+        val configPath = currentConfigPath
+        if (exe == null || modelPath == null || configPath == null) {
             throw IllegalStateException("Piper not initialized")
         }
         
@@ -78,16 +82,16 @@ class PiperSubprocessSynthesizer {
             
             // Build command
             val command = buildList {
-                add(piperExecutable!!.absolutePath)
+                add(exe.absolutePath)
                 add("--model")
-                add(currentModelPath!!)
+                add(modelPath)
                 add("--config")
-                add(currentConfigPath!!)
+                add(configPath)
                 add("--output_file")
                 add(outputFile.toString())
                 
                 // Add espeak-ng data directory
-                val espeakDataDir = piperExecutable!!.parentFile.resolve("espeak-ng-data")
+                val espeakDataDir = exe.parentFile.resolve("espeak-ng-data")
                 if (espeakDataDir.exists()) {
                     add("--espeak_data")
                     add(espeakDataDir.absolutePath)
@@ -101,7 +105,7 @@ class PiperSubprocessSynthesizer {
             }
             
             // Execute piper with working directory set to where the DLLs are
-            val workingDir = piperExecutable!!.parentFile
+            val workingDir = exe.parentFile
             val process = ProcessBuilder(command)
                 .directory(workingDir)  // Set working directory to where piper.exe and DLLs are
                 .redirectInput(inputFile)

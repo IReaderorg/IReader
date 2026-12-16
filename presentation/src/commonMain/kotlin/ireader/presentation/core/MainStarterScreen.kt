@@ -196,6 +196,8 @@ object MainStarterScreen {
                         navController.navigateTo(ReaderScreenSpec(info.novelId, info.chapterId))
                     } else {
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                 }
             }

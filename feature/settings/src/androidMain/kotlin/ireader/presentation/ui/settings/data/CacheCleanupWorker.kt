@@ -35,6 +35,8 @@ class CacheCleanupWorker(
             
             Log.info { "Cache cleanup completed: deleted $deletedCount files (${deletedSize / 1024}KB)" }
             Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Cache cleanup failed")
             Result.failure()

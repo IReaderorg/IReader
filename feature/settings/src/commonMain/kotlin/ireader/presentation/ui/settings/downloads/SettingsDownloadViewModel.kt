@@ -175,6 +175,8 @@ class SettingsDownloadViewModel(
                 _downloadCacheSize.value = 0L
                 showSnackbar("Download cache cleared")
                 Log.info { "Download cache cleared" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to clear download cache")
                 showSnackbar("Failed to clear download cache: ${e.message}")

@@ -103,6 +103,8 @@ class CategoryScreenViewModel(
                     .filter { it.category.id != ireader.domain.models.entities.Category.UNCATEGORIZED_ID }
                     .filter { it.isSystemCategory || showEmpty || it.bookCount > 0 }
                 _categories.value = list
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // Ignore errors during refresh
             }

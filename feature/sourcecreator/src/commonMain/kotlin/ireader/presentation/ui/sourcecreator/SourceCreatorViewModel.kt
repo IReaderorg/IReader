@@ -56,6 +56,8 @@ class SourceCreatorViewModel(
             val source = json.decodeFromString<UserSource>(jsonString)
             _state.value = SourceCreatorState.fromUserSource(source)
             _state.update { it.copy(snackbarMessage = "Source loaded from JSON") }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _state.update { it.copy(snackbarMessage = "Invalid JSON: ${e.message}") }
         }
@@ -82,6 +84,8 @@ class SourceCreatorViewModel(
                 // Refresh the catalog store so sources appear immediately
                 catalogStore.refreshUserSources()
                 _state.update { it.copy(isSaving = false, snackbarMessage = "Source saved successfully") }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update { it.copy(isSaving = false, snackbarMessage = "Error saving: ${e.message}") }
             }

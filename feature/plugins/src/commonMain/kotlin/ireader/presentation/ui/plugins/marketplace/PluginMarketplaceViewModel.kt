@@ -119,6 +119,8 @@ class PluginMarketplaceViewModel(
                     } else null
                 )
                 applyFilters()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -149,6 +151,8 @@ class PluginMarketplaceViewModel(
                     entry.toPluginInfo(repository)
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             repositoryRepository.updateError(
                 repository.id,
@@ -187,6 +191,8 @@ class PluginMarketplaceViewModel(
                     isRefreshing = false
                 )
                 applyFilters()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isRefreshing = false,
@@ -217,6 +223,8 @@ class PluginMarketplaceViewModel(
     private fun PluginIndexEntry.toPluginInfo(repository: PluginRepositoryEntity): PluginInfo {
         val pluginType = try {
             PluginType.valueOf(type.uppercase())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             PluginType.FEATURE
         }
@@ -236,6 +244,8 @@ class PluginMarketplaceViewModel(
         val platformList = platforms.mapNotNull { platformStr ->
             try {
                 ireader.plugin.api.Platform.valueOf(platformStr.uppercase())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -457,6 +467,8 @@ class PluginMarketplaceViewModel(
                             error = "Failed to install ${plugin.manifest.name}: ${error.message}"
                         )
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updatePluginStatus(pluginId, PluginStatus.ERROR)
                 _state.value = _state.value.copy(

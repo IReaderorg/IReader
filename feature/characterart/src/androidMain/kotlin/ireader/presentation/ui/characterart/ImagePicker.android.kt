@@ -70,6 +70,8 @@ actual class ImagePicker(
                         onImageReady(bytes, fileName, uri.toString())
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to read image from URI: $uri", e)
                 // Error handling - could add error callback

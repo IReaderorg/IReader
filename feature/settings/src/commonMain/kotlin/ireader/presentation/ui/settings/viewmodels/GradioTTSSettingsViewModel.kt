@@ -197,6 +197,8 @@ class GradioTTSSettingsViewModel(
                     ) }
                     Log.error { "$TAG: Test failed for $configId: ${error.message}" }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(
                     isTesting = false,

@@ -103,6 +103,8 @@ class MyQuotesViewModel(
             val styleName = uiPreferences.preferredQuoteStyle().get()
             _preferredQuoteStyle.value = try {
                 QuoteCardStyle.valueOf(styleName)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 QuoteCardStyle.GRADIENT_SUNSET
             }
@@ -261,6 +263,8 @@ class MyQuotesViewModel(
             val finalUsername = try {
                 val user = getCurrentUser()
                 user?.username?.takeIf { it.isNotBlank() } ?: username.ifBlank { "Anonymous" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 username.ifBlank { "Anonymous" }
             }
@@ -416,6 +420,8 @@ class MyQuotesViewModel(
             val username = try {
                 val user = getCurrentUser()
                 user?.username?.takeIf { it.isNotBlank() } ?: "Anonymous"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 "Anonymous"
             }

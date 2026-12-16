@@ -31,6 +31,8 @@ class ViewModelDelegate(
         val job = scope.launch {
             try {
                 block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 onError?.invoke(e) ?: showSnackBar(UiText.ExceptionString(e))
             }
@@ -78,6 +80,8 @@ suspend fun <T> withLoadingState(
         setLoading(true)
         val result = block()
         Result.success(result)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         Result.failure(e)
     } finally {

@@ -104,6 +104,8 @@ class CloudflareBypassSettingsViewModel(
                 if (flareSolverrProvider != null) {
                     val isAvailable = try {
                         flareSolverrProvider.isAvailable()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         false
                     }
@@ -255,6 +257,8 @@ class CloudflareBypassSettingsViewModel(
                         )
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 flareSolverrDownloadState.updateProgress(
                     ExternalResourceDownloadProgress(
@@ -288,6 +292,8 @@ class CloudflareBypassSettingsViewModel(
                         }
                     }
                     _isFlareSolverrRunning.value = false
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     _isFlareSolverrRunning.value = false
                 }
@@ -306,6 +312,8 @@ class CloudflareBypassSettingsViewModel(
                 try {
                     PluginReflectionHelper.stopServer(plugin)
                     _isFlareSolverrRunning.value = false
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Failed to stop, but update state anyway
                 }

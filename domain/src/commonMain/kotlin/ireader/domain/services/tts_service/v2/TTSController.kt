@@ -738,8 +738,9 @@ class TTSController(
         stopUtterance()
         
         // If chunk mode is enabled, find the chunk containing this paragraph
-        if (currentState.chunkModeEnabled && mergeResult != null) {
-            val result = mergeResult!!
+        val activeMergeResult = mergeResult
+        if (currentState.chunkModeEnabled && activeMergeResult != null) {
+            val result = activeMergeResult
             val chunkIndex = result.paragraphToChunkMap[index]
             
             if (chunkIndex != null) {
@@ -1329,12 +1330,10 @@ class TTSController(
         engine?.clearState()
         
         // Create text merger if needed
-        if (textMerger == null) {
-            textMerger = TTSTextMergerV2()
-        }
-        
+        val merger = textMerger ?: TTSTextMergerV2().also { textMerger = it }
+
         // Merge paragraphs into chunks
-        val result = textMerger!!.mergeParagraphs(currentState.paragraphs, targetWordCount)
+        val result = merger.mergeParagraphs(currentState.paragraphs, targetWordCount)
         mergeResult = result
         
         // Find the chunk containing current paragraph
@@ -1521,9 +1520,9 @@ class TTSController(
         _state.update { it.copy(isUsingCachedAudio = false) }
         
         // Get the text to speak - use translated text if showTranslation is enabled
-        val textToSpeak = if (currentState.showTranslation && currentState.hasTranslation) {
+        val translatedParagraphs = currentState.translatedParagraphs
+        val textToSpeak = if (currentState.showTranslation && currentState.hasTranslation && translatedParagraphs != null) {
             // Re-merge the translated paragraphs for this chunk
-            val translatedParagraphs = currentState.translatedParagraphs!!
             chunk.paragraphIndices
                 .mapNotNull { translatedParagraphs.getOrNull(it) }
                 .joinToString("\n\n")
@@ -1554,8 +1553,8 @@ class TTSController(
             val utteranceId = "chunk_$i"
             
             // Get the text - use translated if enabled
-            val text = if (currentState.showTranslation && currentState.hasTranslation) {
-                val translatedParagraphs = currentState.translatedParagraphs!!
+            val translatedParagraphs = currentState.translatedParagraphs
+            val text = if (currentState.showTranslation && currentState.hasTranslation && translatedParagraphs != null) {
                 chunk.paragraphIndices
                     .mapNotNull { translatedParagraphs.getOrNull(it) }
                     .joinToString("\n\n")

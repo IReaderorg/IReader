@@ -53,6 +53,8 @@ class CommonCoverColorExtractor(
                 return@withContext null
             }
             extractDominantColorFromBitmap(response.body<ByteArray>())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "CoverColorExtractor: failed for $coverUrl: ${e.message}" }
             null
@@ -87,6 +89,8 @@ class CommonCoverColorExtractor(
             }
 
             selectSeedColor(argb.copyOf(write))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.warn { "CoverColorExtractor: decode failed: ${e.message}" }
             null

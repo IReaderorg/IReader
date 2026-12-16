@@ -69,6 +69,8 @@ class ThemeAssetLoader(
             } else {
                 Result.failure(IllegalStateException("Failed to decode image: $path"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -81,6 +83,8 @@ class ThemeAssetLoader(
         return try {
             val bytes = file.readBytes()
             PlatformImageDecoder.decode(bytes)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }

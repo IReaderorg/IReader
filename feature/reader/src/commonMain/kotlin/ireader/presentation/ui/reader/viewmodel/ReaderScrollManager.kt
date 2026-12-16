@@ -42,6 +42,8 @@ class ReaderScrollManager(
         scope.launch {
             try {
                 chapterRepository.updateLastPageRead(chapterId, position)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to save scroll position for chapter $chapterId", e)
             }
@@ -57,6 +59,8 @@ class ReaderScrollManager(
             scope.launch {
                 try {
                     chapterRepository.updateLastPageRead(chapterId, _currentScrollPosition)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error("Failed to force save scroll position", e)
                 }
@@ -86,6 +90,8 @@ class ReaderScrollManager(
         return try {
             val chapter = chapterRepository.findChapterById(chapterId)
             chapter?.lastPageRead ?: ReaderConstants.DEFAULT_SCROLL_POSITION
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to get saved scroll position", e)
             ReaderConstants.DEFAULT_SCROLL_POSITION

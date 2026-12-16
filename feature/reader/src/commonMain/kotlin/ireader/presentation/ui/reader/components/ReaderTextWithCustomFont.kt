@@ -42,6 +42,8 @@ fun ReaderTextWithCustomFont(
             scope.launch {
                 try {
                     customFont = fontManagementUseCase.getFontById(selectedFontId)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // If font loading fails, use default
                     customFont = null

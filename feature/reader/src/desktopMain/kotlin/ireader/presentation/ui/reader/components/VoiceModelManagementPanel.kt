@@ -104,6 +104,8 @@ fun VoiceModelManagementPanel(
             
             Log.info { "VoiceModelManagementPanel: Final availableModels count: ${availableModels.size}" }
             isLoading = false
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to load voice models: ${e.message}" }
             ireader.core.log.Log.error(e, "Unexpected error")
@@ -131,6 +133,8 @@ fun VoiceModelManagementPanel(
                             Log.error { "Failed to load voice model: ${error.message}" }
                         }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Error selecting voice model: ${e.message}" }
             }
@@ -144,6 +148,8 @@ fun VoiceModelManagementPanel(
                 modelToDownload = model
                 downloadFlow = modelManager.downloadModel(model)
                 showDownloadDialog = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Failed to start download: ${e.message}" }
             }
@@ -200,6 +206,8 @@ fun VoiceModelManagementPanel(
                         .onFailure { error ->
                             Log.error { "Failed to delete model: ${error.message}" }
                         }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "Error deleting model: ${e.message}" }
                 }

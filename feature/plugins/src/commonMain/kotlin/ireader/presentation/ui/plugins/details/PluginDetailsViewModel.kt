@@ -141,6 +141,8 @@ class PluginDetailsViewModel(
                         updateInfo = updateInfo
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Silently fail - update check is not critical
             }
@@ -193,6 +195,8 @@ class PluginDetailsViewModel(
                 }
                 
                 loadReviews()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -218,11 +222,15 @@ class PluginDetailsViewModel(
                     if (entry != null) {
                         return entry.toPluginInfo(repo.url)
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Continue to next repository
                 }
             }
             null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -250,6 +258,8 @@ class PluginDetailsViewModel(
                         indexFetcher.fetchIndex(repo.url).getOrNull()?.plugins?.map { entry ->
                             entry to repo.url
                         } ?: emptyList()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         emptyList()
                     }
@@ -273,6 +283,8 @@ class PluginDetailsViewModel(
                     error = "Plugin not found in any repository"
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _state.value = _state.value.copy(
                 isLoading = false,
@@ -287,6 +299,8 @@ class PluginDetailsViewModel(
     private fun PluginIndexEntry.toPluginInfo(repositoryUrl: String): PluginInfo {
         val pluginType = try {
             PluginType.valueOf(type.uppercase())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             PluginType.FEATURE
         }
@@ -305,6 +319,8 @@ class PluginDetailsViewModel(
         val platformList = platforms.mapNotNull { platformStr ->
             try {
                 ireader.plugin.api.Platform.valueOf(platformStr.uppercase())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -530,6 +546,8 @@ class PluginDetailsViewModel(
                             }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     installationState = InstallationState.Error(e.message ?: "Installation failed")
@@ -609,6 +627,8 @@ class PluginDetailsViewModel(
                             )
                         }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     installationState = InstallationState.Error(e.message ?: "Update failed")
@@ -663,6 +683,8 @@ class PluginDetailsViewModel(
                     _state.value = _state.value.copy(showPurchaseDialog = false)
                     showSnackBar(UiText.DynamicString("Purchase failed"))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(showPurchaseDialog = false)
                 showSnackBar(UiText.DynamicString("Purchase failed: ${e.message}"))
@@ -686,6 +708,8 @@ class PluginDetailsViewModel(
                     .onFailure {
                         showSnackBar(UiText.DynamicString("Failed to start trial"))
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Failed to start trial: ${e.message}"))
             }

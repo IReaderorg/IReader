@@ -116,6 +116,8 @@ class CharacterArtViewModel(
             // Check admin status
             val user = try {
                 getCurrentUser()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }

@@ -96,6 +96,8 @@ class MigrationViewModel(
                 }
                 _targetSources.value = allSources
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Failed to load novels: ${e.message ?: "Unknown error"}"))
             } finally {
@@ -189,6 +191,8 @@ class MigrationViewModel(
                     // The actual migration will be triggered by user selection in the UI
                     // This is just the preparation phase
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Migration failed: ${e.message ?: "Unknown error"}"))
             } finally {

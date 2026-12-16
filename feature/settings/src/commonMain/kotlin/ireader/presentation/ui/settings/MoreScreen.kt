@@ -409,6 +409,8 @@ class MainSettingScreenViewModel(
             try {
                 val user = getCurrentUser()
                 _isAdmin.value = user?.isAdmin == true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _isAdmin.value = false
             }

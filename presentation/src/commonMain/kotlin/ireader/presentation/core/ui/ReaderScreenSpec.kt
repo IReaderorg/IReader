@@ -287,6 +287,8 @@ data class ReaderScreenSpec(
                             lazyListState.scrollToItem(targetPosition, targetOffset)
                         }
                         scrollRestoredForChapter = true
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn { "Failed to restore scroll position: ${e.message}" }
                     }
@@ -330,6 +332,8 @@ data class ReaderScreenSpec(
                             vm.trackReadingProgressUseCase.updateReadingStreak(currentTime)
                             lastSaveTime = currentTime
                             Log.info { "Reading time saved successfully" }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error { "Failed to track reading time periodically: ${e.message}" }
                             ireader.core.log.Log.error(e, "Unexpected error")
@@ -359,6 +363,8 @@ data class ReaderScreenSpec(
                             vm.trackReadingProgressUseCase.trackReadingTime(finalDuration)
                             vm.trackReadingProgressUseCase.updateReadingStreak(endTime)
                             Log.info { "Final reading time saved successfully" }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error { "Failed to track final reading time: ${e.message}" }
                             ireader.core.log.Log.error(e, "Unexpected error")

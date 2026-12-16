@@ -77,6 +77,8 @@ class PiperVoiceViewModel(
             _isLoading.value = true
             try {
                 voiceService.initialize()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "[PiperVoiceViewModel] Initialize failed: ${e.message}" }
             } finally {
@@ -116,6 +118,8 @@ class PiperVoiceViewModel(
                 voiceService.markAsDownloaded(voice.id)
 
                 Log.info { "[PiperVoiceViewModel] Voice ${voice.id} downloaded successfully" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "[PiperVoiceViewModel] Download failed: ${e.message}" }
                 _downloadError.value = "Download failed: ${e.message}"

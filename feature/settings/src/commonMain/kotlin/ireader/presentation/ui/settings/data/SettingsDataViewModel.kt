@@ -164,6 +164,8 @@ class SettingsDataViewModel(
                 clearNetworkCache()
                 updateCacheSizes()
                 showSnackbar("All caches cleared successfully")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to clear all caches")
                 showSnackbar("Failed to clear caches: ${e.message}")
@@ -212,6 +214,8 @@ class SettingsDataViewModel(
             try {
                 val result = databaseHelper.optimizeDatabase()
                 showSnackbar(if (result) "Database optimized successfully" else "Database optimization failed")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Database optimization failed")
                 showSnackbar("Database optimization failed: ${e.message}")

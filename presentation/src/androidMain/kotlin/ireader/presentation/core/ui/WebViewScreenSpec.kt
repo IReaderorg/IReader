@@ -751,6 +751,8 @@ private fun handleFetchBook(
                 try {
                     vm.getDetails(book = book, webView = it)
                     delay(500)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     host.showSnackbar("Error: ${e.message}. Tap to retry.")
                 } finally {
@@ -783,6 +785,8 @@ private fun handleFetchChapter(
                 try {
                     vm.getContentFromWebView(chapter = chapter, webView = it)
                     delay(500)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     host.showSnackbar("Error: ${e.message}. Tap to retry.")
                 } finally {
@@ -816,6 +820,8 @@ private fun handleFetchChapters(
                 try {
                     vm.getChapters(book = book, webView = it)
                     delay(500)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     host.showSnackbar("Error: ${e.message}. Tap to retry.")
                 } finally {

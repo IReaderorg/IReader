@@ -19,6 +19,8 @@ actual class PlatformHelper {
             
             // Optionally show a notification that text was copied
             Log.info { "Text copied to clipboard: $title" }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to copy text to clipboard", e)
         }
@@ -55,6 +57,8 @@ actual class PlatformHelper {
             } else {
                 null
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to create EPUB export URI", e)
             null
@@ -86,6 +90,8 @@ actual class PlatformHelper {
             val clipboard = Toolkit.getDefaultToolkit().systemClipboard
             val stringSelection = StringSelection(content)
             clipboard.setContents(stringSelection, null)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to copy to clipboard", e)
         }
@@ -118,6 +124,8 @@ actual class PlatformHelper {
             
             Log.info { "Custom cover saved to: ${destFile.absolutePath}" }
             "file://${destFile.absolutePath}"
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to copy image to custom cover", e)
             null

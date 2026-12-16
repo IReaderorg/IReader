@@ -25,6 +25,8 @@ fun <T> ViewModel.executeAsync(
             val result = operation()
             stateFlow.value = UiState.Success(result)
             onSuccess?.invoke(result)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             stateFlow.value = UiState.Error(e.message ?: "Unknown error", e)
             onError?.invoke(e)

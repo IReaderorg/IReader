@@ -47,6 +47,8 @@ actual class QuoteCardSharer(
                 context.startActivity(chooserIntent)
             }
             onSuccess()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onError(e.message ?: "Failed to share quote")
         }
@@ -433,6 +435,8 @@ actual class QuoteCardSharer(
             textPaint.color = colors.brandingSubtextColor
             canvas.drawText("Your Reading Companion", centerX + 10f, brandingY + 12f, textPaint)
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Fallback if icon loading fails
             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)

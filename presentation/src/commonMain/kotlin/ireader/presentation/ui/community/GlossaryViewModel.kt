@@ -46,6 +46,8 @@ class GlossaryViewModel(
                 val bookInfoList = books.map { book ->
                     val glossaryCount = try {
                         getGlossaryByBookIdUseCase.execute(book.id).size
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         0
                     }
@@ -66,6 +68,8 @@ class GlossaryViewModel(
                     availableBooks = sortedBooks,
                     isLoading = false
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(
                     isLoading = false,
@@ -93,6 +97,8 @@ class GlossaryViewModel(
                     }
                     state = state.copy(globalBooks = globalBookInfoList)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Silently fail for global books
             }
@@ -148,6 +154,8 @@ class GlossaryViewModel(
                         isLoading = false
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(isLoading = false, error = e.message)
             }
@@ -165,6 +173,8 @@ class GlossaryViewModel(
                         isLoading = false
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(isLoading = false, error = e.message)
             }
@@ -242,6 +252,8 @@ class GlossaryViewModel(
                     notes = notes
                 )
                 state = state.copy(showAddDialog = false, successMessage = "Entry added")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -260,6 +272,8 @@ class GlossaryViewModel(
                     entryId = entry.id
                 )
                 state = state.copy(editingEntry = null, successMessage = "Entry updated")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -271,6 +285,8 @@ class GlossaryViewModel(
             try {
                 deleteGlossaryEntryUseCase.execute(id)
                 state = state.copy(successMessage = "Entry deleted")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -294,6 +310,8 @@ class GlossaryViewModel(
                     targetLanguage = state.targetLanguage
                 )
                 state = state.copy(showAddDialog = false, successMessage = "Entry added")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -315,6 +333,8 @@ class GlossaryViewModel(
                     entryId = entry.id
                 )
                 state = state.copy(editingGlobalEntry = null, successMessage = "Entry updated")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -326,6 +346,8 @@ class GlossaryViewModel(
             try {
                 globalGlossaryUseCases?.deleteGlossary?.execute(id)
                 state = state.copy(successMessage = "Entry deleted")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -345,6 +367,8 @@ class GlossaryViewModel(
                     viewMode = GlossaryViewMode.GLOBAL
                 )
                 loadGlobalBooks()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -361,6 +385,8 @@ class GlossaryViewModel(
                 val json = exportGlossaryUseCase.execute(bookId, bookTitle)
                 state = state.copy(exportedJson = json)
                 onSuccess(json)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -374,6 +400,8 @@ class GlossaryViewModel(
                 importGlossaryUseCase.execute(json, bookId)
                 loadGlossaryForBook(bookId)
                 state = state.copy(showImportDialog = false, successMessage = "Glossary imported")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -391,6 +419,8 @@ class GlossaryViewModel(
                 }?.onFailure { e ->
                     state = state.copy(error = e.message)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -412,6 +442,8 @@ class GlossaryViewModel(
                     }?.onFailure { e ->
                         state = state.copy(error = e.message)
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(error = e.message)
             }
@@ -438,6 +470,8 @@ class GlossaryViewModel(
                             error = e.message
                         )
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(
                     isSyncing = false,
@@ -468,6 +502,8 @@ class GlossaryViewModel(
                             error = e.message
                         )
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(
                     isSyncing = false,
@@ -497,6 +533,8 @@ class GlossaryViewModel(
                             error = e.message
                         )
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 state = state.copy(
                     isSyncing = false,

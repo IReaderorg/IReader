@@ -124,6 +124,8 @@ class UpdatesViewModel(
                         )
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update { it.copy(isLoading = false) }
             }
@@ -274,6 +276,8 @@ class UpdatesViewModel(
                         )
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update { current ->
                     current.copy(

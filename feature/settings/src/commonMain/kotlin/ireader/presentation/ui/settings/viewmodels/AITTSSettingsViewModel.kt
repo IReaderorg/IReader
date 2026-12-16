@@ -38,6 +38,8 @@ class AITTSSettingsViewModel(
             val useAITTS = appPreferences.useAITTS().get()
             val selectedProvider = try {
                 AITTSProvider.valueOf(appPreferences.selectedAITTSProvider().get())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AITTSProvider.NATIVE_ANDROID
             }
@@ -81,6 +83,8 @@ class AITTSSettingsViewModel(
                     error = null,
                     availableVoices = voices
                 ) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Failed to load voices: ${e.message}" }
                 updateState { it.copy(

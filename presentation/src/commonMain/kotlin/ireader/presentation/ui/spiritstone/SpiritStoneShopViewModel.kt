@@ -89,6 +89,8 @@ class SpiritStoneShopViewModel(
                         } else {
                             spiritStones = uiPreferences?.localSpiritStones()?.get() ?: 0L
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         spiritStones = uiPreferences?.localSpiritStones()?.get() ?: 0L
                     }
@@ -135,6 +137,8 @@ class SpiritStoneShopViewModel(
                         isLoading = false
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
@@ -189,6 +193,8 @@ class SpiritStoneShopViewModel(
                 } else {
                     _state.update { it.copy(error = "Purchase failed: ${result.exceptionOrNull()?.message}") }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update { it.copy(error = "Purchase failed: ${e.message}") }
             }
@@ -207,6 +213,8 @@ class SpiritStoneShopViewModel(
                         successMessage = "Title equipped! ✨"
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update { it.copy(error = "Failed to equip title: ${e.message}") }
             }

@@ -43,6 +43,8 @@ actual fun GlossaryDialogWithFilePickers(
             try {
                 writeToUri(context, uri, exportJson!!)
                 onShowSnackBar(UiText.DynamicString("Glossary exported successfully"))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 onShowSnackBar(UiText.ExceptionString(e))
             }
@@ -62,6 +64,8 @@ actual fun GlossaryDialogWithFilePickers(
                 inputStream?.close()
                 val json = content.decodeToString()
                 onImportGlossary(json)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 onShowSnackBar(UiText.ExceptionString(e))
             }
@@ -108,6 +112,8 @@ private fun writeToUri(context: Context, uri: Uri, content: String): Boolean {
             outputStream.write(content.toByteArray())
         }
         true
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         android.util.Log.e("GlossaryDialog", "Failed to write glossary to URI: $uri", e)
         false

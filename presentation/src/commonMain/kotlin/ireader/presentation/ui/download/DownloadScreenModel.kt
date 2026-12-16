@@ -61,6 +61,8 @@ class DownloadQueueScreenModel(
                 updateState { it.copy(
                     downloadStats = stats
                 ) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Handle error
             }
@@ -254,6 +256,8 @@ class DownloadSettingsScreenModel(
                         isLoading = false
                     ) 
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { 
                     it.copy(isLoading = false) 
@@ -274,6 +278,8 @@ class DownloadSettingsScreenModel(
                         cacheEntries = cacheEntries.size
                     ) 
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Handle error
             }

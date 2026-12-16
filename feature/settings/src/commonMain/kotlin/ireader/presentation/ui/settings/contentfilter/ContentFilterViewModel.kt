@@ -48,6 +48,8 @@ class ContentFilterViewModel(
                     ?: run {
                         _state.value = ContentFilterState.Error("Content filter repository not available")
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to load patterns")
                 _state.value = ContentFilterState.Error(
@@ -86,6 +88,8 @@ class ContentFilterViewModel(
                 
                 // Reload patterns after adding
                 loadPatterns()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to add pattern")
                 _state.value = ContentFilterState.Error(
@@ -112,6 +116,8 @@ class ContentFilterViewModel(
                 
                 // Reload patterns after updating
                 loadPatterns()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to update pattern")
                 _state.value = ContentFilterState.Error(
@@ -131,6 +137,8 @@ class ContentFilterViewModel(
                 
                 // Reload patterns after toggling
                 loadPatterns()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to toggle pattern")
                 _state.value = ContentFilterState.Error(
@@ -150,6 +158,8 @@ class ContentFilterViewModel(
                 
                 // Reload patterns after deleting
                 loadPatterns()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to delete pattern")
                 _state.value = ContentFilterState.Error(
@@ -182,6 +192,8 @@ class ContentFilterViewModel(
             try {
                 contentFilterUseCase.initializePresets()
                 loadPatterns()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to initialize presets")
             }

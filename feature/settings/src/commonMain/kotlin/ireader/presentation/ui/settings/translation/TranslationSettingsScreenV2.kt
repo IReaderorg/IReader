@@ -72,6 +72,8 @@ class PluginTranslateEngineWrapper(
             }.onFailure { error ->
                 onError(UiText.ExceptionString(error as Exception))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onError(UiText.ExceptionString(e))
         }

@@ -66,6 +66,8 @@ class RequiredPluginViewModel(
                 
                 // Not installed, fetch from repository
                 fetchPluginFromRepository(pluginType)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -152,6 +154,8 @@ class RequiredPluginViewModel(
                             return
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Continue to next repository
                 }
@@ -162,6 +166,8 @@ class RequiredPluginViewModel(
                 isLoading = false,
                 error = "Plugin not found in any repository. Please check your repository configuration."
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _state.value = _state.value.copy(
                 isLoading = false,
@@ -207,6 +213,8 @@ class RequiredPluginViewModel(
                         // Still loading, wait for result
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isDownloading = false,
@@ -336,6 +344,8 @@ class RequiredPluginViewModel(
                             error = "Failed to enable plugin: ${error.message}"
                         )
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isLoading = false,

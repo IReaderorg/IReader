@@ -52,6 +52,8 @@ class VoiceSelectionViewModel(
                         isLoading = false
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
@@ -152,6 +154,8 @@ class VoiceSelectionViewModel(
                         )
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
@@ -235,6 +239,8 @@ class VoiceSelectionViewModel(
                         it.copy(error = errorHandler.getUserMessage(ttsError))
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update {
                     it.copy(error = "Speech failed: ${e.message}")

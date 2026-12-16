@@ -264,6 +264,8 @@ class FeatureStoreViewModel(
                 applyFilters()
                 // Check for updates after loading plugins
                 checkForUpdates()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -294,6 +296,8 @@ class FeatureStoreViewModel(
                     entry.toPluginInfo(repository)
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             repositoryRepository.updateError(
                 repository.id,
@@ -342,6 +346,8 @@ class FeatureStoreViewModel(
                 applyFilters()
                 // Check for updates after refreshing plugins
                 checkForUpdates()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isRefreshing = false,
@@ -372,6 +378,8 @@ class FeatureStoreViewModel(
     private fun PluginIndexEntry.toPluginInfo(repository: PluginRepositoryEntity): PluginInfo {
         val pluginType = try {
             PluginType.valueOf(type.uppercase())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             PluginType.FEATURE
         }
@@ -391,6 +399,8 @@ class FeatureStoreViewModel(
         val platformList = platforms.mapNotNull { platformStr ->
             try {
                 ireader.plugin.api.Platform.valueOf(platformStr.uppercase())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -622,6 +632,8 @@ class FeatureStoreViewModel(
                         // Ignore loading state
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     error = "Failed to install ${plugin.manifest.name}: ${e.message}"
@@ -666,6 +678,8 @@ class FeatureStoreViewModel(
                             error = "Failed to uninstall ${plugin.manifest.name}: ${error.message}"
                         )
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     error = "Failed to uninstall ${plugin.manifest.name}: ${e.message}"
@@ -777,6 +791,8 @@ class FeatureStoreViewModel(
                         // Ignore loading state
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     error = "Failed to update ${plugin.manifest.name}: ${e.message}"

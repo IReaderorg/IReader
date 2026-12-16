@@ -598,6 +598,8 @@ actual fun TTSVoiceSelectionScreen(
                                 }
                                 voiceService.markAsDownloaded(voice.id)
                                 ireader.core.log.Log.info { "Voice ${voice.id} downloaded successfully" }
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 downloadError = "Download failed: ${e.message}"
                                 ireader.core.log.Log.error { "Voice download failed: ${e.message}" }
@@ -614,6 +616,8 @@ actual fun TTSVoiceSelectionScreen(
                             try {
                                 voiceDownloader.deleteVoice(voice.id)
                                 voiceService.markAsNotDownloaded(voice.id)
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 downloadError = "Delete failed: ${e.message}"
                             }
@@ -736,6 +740,8 @@ private fun CoquiConfigDialog(
                                     } else {
                                         testResult = "✗ Failed to connect. Check URL."
                                     }
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     testResult = "✗ Error: ${e.message}"
                                 } finally {
@@ -991,6 +997,8 @@ private fun GradioConfigDialog(
                                     } else {
                                         testResult = "✗ Invalid configuration"
                                     }
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     testResult = "✗ Error: ${e.message}"
                                 } finally {

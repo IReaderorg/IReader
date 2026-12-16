@@ -316,12 +316,16 @@ class WebViewPageModel(
                     },
                     commands = listOf(Command.Content.Fetch(url = url, pageSource))
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Try smart extraction on error
                 try {
                     val pageSource = webView.getHtml()
                     val url = webView.url.orEmpty()
                     trySmartExtraction(chapter, pageSource, url)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (fallbackError: Exception) {
                     fetchChapterState = FetchButtonState.Enabled // Reset to enabled on error
                     showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.error_failed_to_fetch_chapter, arrayOf(e.message ?: "Failed to fetch chapter")))
@@ -348,6 +352,8 @@ class WebViewPageModel(
                 fetchChapterState = FetchButtonState.Enabled // Reset to enabled
                 showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.no_reliable_content_found))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             fetchChapterState = FetchButtonState.Enabled // Reset to enabled
             showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.failed_to_extract_content, arrayOf(e.message ?: "Unknown error")))
@@ -392,6 +398,8 @@ class WebViewPageModel(
                     commands = listOf(Command.Chapter.Fetch(url = url, pageSource)),
                     oldChapters = localChapters
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 fetchChaptersState = FetchButtonState.Enabled // Reset to enabled on error
                 showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.error_failed_to_fetch_chapter, arrayOf(e.message ?: "Failed to fetch chapters")))
@@ -430,6 +438,8 @@ class WebViewPageModel(
                     },
                     commands = listOf(Command.Detail.Fetch(url = url, pageSource))
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 fetchBookState = FetchButtonState.Enabled // Reset to enabled on error
                 showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.error_failed_to_fetch_chapter, arrayOf(e.message ?: "Failed to fetch book details")))
@@ -485,6 +495,8 @@ class WebViewPageModel(
                         // Do nothing, auto-fetch was skipped
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Silently fail auto-fetch to not disrupt user experience
             }

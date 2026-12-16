@@ -187,10 +187,14 @@ class BookCoverFetcher(
                     mimeType = "image/*",
                     dataSource = if (response.cacheResponse != null) DataSource.DISK else DataSource.NETWORK,
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 responseBody.close()
                 throw e
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             snapshot?.close()
             throw e
@@ -252,6 +256,8 @@ class BookCoverFetcher(
                 remove(diskCacheKey)
             }
             cacheFile.takeIf { it.exists() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to write snapshot data to cover cache ${cacheFile.name}" }
             null
@@ -265,6 +271,8 @@ class BookCoverFetcher(
                 writeSourceToCoverCache(input, cacheFile)
             }
             cacheFile.takeIf { it.exists() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Failed to write response data to cover cache ${cacheFile.name}" }
             null
@@ -287,6 +295,8 @@ class BookCoverFetcher(
             
             outputStream.flush()
             outputStream.close()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             cacheFile.delete()
             throw e
@@ -309,9 +319,13 @@ class BookCoverFetcher(
             }
 
             return editor.commitAndOpenSnapshot()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             try {
                 editor.abort()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (ignored: Exception) {
             }
             throw e

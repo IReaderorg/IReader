@@ -79,6 +79,8 @@ class ReadingBuddyViewModel(
             // Check if user is admin
             val isAdmin = try {
                 getCurrentUser()?.isAdmin == true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 false
             }

@@ -32,6 +32,8 @@ actual class PlatformHelper(private val context: Context) {
             val chooserIntent = Intent.createChooser(intent, title)
             chooserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(chooserIntent)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to share text", e)
         }
@@ -79,6 +81,8 @@ actual class PlatformHelper(private val context: Context) {
                 Log.info { "EPUB will be saved to: ${file.absolutePath}" }
                 file.toURI().toString()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to create EPUB export URI", e)
             null
@@ -90,6 +94,8 @@ actual class PlatformHelper(private val context: Context) {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             val clip = ClipData.newPlainText(label, content)
             clipboard?.setPrimaryClip(clip)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to copy to clipboard", e)
         }
@@ -129,6 +135,8 @@ actual class PlatformHelper(private val context: Context) {
             
             // Return file:// URI that can be loaded by image loader
             "file://${destFile.absolutePath}"
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to copy image to custom cover", e)
             null

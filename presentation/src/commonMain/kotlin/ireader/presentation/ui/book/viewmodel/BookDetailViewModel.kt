@@ -558,6 +558,8 @@ class BookDetailViewModel(
                     // Get catalog source (fast, usually cached)
                     val catalogSource = try {
                         getLocalCatalog.get(book.sourceId)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.error("Failed to get catalog for source ${book.sourceId}", e)
                         null
@@ -569,6 +571,8 @@ class BookDetailViewModel(
                         if (source is CatalogSource) {
                             source.getCommands().toImmutableList()
                         } else persistentListOf()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         persistentListOf()
                     }
@@ -658,6 +662,8 @@ class BookDetailViewModel(
                     scope.async(kotlinx.coroutines.Dispatchers.IO) {
                         try {
                             getLocalCatalog.get(sourceId)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error("Failed to get catalog for source $sourceId", e)
                             null
@@ -687,6 +693,8 @@ class BookDetailViewModel(
                         if (source is CatalogSource) {
                             source.getCommands().toImmutableList()
                         } else persistentListOf()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         persistentListOf()
                     }
@@ -760,6 +768,8 @@ class BookDetailViewModel(
                     }
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Error initializing book", e)
                 _state.value = BookDetailState.Error(e.message ?: "Failed to load book")
@@ -802,6 +812,8 @@ class BookDetailViewModel(
                 val (catalog, source) = try {
                     val cat = getLocalCatalog.get(book.sourceId) ?: initialCatalog
                     cat to cat?.source
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error("Failed to load catalog for source ${book.sourceId}", e)
                     initialCatalog to initialCatalog?.source
@@ -811,6 +823,8 @@ class BookDetailViewModel(
                     if (source is CatalogSource) {
                         source.getCommands().toImmutableList()
                     } else persistentListOf()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error("Failed to get commands from source", e)
                     persistentListOf()

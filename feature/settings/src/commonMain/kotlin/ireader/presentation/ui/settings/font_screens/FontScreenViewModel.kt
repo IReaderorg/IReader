@@ -46,6 +46,8 @@ class FontScreenViewModel(
                 
                 fontScreenState.fonts = allFonts
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ireader.core.log.Log.error("Failed to load fonts", e)
                 // Fallback to popular fonts if API fails

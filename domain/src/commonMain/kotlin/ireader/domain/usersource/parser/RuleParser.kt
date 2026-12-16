@@ -845,8 +845,9 @@ object UrlParser {
         }
         
         // If body has literal "searchKey" placeholder, replace it
-        if (body != null && key != null) {
-            body = body!!.replace("searchKey", encodeUrl(key))
+        val currentBody = body
+        if (currentBody != null && key != null) {
+            body = currentBody.replace("searchKey", encodeUrl(key))
         }
         
         // 4. Extract pipe charset if present: url|char=gbk or url|charset=gbk

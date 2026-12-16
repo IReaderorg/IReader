@@ -330,6 +330,8 @@ class BookDetailTrackingDelegate(
 
         val trackStatus = try {
             TrackStatus.valueOf(status)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Invalid track status: $status")
             return

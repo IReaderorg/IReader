@@ -55,6 +55,8 @@ class AndroidAppUpdateChecker(
             release?.let { rel ->
                 Result.success(rel)
             } ?: Result.success(null)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("$TAG: Error checking for updates", e)
             Result.failure(e)
@@ -134,6 +136,8 @@ class AndroidAppUpdateChecker(
             )
             
             onProgress(0f)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onError(e.message ?: "Failed to start download")
         }
@@ -160,6 +164,8 @@ class AndroidAppUpdateChecker(
             } else {
                 null
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // If redirect resolution fails, use original URL
             null

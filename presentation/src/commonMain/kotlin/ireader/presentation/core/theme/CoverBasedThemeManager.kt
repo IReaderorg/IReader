@@ -74,6 +74,8 @@ class CoverBasedThemeManager(
                 } else {
                     Log.warn { "CoverBasedTheme: no color extracted from $coverUrl" }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "CoverBasedTheme: extraction failed for $coverUrl: ${e.message}" }
             }

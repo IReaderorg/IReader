@@ -82,6 +82,8 @@ class GlobalSearchViewModel(
                         isSearching = results.any { it.isLoading }
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Error during global search")
                 state = state.copy(isSearching = false)

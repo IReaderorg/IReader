@@ -36,6 +36,8 @@ internal actual suspend fun saveImageToGallery(context: Any, imageBytes: ByteArr
             }
             true
         } else false
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         false
     }

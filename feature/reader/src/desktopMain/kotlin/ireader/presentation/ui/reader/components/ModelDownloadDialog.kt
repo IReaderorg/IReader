@@ -43,6 +43,8 @@ fun ModelDownloadDialog(
                     error = downloadProgress.status
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error { "Download error: ${e.message}" }
             error = "Download failed: ${e.message}"

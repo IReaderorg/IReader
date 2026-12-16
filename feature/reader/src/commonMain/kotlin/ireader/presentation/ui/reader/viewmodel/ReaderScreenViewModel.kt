@@ -416,6 +416,8 @@ class ReaderScreenViewModel(
         scope.launch {
             try {
                 customFonts = fontManagementUseCase.getCustomFonts()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Log but don't crash - fonts are optional
                 ireader.core.log.Log.warn { "Failed to load custom fonts: ${e.message}" }
@@ -883,6 +885,8 @@ class ReaderScreenViewModel(
                     }
                     showSnackBar(UiText.DynamicString("Failed to generate prompt: ${error.message}"))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateSuccessState { 
                     it.copy(
@@ -1378,6 +1382,8 @@ class ReaderScreenViewModel(
                     )
                 )
 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(ireader.i18n.UiText.DynamicString("Failed to load font: ${e.message}"))
             }
@@ -1396,6 +1402,8 @@ class ReaderScreenViewModel(
             try {
                 getGlossaryByBookIdUseCase.subscribe(bookId).collect { _: List<ireader.domain.models.entities.Glossary> ->
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to load glossary", e)
             }

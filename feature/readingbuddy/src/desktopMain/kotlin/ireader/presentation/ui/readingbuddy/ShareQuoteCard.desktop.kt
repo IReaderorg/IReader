@@ -24,6 +24,8 @@ actual class QuoteCardSharer {
             clipboard.setContents(selection, selection)
             
             onSuccess()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onError("Failed to copy quote: ${e.message}")
         }

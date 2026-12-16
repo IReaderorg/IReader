@@ -136,6 +136,8 @@ class AppearanceViewModel(
             } else {
                 Result.failure(result.exceptionOrNull() ?: Exception("Unknown error"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -154,6 +156,8 @@ class AppearanceViewModel(
             } else {
                 Result.failure(result.exceptionOrNull() ?: Exception("Unknown error"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

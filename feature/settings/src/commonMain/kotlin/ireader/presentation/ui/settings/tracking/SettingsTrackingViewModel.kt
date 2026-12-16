@@ -219,6 +219,8 @@ class SettingsTrackingViewModel(
                 
                 // Load tracking statistics
                 loadTrackingStatistics()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to load initial tracking state")
             }
@@ -229,6 +231,8 @@ class SettingsTrackingViewModel(
         try {
             val stats = trackingRepository.getTrackingStatistics()
             _trackedBooksCount.value = stats.totalTrackedBooks
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to load tracking statistics")
         }
@@ -283,6 +287,8 @@ class SettingsTrackingViewModel(
                 } else {
                     aniListLoginError = "Login failed. Please check your token and try again."
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "AniList login error")
                 aniListLoginError = "Login error: ${e.message}"
@@ -336,6 +342,8 @@ class SettingsTrackingViewModel(
                 trackingRepository.logout(TrackerService.ANILIST)
                 _aniListLoggedIn.value = false
                 showSnackbar("Logged out from AniList")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "AniList logout error")
             }
@@ -364,6 +372,8 @@ class SettingsTrackingViewModel(
             try {
                 val authUrl = trackingRepository.getMalAuthUrl()
                 _malAuthUrl.value = authUrl
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to generate MAL auth URL")
                 malLoginError = "Failed to generate login URL: ${e.message}"
@@ -401,6 +411,8 @@ class SettingsTrackingViewModel(
                 } else {
                     malLoginError = "Login failed. Please check your authorization code and try again."
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "MAL login error")
                 malLoginError = "Login error: ${e.message}"
@@ -448,6 +460,8 @@ class SettingsTrackingViewModel(
                 trackingRepository.logout(TrackerService.MYANIMELIST)
                 _malLoggedIn.value = false
                 showSnackbar("Logged out from MyAnimeList")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "MAL logout error")
             }
@@ -500,6 +514,8 @@ class SettingsTrackingViewModel(
                 } else {
                     kitsuLoginError = "Login failed. Please check your credentials."
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Kitsu login error")
                 kitsuLoginError = "Login error: ${e.message}"
@@ -513,6 +529,8 @@ class SettingsTrackingViewModel(
                 trackingRepository.logout(TrackerService.KITSU)
                 _kitsuLoggedIn.value = false
                 showSnackbar("Logged out from Kitsu")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Kitsu logout error")
             }
@@ -563,6 +581,8 @@ class SettingsTrackingViewModel(
                 } else {
                     mangaUpdatesLoginError = "Login failed. Please check your credentials."
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "MangaUpdates login error")
                 mangaUpdatesLoginError = "Login error: ${e.message}"
@@ -576,6 +596,8 @@ class SettingsTrackingViewModel(
                 trackingRepository.logout(TrackerService.MANGAUPDATES)
                 _mangaUpdatesLoggedIn.value = false
                 showSnackbar("Logged out from MangaUpdates")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "MangaUpdates logout error")
             }
@@ -629,6 +651,8 @@ class SettingsTrackingViewModel(
                 } else {
                     myNovelListLoginError = "Login failed. Please check your API key and server URL."
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "MyNovelList login error")
                 myNovelListLoginError = "Login error: ${e.message}"
@@ -642,6 +666,8 @@ class SettingsTrackingViewModel(
                 trackingRepository.logout(TrackerService.MYNOVELLIST)
                 _myNovelListLoggedIn.value = false
                 showSnackbar("Logged out from MyNovelList")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "MyNovelList logout error")
             }
@@ -739,11 +765,15 @@ class SettingsTrackingViewModel(
                             try {
                                 val success = trackingRepository.syncTrack(track.mangaId, service.id)
                                 if (success) syncedCount++ else failedCount++
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.error(e, "Failed to sync track ${track.id}")
                                 failedCount++
                             }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.error(e, "Failed to get tracks for service ${service.name}")
                     }
@@ -761,6 +791,8 @@ class SettingsTrackingViewModel(
                     showSnackbar("Synced $syncedCount tracks, $failedCount failed")
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Manual sync failed")
                 _syncError.value = e.message
@@ -826,6 +858,8 @@ class SettingsTrackingViewModel(
                 loadTrackingStatistics()
                 
                 showSnackbar("All sync data cleared")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to clear sync data")
                 showSnackbar("Failed to clear data: ${e.message}")
@@ -915,6 +949,8 @@ class SettingsTrackingViewModel(
                 } else {
                     showSnackbar("Failed to add tracking")
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to track book")
                 showSnackbar("Failed to track: ${e.message}")
@@ -932,6 +968,8 @@ class SettingsTrackingViewModel(
                 } else {
                     showSnackbar("Failed to remove tracking")
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to untrack book")
                 showSnackbar("Failed to untrack: ${e.message}")
@@ -948,6 +986,8 @@ class SettingsTrackingViewModel(
                 } else {
                     showSnackbar("Failed to update status")
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to update book status")
                 showSnackbar("Failed to update status: ${e.message}")
@@ -964,6 +1004,8 @@ class SettingsTrackingViewModel(
                 } else {
                     showSnackbar("Failed to update progress")
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to update book progress")
                 showSnackbar("Failed to update progress: ${e.message}")
@@ -980,6 +1022,8 @@ class SettingsTrackingViewModel(
                 } else {
                     showSnackbar("Failed to update score")
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to update book score")
                 showSnackbar("Failed to update score: ${e.message}")
@@ -1010,6 +1054,8 @@ class SettingsTrackingViewModel(
                 if (results.isEmpty()) {
                     showSnackbar("No results found for '$query'")
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Search failed")
                 _searchResults.value = emptyList()

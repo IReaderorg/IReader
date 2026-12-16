@@ -109,6 +109,8 @@ class RepositoryAddScreenSpec {
                                 try {
                                     vm.catalogSourceRepository.insert(vm.parseUrl(text))
 
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     vm.showSnackBar(UiText.MStringResource(Res.string.url_is_invalid))
                                 }

@@ -78,8 +78,8 @@ class LNReaderSourceMapper(
                         else -> false
                     }
                 }
-                if (source is CatalogLocal && source.source != null) {
-                    return source.source!!.id
+                if (source is CatalogLocal) {
+                    source.source?.id?.let { return it }
                 }
             }
         }
@@ -97,8 +97,8 @@ class LNReaderSourceMapper(
                 else -> false
             }
         }
-        if (directMatch is CatalogLocal && directMatch.source != null) {
-            return directMatch.source!!.id
+        if (directMatch is CatalogLocal) {
+            directMatch.source?.id?.let { return it }
         }
         
         // Try partial match by name
@@ -114,8 +114,8 @@ class LNReaderSourceMapper(
                 else -> false
             }
         }
-        if (partialMatch is CatalogLocal && partialMatch.source != null) {
-            return partialMatch.source!!.id
+        if (partialMatch is CatalogLocal) {
+            partialMatch.source?.id?.let { return it }
         }
         
         return null

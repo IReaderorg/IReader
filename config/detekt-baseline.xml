@@ -286,8 +286,8 @@
     <ID>ComposableParamOrder:UpdateHistoryItem.kt$UpdateHistoryItem</ID>
     <ID>ComposableParamOrder:UpdateScreen.kt$UpdateScreen</ID>
     <ID>ComposableParamOrder:UpdatesItem.kt$UpdatesItem</ID>
-    <ID>ComposableParamOrder:UploadCharacterArtScreen.kt$AIGeneratorSection</ID>
-    <ID>ComposableParamOrder:UploadCharacterArtScreen.kt$GeneratedImagePreview</ID>
+    <ID>ComposableParamOrder:UploadCharacterArtAIGenerator.kt$AIGeneratorSection</ID>
+    <ID>ComposableParamOrder:UploadCharacterArtAIGenerator.kt$GeneratedImagePreview</ID>
     <ID>ComposableParamOrder:UploadCharacterArtScreen.kt$UploadCharacterArtScreen</ID>
     <ID>ComposableParamOrder:UserSourcesListScreen.kt$UserSourcesListScreen</ID>
     <ID>ComposableParamOrder:kaomojis.kt$EmptyScreen</ID>
@@ -427,6 +427,7 @@
     <ID>CyclomaticComplexMethod:AppearanceSettingScreen.kt$private fun getThemeName(themeId: Long): String</ID>
     <ID>CyclomaticComplexMethod:ArrowIndicator.kt$@Composable fun ArrowIndicator( icon: ImageVector, swipeRefreshState: SwipeRefreshState, refreshTriggerDistance: Dp, color: Color = MaterialTheme.colorScheme.primary, maxSize: Dp = 40.dp, chapterName: String? = null, isTop: Boolean = true )</ID>
     <ID>CyclomaticComplexMethod:AudioStudioScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun AudioStudioScreen( state: AudioStudioState, onNavigateUp: () -> Unit, onSelectEngine: (AudioEngineType) -> Unit, onSpeechRateChange: (Float) -> Unit, onSpeechPitchChange: (Float) -> Unit, onVoiceChange: (String) -> Unit, onToggleAutoNext: (Boolean) -> Unit, onToggleAutoScroll: (Boolean) -> Unit, onToggleSkipBlankLines: (Boolean) -> Unit, onSleepTimerChange: (Int) -> Unit, onTogglePlaySample: () -> Unit, onResetRateAndPitch: () -> Unit, // Cloud Callbacks onSelectCloudConfig: (String) -> Unit = {}, onTestCloudConfig: (String) -> Unit = {}, onOpenEditCloudDialog: (GradioTTSConfig?) -> Unit = {}, onDismissEditCloudDialog: () -> Unit = {}, onSaveCloudConfig: (GradioTTSConfig) -> Unit = {}, onDeleteCloudConfig: (String) -> Unit = {}, onClearCloudTestResult: () -> Unit = {}, // Local Server Callbacks onLocalServerUrlChange: (String) -> Unit = {}, onLocalServerVoiceChange: (String) -> Unit = {}, onLocalServerApiFormatChange: (LocalTTSApiFormat) -> Unit = {}, onLocalServerApiKeyChange: (String) -> Unit = {}, onTestLocalServer: () -> Unit = {}, onFetchLocalVoices: () -> Unit = {}, onClearLocalServerError: () -> Unit = {}, // Piper Callbacks (Desktop) onFilterPiperLanguage: (String?) -> Unit = {}, onSelectPiperVoice: (PiperVoice) -> Unit = {}, onDownloadPiperVoice: (PiperVoice) -> Unit = {}, onDeletePiperVoice: (PiperVoice) -> Unit = {}, onRefreshPiperVoices: () -> Unit = {}, // Caching Callbacks onMergeWordsRemoteChange: (Int) -> Unit = {}, onMergeWordsNativeChange: (Int) -> Unit = {}, onChapterCacheEnabledChange: (Boolean) -> Unit = {}, onChapterCacheDaysChange: (Int) -> Unit = {}, onClearChapterCache: () -> Unit = {}, onNavigateToFeatureStore: () -> Unit = {}, onAutoDetectCloudSpace: ((String, String?, (Result&lt;GradioTTSConfig>) -> Unit) -> Unit)? = null, onTestCustomCloudConfig: ((GradioTTSConfig, (Result&lt;ByteArray>) -> Unit) -> Unit)? = null, modifier: Modifier = Modifier )</ID>
+    <ID>CyclomaticComplexMethod:AudioStudioViewModel.kt$AudioStudioViewModel$fun togglePlaySample()</ID>
     <ID>CyclomaticComplexMethod:AuthViewModel.kt$AuthViewModel$private fun mapAuthError(error: Throwable): AuthError</ID>
     <ID>CyclomaticComplexMethod:AuthenticationScreen.kt$@Composable fun AuthenticationScreen( authMethod: AuthMethod, onAuthenticate: (String) -> Unit, onBiometricAuthenticate: () -> Unit, onDismiss: () -> Unit, errorMessage: String? = null )</ID>
     <ID>CyclomaticComplexMethod:Backup.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun BackUpAndRestoreScreen( modifier: Modifier = Modifier, onBackStack: () -> Unit, snackbarHostState: SnackbarHostState, vm: BackupScreenViewModel, scaffoldPadding: PaddingValues, onNavigateToCloudBackup: () -> Unit = {} )</ID>
@@ -435,6 +436,7 @@
     <ID>CyclomaticComplexMethod:BackupOrchestrator.kt$BackupOrchestrator$private suspend fun restoreStreamingArchive( uri: Uri, options: RestoreOptions, onProgress: (RestoreProgress) -> Unit, ): RestoreSummary</ID>
     <ID>CyclomaticComplexMethod:BackupOrchestrator.kt$BackupOrchestrator$suspend fun createBackup( uri: Uri, options: BackupOptions = BackupOptions(), onProgress: (BackupProgress) -> Unit = {}, ): Result&lt;BackupSummary></ID>
     <ID>CyclomaticComplexMethod:BackupScreenViewModel.kt$BackupScreenViewModel$fun importLNReaderBackupFromUri( uri: ireader.domain.models.common.Uri, options: ImportLNReaderBackup.ImportOptions = ImportLNReaderBackup.ImportOptions() )</ID>
+    <ID>CyclomaticComplexMethod:BackupScreenViewModel.kt$BackupScreenViewModel$private suspend fun restoreBackupLegacy(uri: ireader.domain.models.common.Uri)</ID>
     <ID>CyclomaticComplexMethod:BadgeErrorMapper.kt$BadgeErrorMapper$fun toUserMessage(throwable: Throwable): String</ID>
     <ID>CyclomaticComplexMethod:BaselineProfileGenerator.kt$BaselineProfileGenerator$private fun MacrobenchmarkScope.dismissPermissionDialogs()</ID>
     <ID>CyclomaticComplexMethod:BiometricAuthenticatorImpl.kt$BiometricAuthenticatorImpl$suspend fun authenticate(reason: String): Result&lt;Boolean></ID>
@@ -657,6 +659,7 @@
     <ID>CyclomaticComplexMethod:PluginClassLoader.android.kt$PluginClassLoader$private fun extractNativeLibrariesIfNeeded(packageFile: File, manifest: PluginManifest): String?</ID>
     <ID>CyclomaticComplexMethod:PluginDetailsScreen.kt$private fun getCategoryDisplayName(type: PluginType): String</ID>
     <ID>CyclomaticComplexMethod:PluginDetailsViewModel.kt$PluginDetailsViewModel$fun installPlugin()</ID>
+    <ID>CyclomaticComplexMethod:PluginDetailsViewModel.kt$PluginDetailsViewModel$fun loadPluginDetails()</ID>
     <ID>CyclomaticComplexMethod:PluginDownloadServiceImpl.kt$PluginDownloadServiceImpl$override suspend fun downloadPlugin(pluginInfo: PluginInfo): ServiceResult&lt;Unit></ID>
     <ID>CyclomaticComplexMethod:PluginLoader.android.kt$actual suspend fun downloadFile(url: String, destination: okio.Path)</ID>
     <ID>CyclomaticComplexMethod:PluginLoader.android.kt$actual suspend fun downloadFileWithProgress( url: String, destination: okio.Path, onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit )</ID>
@@ -683,7 +686,7 @@
     <ID>CyclomaticComplexMethod:ReaderScreen.kt$@ExperimentalAnimationApi @OptIn( ExperimentalMaterial3Api::class ) @Composable private fun ReadingScreenContent( vm: ReaderScreenViewModel, scrollState: ScrollState, lazyListState: LazyListState, swipeState: SwipeRefreshState, onNext: (reset: Boolean) -> Unit, onPrev: (reset: Boolean) -> Unit, readerScreenPreferencesState: ReaderScreenViewModel, toggleReaderMode: () -> Unit, snackBarHostState: SnackbarHostState, drawerState: DrawerState, onSliderFinished: () -> Unit, onSliderChange: (index: Float) -> Unit, onReaderPlay: () -> Unit, onChapterShown: (chapter: Chapter) -> Unit, paddingValues: PaddingValues, onNavigateToTranslationSettings: () -> Unit, onNavigateToCharacterArtUpload: (bookTitle: String, chapterTitle: String, prompt: String) -> Unit, scope: kotlinx.coroutines.CoroutineScope, chapter: Chapter?, showChapterReviews: androidx.compose.runtime.MutableState&lt;Boolean>, onChangeBrightness: (Float) -> Unit, onToggleAutoBrightness: () -> Unit, onNavigateToQuoteCreation: ((ireader.domain.models.quote.QuoteCreationParams) -> Unit)? = null, onNavigate: ((String) -> Unit), )</ID>
     <ID>CyclomaticComplexMethod:ReaderScreenSpec.kt$ReaderScreenSpec$@OptIn( ExperimentalAnimationApi::class, ExperimentalMaterial3Api::class ) @Composable fun Content()</ID>
     <ID>CyclomaticComplexMethod:ReaderScreenTopBar.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ReaderScreenTopBar( modifier: Modifier = Modifier, isReaderModeEnable: Boolean, vm: ReaderScreenViewModel, state: ReaderScreenViewModel, // Using ViewModel directly for state access chapter: Chapter?, onRefresh: () -> Unit, onRefreshFromRemote: () -> Unit, onWebView: () -> Unit, onBookMark: () -> Unit, onPopBackStack: () -> Unit, onChapterArt: () -> Unit = {}, onPluginMenu: () -> Unit = {}, hasPluginMenuItems: Boolean = false, isLoaded: Boolean = false, )</ID>
-    <ID>CyclomaticComplexMethod:ReaderSettingComposable.kt$@Composable fun TranslationEngineStatusCard( engine: TranslateEngine, vm: ReaderScreenViewModel )</ID>
+    <ID>CyclomaticComplexMethod:ReaderSettingWidgets.kt$@Composable fun TranslationEngineStatusCard( engine: TranslateEngine, vm: ReaderScreenViewModel )</ID>
     <ID>CyclomaticComplexMethod:ReaderText.kt$@Composable fun ReaderText( modifier: Modifier = Modifier, vm: ReaderScreenViewModel, uiState: ReaderScreenViewModel, // Using ViewModel directly for state access onNext: () -> Unit, onPrev: () -> Unit, swipeState: SwipeRefreshState, scrollState: ScrollState, lazyListState: LazyListState, toggleReaderMode: () -> Unit, onChapterShown: (chapter: Chapter) -> Unit, onShowComments: (chapter: Chapter) -> Unit, onOpenDrawer: () -> Unit = {}, onCopyModeDone: ((ireader.domain.models.quote.QuoteCreationParams) -> Unit)? = null, )</ID>
     <ID>CyclomaticComplexMethod:ReadingBuddyCharacter.kt$@Composable fun ReadingBuddyCharacter( state: ReadingBuddyState, modifier: Modifier = Modifier )</ID>
     <ID>CyclomaticComplexMethod:RemoteErrorMapper.kt$RemoteErrorMapper$private fun mapError(e: Exception): String</ID>
@@ -727,7 +730,7 @@
     <ID>CyclomaticComplexMethod:SupabaseBackendService.kt$SupabaseBackendService$override suspend fun rpc( function: String, parameters: Map&lt;String, Any> ): Result&lt;JsonElement></ID>
     <ID>CyclomaticComplexMethod:SupabaseBackendService.kt$SupabaseBackendService$override suspend fun update( table: String, filters: Map&lt;String, Any>, data: JsonElement, returning: Boolean ): Result&lt;JsonElement?></ID>
     <ID>CyclomaticComplexMethod:SupabaseBackendService.kt$SupabaseBackendService$override suspend fun upsert( table: String, data: JsonElement, onConflict: String?, returning: Boolean ): Result&lt;JsonElement?></ID>
-    <ID>CyclomaticComplexMethod:SupabaseConfigScreen.kt$@Composable private fun SingleProjectCard( url: String, apiKey: String, isConfigured: Boolean, isTesting: Boolean, testResult: String?, onUrlChanged: (String) -> Unit, onApiKeyChanged: (String) -> Unit, onSave: () -> Unit, onTest: () -> Unit, onClear: () -> Unit, onCopySetupSql: () -> Unit, onShareConfig: () -> Unit, onOpenImportDialog: () -> Unit )</ID>
+    <ID>CyclomaticComplexMethod:SupabaseConfigScreen.kt$@Composable internal fun SingleProjectCard( url: String, apiKey: String, isConfigured: Boolean, isTesting: Boolean, testResult: String?, onUrlChanged: (String) -> Unit, onApiKeyChanged: (String) -> Unit, onSave: () -> Unit, onTest: () -> Unit, onClear: () -> Unit, onCopySetupSql: () -> Unit, onShareConfig: () -> Unit, onOpenImportDialog: () -> Unit )</ID>
     <ID>CyclomaticComplexMethod:SupabasePreferences.kt$SupabasePreferences$fun importConfigJson(configString: String): Boolean</ID>
     <ID>CyclomaticComplexMethod:SupabaseRemoteRepository.kt$SupabaseRemoteRepository$override fun observeReadingProgress(userId: String, bookId: String): Flow&lt;ReadingProgress?></ID>
     <ID>CyclomaticComplexMethod:SyncLocalDataSourceImpl.kt$SyncLocalDataSourceImpl$override suspend fun applyChapters(chapters: List&lt;ChapterSyncData>)</ID>
@@ -738,6 +741,7 @@
     <ID>CyclomaticComplexMethod:TTSContentDisplay.kt$@Composable private fun TTSParagraphItemWithSentenceHighlight( index: Int, text: String, originalText: String, translatedText: String?, isCurrentParagraph: Boolean, isPlaying: Boolean, currentSentenceIndex: Int, sentences: List&lt;String>, isBilingualMode: Boolean, hasTranslation: Boolean, showCacheIndicator: Boolean, isCached: Boolean, isLoadingCache: Boolean, isInPlayingChunk: Boolean = false, textColor: Color, // Legacy - kept for backward compatibility currentParagraphColor: Color = textColor, currentParagraphHighlightColor: Color = Color.Transparent, otherTextColor: Color = textColor.copy(alpha = 0.6f), highlightColor: Color, fontSize: androidx.compose.ui.unit.TextUnit, smallerFontSize: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit, textAlignment: TextAlign, paragraphIndent: androidx.compose.ui.unit.Dp, fontWeight: Int, onParagraphClick: (Int) -> Unit )</ID>
     <ID>CyclomaticComplexMethod:TTSController.kt$TTSController$private suspend fun handleEngineEvent(event: EngineEvent)</ID>
     <ID>CyclomaticComplexMethod:TTSController.kt$TTSController$private suspend fun loadChapter(bookId: Long, chapterId: Long, startParagraph: Int)</ID>
+    <ID>CyclomaticComplexMethod:TTSController.kt$TTSController$private suspend fun playChunk()</ID>
     <ID>CyclomaticComplexMethod:TTSController.kt$TTSController$private suspend fun processCommand(command: TTSCommand)</ID>
     <ID>CyclomaticComplexMethod:TTSEngineSettingsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun GradioConfigDialog( ttsService: DesktopTTSService, appPrefs: ireader.domain.preferences.prefs.AppPreferences, onDismiss: () -> Unit, onConfigured: () -> Unit )</ID>
     <ID>CyclomaticComplexMethod:TTSEngineSettingsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun PiperEngineCard( isAvailable: Boolean, isPiperPluginInstalled: Boolean, isNativeLibraryFailed: Boolean, isCurrentEngine: Boolean, onSelect: () -> Unit, onManageVoices: () -> Unit, onInstallPlugin: () -> Unit )</ID>
@@ -780,7 +784,7 @@
     <ID>CyclomaticComplexMethod:UnifiedSyncEngine.kt$UnifiedSyncEngine$suspend fun syncNow(force: Boolean = false): Result&lt;UnifiedSyncState></ID>
     <ID>CyclomaticComplexMethod:UnifiedSyncScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun UnifiedSyncScreen( state: UnifiedSyncScreenState, onNavigateUp: () -> Unit, onSelectProvider: (SyncProviderType) -> Unit, onSyncNow: () -> Unit, onCancelSync: () -> Unit, onToggleAutoSyncOnLaunch: (Boolean) -> Unit, onToggleAutoSyncOnChapterFinish: (Boolean) -> Unit, onToggleSyncOnWifiOnly: (Boolean) -> Unit, onConnectGoogleDrive: () -> Unit = {}, onDisconnectGoogleDrive: () -> Unit = {}, onConfigureGoogleDrive: () -> Unit = {}, onSaveGoogleDriveCredentials: (clientId: String, clientSecret: String) -> Unit = { _, _ -> }, onDismissGoogleDriveCredentials: () -> Unit = {}, onClearGoogleDriveError: () -> Unit = {}, onOpenSupabaseAuth: () -> Unit = {}, onSignOutSupabase: () -> Unit = {}, onOpenWifiSync: () -> Unit = {}, onConnectCustomCloud: () -> Unit = {}, onDisconnectCustomCloud: () -> Unit = {}, onConfigureCustomCloud: () -> Unit = {}, onSaveCustomCloudCredentials: (url: String, user: String, pass: String, type: String, path: String) -> Unit = { _, _, _, _, _ -> }, onDismissCustomCloudDialog: () -> Unit = {}, onToggleSyncBooks: (Boolean) -> Unit = {}, onToggleSyncChapters: (Boolean) -> Unit = {}, onToggleSyncChapterContent: (Boolean) -> Unit = {}, onToggleSyncProgress: (Boolean) -> Unit = {}, onToggleSyncTracking: (Boolean) -> Unit = {}, onToggleReaderSettings: (Boolean) -> Unit = {}, modifier: Modifier = Modifier )</ID>
     <ID>CyclomaticComplexMethod:UnifiedTTSPlayer.kt$CoquiTTSPlayer$override fun speak(text: String, utteranceId: String)</ID>
-    <ID>CyclomaticComplexMethod:UploadCharacterArtScreen.kt$@Composable private fun AIGeneratorSection( provider: AIProviderOption, apiKey: String, prompt: String, characterName: String, bookTitle: String, selectedStyle: String, selectedModel: GeminiModelInfo?, availableModels: List&lt;GeminiModelInfo>, isLoadingModels: Boolean, generatedPreview: ByteArray?, isGenerating: Boolean, error: String?, onProviderClick: () -> Unit, onApiKeyClick: () -> Unit, onPromptChange: (String) -> Unit, onStyleChange: (String) -> Unit, onModelSelect: (GeminiModelInfo) -> Unit, onFetchModels: () -> Unit, onGenerate: () -> Unit, onSaveToGallery: (() -> Unit)? = null, isWideScreen: Boolean )</ID>
+    <ID>CyclomaticComplexMethod:UploadCharacterArtAIGenerator.kt$@Composable internal fun AIGeneratorSection( provider: AIProviderOption, apiKey: String, prompt: String, characterName: String, bookTitle: String, selectedStyle: String, selectedModel: GeminiModelInfo?, availableModels: List&lt;GeminiModelInfo>, isLoadingModels: Boolean, generatedPreview: ByteArray?, isGenerating: Boolean, error: String?, onProviderClick: () -> Unit, onApiKeyClick: () -> Unit, onPromptChange: (String) -> Unit, onStyleChange: (String) -> Unit, onModelSelect: (GeminiModelInfo) -> Unit, onFetchModels: () -> Unit, onGenerate: () -> Unit, onSaveToGallery: (() -> Unit)? = null, isWideScreen: Boolean )</ID>
     <ID>CyclomaticComplexMethod:UploadCharacterArtScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun UploadCharacterArtScreen( onBack: () -> Unit, onPickImage: () -> Unit, onGenerateImage: (provider: AIProviderOption, apiKey: String, prompt: String, characterName: String, bookTitle: String, style: String, modelId: String?) -> Unit, onSubmit: ( characterName: String, bookTitle: String, bookAuthor: String, description: String, aiModel: String, prompt: String, tags: List&lt;String> ) -> Unit, selectedImagePath: String?, generatedImagePreview: ByteArray?, isUploading: Boolean, isGenerating: Boolean, uploadProgress: Float, generationError: String?, // Provider selection selectedProvider: AIProviderOption = AIProviderOption.QWEN_FAST, onProviderSelect: (AIProviderOption) -> Unit = {}, // Model selection parameters availableModels: List&lt;GeminiModelInfo> = defaultModels, selectedModel: GeminiModelInfo? = defaultModels.firstOrNull(), isLoadingModels: Boolean = false, onModelSelect: (GeminiModelInfo) -> Unit = {}, onFetchModels: (AIProviderOption, String) -> Unit = { _, _ -> }, // API keys for different providers onGeminiApiKeyChanged: (String) -> Unit = {}, onPollinationsApiKeyChanged: (String) -> Unit = {}, initialGeminiApiKey: String = "", initialPollinationsApiKey: String = "", // Prefilled values from chapter art generation prefilledBookTitle: String = "", prefilledChapterTitle: String = "", prefilledPrompt: String = "", modifier: Modifier = Modifier, paddingValues: PaddingValues = PaddingValues() )</ID>
     <ID>CyclomaticComplexMethod:UserErrorCard.kt$@Composable fun UserErrorCard( error: UserError, modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = null, onRetry: (() -> Unit)? = null, onSignIn: (() -> Unit)? = null )</ID>
     <ID>CyclomaticComplexMethod:UserErrorCard.kt$UserError.Companion$fun fromMessage(message: String?): UserError</ID>
@@ -1212,6 +1216,7 @@
     <ID>LongMethod:AuthenticationScreen.kt$@Composable fun AuthenticationScreen( authMethod: AuthMethod, onAuthenticate: (String) -> Unit, onBiometricAuthenticate: () -> Unit, onDismiss: () -> Unit, errorMessage: String? = null )</ID>
     <ID>LongMethod:AutoDetectScreen.kt$@Composable private fun DetectionResults( result: SelectorAutoDetector.PageDetectionResult, selectedResults: Map&lt;String, SelectorAutoDetector.DetectionResult>, onSelectResult: (String, SelectorAutoDetector.DetectionResult) -> Unit, onApply: () -> Unit )</ID>
     <ID>LongMethod:AutoDetectScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun AutoDetectScreen( state: AutoDetectState, onBack: () -> Unit, onUrlChange: (String) -> Unit, onPageTypeChange: (PageType) -> Unit, onAnalyze: () -> Unit, onSelectResult: (String, SelectorAutoDetector.DetectionResult) -> Unit, onApplySelections: () -> Unit, snackbarHostState: SnackbarHostState )</ID>
+    <ID>LongMethod:AutoFetchDetector.kt$DefaultAutoFetchDetector$@Suppress("CyclomaticComplexMethod") override suspend fun autoFetch( url: String, webView: WebView, source: CatalogSource?, viewModel: WebViewPageModel ): FetchResult</ID>
     <ID>LongMethod:AutoRepairChapterUseCase.kt$AutoRepairChapterUseCase$private suspend fun tryRepairFromSource( catalog: ireader.domain.models.entities.CatalogLocal, chapter: Chapter, book: Book, isOriginalSource: Boolean ): Chapter?</ID>
     <ID>LongMethod:AutoScrollSpeedControl.kt$@Composable fun AutoScrollSpeedControl( visible: Boolean, isScrolling: Boolean, scrollSpeed: Int, onSpeedIncrease: () -> Unit, onSpeedDecrease: () -> Unit, onToggleScroll: () -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:Backup.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun BackUpAndRestoreScreen( modifier: Modifier = Modifier, onBackStack: () -> Unit, snackbarHostState: SnackbarHostState, vm: BackupScreenViewModel, scaffoldPadding: PaddingValues, onNavigateToCloudBackup: () -> Unit = {} )</ID>
@@ -1742,13 +1747,13 @@
     <ID>LongMethod:ReaderScreenSpec.kt$ReaderScreenSpec$@OptIn( ExperimentalAnimationApi::class, ExperimentalMaterial3Api::class ) @Composable fun Content()</ID>
     <ID>LongMethod:ReaderScreenTopBar.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ReaderScreenTopBar( modifier: Modifier = Modifier, isReaderModeEnable: Boolean, vm: ReaderScreenViewModel, state: ReaderScreenViewModel, // Using ViewModel directly for state access chapter: Chapter?, onRefresh: () -> Unit, onRefreshFromRemote: () -> Unit, onWebView: () -> Unit, onBookMark: () -> Unit, onPopBackStack: () -> Unit, onChapterArt: () -> Unit = {}, onPluginMenu: () -> Unit = {}, hasPluginMenuItems: Boolean = false, isLoaded: Boolean = false, )</ID>
     <ID>LongMethod:ReaderScreenViewModel.kt$ReaderScreenViewModel$fun generateChapterArtPrompt(focus: ireader.domain.services.characterart.PromptFocus)</ID>
-    <ID>LongMethod:ReaderSettingComposable.kt$@Composable fun ColorScreenTab( vm: ReaderScreenViewModel, onChangeBrightness: (Float) -> Unit, onBackgroundChange: (themeId: Long) -> Unit, )</ID>
-    <ID>LongMethod:ReaderSettingComposable.kt$@Composable fun ContentFilterPatternsEditor( patterns: String, onPatternsChange: (String) -> Unit, contentFilterUseCase: ireader.domain.usecases.reader.ContentFilterUseCase, modifier: Modifier = Modifier )</ID>
-    <ID>LongMethod:ReaderSettingComposable.kt$@Composable fun GeneralScreenTab( vm: ReaderScreenViewModel, onNavigate: (String) -> Unit = {}, )</ID>
     <ID>LongMethod:ReaderSettingComposable.kt$@Composable fun ReaderScreenTab( vm: ReaderScreenViewModel, onTextAlign: (PreferenceValues.PreferenceTextAlignment) -> Unit )</ID>
-    <ID>LongMethod:ReaderSettingComposable.kt$@Composable fun TranslateButton( onClick: (forceRetranslate: Boolean) -> Unit, isTranslating: Boolean, translationProgress: Float, engine: TranslateEngine, vm: ReaderScreenViewModel, )</ID>
-    <ID>LongMethod:ReaderSettingComposable.kt$@Composable fun TranslationEngineStatusCard( engine: TranslateEngine, vm: ReaderScreenViewModel )</ID>
     <ID>LongMethod:ReaderSettingSpec.kt$ReaderSettingSpec$@OptIn( ExperimentalMaterial3Api::class ) @Composable fun Content( )</ID>
+    <ID>LongMethod:ReaderSettingTabs.kt$@Composable fun ColorScreenTab( vm: ReaderScreenViewModel, onChangeBrightness: (Float) -> Unit, onBackgroundChange: (themeId: Long) -> Unit, )</ID>
+    <ID>LongMethod:ReaderSettingTabs.kt$@Composable fun GeneralScreenTab( vm: ReaderScreenViewModel, onNavigate: (String) -> Unit = {}, )</ID>
+    <ID>LongMethod:ReaderSettingWidgets.kt$@Composable fun ContentFilterPatternsEditor( patterns: String, onPatternsChange: (String) -> Unit, contentFilterUseCase: ireader.domain.usecases.reader.ContentFilterUseCase, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:ReaderSettingWidgets.kt$@Composable fun TranslateButton( onClick: (forceRetranslate: Boolean) -> Unit, isTranslating: Boolean, translationProgress: Float, engine: TranslateEngine, vm: ReaderScreenViewModel, )</ID>
+    <ID>LongMethod:ReaderSettingWidgets.kt$@Composable fun TranslationEngineStatusCard( engine: TranslateEngine, vm: ReaderScreenViewModel )</ID>
     <ID>LongMethod:ReaderSettingsBottomSheet.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class) @Composable fun ReaderSettingsBottomSheet( modifier: Modifier = Modifier, vm: ReaderScreenViewModel, onDismiss: () -> Unit, onFontSelected: (Int) -> Unit, onToggleAutoBrightness: () -> Unit, onChangeBrightness: (Float) -> Unit, onBackgroundChange: (themeId: Long) -> Unit, onTextAlign: (PreferenceValues.PreferenceTextAlignment) -> Unit, onNavigate: ((String) -> Unit) = {} )</ID>
     <ID>LongMethod:ReaderText.kt$@Composable fun ReaderText( modifier: Modifier = Modifier, vm: ReaderScreenViewModel, uiState: ReaderScreenViewModel, // Using ViewModel directly for state access onNext: () -> Unit, onPrev: () -> Unit, swipeState: SwipeRefreshState, scrollState: ScrollState, lazyListState: LazyListState, toggleReaderMode: () -> Unit, onChapterShown: (chapter: Chapter) -> Unit, onShowComments: (chapter: Chapter) -> Unit, onOpenDrawer: () -> Unit = {}, onCopyModeDone: ((ireader.domain.models.quote.QuoteCreationParams) -> Unit)? = null, )</ID>
     <ID>LongMethod:ReaderText.kt$@Composable private fun ReaderHorizontalScreen( modifier: Modifier = Modifier, interactionSource: MutableInteractionSource, scrollState: ScrollState, vm: ReaderScreenViewModel, maxHeight: Float, onPrev: () -> Unit, onNext: () -> Unit, toggleReaderMode: () -> Unit )</ID>
@@ -1849,14 +1854,14 @@
     <ID>LongMethod:StorageFolderPickerScreen.kt$@Composable fun StorageFolderPickerScreen( uiPreferences: UiPreferences, onFolderSelected: (String) -> Unit, onSkip: () -> Unit )</ID>
     <ID>LongMethod:SupabaseBackendService.kt$SupabaseBackendService$override suspend fun query( table: String, filters: Map&lt;String, Any>, columns: String, orderBy: String?, ascending: Boolean, limit: Int?, offset: Int? ): Result&lt;List&lt;JsonElement>></ID>
     <ID>LongMethod:SupabaseBackendService.kt$SupabaseBackendService$override suspend fun upsert( table: String, data: JsonElement, onConflict: String?, returning: Boolean ): Result&lt;JsonElement?></ID>
-    <ID>LongMethod:SupabaseConfigScreen.kt$@Composable private fun CommunityServerCard( useCustom: Boolean, customUrl: String, customApiKey: String, defaultUrl: String, isTesting: Boolean, onToggleCustom: (Boolean) -> Unit, onUrlChanged: (String) -> Unit, onApiKeyChanged: (String) -> Unit, onSave: () -> Unit, onReset: () -> Unit, onTest: () -> Unit )</ID>
-    <ID>LongMethod:SupabaseConfigScreen.kt$@Composable private fun ContentSyncSelectionCard( syncBooks: Boolean, syncChapters: Boolean, syncChapterContent: Boolean, syncProgress: Boolean, onToggleBooks: (Boolean) -> Unit, onToggleChapters: (Boolean) -> Unit, onToggleChapterContent: (Boolean) -> Unit, onToggleProgress: (Boolean) -> Unit )</ID>
-    <ID>LongMethod:SupabaseConfigScreen.kt$@Composable private fun DatabaseSchemaCard()</ID>
-    <ID>LongMethod:SupabaseConfigScreen.kt$@Composable private fun EndpointSection( title: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, url: String, apiKey: String, onUrlChanged: (String) -> Unit, onApiKeyChanged: (String) -> Unit, enabled: Boolean = true, badge: String? = null )</ID>
-    <ID>LongMethod:SupabaseConfigScreen.kt$@Composable private fun MultiEndpointCard( useMultiEndpoint: Boolean, booksUrl: String, booksApiKey: String, progressUrl: String, progressApiKey: String, reviewsUrl: String, reviewsApiKey: String, communityUrl: String, communityApiKey: String, onUseMultiEndpointChanged: (Boolean) -> Unit, onBooksUrlChanged: (String) -> Unit, onBooksApiKeyChanged: (String) -> Unit, onProgressUrlChanged: (String) -> Unit, onProgressApiKeyChanged: (String) -> Unit, onReviewsUrlChanged: (String) -> Unit, onReviewsApiKeyChanged: (String) -> Unit, onCommunityUrlChanged: (String) -> Unit, onCommunityApiKeyChanged: (String) -> Unit, onSave: () -> Unit )</ID>
-    <ID>LongMethod:SupabaseConfigScreen.kt$@Composable private fun MultiProjectCard( authUrl: String, authApiKey: String, readingUrl: String, readingApiKey: String, libraryUrl: String, libraryApiKey: String, bookReviewsUrl: String, bookReviewsApiKey: String, chapterReviewsUrl: String, chapterReviewsApiKey: String, badgesUrl: String, badgesApiKey: String, analyticsUrl: String, analyticsApiKey: String, onAuthUrlChanged: (String) -> Unit, onAuthApiKeyChanged: (String) -> Unit, onReadingUrlChanged: (String) -> Unit, onReadingApiKeyChanged: (String) -> Unit, onLibraryUrlChanged: (String) -> Unit, onLibraryApiKeyChanged: (String) -> Unit, onBookReviewsUrlChanged: (String) -> Unit, onBookReviewsApiKeyChanged: (String) -> Unit, onChapterReviewsUrlChanged: (String) -> Unit, onChapterReviewsApiKeyChanged: (String) -> Unit, onBadgesUrlChanged: (String) -> Unit, onBadgesApiKeyChanged: (String) -> Unit, onAnalyticsUrlChanged: (String) -> Unit, onAnalyticsApiKeyChanged: (String) -> Unit, onFillAllWithSame: (String, String) -> Unit, onSave: () -> Unit, onTest: () -> Unit, isTesting: Boolean, testResult: String? )</ID>
-    <ID>LongMethod:SupabaseConfigScreen.kt$@Composable private fun SingleProjectCard( url: String, apiKey: String, isConfigured: Boolean, isTesting: Boolean, testResult: String?, onUrlChanged: (String) -> Unit, onApiKeyChanged: (String) -> Unit, onSave: () -> Unit, onTest: () -> Unit, onClear: () -> Unit, onCopySetupSql: () -> Unit, onShareConfig: () -> Unit, onOpenImportDialog: () -> Unit )</ID>
-    <ID>LongMethod:SupabaseConfigScreen.kt$@Composable private fun SyncSettingsCard( autoSyncEnabled: Boolean, syncOnWifiOnly: Boolean, onAutoSyncChanged: (Boolean) -> Unit, onWifiOnlyChanged: (Boolean) -> Unit )</ID>
+    <ID>LongMethod:SupabaseConfigAdvancedCards.kt$@Composable internal fun CommunityServerCard( useCustom: Boolean, customUrl: String, customApiKey: String, defaultUrl: String, isTesting: Boolean, onToggleCustom: (Boolean) -> Unit, onUrlChanged: (String) -> Unit, onApiKeyChanged: (String) -> Unit, onSave: () -> Unit, onReset: () -> Unit, onTest: () -> Unit )</ID>
+    <ID>LongMethod:SupabaseConfigAdvancedCards.kt$@Composable internal fun ContentSyncSelectionCard( syncBooks: Boolean, syncChapters: Boolean, syncChapterContent: Boolean, syncProgress: Boolean, onToggleBooks: (Boolean) -> Unit, onToggleChapters: (Boolean) -> Unit, onToggleChapterContent: (Boolean) -> Unit, onToggleProgress: (Boolean) -> Unit )</ID>
+    <ID>LongMethod:SupabaseConfigAdvancedCards.kt$@Composable internal fun DatabaseSchemaCard()</ID>
+    <ID>LongMethod:SupabaseConfigAdvancedCards.kt$@Composable internal fun EndpointSection( title: String, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, url: String, apiKey: String, onUrlChanged: (String) -> Unit, onApiKeyChanged: (String) -> Unit, enabled: Boolean = true, badge: String? = null )</ID>
+    <ID>LongMethod:SupabaseConfigAdvancedCards.kt$@Composable internal fun MultiEndpointCard( useMultiEndpoint: Boolean, booksUrl: String, booksApiKey: String, progressUrl: String, progressApiKey: String, reviewsUrl: String, reviewsApiKey: String, communityUrl: String, communityApiKey: String, onUseMultiEndpointChanged: (Boolean) -> Unit, onBooksUrlChanged: (String) -> Unit, onBooksApiKeyChanged: (String) -> Unit, onProgressUrlChanged: (String) -> Unit, onProgressApiKeyChanged: (String) -> Unit, onReviewsUrlChanged: (String) -> Unit, onReviewsApiKeyChanged: (String) -> Unit, onCommunityUrlChanged: (String) -> Unit, onCommunityApiKeyChanged: (String) -> Unit, onSave: () -> Unit )</ID>
+    <ID>LongMethod:SupabaseConfigAdvancedCards.kt$@Composable internal fun MultiProjectCard( authUrl: String, authApiKey: String, readingUrl: String, readingApiKey: String, libraryUrl: String, libraryApiKey: String, bookReviewsUrl: String, bookReviewsApiKey: String, chapterReviewsUrl: String, chapterReviewsApiKey: String, badgesUrl: String, badgesApiKey: String, analyticsUrl: String, analyticsApiKey: String, onAuthUrlChanged: (String) -> Unit, onAuthApiKeyChanged: (String) -> Unit, onReadingUrlChanged: (String) -> Unit, onReadingApiKeyChanged: (String) -> Unit, onLibraryUrlChanged: (String) -> Unit, onLibraryApiKeyChanged: (String) -> Unit, onBookReviewsUrlChanged: (String) -> Unit, onBookReviewsApiKeyChanged: (String) -> Unit, onChapterReviewsUrlChanged: (String) -> Unit, onChapterReviewsApiKeyChanged: (String) -> Unit, onBadgesUrlChanged: (String) -> Unit, onBadgesApiKeyChanged: (String) -> Unit, onAnalyticsUrlChanged: (String) -> Unit, onAnalyticsApiKeyChanged: (String) -> Unit, onFillAllWithSame: (String, String) -> Unit, onSave: () -> Unit, onTest: () -> Unit, isTesting: Boolean, testResult: String? )</ID>
+    <ID>LongMethod:SupabaseConfigScreen.kt$@Composable internal fun SingleProjectCard( url: String, apiKey: String, isConfigured: Boolean, isTesting: Boolean, testResult: String?, onUrlChanged: (String) -> Unit, onApiKeyChanged: (String) -> Unit, onSave: () -> Unit, onTest: () -> Unit, onClear: () -> Unit, onCopySetupSql: () -> Unit, onShareConfig: () -> Unit, onOpenImportDialog: () -> Unit )</ID>
+    <ID>LongMethod:SupabaseConfigScreen.kt$@Composable internal fun SyncSettingsCard( autoSyncEnabled: Boolean, syncOnWifiOnly: Boolean, onAutoSyncChanged: (Boolean) -> Unit, onWifiOnlyChanged: (Boolean) -> Unit )</ID>
     <ID>LongMethod:SupabaseConfigScreen.kt$SupabaseConfigScreen$@OptIn(ExperimentalMaterial3Api::class) @Composable fun Content()</ID>
     <ID>LongMethod:SupabaseConfigViewModel.kt$SupabaseConfigViewModel$fun getSetupSqlScript(): String</ID>
     <ID>LongMethod:SupabaseRemoteRepository.kt$SupabaseRemoteRepository$override fun observeReadingProgress(userId: String, bookId: String): Flow&lt;ReadingProgress?></ID>
@@ -1958,11 +1963,11 @@
     <ID>LongMethod:UpdateScreen.kt$@Composable fun UpdateScreen( modifier: Modifier = Modifier, state: UpdatesViewModel, onUpdate: (UpdatesWithRelations) -> Unit, onLongUpdate: (UpdatesWithRelations) -> Unit, onCoverUpdate: (UpdatesWithRelations) -> Unit, onDownloadUpdate: (UpdatesWithRelations) -> Unit, onBottomBarDownload: () -> Unit, onBottomBarMarkAsRead: () -> Unit, onBottomBookMark: () -> Unit, onRefresh: () -> Unit, )</ID>
     <ID>LongMethod:UpdateScreenSpec.kt$UpdateScreenSpec$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TabContent()</ID>
     <ID>LongMethod:UpdatesContent.kt$@OptIn(ExperimentalFoundationApi::class) @Composable fun UpdatesContent( state: UpdatesViewModel, onClickItem: (UpdatesWithRelations) -> Unit, onLongClickItem: (UpdatesWithRelations) -> Unit, onClickCover: (UpdatesWithRelations) -> Unit, onClickDownload: (UpdatesWithRelations) -> Unit, )</ID>
-    <ID>LongMethod:UploadCharacterArtScreen.kt$@Composable private fun AIGeneratorSection( provider: AIProviderOption, apiKey: String, prompt: String, characterName: String, bookTitle: String, selectedStyle: String, selectedModel: GeminiModelInfo?, availableModels: List&lt;GeminiModelInfo>, isLoadingModels: Boolean, generatedPreview: ByteArray?, isGenerating: Boolean, error: String?, onProviderClick: () -> Unit, onApiKeyClick: () -> Unit, onPromptChange: (String) -> Unit, onStyleChange: (String) -> Unit, onModelSelect: (GeminiModelInfo) -> Unit, onFetchModels: () -> Unit, onGenerate: () -> Unit, onSaveToGallery: (() -> Unit)? = null, isWideScreen: Boolean )</ID>
-    <ID>LongMethod:UploadCharacterArtScreen.kt$@Composable private fun GeneratedImagePreview( imageBytes: ByteArray, onRegenerate: () -> Unit, onSaveToGallery: (() -> Unit)? = null, isWideScreen: Boolean )</ID>
+    <ID>LongMethod:UploadCharacterArtAIGenerator.kt$@Composable internal fun AIGeneratorSection( provider: AIProviderOption, apiKey: String, prompt: String, characterName: String, bookTitle: String, selectedStyle: String, selectedModel: GeminiModelInfo?, availableModels: List&lt;GeminiModelInfo>, isLoadingModels: Boolean, generatedPreview: ByteArray?, isGenerating: Boolean, error: String?, onProviderClick: () -> Unit, onApiKeyClick: () -> Unit, onPromptChange: (String) -> Unit, onStyleChange: (String) -> Unit, onModelSelect: (GeminiModelInfo) -> Unit, onFetchModels: () -> Unit, onGenerate: () -> Unit, onSaveToGallery: (() -> Unit)? = null, isWideScreen: Boolean )</ID>
+    <ID>LongMethod:UploadCharacterArtAIGenerator.kt$@Composable internal fun GeneratedImagePreview( imageBytes: ByteArray, onRegenerate: () -> Unit, onSaveToGallery: (() -> Unit)? = null, isWideScreen: Boolean )</ID>
+    <ID>LongMethod:UploadCharacterArtAIGenerator.kt$@Composable internal fun MultiProviderApiKeyDialog( provider: AIProviderOption, currentKey: String, onDismiss: () -> Unit, onSave: (String) -> Unit )</ID>
+    <ID>LongMethod:UploadCharacterArtAIGenerator.kt$@Composable internal fun ProviderSelectorDialog( currentProvider: AIProviderOption, onProviderSelect: (AIProviderOption) -> Unit, onDismiss: () -> Unit )</ID>
     <ID>LongMethod:UploadCharacterArtScreen.kt$@Composable private fun ImagePickerSection( selectedImagePath: String?, onPickImage: () -> Unit, isWideScreen: Boolean )</ID>
-    <ID>LongMethod:UploadCharacterArtScreen.kt$@Composable private fun MultiProviderApiKeyDialog( provider: AIProviderOption, currentKey: String, onDismiss: () -> Unit, onSave: (String) -> Unit )</ID>
-    <ID>LongMethod:UploadCharacterArtScreen.kt$@Composable private fun ProviderSelectorDialog( currentProvider: AIProviderOption, onProviderSelect: (AIProviderOption) -> Unit, onDismiss: () -> Unit )</ID>
     <ID>LongMethod:UploadCharacterArtScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun UploadCharacterArtScreen( onBack: () -> Unit, onPickImage: () -> Unit, onGenerateImage: (provider: AIProviderOption, apiKey: String, prompt: String, characterName: String, bookTitle: String, style: String, modelId: String?) -> Unit, onSubmit: ( characterName: String, bookTitle: String, bookAuthor: String, description: String, aiModel: String, prompt: String, tags: List&lt;String> ) -> Unit, selectedImagePath: String?, generatedImagePreview: ByteArray?, isUploading: Boolean, isGenerating: Boolean, uploadProgress: Float, generationError: String?, // Provider selection selectedProvider: AIProviderOption = AIProviderOption.QWEN_FAST, onProviderSelect: (AIProviderOption) -> Unit = {}, // Model selection parameters availableModels: List&lt;GeminiModelInfo> = defaultModels, selectedModel: GeminiModelInfo? = defaultModels.firstOrNull(), isLoadingModels: Boolean = false, onModelSelect: (GeminiModelInfo) -> Unit = {}, onFetchModels: (AIProviderOption, String) -> Unit = { _, _ -> }, // API keys for different providers onGeminiApiKeyChanged: (String) -> Unit = {}, onPollinationsApiKeyChanged: (String) -> Unit = {}, initialGeminiApiKey: String = "", initialPollinationsApiKey: String = "", // Prefilled values from chapter art generation prefilledBookTitle: String = "", prefilledChapterTitle: String = "", prefilledPrompt: String = "", modifier: Modifier = Modifier, paddingValues: PaddingValues = PaddingValues() )</ID>
     <ID>LongMethod:UserErrorCard.kt$@Composable fun UserErrorCard( error: UserError, modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = null, onRetry: (() -> Unit)? = null, onSignIn: (() -> Unit)? = null )</ID>
     <ID>LongMethod:UserProfileDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun UserProfileSheet( entry: LeaderboardEntry, totalUsers: Int, onDismiss: () -> Unit, )</ID>
@@ -1977,6 +1982,7 @@
     <ID>LongMethod:VoiceModelSelector.kt$@Composable private fun VoiceModelItem( model: VoiceModel, isSelected: Boolean, onModelSelected: (VoiceModel) -> Unit, onDownloadModel: (VoiceModel) -> Unit, onDeleteModel: (VoiceModel) -> Unit, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:VoiceSelectionDialog.kt$@Composable fun VoiceSelectionDialog( ttsService: DesktopTTSService, onDismiss: () -> Unit )</ID>
     <ID>LongMethod:VoiceSelectionViewModel.kt$VoiceSelectionViewModel$fun previewVoice(voiceId: String)</ID>
+    <ID>LongMethod:VoiceSelectionViewModel.kt$VoiceSelectionViewModel$fun speak(text: String)</ID>
     <ID>LongMethod:WebPageScreen.kt$@OptIn( ExperimentalMaterial3Api::class) @ExperimentalCoroutinesApi @SuppressLint("SetJavaScriptEnabled") @Composable @Suppress("UNUSED_PARAMETER") fun WebPageScreen( viewModel: WebViewPageModel, source: ireader.core.source.CatalogSource?, snackBarHostState: SnackbarHostState, scaffoldPadding: PaddingValues, modifier: Modifier = Modifier.fillMaxSize(), onTabCountChange: ((Int) -> Unit)? = null, onCloseTab: (() -> Unit)? = null )</ID>
     <ID>LongMethod:WebViewBypassStrategy.kt$WebViewBypassStrategy$override suspend fun bypass( url: String, challenge: CloudflareChallenge, config: BypassConfig ): InternalBypassResult</ID>
     <ID>LongMethod:WebViewManger.ios.kt$WebViewManger$actual fun loadInBackground(url: String, selector: String?, onReady: (String) -> Unit)</ID>
@@ -2204,6 +2210,7 @@
     <ID>MatchingDeclarationName:TrackingSyncScheduler.kt$AndroidTrackingSyncScheduler : TrackingSyncScheduler</ID>
     <ID>MatchingDeclarationName:TranslationEngineInitializationDialog.kt$TranslationEngineInitState</ID>
     <ID>MatchingDeclarationName:UIText.kt$UiText</ID>
+    <ID>MatchingDeclarationName:UploadCharacterArtScreen.kt$ImageSourceMode</ID>
     <ID>MatchingDeclarationName:UserErrorCard.kt$UserError</ID>
     <ID>MatchingDeclarationName:UserSourcesListScreen.kt$UserSourcesListState</ID>
     <ID>MatchingDeclarationName:VolumeKeyHandler.kt$AndroidVolumeKeyDispatcher</ID>
@@ -2614,7 +2621,7 @@
     <ID>MaxLineLength:CustomTTSEngineScreen.kt$text = "Paste any Hugging Face space URL or repository ID (e.g. hexgrad/Kokoro-82M). IReader will inspect its API endpoints, parameters, and audio stream format automatically."</ID>
     <ID>MaxLineLength:CustomTTSEngineScreen.kt$trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = apiTypeExpanded) }</ID>
     <ID>MaxLineLength:CustomTTSEngineScreen.kt$val isSelected = name == template.name || (template.spaceUrl.isNotBlank() &amp;&amp; spaceUrl == template.spaceUrl)</ID>
-    <ID>MaxLineLength:CustomTTSEngineScreen.kt$val res = GradioSpaceDetector.detectSpace(client, rawInputUrl, apiKey.ifBlank { null })</ID>
+    <ID>MaxLineLength:CustomTTSEngineScreen.kt$val res = GradioSpaceDetector.detectSpace(domainHttpClient, rawInputUrl, apiKey.ifBlank { null })</ID>
     <ID>MaxLineLength:CustomWebView.kt$// chromeClient: ireader.ui.reader.custom.AccompanistWebChromeClient = remember { ireader.ui.reader.custom.AccompanistWebChromeClient() }</ID>
     <ID>MaxLineLength:CustomWebView.kt$// client: ireader.ui.reader.custom.AccompanistWebViewClient = remember { ireader.ui.reader.custom.AccompanistWebViewClient() },</ID>
     <ID>MaxLineLength:DEFAULT_USER_AGENT.kt$const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.6478.71 Mobile Safari/537.36"</ID>
@@ -2933,7 +2940,7 @@
     <ID>MaxLineLength:GradioConfigEditDialog.kt$text = "Choices (${choices.size}): ${choices.take(5).joinToString(", ")}${if (choices.size > 5) "..." else ""}"</ID>
     <ID>MaxLineLength:GradioConfigEditDialog.kt$text = "Paste any Hugging Face space URL or ID (e.g. hexgrad/Kokoro-TTS). We will inspect its API endpoints, parameters, and audio stream automatically."</ID>
     <ID>MaxLineLength:GradioConfigEditDialog.kt$text = template.name.replace(" Neural TTS", "").replace(" Multilingual Cloning", "").replace(" Expressive TTS", "")</ID>
-    <ID>MaxLineLength:GradioConfigEditDialog.kt$val res = GradioSpaceDetector.detectSpace(client, rawInputUrl, apiKey.ifBlank { null })</ID>
+    <ID>MaxLineLength:GradioConfigEditDialog.kt$val res = GradioSpaceDetector.detectSpace(domainHttpClient, rawInputUrl, apiKey.ifBlank { null })</ID>
     <ID>MaxLineLength:GradioSpaceDetector.kt$GradioSpaceDetector$(labelLower.contains("text") &amp;&amp; !labelLower.contains("description") &amp;&amp; !labelLower.contains("instruction"))</ID>
     <ID>MaxLineLength:GradioSpaceDetector.kt$GradioSpaceDetector$Log.info { "$TAG: Successfully detected schema for $normalizedUrl: ${config.name}, apiName=${config.apiName}, ${config.parameters.size} params, ${config.availableEndpoints.size} endpoints" }</ID>
     <ID>MaxLineLength:GradioSpaceDetector.kt$GradioSpaceDetector$ScoredDep(dep, if (apiName.startsWith("/")) apiName else if (apiName.isNotBlank()) "/$apiName" else "/predict", score, audioIdx)</ID>
@@ -3408,14 +3415,14 @@
     <ID>MaxLineLength:ReaderScreenViewModel.kt$ReaderScreenViewModel$fun</ID>
     <ID>MaxLineLength:ReaderScreenViewModel.kt$ReaderScreenViewModel$getGlossaryByBookIdUseCase.subscribe(bookId)</ID>
     <ID>MaxLineLength:ReaderScreenViewModel.kt$ReaderScreenViewModel$showSnackBar(UiText.DynamicString("Please configure your translation engine API key in Settings > Translation"))</ID>
-    <ID>MaxLineLength:ReaderSettingComposable.kt$color = if (engine.supportsAI) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer</ID>
-    <ID>MaxLineLength:ReaderSettingComposable.kt$color = if (engine.supportsAI) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer</ID>
-    <ID>MaxLineLength:ReaderSettingComposable.kt$imageVector = if (engine.supportsAI) Icons.Default.SmartToy else if (engine.isOffline) Icons.Default.CloudOff else Icons.Default.Cloud</ID>
-    <ID>MaxLineLength:ReaderSettingComposable.kt$text = if (engine.supportsAI) "AI Engine" else if (engine.isOffline) "Offline" else "Online Free"</ID>
     <ID>MaxLineLength:ReaderSettingComposable.kt$tint = if (vm.textAlignment.value == PreferenceValues.PreferenceTextAlignment.Center) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground</ID>
     <ID>MaxLineLength:ReaderSettingComposable.kt$tint = if (vm.textAlignment.value == PreferenceValues.PreferenceTextAlignment.Justify) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground</ID>
     <ID>MaxLineLength:ReaderSettingComposable.kt$tint = if (vm.textAlignment.value == PreferenceValues.PreferenceTextAlignment.Left) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground</ID>
     <ID>MaxLineLength:ReaderSettingComposable.kt$tint = if (vm.textAlignment.value == PreferenceValues.PreferenceTextAlignment.Right) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground</ID>
+    <ID>MaxLineLength:ReaderSettingWidgets.kt$color = if (engine.supportsAI) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer</ID>
+    <ID>MaxLineLength:ReaderSettingWidgets.kt$color = if (engine.supportsAI) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer</ID>
+    <ID>MaxLineLength:ReaderSettingWidgets.kt$imageVector = if (engine.supportsAI) Icons.Default.SmartToy else if (engine.isOffline) Icons.Default.CloudOff else Icons.Default.Cloud</ID>
+    <ID>MaxLineLength:ReaderSettingWidgets.kt$text = if (engine.supportsAI) "AI Engine" else if (engine.isOffline) "Offline" else "Online Free"</ID>
     <ID>MaxLineLength:ReaderSettingsViewModel.kt$ReaderSettingsViewModel$fonts = listOf("Lora", "Merriweather", "Roboto", "Open Sans", "Lato", "Montserrat", "Poppins", "Raleway", "PT Serif", "Playfair Display", "Noto Sans", "Ubuntu", "Nunito", "Source Sans Pro", "Crimson Text", "Libre Baskerville")</ID>
     <ID>MaxLineLength:ReaderSettingsViewModel.kt$ReaderSettingsViewModel$val popularFonts = listOf("Lora", "Merriweather", "Roboto", "Open Sans", "Lato", "Montserrat", "Poppins", "Raleway", "PT Serif", "Playfair Display", "Noto Sans", "Ubuntu", "Nunito", "Source Sans Pro")</ID>
     <ID>MaxLineLength:ReaderText.kt$// Determine gesture direction - if horizontal movement is dominant, let it pass through for drawer</ID>
@@ -3646,27 +3653,27 @@
     <ID>MaxLineLength:StorageUsageInfo.kt$text = "${formatFileSize(totalSize)} • ${downloadedModels.size} model${if (downloadedModels.size != 1) "s" else ""}"</ID>
     <ID>MaxLineLength:SupabaseBackendService.kt$SupabaseBackendService$if</ID>
     <ID>MaxLineLength:SupabaseBackendService.kt$SupabaseBackendService$val errorMsg = jsonElement["message"]?.toString() ?: jsonElement["error"]?.toString() ?: "Unknown error"</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$Text("Sync Chapter Content (Full Text)", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$Text("Sync Reading Progress", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$Text("Sync active reading positions and last read timestamps", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$Text("Sync chapter list, bookmarks, and read states", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$Text("Sync library novels and book metadata (optional)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$Text("Upload full downloaded chapter bodies. Default: Off (saves bandwidth and storage)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$Text("Use Custom Community Server", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$color = if (!useCustom) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$color = if (!useCustom) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$if (!useCustom) "Currently using default community server (built into app)" else "Custom community backend active"</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$placeholder = { Text(localizeHelper.localize(Res.string.eyjhbgcioijiuzi1niisinr5cci6ikpxvcj9)) }</ID>
+    <ID>MaxLineLength:SupabaseConfigAdvancedCards.kt$visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation()</ID>
     <ID>MaxLineLength:SupabaseConfigScreen.kt$"4. Go to Project Settings > API, copy 'Project URL' and 'anon' public key, and paste them below!"</ID>
     <ID>MaxLineLength:SupabaseConfigScreen.kt$IconButton</ID>
     <ID>MaxLineLength:SupabaseConfigScreen.kt$SupabaseConfigScreen$Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizeHelper.localize(Res.string.back))</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$Text("Sync Chapter Content (Full Text)", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$Text("Sync Reading Progress", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$Text("Sync active reading positions and last read timestamps", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$Text("Sync chapter list, bookmarks, and read states", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$Text("Sync library novels and book metadata (optional)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$Text("Upload full downloaded chapter bodies. Default: Off (saves bandwidth and storage)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$Text("Use Custom Community Server", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$color = if (!useCustom) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$color = if (!useCustom) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer</ID>
     <ID>MaxLineLength:SupabaseConfigScreen.kt$color = if (isConfigured) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant</ID>
     <ID>MaxLineLength:SupabaseConfigScreen.kt$color = if (isConfigured) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant</ID>
     <ID>MaxLineLength:SupabaseConfigScreen.kt$color = if (isConfigured) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)</ID>
     <ID>MaxLineLength:SupabaseConfigScreen.kt$color = if (isConfigured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)</ID>
     <ID>MaxLineLength:SupabaseConfigScreen.kt$containerColor = if (isConfigured) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$if (!useCustom) "Currently using default community server (built into app)" else "Custom community backend active"</ID>
     <ID>MaxLineLength:SupabaseConfigScreen.kt$imageVector = if (showInstructions) Icons.Default.ExpandLess else Icons.Default.ExpandMore</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$placeholder = { Text(localizeHelper.localize(Res.string.eyjhbgcioijiuzi1niisinr5cci6ikpxvcj9)) }</ID>
-    <ID>MaxLineLength:SupabaseConfigScreen.kt$visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation()</ID>
     <ID>MaxLineLength:SupabaseRemoteRepository.kt$SupabaseRemoteRepository$"Email confirmation required. Please check your email or contact admin to disable email confirmation."</ID>
     <ID>MaxLineLength:SupabaseRemoteRepository.kt$SupabaseRemoteRepository$"If you don't receive an email, ask the admin to disable email confirmation in Supabase Dashboard."</ID>
     <ID>MaxLineLength:SupabaseRemoteRepository.kt$SupabaseRemoteRepository$last_chapter_slug = record["last_chapter_slug"]?.jsonPrimitive?.contentOrNull ?: ""</ID>
@@ -3749,6 +3756,7 @@
     <ID>MaxLineLength:TTSController.kt$TTSController$Log.warn { "$TAG: Ignoring stale EngineEvent.Error(utteranceId=${event.utteranceId}, current=$currentUtteranceId)" }</ID>
     <ID>MaxLineLength:TTSController.kt$TTSController$Log.warn { "$TAG: Speech failed for $currentUtteranceId (${event.message}), attempting to auto-advance to next paragraph" }</ID>
     <ID>MaxLineLength:TTSController.kt$TTSController$if</ID>
+    <ID>MaxLineLength:TTSController.kt$TTSController$val</ID>
     <ID>MaxLineLength:TTSController.kt$TTSController$val wasPlaying = _state.value.isPlaying || _state.value.playbackState == PlaybackState.PLAYING || _state.value.playbackState == PlaybackState.LOADING</ID>
     <ID>MaxLineLength:TTSControllerTest.kt$TTSControllerTest.MockContentLoader$override</ID>
     <ID>MaxLineLength:TTSEngineSettingsScreen.kt$"You can download additional voices in iOS Settings > Accessibility > Spoken Content > Voices."</ID>
@@ -4244,6 +4252,7 @@
     <ID>ModifierMissing:Components.kt$Components.Companion$VisibilityIcon</ID>
     <ID>ModifierMissing:CrashActivity.kt$CrashScreen</ID>
     <ID>ModifierMissing:CrashActivity.kt$DatabaseMigrationCard</ID>
+    <ID>ModifierMissing:CrashActivity.kt$DatabaseMigrationDialog</ID>
     <ID>ModifierMissing:CrashActivity.kt$DeviceInfoRow</ID>
     <ID>ModifierMissing:CrashActivity.kt$InfoCard</ID>
     <ID>ModifierMissing:CrashActivity.kt$LoadingScreen</ID>
@@ -4336,15 +4345,15 @@
     <ID>ModifierMissing:ReaderScreenPluginExample.kt$ReaderOverflowMenuWithPlugins</ID>
     <ID>ModifierMissing:ReaderScreenPluginExample.kt$ReaderScreenWithPluginIntegration</ID>
     <ID>ModifierMissing:ReaderScreenSpec.kt$ReaderScreenSpec$Content</ID>
-    <ID>ModifierMissing:ReaderSettingComposable.kt$ColorScreenTab</ID>
-    <ID>ModifierMissing:ReaderSettingComposable.kt$FontPickerTab</ID>
-    <ID>ModifierMissing:ReaderSettingComposable.kt$GeneralScreenTab</ID>
     <ID>ModifierMissing:ReaderSettingComposable.kt$ReaderScreenTab</ID>
     <ID>ModifierMissing:ReaderSettingComposable.kt$Tabs</ID>
     <ID>ModifierMissing:ReaderSettingComposable.kt$TabsContent</ID>
-    <ID>ModifierMissing:ReaderSettingComposable.kt$TranslateButton</ID>
-    <ID>ModifierMissing:ReaderSettingComposable.kt$TranslationEngineStatusCard</ID>
     <ID>ModifierMissing:ReaderSettingSpec.kt$ReaderSettingSpec$Content</ID>
+    <ID>ModifierMissing:ReaderSettingTabs.kt$ColorScreenTab</ID>
+    <ID>ModifierMissing:ReaderSettingTabs.kt$GeneralScreenTab</ID>
+    <ID>ModifierMissing:ReaderSettingWidgets.kt$FontPickerTab</ID>
+    <ID>ModifierMissing:ReaderSettingWidgets.kt$TranslateButton</ID>
+    <ID>ModifierMissing:ReaderSettingWidgets.kt$TranslationEngineStatusCard</ID>
     <ID>ModifierMissing:RepositoryAddScreenSpec.kt$RepositoryAddScreenSpec$Content</ID>
     <ID>ModifierMissing:RepositoryScreenSpec.kt$RepositoryScreenSpec$Content</ID>
     <ID>ModifierMissing:RequiredPluginHandler.kt$RequiredPluginFullScreen</ID>
@@ -4616,6 +4625,7 @@
     <ID>NestedBlockDepth:LNReaderBackupParserPlatform.kt$fun extractChapterContentFromDownloadZip(backupBytes: ByteArray): Map&lt;Int, String></ID>
     <ID>NestedBlockDepth:LNReaderBackupParserPlatform.kt$suspend fun parseBackupStreamingPlatform( inputStream: java.io.InputStream, callback: LNReaderBackupStreamCallback )</ID>
     <ID>NestedBlockDepth:LNReaderHtmlParser.kt$LNReaderHtmlParser$private fun extractParagraphs(doc: Document): List&lt;String></ID>
+    <ID>NestedBlockDepth:LNReaderSourceMapper.kt$LNReaderSourceMapper$fun mapPluginId(pluginId: String): Long?</ID>
     <ID>NestedBlockDepth:LibreTranslateEngine.kt$LibreTranslateEngine$override suspend fun translate( texts: List&lt;String>, source: String, target: String, onProgress: (Int) -> Unit, onSuccess: (List&lt;String>) -> Unit, onError: (UiText) -> Unit )</ID>
     <ID>NestedBlockDepth:LinuxAudioConfig.kt$LinuxAudioConfig$private fun detectDistribution(): String</ID>
     <ID>NestedBlockDepth:LinuxAudioConfig.kt$LinuxAudioConfig$private fun logAudioServerInfo()</ID>
@@ -5023,33 +5033,35 @@
     <ID>ParameterNaming:SourceMigrationScreen.kt$onBackPressed</ID>
     <ID>ParameterNaming:SourceMigrationScreen.kt$onMatchSelected</ID>
     <ID>ParameterNaming:StorageFolderPickerScreen.kt$onFolderSelected</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onAnalyticsApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onAnalyticsUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onAnalyticsApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onAnalyticsUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onAuthApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onAuthUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onBadgesApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onBadgesUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onBookReviewsApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onBookReviewsUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onBooksApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onBooksUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onChapterReviewsApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onChapterReviewsUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onCommunityApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onCommunityUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onLibraryApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onLibraryUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onProgressApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onProgressUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onReadingApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onReadingUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onReviewsApiKeyChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onReviewsUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onUrlChanged</ID>
+    <ID>ParameterNaming:SupabaseConfigAdvancedCards.kt$onUseMultiEndpointChanged</ID>
     <ID>ParameterNaming:SupabaseConfigScreen.kt$onApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onAuthApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onAuthUrlChanged</ID>
     <ID>ParameterNaming:SupabaseConfigScreen.kt$onAutoSyncChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onBadgesApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onBadgesUrlChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onBookReviewsApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onBookReviewsUrlChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onBooksApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onBooksUrlChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onChapterReviewsApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onChapterReviewsUrlChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onCommunityApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onCommunityUrlChanged</ID>
     <ID>ParameterNaming:SupabaseConfigScreen.kt$onExpandChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onLibraryApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onLibraryUrlChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onProgressApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onProgressUrlChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onReadingApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onReadingUrlChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onReviewsApiKeyChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onReviewsUrlChanged</ID>
     <ID>ParameterNaming:SupabaseConfigScreen.kt$onUrlChanged</ID>
-    <ID>ParameterNaming:SupabaseConfigScreen.kt$onUseMultiEndpointChanged</ID>
     <ID>ParameterNaming:SupabaseConfigScreen.kt$onWifiOnlyChanged</ID>
     <ID>ParameterNaming:SyncSettingsScreen.kt$onStrategySelected</ID>
     <ID>ParameterNaming:TTSControlPanel.kt$onSpeechRateChanged</ID>
@@ -5761,6 +5773,9 @@
     <ID>ThrowsCount:AppUpdateDownloadService.kt$AppUpdateDownloadService$private fun startDownload(downloadUrl: String, fileName: String, version: String, totalSizeExtra: Long = -1L)</ID>
     <ID>ThrowsCount:BackupOrchestrator.kt$BackupOrchestrator$private suspend fun restoreBook(book: BookSnapshot): Long</ID>
     <ID>ThrowsCount:BackupOrchestrator.kt$BackupOrchestrator$private suspend fun restoreMonolithicOrLegacy( uri: Uri, options: RestoreOptions, onProgress: (RestoreProgress) -> Unit, ): RestoreSummary</ID>
+    <ID>ThrowsCount:BookCoverFetcher.kt$BookCoverFetcher$private fun writeToDiskCache(response: Response): DiskCache.Snapshot?</ID>
+    <ID>ThrowsCount:BookCoverFetcher.kt$BookCoverFetcher$private suspend fun httpLoader(): FetchResult</ID>
+    <ID>ThrowsCount:BookDetailViewModel.kt$BookDetailViewModel$private fun initializeBook(bookId: Long)</ID>
     <ID>ThrowsCount:CatalogGithubApi.kt$CatalogGithubApi$private suspend fun fetchFromRepository(repo: ireader.domain.models.entities.ExtensionSource): List&lt;CatalogRemote></ID>
     <ID>ThrowsCount:CloudflareHttpSource.kt$CloudflareHttpSource$private suspend fun handleCloudflareChallenge( url: String, initialResponse: HttpResponse, requestBuilder: HttpRequestBuilder.() -> Unit ): HttpResponse</ID>
     <ID>ThrowsCount:CloudflareInterceptor.kt$CloudflareInterceptor$@SuppressLint("SetJavaScriptEnabled") private fun resolveWithNewWebView(request: Request, oldCookie: Cookie?): Boolean</ID>
@@ -5777,6 +5792,7 @@
     <ID>ThrowsCount:Downloader.kt$Downloader$private suspend fun downloadChapter( downloadState: DownloadState, onProgress: (Download) -> Unit ): Boolean</ID>
     <ID>ThrowsCount:EpubCreator.kt$EpubCreator$actual suspend operator fun invoke( book: Book, uri: ireader.domain.models.common.Uri, currentEvent: (String) -> Unit )</ID>
     <ID>ThrowsCount:EpubCreator.kt$EpubCreator$actual suspend operator fun invoke(book: Book, uri: Uri, currentEvent: (String) -> Unit)</ID>
+    <ID>ThrowsCount:ExploreViewModel.kt$ExploreViewModel$private fun initializeSource()</ID>
     <ID>ThrowsCount:FetchAndMergeSyncedBooksUseCase.kt$FetchAndMergeSyncedBooksUseCase$suspend operator fun invoke(userId: String): Result&lt;SyncResult></ID>
     <ID>ThrowsCount:FileExt.kt$private fun verifyFileProviderConfiguration(context: Context, expectedAuthority: String)</ID>
     <ID>ThrowsCount:FontUseCase.kt$FontUseCase$suspend fun getRemoteFonts(): List&lt;String></ID>
@@ -5784,6 +5800,7 @@
     <ID>ThrowsCount:GlobalSearchViewModel.kt$GlobalSearchViewModel$fun searchBooks(query: String)</ID>
     <ID>ThrowsCount:GoogleTranslateML.ios.kt$GoogleTranslateML$private suspend fun translateSingleTextWithRateLimit( text: String, source: String, target: String ): String</ID>
     <ID>ThrowsCount:GoogleTranslateML.ios.kt$GoogleTranslateML$private suspend fun translateWithCloudApi( texts: List&lt;String>, source: String, target: String ): List&lt;String></ID>
+    <ID>ThrowsCount:ImagePicker.android.kt$ImagePicker$internal fun onUriSelected(uri: Uri?)</ID>
     <ID>ThrowsCount:ImportEpub.kt$ImportEpub$private suspend fun importEpub(uri: ireader.domain.models.common.Uri)</ID>
     <ID>ThrowsCount:ImportLNReaderBackupStreaming.kt$private suspend fun parseZipAndImport( instance: ImportLNReaderBackup, inputStream: InputStream, options: ImportLNReaderBackup.ImportOptions, emitProgress: suspend (ImportLNReaderBackup.ImportProgress) -> Unit ): ImportLNReaderBackup.ImportResult</ID>
     <ID>ThrowsCount:ImportPdf.kt$ImportPdf$private suspend fun importPdf(uri: Uri)</ID>
@@ -5814,16 +5831,22 @@
     <ID>ThrowsCount:PluginLoader.ios.kt$@OptIn(ExperimentalForeignApi::class) actual suspend fun downloadFileWithProgress( url: String, destination: okio.Path, onProgress: (bytesDownloaded: Long, totalBytes: Long) -> Unit )</ID>
     <ID>ThrowsCount:PluginLoader.kt$PluginLoader$suspend fun extractManifest(file: VirtualFile): PluginManifest</ID>
     <ID>ThrowsCount:QwenFastImageGenerator.kt$QwenFastImageGenerator$private suspend fun fetchResult(eventId: String): ByteArray</ID>
+    <ID>ThrowsCount:ReaderPluginPanel.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ReaderPluginPanel( plugins: List&lt;FeaturePlugin>, context: PluginScreenContext, onDismiss: () -> Unit, modifier: Modifier = Modifier, initialPluginId: String? = null )</ID>
+    <ID>ThrowsCount:ReaderScreenSpec.kt$ReaderScreenSpec$@OptIn( ExperimentalAnimationApi::class, ExperimentalMaterial3Api::class ) @Composable fun Content()</ID>
+    <ID>ThrowsCount:ReaderScreenViewModelExtensions.desktop.kt$actual suspend fun ReaderScreenViewModel.downloadGoogleFontIfNeeded(fontName: String)</ID>
     <ID>ThrowsCount:RestoreBackup.kt$RestoreBackup$@OptIn(ExperimentalSerializationApi::class) private suspend fun restoreManga(manga: BookProto): Long</ID>
     <ID>ThrowsCount:RestoreBackup.kt$RestoreBackup$@OptIn(ExperimentalSerializationApi::class) suspend fun restoreFrom( uri: Uri, onError: (UiText) -> Unit, onSuccess: () -> Unit ): Result</ID>
     <ID>ThrowsCount:RestoreBackup.kt$RestoreBackup$@OptIn(ExperimentalSerializationApi::class) suspend fun restoreFromBytes(bytes: ByteArray): Result</ID>
     <ID>ThrowsCount:RestoreBackup.kt$RestoreBackup$@OptIn(ExperimentalSerializationApi::class) suspend fun restoreFromBytesWithProgress( bytes: ByteArray, onProgress: (current: Int, total: Int, bookName: String) -> Unit ): Result</ID>
+    <ID>ThrowsCount:SettingsTrackingViewModel.kt$SettingsTrackingViewModel$fun performManualSync()</ID>
     <ID>ThrowsCount:SourceRepositoryViewModel.kt$SourceRepositoryViewModel$fun parseUrl(url:String) : ExtensionSource</ID>
+    <ID>ThrowsCount:TTSV2ScreenSpec.kt$TTSV2ScreenSpec$@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class) @Composable fun Content()</ID>
     <ID>ThrowsCount:TcpTransferDataSource.kt$TcpTransferDataSource$private suspend fun handleConnection(socket: Socket, isServer: Boolean)</ID>
     <ID>ThrowsCount:TranslationEnginesManager.kt$TranslationEnginesManager$suspend fun translateWithContext( texts: List&lt;String>, source: String, target: String, contentType: ContentType = ContentType.GENERAL, toneType: ToneType = ToneType.NEUTRAL, preserveStyle: Boolean = true, onProgress: (Int) -> Unit = {}, onSuccess: (List&lt;String>) -> Unit, onError: (UiText) -> Unit )</ID>
     <ID>ThrowsCount:TranslationServiceImpl.kt$TranslationServiceImpl$private suspend fun downloadChapterContent(task: TranslationTask): List&lt;Page></ID>
     <ID>ThrowsCount:TranslationServiceImpl.kt$TranslationServiceImpl$private suspend fun processChapter(task: TranslationTask)</ID>
     <ID>ThrowsCount:TranslationServiceImpl.kt$TranslationServiceImpl$private suspend fun translateChunkWithTimeout( chunk: List&lt;String>, task: TranslationTask ): List&lt;String></ID>
+    <ID>ThrowsCount:VoiceModelManagementPanel.kt$@Composable fun VoiceModelManagementPanel( modifier: Modifier = Modifier, modelManager: PiperModelManager = koinInject(), synthesizer: PiperSpeechSynthesizer = koinInject(), appPrefs: AppPreferences = koinInject() )</ID>
     <ID>ThrowsCount:WebscrapingTranslateEngine.kt$WebscrapingTranslateEngine$private suspend fun translateWithGeminiApi(prompt: String): String</ID>
     <ID>ThrowsCount:WebscrapingTranslateEngine.kt$WebscrapingTranslateEngine$private suspend fun tryGeminiModel(apiKey: String, modelName: String, prompt: String): String</ID>
     <ID>ThrowsCount:runDownloadService.kt$@Deprecated( message = "Use DownloadManager.startDownloads() instead for enhanced download functionality", replaceWith = ReplaceWith( "downloadManager.startDownloads()", "ireader.domain.services.download.DownloadManager" ), level = DeprecationLevel.WARNING ) suspend fun runDownloadService( inputtedChapterIds: LongArray?, inputtedBooksIds: LongArray?, inputtedDownloaderMode: Boolean, bookRepo: BookRepository, chapterRepo: ChapterRepository, remoteUseCases: RemoteUseCases, localizeHelper: LocalizeHelper, extensions: CatalogStore, insertUseCases: ireader.domain.usecases.local.LocalInsertUseCases, downloadUseCases: DownloadUseCases, downloadServiceState: DownloadStateHolder, notificationManager: PlatformNotificationManager, updateProgress: (max: Int, current: Int, inProgress: Boolean) -> Unit, updateTitle: (String) -> Unit, updateSubtitle: (String) -> Unit, onCancel: (error: Throwable, bookName: String) -> Unit, onSuccess: () -> Unit, updateNotification: (Int) -> Unit, downloadDelayMs: Long = 1000L, checkCancellation: () -> Boolean = { false } ): Boolean</ID>
@@ -7080,7 +7103,6 @@
     <ID>TooManyFunctions:UnifiedSyncViewModel.kt$UnifiedSyncViewModel : StateViewModel</ID>
     <ID>TooManyFunctions:UnifiedTTSPlayer.kt$NativeTTSPlayer : UnifiedTTSPlayer</ID>
     <ID>TooManyFunctions:UpdatesViewModel.kt$UpdatesViewModel : BaseViewModel</ID>
-    <ID>TooManyFunctions:UploadCharacterArtScreen.kt$ireader.presentation.ui.characterart.UploadCharacterArtScreen.kt</ID>
     <ID>TooManyFunctions:UsageAnalytics.kt$UsageAnalytics</ID>
     <ID>TooManyFunctions:UserSourceEngine.kt$UserSourceEngine : CatalogSource</ID>
     <ID>TooManyFunctions:UserSourceRepository.kt$UserSourceRepository</ID>
@@ -7271,7 +7293,7 @@
     <ID>UnstableCollections:SourceWizardScreen.kt$List&lt;Pair&lt;String, String>></ID>
     <ID>UnstableCollections:SourceWizardScreen.kt$List&lt;WizardStep></ID>
     <ID>UnstableCollections:StorageUsageInfo.kt$List&lt;VoiceModel></ID>
-    <ID>UnstableCollections:SupabaseConfigScreen.kt$List&lt;String></ID>
+    <ID>UnstableCollections:SupabaseConfigAdvancedCards.kt$List&lt;String></ID>
     <ID>UnstableCollections:SyncSettingsScreen.kt$List&lt;DeviceInfo></ID>
     <ID>UnstableCollections:TTSContentDisplay.kt$List&lt;String></ID>
     <ID>UnstableCollections:TTSSettingsPanel.kt$List&lt;Color></ID>
@@ -7286,6 +7308,7 @@
     <ID>UnstableCollections:UnifiedTranslationDialog.kt$List&lt;TranslationEngine></ID>
     <ID>UnstableCollections:UpdateCategoryDialog.kt$List&lt;Category></ID>
     <ID>UnstableCollections:UpdatesToolbar.kt$List&lt;Category></ID>
+    <ID>UnstableCollections:UploadCharacterArtAIGenerator.kt$List&lt;GeminiModelInfo></ID>
     <ID>UnstableCollections:UploadCharacterArtScreen.kt$List&lt;GeminiModelInfo></ID>
     <ID>UnstableCollections:VoiceModelManagementPanel.kt$List&lt;String></ID>
     <ID>UnstableCollections:VoiceModelSelector.kt$List&lt;VoiceModel></ID>
@@ -7692,7 +7715,6 @@
     <ID>UnusedPrivateMember:ReaderText.kt$@Composable private fun ReaderHorizontalScreen( modifier: Modifier = Modifier, interactionSource: MutableInteractionSource, scrollState: ScrollState, vm: ReaderScreenViewModel, maxHeight: Float, onPrev: () -> Unit, onNext: () -> Unit, toggleReaderMode: () -> Unit )</ID>
     <ID>UnusedPrivateMember:ReaderText.kt$private fun getTapZone(x: Float, screenWidth: Float): TapZone</ID>
     <ID>UnusedPrivateMember:ReadingBuddyUseCases.kt$ReadingBuddyUseCases$private suspend fun checkStreakAchievements(streak: Int)</ID>
-    <ID>UnusedPrivateMember:SupabaseConfigScreen.kt$@Composable private fun MultiEndpointCard( useMultiEndpoint: Boolean, booksUrl: String, booksApiKey: String, progressUrl: String, progressApiKey: String, reviewsUrl: String, reviewsApiKey: String, communityUrl: String, communityApiKey: String, onUseMultiEndpointChanged: (Boolean) -> Unit, onBooksUrlChanged: (String) -> Unit, onBooksApiKeyChanged: (String) -> Unit, onProgressUrlChanged: (String) -> Unit, onProgressApiKeyChanged: (String) -> Unit, onReviewsUrlChanged: (String) -> Unit, onReviewsApiKeyChanged: (String) -> Unit, onCommunityUrlChanged: (String) -> Unit, onCommunityApiKeyChanged: (String) -> Unit, onSave: () -> Unit )</ID>
     <ID>UnusedPrivateMember:SupabaseRemoteRepository.kt$SupabaseRemoteRepository$private fun ReadingProgress.toDto(): ReadingProgressDto</ID>
     <ID>UnusedPrivateMember:SupabaseRemoteRepository.kt$SupabaseRemoteRepository$private fun ireader.domain.models.remote.SyncedBook.toDto(): SyncedBookDto</ID>
     <ID>UnusedPrivateMember:TTSContentDisplay.kt$@Composable private fun CacheIndicator( isCached: Boolean, isLoadingCache: Boolean, textColor: Color )</ID>
@@ -7702,7 +7724,6 @@
     <ID>UnusedPrivateMember:TTSTextMerger.kt$TTSTextMerger$private fun splitParagraphByWords(text: String, wordCount: Int): Pair&lt;String, String></ID>
     <ID>UnusedPrivateMember:TopAppBarReusableComposables.kt$@OptIn(kotlin.time.ExperimentalTime::class) @Composable private fun rememberDebouncedClick(onClick: () -> Unit): () -> Unit</ID>
     <ID>UnusedPrivateMember:TranslationServiceImpl.kt$TranslationServiceImpl$private fun resetCircuitBreaker()</ID>
-    <ID>UnusedPrivateMember:UploadCharacterArtScreen.kt$private fun Modifier.dashedBorder( width: Dp, color: Color, shape: RoundedCornerShape )</ID>
     <ID>UnusedPrivateMember:WebPageScreen.kt$private fun WebView.setupWebViewClients( webViewState: WebViewState, screenState: WebPageScreenState, viewModel: WebViewPageModel )</ID>
     <ID>UnusedPrivateMember:WebViewScreenSpec.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable @Suppress("LongParameterList") private fun WebViewTopBar( vm: WebViewPageModel, navController: NavHostController?, screenState: WebViewScreenState, scrollBehavior: TopAppBarScrollBehavior, url: String?, isLoading: Boolean, focusManager: FocusManager, webView: android.webkit.WebView? )</ID>
     <ID>UnusedPrivateMember:WebViewUtil.kt$private fun WebView.getDefaultUserAgentString(): String</ID>
@@ -7725,6 +7746,7 @@
     <ID>UnusedPrivateProperty:AppRippleTheme.kt$private val DarkThemeRippleAlpha = RippleAlpha( pressedAlpha = 0.06f, focusedAlpha = 0.08f, draggedAlpha = 0.04f, hoveredAlpha = 0.02f )</ID>
     <ID>UnusedPrivateProperty:AppRippleTheme.kt$private val LightThemeHighContrastRippleAlpha = RippleAlpha( pressedAlpha = 0.20f, focusedAlpha = 0.20f, draggedAlpha = 0.12f, hoveredAlpha = 0.04f )</ID>
     <ID>UnusedPrivateProperty:AppRippleTheme.kt$private val LightThemeLowContrastRippleAlpha = RippleAlpha( pressedAlpha = 0.08f, focusedAlpha = 0.08f, draggedAlpha = 0.04f, hoveredAlpha = 0.02f )</ID>
+    <ID>UnusedPrivateProperty:AppUpdateDownloadService.kt$AppUpdateDownloadService.Companion$private const val TAG = "AppUpdateDownloadService"</ID>
     <ID>UnusedPrivateProperty:AppearanceSettingScreen.kt$val themesForCurrentMode = remember(vm.themeMode.value, vm.vmThemes.size, isLight) { if (isLight) vm.vmThemes.filter { !it.isDark } else vm.vmThemes.filter { it.isDark } }</ID>
     <ID>UnusedPrivateProperty:ApplyDefaultReadingModeUseCase.kt$ApplyDefaultReadingModeUseCase$private val bookRepository: BookRepository</ID>
     <ID>UnusedPrivateProperty:BadgeRepositoryImpl.kt$BadgeRepositoryImpl$private val handler: DatabaseHandler</ID>
@@ -7864,7 +7886,7 @@
     <ID>UnusedPrivateProperty:ReaderScreenPluginExample.kt$val pluginState = rememberReaderPluginIntegration( featurePluginIntegration = featurePluginIntegration, bookId = bookId, chapterId = chapterId, currentPosition = currentPosition, selectedText = selectedText, navController = navController, scope = scope )</ID>
     <ID>UnusedPrivateProperty:ReaderScreenSpec.kt$ReaderScreenSpec$val pluginMenuItems = remember(featurePluginIntegration) { featurePluginIntegration?.getPluginMenuItems() ?: emptyList() }</ID>
     <ID>UnusedPrivateProperty:ReaderScreenViewModel.kt$ReaderScreenViewModel$private val systemInteractionService: ireader.domain.services.platform.SystemInteractionService</ID>
-    <ID>UnusedPrivateProperty:ReaderSettingComposable.kt$val isDesktop = ireader.domain.di.getPlatformType() == ireader.domain.services.platform.PlatformType.DESKTOP</ID>
+    <ID>UnusedPrivateProperty:ReaderSettingTabs.kt$val isDesktop = ireader.domain.di.getPlatformType() == ireader.domain.services.platform.PlatformType.DESKTOP</ID>
     <ID>UnusedPrivateProperty:ReaderText.kt$val chapter = successState?.currentChapter ?: return@LaunchedEffect</ID>
     <ID>UnusedPrivateProperty:ReaderText.kt$val deltaX = change.position.x - currentPosition.x</ID>
     <ID>UnusedPrivateProperty:RepositoryMigrationScript.kt$RepositoryMigrationScript$private val scope: CoroutineScope = CoroutineScope(ioDispatcher)</ID>
@@ -7979,15 +8001,15 @@
     <ID>ViewModelForwarding:ReaderScreen.kt$ReaderSettingsBottomSheet( vm = vm, onDismiss = { vm.showSettingsBottomSheet = false }, onFontSelected = { /* Handle font selection */ }, onToggleAutoBrightness = onToggleAutoBrightness, onChangeBrightness = onChangeBrightness, onBackgroundChange = { themeId -> vm.changeBackgroundColor(themeId) }, onTextAlign = { alignment -> vm.saveTextAlignment(alignment) }, onNavigate = onNavigate )</ID>
     <ID>ViewModelForwarding:ReaderScreen.kt$ReaderText( vm = readerScreenPreferencesState, onNext = onNextWithoutReset, swipeState = swipeState, onPrev = onPrevWithoutReset, scrollState = scrollState, toggleReaderMode = toggleReaderMode, uiState = vm, lazyListState = lazyListState, onChapterShown = onChapterShown, onShowComments = { if (vm.book != null &amp;&amp; chapter != null) { showChapterReviews.value = true } }, onOpenDrawer = { scope.launch { drawerState.openRespectingPolicy() } }, onCopyModeDone = onNavigateToQuoteCreation )</ID>
     <ID>ViewModelForwarding:ReaderScreen.kt$ReadingScreenContent( vm = vm, scrollState = scrollState, lazyListState = lazyListState, swipeState = swipeState, onNext = onNext, onPrev = onPrev, readerScreenPreferencesState = readerScreenPreferencesState, toggleReaderMode = toggleReaderMode, snackBarHostState = snackBarHostState, drawerState = drawerState, onSliderFinished = onSliderFinished, onSliderChange = onSliderChange, onReaderPlay = onReaderPlay, onChapterShown = onChapterShown, paddingValues = paddingValues, onNavigateToTranslationSettings = onNavigateToTranslationSettings, onNavigateToCharacterArtUpload = onNavigateToCharacterArtUpload, scope = scope, chapter = chapter, showChapterReviews = showChapterReviews, onChangeBrightness = onChangeBrightness, onToggleAutoBrightness = onToggleAutoBrightness, onNavigateToQuoteCreation = onNavigateToQuoteCreation, onNavigate = onNavigate )</ID>
-    <ID>ViewModelForwarding:ReaderSettingComposable.kt$BrightnessSliderComposable( viewModel = vm, onChangeBrightness = onChangeBrightness )</ID>
     <ID>ViewModelForwarding:ReaderSettingComposable.kt$ColorScreenTab(vm, onChangeBrightness, onBackgroundChange)</ID>
     <ID>ViewModelForwarding:ReaderSettingComposable.kt$FontPickerTab(vm)</ID>
     <ID>ViewModelForwarding:ReaderSettingComposable.kt$GeneralScreenTab(vm, onNavigate = onNavigate)</ID>
-    <ID>ViewModelForwarding:ReaderSettingComposable.kt$ReaderBackdropSettings(vm)</ID>
-    <ID>ViewModelForwarding:ReaderSettingComposable.kt$ReaderBackgroundComposable( viewModel = vm, onBackgroundChange = { id -> onBackgroundChange(id) vm.readerThemeSavable = false }, themes = vm.readerColors, )</ID>
     <ID>ViewModelForwarding:ReaderSettingComposable.kt$ReaderScreenTab(vm, onTextAlign)</ID>
-    <ID>ViewModelForwarding:ReaderSettingComposable.kt$TranslateButton( onClick = { forceRetranslate -> pendingForceRetranslate = forceRetranslate translateWithPermission() }, isTranslating = vm.translationViewModel.isTranslating, translationProgress = vm.translationViewModel.translationProgress, engine = currentEngine, vm = vm )</ID>
-    <ID>ViewModelForwarding:ReaderSettingComposable.kt$TranslationEngineStatusCard( engine = currentEngine, vm = vm )</ID>
+    <ID>ViewModelForwarding:ReaderSettingTabs.kt$BrightnessSliderComposable( viewModel = vm, onChangeBrightness = onChangeBrightness )</ID>
+    <ID>ViewModelForwarding:ReaderSettingTabs.kt$ReaderBackdropSettings(vm)</ID>
+    <ID>ViewModelForwarding:ReaderSettingTabs.kt$ReaderBackgroundComposable( viewModel = vm, onBackgroundChange = { id -> onBackgroundChange(id) vm.readerThemeSavable = false }, themes = vm.readerColors, )</ID>
+    <ID>ViewModelForwarding:ReaderSettingTabs.kt$TranslateButton( onClick = { forceRetranslate -> pendingForceRetranslate = forceRetranslate translateWithPermission() }, isTranslating = vm.translationViewModel.isTranslating, translationProgress = vm.translationViewModel.translationProgress, engine = currentEngine, vm = vm )</ID>
+    <ID>ViewModelForwarding:ReaderSettingTabs.kt$TranslationEngineStatusCard( engine = currentEngine, vm = vm )</ID>
     <ID>ViewModelForwarding:ReaderSettingsBottomSheet.kt$ColorScreenTab(vm, onChangeBrightness, onBackgroundChange)</ID>
     <ID>ViewModelForwarding:ReaderSettingsBottomSheet.kt$FontPickerTab(vm)</ID>
     <ID>ViewModelForwarding:ReaderSettingsBottomSheet.kt$GeneralScreenTab(vm, onNavigate = onNavigate)</ID>
@@ -9139,6 +9161,8 @@
     <ID>WildcardImport:ReaderScreenTopBar.kt$import ireader.i18n.resources.*</ID>
     <ID>WildcardImport:ReaderSettingComposable.kt$import ireader.i18n.resources.*</ID>
     <ID>WildcardImport:ReaderSettingSpec.kt$import ireader.i18n.resources.*</ID>
+    <ID>WildcardImport:ReaderSettingTabs.kt$import ireader.i18n.resources.*</ID>
+    <ID>WildcardImport:ReaderSettingWidgets.kt$import ireader.i18n.resources.*</ID>
     <ID>WildcardImport:ReaderTextWithCustomFont.kt$import androidx.compose.runtime.*</ID>
     <ID>WildcardImport:ReaderTranslationViewModel.kt$import ireader.domain.usecases.glossary.*</ID>
     <ID>WildcardImport:ReaderTranslationViewModel.kt$import ireader.i18n.resources.*</ID>
@@ -9406,6 +9430,7 @@
     <ID>WildcardImport:SupabaseBackendService.kt$import io.ktor.client.statement.*</ID>
     <ID>WildcardImport:SupabaseBackendService.kt$import io.ktor.http.*</ID>
     <ID>WildcardImport:SupabaseBackendService.kt$import kotlinx.serialization.json.*</ID>
+    <ID>WildcardImport:SupabaseConfigAdvancedCards.kt$import ireader.i18n.resources.*</ID>
     <ID>WildcardImport:SupabaseConfigScreen.kt$import ireader.i18n.resources.*</ID>
     <ID>WildcardImport:SupabaseExtensions.kt$import io.ktor.client.request.*</ID>
     <ID>WildcardImport:SupabaseExtensions.kt$import io.ktor.client.statement.*</ID>
@@ -9572,6 +9597,7 @@
     <ID>WildcardImport:UpdatingAllIndicator.kt$import androidx.compose.foundation.layout.*</ID>
     <ID>WildcardImport:UpdatingAllIndicator.kt$import androidx.compose.material3.*</ID>
     <ID>WildcardImport:UpdatingAllIndicator.kt$import ireader.i18n.resources.*</ID>
+    <ID>WildcardImport:UploadCharacterArtAIGenerator.kt$import ireader.i18n.resources.*</ID>
     <ID>WildcardImport:UploadCharacterArtScreen.kt$import ireader.i18n.resources.*</ID>
     <ID>WildcardImport:UseCaseModule.kt$import ireader.domain.usecases.book.*</ID>
     <ID>WildcardImport:UseCaseModule.kt$import ireader.domain.usecases.category.*</ID>

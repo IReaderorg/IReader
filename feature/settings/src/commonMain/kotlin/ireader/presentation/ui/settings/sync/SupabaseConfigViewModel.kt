@@ -87,12 +87,16 @@ class SupabaseConfigViewModel(
             val hasDefault = try {
                 val defaultAuthUrl = ireader.domain.config.PlatformConfig.getSupabaseAuthUrl()
                 defaultAuthUrl.isNotEmpty()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 false
             }
 
             val defaultCommunity = try {
                 ireader.domain.config.PlatformConfig.getSupabaseAnalyticsUrl()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ""
             }
@@ -556,6 +560,8 @@ GRANT EXECUTE ON FUNCTION public.spend_stones(TEXT, TEXT, INT) TO authenticated;
                     testResult = "✓ Configuration saved successfully! Total storage: 3.5GB",
                     error = null
                 )}
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(
                     error = "Failed to save configuration: ${e.message}"
@@ -700,6 +706,8 @@ GRANT EXECUTE ON FUNCTION public.spend_stones(TEXT, TEXT, INT) TO authenticated;
                         )
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState {
                     it.copy(
@@ -765,6 +773,8 @@ GRANT EXECUTE ON FUNCTION public.spend_stones(TEXT, TEXT, INT) TO authenticated;
                         testResult = "✗ Connection failed: ${result.exceptionOrNull()?.message}"
                     )}
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(
                     isTesting = false,
@@ -832,6 +842,8 @@ GRANT EXECUTE ON FUNCTION public.spend_stones(TEXT, TEXT, INT) TO authenticated;
                         error = "Sync failed: ${syncResult.exceptionOrNull()?.message}"
                     )}
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(
                     isSyncing = false,

@@ -73,6 +73,8 @@ class AppearanceViewModelPluginExtension(
                     }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Fall back to default theme on any error
             baseViewModel.showSnackBar(

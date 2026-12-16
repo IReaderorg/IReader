@@ -47,6 +47,8 @@ class AndroidDatabaseHelper(private val context: Context) : DatabaseHelper {
             } finally {
                 db.close()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error(e, "Database optimization failed")
             false

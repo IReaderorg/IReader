@@ -112,6 +112,8 @@ object ReaderPluginMenuIntegration {
             if (!route.isNullOrBlank()) {
                 navController.navigate(route)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Failed to handle menu item click - ignore
         }

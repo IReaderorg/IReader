@@ -38,6 +38,8 @@ class DonationViewModel(
                     fundingGoals = goals,
                     isLoading = false
                 ) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(
                     isLoading = false,

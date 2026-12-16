@@ -178,6 +178,8 @@ class ReaderTranslationViewModel(
                 translateChapterDirect(chapter, forceRetranslate)
             }
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Translation failed", e)
             showSnackBar(UiText.DynamicString("Translation error: ${e.message ?: "Unknown error"}"))
@@ -295,6 +297,8 @@ class ReaderTranslationViewModel(
                     }
                     else -> {}
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to queue next chapter for auto-translation", e)
             }
@@ -371,6 +375,8 @@ class ReaderTranslationViewModel(
                     showSnackBar(errorMessage)
                 }
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Paragraph translation failed", e)
             showSnackBar(UiText.DynamicString("Translation error: ${e.message ?: "Unknown error"}"))
@@ -401,6 +407,8 @@ class ReaderTranslationViewModel(
                 translationState.clearTranslation()
                 Log.debug("No saved translation found for chapter $chapterId")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to load translation", e)
             // Use atomic clear with error message
@@ -448,6 +456,8 @@ class ReaderTranslationViewModel(
         try {
             glossaryEntries = getGlossaryByBookIdUseCase.execute(bookId)
             Log.debug("Loaded ${glossaryEntries.size} glossary entries")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to load glossary", e)
             glossaryEntries = emptyList()
@@ -481,6 +491,8 @@ class ReaderTranslationViewModel(
             
             showSnackBar(UiText.DynamicString("Glossary entry added"))
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to add glossary entry", e)
             showSnackBar(UiText.DynamicString("Failed to add entry: ${e.message ?: "Unknown error"}"))
@@ -506,6 +518,8 @@ class ReaderTranslationViewModel(
             
             showSnackBar(UiText.DynamicString("Glossary entry updated"))
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to update glossary entry", e)
             showSnackBar(UiText.DynamicString("Failed to update entry: ${e.message ?: "Unknown error"}"))
@@ -524,6 +538,8 @@ class ReaderTranslationViewModel(
             
             showSnackBar(UiText.DynamicString("Glossary entry deleted"))
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to delete glossary entry", e)
             showSnackBar(UiText.DynamicString("Failed to delete entry: ${e.message ?: "Unknown error"}"))
@@ -538,6 +554,8 @@ class ReaderTranslationViewModel(
             val json = exportGlossaryUseCase.execute(bookId, bookTitle)
             showSnackBar(UiText.DynamicString("Glossary exported"))
             json
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to export glossary", e)
             showSnackBar(UiText.DynamicString("Export failed: ${e.message ?: "Unknown error"}"))
@@ -556,6 +574,8 @@ class ReaderTranslationViewModel(
             loadGlossary(bookId)
             
             showSnackBar(UiText.DynamicString("Glossary imported: $count entries"))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Failed to import glossary", e)
             showSnackBar(UiText.DynamicString("Import failed: ${e.message ?: "Unknown error"}"))

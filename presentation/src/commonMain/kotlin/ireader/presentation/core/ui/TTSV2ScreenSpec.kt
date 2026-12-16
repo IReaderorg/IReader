@@ -413,6 +413,8 @@ class TTSV2ScreenSpec(
             // Load chapters list for drawer
             try {
                 chapters = chapterRepository.findChaptersByBookId(bookId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "TTSV2ScreenSpec: Failed to load chapters: ${e.message}" }
             }
@@ -458,6 +460,8 @@ class TTSV2ScreenSpec(
                                 priority = true
                             )
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn { "TTSV2ScreenSpec: Translation not available: ${e.message}" }
                     }
@@ -511,6 +515,8 @@ class TTSV2ScreenSpec(
                                 priority = true
                             )
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.warn { "TTSV2ScreenSpec: Translation not available: ${e.message}" }
                     }
@@ -610,6 +616,8 @@ class TTSV2ScreenSpec(
                         priority = true
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "TTSV2ScreenSpec: Translation not available for chapter ${chapter.id}: ${e.message}" }
             }
@@ -638,6 +646,8 @@ class TTSV2ScreenSpec(
                             )
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.warn { "TTSV2ScreenSpec: Failed to pre-queue next chapter translation: ${e.message}" }
                 }
@@ -769,6 +779,8 @@ class TTSV2ScreenSpec(
                     if (pagerState.currentPage != targetPage) {
                         try {
                             pagerState.scrollToPageRespectingPolicy(targetPage)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             try { pagerState.scrollToPage(targetPage) } catch (_: Exception) {}
                         }
@@ -785,6 +797,8 @@ class TTSV2ScreenSpec(
                     if (!isVisible) {
                         try {
                             lazyListState.animateScrollToItem(currentParagraph)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             try { lazyListState.scrollToItem(currentParagraph) } catch (_: Exception) {}
                         }
@@ -833,6 +847,8 @@ class TTSV2ScreenSpec(
                         // Reload chapters list for drawer
                         try {
                             chapters = chapterRepository.findChaptersByBookId(bookId)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error { "TTSV2ScreenSpec: Failed to reload chapters: ${e.message}" }
                         }
@@ -849,6 +865,8 @@ class TTSV2ScreenSpec(
                         // Reload chapters list
                         try {
                             chapters = chapterRepository.findChaptersByBookId(bookId)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error { "TTSV2ScreenSpec: Failed to reload chapters: ${e.message}" }
                         }
@@ -862,6 +880,8 @@ class TTSV2ScreenSpec(
                         // Reload chapters list
                         try {
                             chapters = chapterRepository.findChaptersByBookId(bookId)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error { "TTSV2ScreenSpec: Failed to reload chapters: ${e.message}" }
                         }
@@ -874,6 +894,8 @@ class TTSV2ScreenSpec(
                         Log.warn { "TTSV2ScreenSpec: ChapterNotifier - Full refresh requested" }
                         try {
                             chapters = chapterRepository.findChaptersByBookId(bookId)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error { "TTSV2ScreenSpec: Failed to reload chapters: ${e.message}" }
                         }
@@ -934,6 +956,8 @@ class TTSV2ScreenSpec(
                             }
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "TTSV2ScreenSpec: Failed to load translation: ${e.message}" }
                 }
@@ -987,6 +1011,8 @@ class TTSV2ScreenSpec(
                             
                             // Also update reading streak
                             trackReadingProgressUseCase.updateReadingStreak(endTime)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error { "Failed to track TTS reading time" }
                         }
@@ -1118,6 +1144,8 @@ class TTSV2ScreenSpec(
                                     priority = true
                                 )
                             }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.error { "TTSV2ScreenSpec: Failed on onToggleTranslation: ${e.message}" }
                         }
@@ -1355,6 +1383,8 @@ class TTSV2ScreenSpec(
                                             }
                                         }
                                     }
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     // Translation not available
                                 }

@@ -235,6 +235,8 @@ class DefaultAutoFetchDetector : AutoFetchDetector {
                     }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // If DOM analysis fails, return not detected
             return@withContext NovelDetectionResult.NotDetected
@@ -262,6 +264,8 @@ class DefaultAutoFetchDetector : AutoFetchDetector {
             // Give a small delay for the JavaScript to execute
             kotlinx.coroutines.delay(100)
             return@withContext result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             return@withContext false
         }
@@ -296,6 +300,8 @@ class DefaultAutoFetchDetector : AutoFetchDetector {
                             try {
                                 viewModel.getDetails(webView)
                                 FetchResult.Success("Book details fetched automatically")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 FetchResult.Error("Failed to fetch book details: ${e.message}")
                             }
@@ -310,6 +316,8 @@ class DefaultAutoFetchDetector : AutoFetchDetector {
                             try {
                                 viewModel.getChapters(book, webView)
                                 FetchResult.Success("Chapters fetched automatically")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 FetchResult.Error("Failed to fetch chapters: ${e.message}")
                             }
@@ -324,6 +332,8 @@ class DefaultAutoFetchDetector : AutoFetchDetector {
                             try {
                                 viewModel.getContentFromWebView(chapter, webView)
                                 FetchResult.Success("Chapter content fetched automatically")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 FetchResult.Error("Failed to fetch chapter content: ${e.message}")
                             }

@@ -169,6 +169,8 @@ class ReaderStatisticsViewModel(
                         readingBuddyUseCases?.onBookCompleted()
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to save reading stats", e)
             }

@@ -38,6 +38,8 @@ actual fun OnShowThemeExport(
                             } else {
                                 onFileSelected(false)
                             }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             ireader.core.log.Log.error(e, "Unexpected error")
                             onFileSelected(false)

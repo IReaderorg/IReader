@@ -180,6 +180,8 @@ class SettingsNotificationViewModel(
                 sendTestDownloadNotification()
                 sendTestSystemNotification()
                 showSnackbar("Test notifications sent")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to send test notifications")
                 showSnackbar("Failed to send test notifications: ${e.message}")
@@ -242,6 +244,8 @@ class SettingsNotificationViewModel(
             } else {
                 22 to 0 // Default fallback
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             22 to 0 // Default fallback
         }
@@ -325,6 +329,8 @@ class SettingsNotificationViewModel(
                 
                 notificationRepository?.createNotificationChannels(channels)
                 Log.debug { "Notification channels created" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to create notification channels")
             }

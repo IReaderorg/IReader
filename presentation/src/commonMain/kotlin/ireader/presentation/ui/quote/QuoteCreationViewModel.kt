@@ -122,6 +122,8 @@ class QuoteCreationViewModel(
             // Get username from Supabase if available
             val finalUsername = try {
                 getCurrentUser()?.username ?: username
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 username
             }

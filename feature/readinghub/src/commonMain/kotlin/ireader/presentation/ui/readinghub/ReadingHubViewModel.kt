@@ -94,6 +94,8 @@ class ReadingHubViewModel(
                 val buddyState = createBuddyStateFromStats(stats)
                 val achievements = try {
                     readingBuddyUseCases.getUnlockedAchievements()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     emptyList()
                 }
@@ -200,6 +202,8 @@ class ReadingHubViewModel(
             // Check if user is admin
             val isAdmin = try {
                 getCurrentUser()?.isAdmin == true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 false
             }
@@ -207,6 +211,8 @@ class ReadingHubViewModel(
             // Load card style preference
             val cardStyle = try {
                 QuoteCardStyle.valueOf(preferences.preferredCardStyle().get())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 QuoteCardStyle.GRADIENT_SUNSET
             }
@@ -271,6 +277,8 @@ class ReadingHubViewModel(
                     ChallengeType.MONTHLY -> repo.createMonthlyGoal(minutes)
                 }
                 _state.update { it.copy(successMessage = "${type.label} goal set! 🎯") }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to create challenge")
                 _state.update { it.copy(error = "Failed to create goal: ${e.message}") }
@@ -300,6 +308,8 @@ class ReadingHubViewModel(
                         successMessage = "Statistics reset successfully"
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to reset statistics")
                 _state.update { 

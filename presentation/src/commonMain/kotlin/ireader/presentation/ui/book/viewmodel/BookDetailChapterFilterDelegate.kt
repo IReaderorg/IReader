@@ -75,6 +75,8 @@ class BookDetailChapterFilterDelegate(
         return try {
             val type = ChapterSort.Type.valueOf(sortTypeName)
             ChapterSort(type, isAscending)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             ChapterSort.default
         }

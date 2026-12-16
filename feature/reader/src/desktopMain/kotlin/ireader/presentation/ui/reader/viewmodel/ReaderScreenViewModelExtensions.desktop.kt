@@ -33,6 +33,8 @@ actual suspend fun ReaderScreenViewModel.downloadGoogleFontIfNeeded(fontName: St
             } else {
                 throw Exception("Failed to download font")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("Error downloading font: $fontName", e)
             throw e

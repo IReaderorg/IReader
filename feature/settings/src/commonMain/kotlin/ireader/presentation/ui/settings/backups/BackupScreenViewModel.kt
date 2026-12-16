@@ -517,6 +517,8 @@ class BackupScreenViewModel(
                     else -> {}
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _backupRestoreProgress.value = BackupRestoreProgress.BackupError(
                 error = e.message ?: "Unknown error"
@@ -538,6 +540,8 @@ class BackupScreenViewModel(
                                 .let { okio.GzipSource(it) }
                                 .let { okio.Buffer().apply { writeAll(it) } }
                                 .readByteArray()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             result.data
                         }
@@ -577,6 +581,8 @@ class BackupScreenViewModel(
                     else -> {}
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _backupRestoreProgress.value = BackupRestoreProgress.RestoreError(
                 error = e.message ?: "Unknown error"

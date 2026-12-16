@@ -419,6 +419,8 @@ class TranslationSuiteViewModel(
                         )
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState {
                     it.copy(
@@ -458,6 +460,8 @@ class TranslationSuiteViewModel(
                 } else {
                     updateState { it.copy(isLoadingOpenRouterModels = false) }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(isLoadingOpenRouterModels = false) }
             }
@@ -492,6 +496,8 @@ class TranslationSuiteViewModel(
                 } else {
                     updateState { it.copy(isLoadingNvidiaModels = false) }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(isLoadingNvidiaModels = false) }
             }
@@ -531,6 +537,8 @@ class TranslationSuiteViewModel(
                         updateState { it.copy(testConnectionState = TestConnectionState.Error(msg)) }
                     }
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(testConnectionState = TestConnectionState.Error(e.message ?: "Unknown error")) }
             }
@@ -568,6 +576,8 @@ class TranslationSuiteViewModel(
                         updateState { it.copy(mlKitInitState = MlKitInitState.Error(msg)) }
                     }
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(mlKitInitState = MlKitInitState.Error(e.message ?: "Unknown error")) }
             }

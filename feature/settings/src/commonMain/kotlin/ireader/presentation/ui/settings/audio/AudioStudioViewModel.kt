@@ -289,6 +289,8 @@ class AudioStudioViewModel(
             scope.launch {
                 try {
                     service.initialize()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.warn { "PiperVoiceService initialization warning: ${e.message}" }
                 }
@@ -480,6 +482,8 @@ class AudioStudioViewModel(
                             delay(durationMs)
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error { "Sample playback failed: ${e.message}" }
                 } finally {
@@ -537,6 +541,8 @@ class AudioStudioViewModel(
                     TestResult.Error(result?.exceptionOrNull()?.message ?: "Failed to connect to Gradio space")
                 }
                 updateState { it.copy(isTestingCloudConfig = false, cloudTestResult = testResult) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(isTestingCloudConfig = false, cloudTestResult = TestResult.Error(e.message ?: "Unknown error")) }
             }
@@ -612,6 +618,8 @@ class AudioStudioViewModel(
                     updateState { it.copy(piperDownloadProgress = progress) }
                 }
                 piperVoiceService?.refresh()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error { "Download voice failed: ${e.message}" }
                 updateState { it.copy(piperErrorMessage = e.message) }
@@ -740,6 +748,8 @@ class AudioStudioViewModel(
                     val err = result?.exceptionOrNull()?.message ?: "Failed to connect to Local TTS server"
                     updateState { it.copy(isTestingLocalServer = false, localServerError = err, localServerHealth = null) }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(isTestingLocalServer = false, localServerError = e.message ?: "Connection error", localServerHealth = null) }
             }
@@ -754,6 +764,8 @@ class AudioStudioViewModel(
                     apiKey = state.value.localServerApiKey.ifBlank { null }
                 ) ?: LocalTTSManager.DEFAULT_VOICES
                 updateState { it.copy(localServerVoices = voices) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.warn { "Failed to fetch local server voices: ${e.message}" }
             }

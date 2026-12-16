@@ -69,6 +69,8 @@ class AuthViewModel(
                         ) 
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val authError = mapAuthError(e)
                 updateState { 

@@ -84,6 +84,8 @@ class CloudBackupViewModel(
             if (isAuth) {
                 loadCloudBackups()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _isAuthenticated.value = false
         }

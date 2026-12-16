@@ -100,6 +100,8 @@ fun IncompatiblePluginDialog(
                                         // Navigate to feature store to reinstall
                                         featurePluginIntegration.clearIncompatiblePlugin(plugin.pluginId)
                                         onNavigateToFeatureStore()
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         // Handle error
                                     } finally {

@@ -60,6 +60,8 @@ class PluginManagementViewModel(
                 // Ensure isLoading is set to false even if flow doesn't emit
                 // (e.g., when plugins were already loaded)
                 _state.value = _state.value.copy(isLoading = false)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -194,6 +196,8 @@ class PluginManagementViewModel(
                 // For now, we'll simulate with an empty map
                 val updates = emptyMap<String, String>()
                 _state.value = _state.value.copy(updatesAvailable = updates)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Silently fail - updates are not critical
             }
@@ -216,6 +220,8 @@ class PluginManagementViewModel(
                 _state.value = _state.value.copy(updatesAvailable = updates)
                 
                 showSnackBar(UiText.DynamicString("Plugin updated successfully"))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString(e.message ?: "Failed to update plugin"))
             }
@@ -236,6 +242,8 @@ class PluginManagementViewModel(
                     try {
                         // In a real implementation, this would download and install updates
                         // For now, just simulate the update
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         // Continue with other updates even if one fails
                     }
@@ -246,6 +254,8 @@ class PluginManagementViewModel(
                     isUpdatingAll = false
                 )
                 showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.all_plugins_updated_successfully))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(isUpdatingAll = false)
                 showSnackBar(UiText.MStringResource(ireader.i18n.resources.Res.string.failed_to_update_plugins))
@@ -267,6 +277,8 @@ class PluginManagementViewModel(
                     }
                 }
                 _state.value = _state.value.copy(resourceUsage = usage)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Silently fail - resource usage is not critical
             }
@@ -283,6 +295,8 @@ class PluginManagementViewModel(
                 val metrics = pluginManager.getAllPerformanceMetrics()
                 val metricsMap = metrics.associateBy { it.pluginId }
                 _state.value = _state.value.copy(performanceMetrics = metricsMap)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Silently fail - performance metrics are not critical
             }

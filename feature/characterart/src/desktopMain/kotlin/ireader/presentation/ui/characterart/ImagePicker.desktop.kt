@@ -34,6 +34,8 @@ actual class ImagePicker {
                 
                 pendingOnImagePicked?.invoke(bytes, file.name)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             pendingOnError?.invoke(e.message ?: "Failed to load image")
         }
@@ -66,6 +68,8 @@ actual class ImagePicker {
                     }
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onError(e.message ?: "Failed to load image")
         }
@@ -125,6 +129,8 @@ actual class ImagePicker {
                 
                 onImagePicked(bytes, file.name)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onError(e.message ?: "Failed to load image")
         }

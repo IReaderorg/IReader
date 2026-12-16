@@ -54,6 +54,8 @@ class DeveloperPortalViewModel(
                 if (isDev) {
                     loadDeveloperPlugins()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -94,6 +96,8 @@ class DeveloperPortalViewModel(
                     pluginStats = stats,
                     remainingGrants = remaining
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Stats are optional, don't show error
             }
@@ -179,6 +183,8 @@ class DeveloperPortalViewModel(
                             grantError = e.message ?: "Failed to grant access"
                         )
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isGranting = false,
@@ -205,6 +211,8 @@ class DeveloperPortalViewModel(
                             error = "Failed to revoke access: ${e.message}"
                         )
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     error = "Failed to revoke access: ${e.message}"

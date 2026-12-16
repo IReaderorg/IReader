@@ -407,6 +407,8 @@ class LibraryViewModel(
                     // No cache or different category - load from DB
                     loadInitialBooksForCategory(categoryId)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Even if categories fail, try to load books for "All" category
                 loadInitialBooksForCategory(0L)
@@ -1138,6 +1140,8 @@ class LibraryViewModel(
                     )
                     current.copy(categoryPaginationState = newPaginationState)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // On error, just stop loading
                 _uiState.update { current ->

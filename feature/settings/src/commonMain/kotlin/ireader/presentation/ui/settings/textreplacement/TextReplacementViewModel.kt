@@ -66,6 +66,8 @@ class TextReplacementViewModel(
                     
                     loadReplacements()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to initialize default replacements")
             }
@@ -93,6 +95,8 @@ class TextReplacementViewModel(
                     ?: run {
                         _state.value = TextReplacementState.Error("Text replacement repository not available")
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to load replacements")
                 _state.value = TextReplacementState.Error(
@@ -146,6 +150,8 @@ class TextReplacementViewModel(
                 
                 // Reload replacements after adding
                 loadReplacements()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to add replacement")
                 _state.value = TextReplacementState.Error(
@@ -178,6 +184,8 @@ class TextReplacementViewModel(
                 
                 // Reload replacements after updating
                 loadReplacements()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to update replacement")
                 _state.value = TextReplacementState.Error(
@@ -197,6 +205,8 @@ class TextReplacementViewModel(
                 
                 // Reload replacements after toggling
                 loadReplacements()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to toggle replacement")
                 _state.value = TextReplacementState.Error(
@@ -216,6 +226,8 @@ class TextReplacementViewModel(
                 
                 // Reload replacements after deleting
                 loadReplacements()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to delete replacement")
                 _state.value = TextReplacementState.Error(
@@ -246,6 +258,8 @@ class TextReplacementViewModel(
                 Regex(pattern)
             }
             null // Valid regex
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Provide user-friendly error message
             val errorMsg = e.message ?: "Unknown error"
@@ -310,6 +324,8 @@ class TextReplacementViewModel(
             try {
                 val json = textReplacementUseCase.exportToJson()
                 onSuccess(json)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to export text replacements")
                 _state.value = TextReplacementState.Error(
@@ -338,6 +354,8 @@ class TextReplacementViewModel(
                         )
                     }
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to import text replacements")
                 _state.value = TextReplacementState.Error(

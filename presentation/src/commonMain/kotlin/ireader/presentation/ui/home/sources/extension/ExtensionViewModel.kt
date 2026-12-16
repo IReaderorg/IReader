@@ -370,6 +370,8 @@ class ExtensionViewModel(
             updateState { it.copy(isRefreshing = true) }
             try {
                 _syncRemoteCatalogs.await(true, onError = { showSnackBar(exceptionHandler(it)) })
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("ExtensionViewModel: refresh failed, retrying once", e)
                 delay(1000)
@@ -399,6 +401,8 @@ class ExtensionViewModel(
             try {
                 val health = sourceHealthChecker.checkStatus(sourceId)
                 updateState { s -> s.copy(sourceStatuses = s.sourceStatuses + (sourceId to health.status)) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { s -> s.copy(sourceStatuses = s.sourceStatuses + (sourceId to SourceStatus.Error(e.message ?: "Unknown"))) }
             }
@@ -426,6 +430,8 @@ class ExtensionViewModel(
                 sourceCredentialsRepository.storeCredentials(sourceId, username, password)
                 checkSourceHealth(sourceId)
                 showSnackBar(UiText.DynamicString("Login successful"))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Login failed: ${e.message ?: "Unknown"}"))
             }
@@ -440,6 +446,8 @@ class ExtensionViewModel(
                 sourceCredentialsRepository.removeCredentials(sourceId)
                 checkSourceHealth(sourceId)
                 showSnackBar(UiText.DynamicString("Logged out"))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Logout failed: ${e.message ?: "Unknown"}"))
             }
@@ -461,6 +469,8 @@ class ExtensionViewModel(
                 if (inserted != null) uiPreferences.defaultRepository().set(inserted.id)
                 showSnackBar(UiText.DynamicString("Repository added"))
                 triggerDebouncedAutoFetch()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Failed to add repository: ${e.message ?: "Unknown"}"))
             }
@@ -472,6 +482,8 @@ class ExtensionViewModel(
             try {
                 catalogSourceRepository.update(source.copy(isEnable = enabled))
                 triggerDebouncedAutoFetch()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Failed to update repository: ${e.message ?: "Unknown"}"))
             }

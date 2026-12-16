@@ -212,6 +212,8 @@ class SyncViewModel(
                             ) 
                         }
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Exception starting discovery", e)
                 updateState { 
@@ -246,6 +248,8 @@ class SyncViewModel(
                             ) 
                         }
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Exception stopping discovery", e)
                 updateState { 
@@ -293,6 +297,8 @@ class SyncViewModel(
                         logError("Failed to sync with device: $deviceId", e)
                         updateState { it.copy(error = formatError(e)) }
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Exception syncing with device: $deviceId", e)
                 updateState { it.copy(error = formatError(e)) }
@@ -319,6 +325,8 @@ class SyncViewModel(
                         logError("Failed to cancel sync", e)
                         updateState { it.copy(error = formatError(e)) }
                     }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Exception cancelling sync", e)
                 updateState { it.copy(error = formatError(e)) }
@@ -386,6 +394,8 @@ class SyncViewModel(
                 
                 // Dismiss the pairing dialog
                 dismissPairingDialog()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Exception pairing with device", e)
                 updateState { it.copy(error = formatError(e)) }
@@ -413,6 +423,8 @@ class SyncViewModel(
                     logError("Failed to resolve conflicts", e)
                     updateState { it.copy(error = formatError(e)) }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Exception resolving conflicts", e)
                 updateState { it.copy(error = formatError(e)) }
@@ -444,6 +456,8 @@ class SyncViewModel(
                     logError("Failed to resolve conflict", e)
                     updateState { it.copy(error = formatError(e)) }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Exception resolving conflict", e)
                 updateState { it.copy(error = formatError(e)) }
@@ -500,6 +514,8 @@ class SyncViewModel(
                 startDiscovery()
                 
                 logInfo("Discovery refreshed successfully")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Failed to refresh discovery", e)
                 updateState { it.copy(error = formatError(e)) }
@@ -552,6 +568,8 @@ class SyncViewModel(
                 syncWithDevice(deviceInfo.deviceId)
                 
                 logInfo("Manual connection initiated")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Failed to connect to manual IP", e)
                 updateState { it.copy(error = formatError(e)) }
@@ -593,6 +611,8 @@ class SyncViewModel(
                 updateState { it.copy(serverMode = mode) }
                 
                 logInfo("Server mode updated successfully")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Failed to set server mode", e)
                 updateState { it.copy(error = formatError(e)) }
@@ -678,6 +698,8 @@ class SyncViewModel(
                 
                 // Start sync
                 syncWithDevice(deviceId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Failed to start Quick Share transfer", e)
                 updateState { it.copy(error = formatError(e)) }
@@ -705,6 +727,8 @@ class SyncViewModel(
             syncPreferences.saveDevice(saved)
             updateState { it.copy(savedDevices = syncPreferences.getSavedDevices()) }
             logInfo("Device saved successfully")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logError("Failed to save device", e)
             updateState { it.copy(error = formatError(e)) }
@@ -719,6 +743,8 @@ class SyncViewModel(
             logInfo("Removing device from Your Devices: $deviceId")
             syncPreferences.removeSavedDevice(deviceId)
             updateState { it.copy(savedDevices = syncPreferences.getSavedDevices()) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logError("Failed to remove saved device", e)
             updateState { it.copy(error = formatError(e)) }
@@ -735,6 +761,8 @@ class SyncViewModel(
             val updated = existing.copy(customAlias = alias.trim().ifBlank { null })
             syncPreferences.saveDevice(updated)
             updateState { it.copy(savedDevices = syncPreferences.getSavedDevices()) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             logError("Failed to update saved device alias", e)
             updateState { it.copy(error = formatError(e)) }
@@ -771,6 +799,8 @@ class SyncViewModel(
                 syncPreferences.syncDownloadedChapters().set(state.value.syncDownloadedChapters)
                 syncPreferences.syncSettings().set(state.value.syncSettings)
                 logInfo("Device settings saved successfully")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logError("Failed to save device settings", e)
                 updateState { it.copy(error = formatError(e)) }

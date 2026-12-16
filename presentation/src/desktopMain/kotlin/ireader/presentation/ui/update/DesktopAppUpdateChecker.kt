@@ -58,6 +58,8 @@ class DesktopAppUpdateChecker(
             } else {
                 Result.success(null)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.error("$TAG: Error checking for updates", e)
             Result.failure(e)
@@ -80,6 +82,8 @@ class DesktopAppUpdateChecker(
             } else {
                 onError("Desktop browsing not supported")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             onError(e.message ?: "Failed to open browser")
         }

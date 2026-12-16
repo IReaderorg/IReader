@@ -40,6 +40,8 @@ actual fun ImagePickerDialog(
         if (show) {
             try {
                 launcher.launch("image/*")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to launch image picker", e)
                 currentOnDismiss.value()

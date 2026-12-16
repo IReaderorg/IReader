@@ -210,6 +210,8 @@ class FeaturePluginIntegration(
                     // Custom actions would be handled by specific plugin implementations
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Log error but don't crash
         }
@@ -235,10 +237,14 @@ class FeaturePluginIntegration(
                             ErrorScreen("Invalid plugin screen content")
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Log error but continue with other screens
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Don't disrupt navigation setup
         }

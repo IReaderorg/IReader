@@ -154,6 +154,8 @@ class GlobalSearchViewModel(
                                     handleSearchItems(searchItem, loading = false)
                                     
                                     Log.debug { "Processed ${books.size} results from ${source.name}" }
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     if (e !is CancellationException) {
                                         Log.error(e, "Error processing results from source ${source.name}")
@@ -172,6 +174,8 @@ class GlobalSearchViewModel(
                 Log.debug { "Global search cancelled" }
                 _screenState.update { it.copy(isLoading = false) }
                 // Don't log cancellation as error, it's expected behavior
+                throw e
+            } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.error(e, "Error during global search initialization")

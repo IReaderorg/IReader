@@ -137,6 +137,8 @@ class CommunitySourceConfigViewModel(
                     testResult = "✓ Configuration saved successfully!",
                     error = null
                 )}
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(
                     error = "Failed to save configuration: ${e.message}"
@@ -156,6 +158,8 @@ class CommunitySourceConfigViewModel(
                     testResult = "✓ Reverted to default app community server",
                     error = null
                 )}
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(error = "Failed to reset server: ${e.message}") }
             }
@@ -186,6 +190,8 @@ class CommunitySourceConfigViewModel(
                         testResult = "✗ Connection failed: Repository not available"
                     )}
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(
                     isTesting = false,
@@ -248,6 +254,8 @@ class CommunitySourceConfigViewModel(
                     cloudflareTestResult = "✓ Cloudflare configuration saved!",
                     isCloudflareConfigured = communityPreferences.isCloudflareConfigured()
                 )}
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateState { it.copy(
                     cloudflareTestResult = "✗ Failed to save: ${e.message}"
@@ -289,6 +297,8 @@ class CommunitySourceConfigViewModel(
                             cloudflareTestResult = "✗ D1 connection failed: ${result.exceptionOrNull()?.message}"
                         )}
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.error("Cloudflare test failed", e)
                     updateState { it.copy(

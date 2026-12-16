@@ -287,6 +287,8 @@ class TranslationSettingsViewModel(
                     )
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 testConnectionState = TestConnectionState.Error(
                     "Connection test failed: ${e.message ?: "Unknown error"}"
@@ -350,6 +352,8 @@ class TranslationSettingsViewModel(
                         mlKitInitState = MlKitInitState.Error(message)
                     }
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 mlKitInitState = MlKitInitState.Error("Initialization failed: ${e.message ?: "Unknown error"}")
             }
@@ -436,6 +440,8 @@ class TranslationSettingsViewModel(
                     }
                     geminiModels = emptyList()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 modelRefreshMessage = "Error: ${e.message ?: "Unknown error occurred"}"
                 geminiModels = emptyList()
@@ -517,6 +523,8 @@ class TranslationSettingsViewModel(
                     openRouterModels = emptyList()
                     modelRefreshMessage = "OpenRouter engine unavailable"
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 modelRefreshMessage = "Error: ${e.message ?: "Unknown error occurred"}"
                 openRouterModels = emptyList()
@@ -610,6 +618,8 @@ class TranslationSettingsViewModel(
                     }
                     nvidiaModels = emptyList()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 modelRefreshMessage = "Error: ${e.message ?: "Unknown error occurred"}"
                 nvidiaModels = emptyList()

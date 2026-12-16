@@ -810,7 +810,7 @@ fun DatabaseMigrationDialog(
     onIntelligentMigration: () -> Unit,
     onDeleteDatabase: () -> Unit
 ) {
-    AlertDialog(
+    androidx.compose.material3.BasicAlertDialog(
         onDismissRequest = { if (!isProcessing) onDismiss() }
     ) {
         Surface(

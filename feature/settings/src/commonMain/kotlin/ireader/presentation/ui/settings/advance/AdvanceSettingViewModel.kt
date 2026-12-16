@@ -86,6 +86,8 @@ class AdvanceSettingViewModel(
             try {
                 repairDatabaseUseCase.execute()
                 showSnackBar(UiText.MStringResource(Res.string.success))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Database repair failed: ${e.message ?: "Unknown error"}"))
             }
@@ -121,6 +123,8 @@ class AdvanceSettingViewModel(
                 }
                 
                 showSnackBar(UiText.MStringResource(Res.string.success))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Failed to reset categories: ${e.message ?: "Unknown error"}"))
             }
@@ -142,6 +146,8 @@ class AdvanceSettingViewModel(
             try {
                 bookRepository.repairCategoryAssignments()
                 showSnackBar(UiText.MStringResource(Res.string.success))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showSnackBar(UiText.DynamicString("Failed to repair categories: ${e.message ?: "Unknown error"}"))
             }
@@ -156,6 +162,8 @@ class AdvanceSettingViewModel(
     fun getCoverCacheSize(): String {
         return try {
             cacheManager.getCacheSize()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             "Error calculating size"
         }

@@ -184,6 +184,8 @@ class SettingsSecurityViewModel(
                 
                 showSnackbar("Authentication data cleared successfully")
                 Log.info { "All authentication data cleared" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error(e, "Failed to clear authentication data")
                 showSnackbar("Failed to clear authentication data: ${e.message}")

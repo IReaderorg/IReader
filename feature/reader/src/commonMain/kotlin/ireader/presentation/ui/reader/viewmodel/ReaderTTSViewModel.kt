@@ -137,6 +137,8 @@ class ReaderTTSViewModel(
                     ttsService.resume()
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("TTS play failed", e)
                 showSnackBar(UiText.DynamicString("TTS error: ${e.message ?: "Unknown error"}"))
@@ -151,6 +153,8 @@ class ReaderTTSViewModel(
         scope.launch {
             try {
                 ttsService.pause()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("TTS pause failed", e)
                 showSnackBar(UiText.DynamicString("TTS error: ${e.message ?: "Unknown error"}"))
@@ -167,6 +171,8 @@ class ReaderTTSViewModel(
                 ttsService.stop()
                 currentSentenceIndex = 0
                 playbackProgress = 0f
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("TTS stop failed", e)
                 showSnackBar(UiText.DynamicString("TTS error: ${e.message ?: "Unknown error"}"))
@@ -195,6 +201,8 @@ class ReaderTTSViewModel(
                     currentSentenceIndex++
                     ttsService.skipNext()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("TTS skip next failed", e)
             }
@@ -211,6 +219,8 @@ class ReaderTTSViewModel(
                     currentSentenceIndex--
                     ttsService.skipPrevious()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("TTS skip previous failed", e)
             }
@@ -235,6 +245,8 @@ class ReaderTTSViewModel(
                 } else if (diff < 0) {
                     repeat(-diff) { skipPrevious() }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("TTS seek failed", e)
             }
@@ -365,6 +377,8 @@ class ReaderTTSViewModel(
                     }
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to load TTS voices", e)
                 availableVoices = emptyList()
@@ -398,6 +412,8 @@ class ReaderTTSViewModel(
                     }
                 }
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to download voice", e)
                 showSnackBar(UiText.DynamicString("Download failed: ${e.message}"))
@@ -415,6 +431,8 @@ class ReaderTTSViewModel(
                 // This functionality may need to be implemented in the service
                 showSnackBar(UiText.DynamicString("Delete voice is not supported"))
                 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.error("Failed to delete voice", e)
                 showSnackBar(UiText.DynamicString("Delete failed: ${e.message ?: "Unknown error"}"))

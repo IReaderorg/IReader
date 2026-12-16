@@ -299,6 +299,8 @@ data class ExploreScreenSpec(
             } else {
                 vm.showSnackBar(UiText.DynamicString("Failed to save book"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ireader.core.log.Log.error("Error navigating to book", e)
             vm.showSnackBar(UiText.DynamicString("Error: ${e.message}"))
