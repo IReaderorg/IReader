@@ -64,6 +64,14 @@ val repositoryInjectModule = module {
             httpClient = get<ireader.core.http.HttpClients>().default
         )
     }
+
+    // Remote Ktor-backed translation engines supplied to domain TranslationEnginesManager
+    single<ireader.domain.usecases.translate.TranslationEngineProvider> {
+        ireader.data.translate.DataTranslationEngineProvider(
+            httpClients = get(),
+            readerPreferences = get(),
+        )
+    }
     
     // Unified Character Art Image Generator (bound to domain interface so presentation never depends on data)
     single<ireader.domain.services.characterart.CharacterArtImageGenerator> {
@@ -295,28 +303,31 @@ val repositoryInjectModule = module {
         val discordWebhookUrl = ireader.domain.config.PlatformConfig.getDiscordQuoteWebhookUrl()
         val supabaseUrl = ireader.domain.config.PlatformConfig.getSupabaseAuthUrl()
         val supabaseKey = ireader.domain.config.PlatformConfig.getSupabaseAuthKey()
+        val proxyUrl = ireader.domain.config.PlatformConfig.getCommunityProxyUrl()
         ireader.data.quote.DiscordQuoteRepositoryImpl(
             webhookUrl = discordWebhookUrl,
             supabaseUrl = supabaseUrl,
             supabaseKey = supabaseKey,
+            proxyUrl = proxyUrl,
             httpClient = get<ireader.core.http.HttpClients>().default,
             quoteCardGenerator = ireader.data.quote.createQuoteCardGenerator()
         )
     }
     
-    // Character Art Gallery repository - Discord only
+    // Character Art Gallery repository - Discord via Worker proxy, Supabase proxy, or direct
     single<ireader.domain.data.repository.CharacterArtRepository> {
         val discordWebhookUrl = ireader.domain.config.PlatformConfig.getDiscordCharacterArtWebhookUrl()
         val supabaseUrl = ireader.domain.config.PlatformConfig.getSupabaseAuthUrl()
         val supabaseKey = ireader.domain.config.PlatformConfig.getSupabaseAuthKey()
+        val proxyUrl = ireader.domain.config.PlatformConfig.getCommunityProxyUrl()
 
-        if (discordWebhookUrl.isNotBlank() || supabaseUrl.isNotBlank()) {
-            // Use Discord webhook integration via Supabase proxy or direct
-            val discordService = ireader.domain.services.discord.DiscordWebhookService(
+        if (proxyUrl.isNotBlank() || discordWebhookUrl.isNotBlank() || supabaseUrl.isNotBlank()) {
+            val discordService = ireader.data.discord.DiscordWebhookService(
                 httpClient = get<ireader.core.http.HttpClients>().default,
                 webhookUrl = discordWebhookUrl,
                 supabaseUrl = supabaseUrl,
-                supabaseKey = supabaseKey
+                supabaseKey = supabaseKey,
+                proxyUrl = proxyUrl,
             )
             ireader.data.repository.DiscordCharacterArtRepository(discordService)
         } else {
@@ -380,18 +391,20 @@ val repositoryInjectModule = module {
         }.getOrElse { ireader.data.repository.NoOpAnnouncementsRepository }
     }
 
-    // Share-to-Discord (achievements / level-ups / streaks / reviews) — reuses the quote webhook.
+    // Share-to-Discord (achievements / level-ups / streaks / reviews) — routes via Worker proxy when configured.
     single<ireader.domain.data.repository.DiscordShareRepository> {
         val webhookUrl = ireader.domain.config.PlatformConfig.getDiscordQuoteWebhookUrl()
         val supabaseUrl = ireader.domain.config.PlatformConfig.getSupabaseAuthUrl()
         val supabaseKey = ireader.domain.config.PlatformConfig.getSupabaseAuthKey()
+        val proxyUrl = ireader.domain.config.PlatformConfig.getCommunityProxyUrl()
         ireader.data.gamification.DiscordShareRepositoryImpl(
             webhookUrl = webhookUrl,
-            service = ireader.domain.services.discord.DiscordWebhookService(
+            service = ireader.data.discord.DiscordWebhookService(
                 httpClient = get<ireader.core.http.HttpClients>().default,
                 webhookUrl = webhookUrl,
                 supabaseUrl = supabaseUrl,
                 supabaseKey = supabaseKey,
+                proxyUrl = proxyUrl,
             ),
         )
     }

@@ -258,7 +258,8 @@ val DomainServices = module {
         TranslationEnginesManager(
             readerPreferences = get(),
             httpClients = get(),
-            pluginManager = get() // PluginManager is a singleton, safe to use get()
+            pluginManager = get(), // PluginManager is a singleton, safe to use get()
+            engineProvider = getOrNull()
         )
     }
     

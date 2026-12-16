@@ -1,4 +1,4 @@
-package ireader.domain.usecases.translate
+package ireader.data.translate
 
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get

@@ -1,7 +1,7 @@
 package ireader.data.gamification
 
+import ireader.data.discord.DiscordWebhookService
 import ireader.domain.data.repository.DiscordShareRepository
-import ireader.domain.services.discord.DiscordWebhookService
 
 class DiscordShareRepositoryImpl(
     private val webhookUrl: String = "",

@@ -220,10 +220,13 @@ export default {
 
       if (path === "/v1/webhooks/discord" && request.method === "POST") {
         const payload = (await request.json()) as {
-          type?: "character_art" | "quote" | "crash_report";
+          type?: "character_art" | "quote" | "crash_report" | "share";
           content?: string;
           username?: string;
           embeds?: unknown[];
+          fileBase64?: string;
+          fileName?: string;
+          fileMimeType?: string;
         };
 
         const targetWebhook =
@@ -243,11 +246,33 @@ export default {
           embeds: Array.isArray(payload.embeds) ? payload.embeds.slice(0, 4) : undefined,
         };
 
-        const discordRes = await fetch(targetWebhook, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(forwardBody),
-        });
+        let discordRes: Response;
+        if (payload.fileBase64) {
+          if (payload.fileBase64.length > MAX_UPLOAD_BYTES) {
+            return jsonResponse({ error: "Attachment exceeds size limit" }, 413);
+          }
+          const binary = atob(payload.fileBase64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+          const safeName = (payload.fileName ?? "attachment.png").replace(/[^a-zA-Z0-9._\-]/g, "_").slice(0, 100);
+          const mimeType = payload.fileMimeType ?? (safeName.endsWith(".jpg") ? "image/jpeg" : "image/png");
+          const form = new FormData();
+          form.append("payload_json", JSON.stringify(forwardBody));
+          form.append("file", new Blob([bytes], { type: mimeType }), safeName);
+
+          discordRes = await fetch(targetWebhook, {
+            method: "POST",
+            body: form,
+          });
+        } else {
+          discordRes = await fetch(targetWebhook, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(forwardBody),
+          });
+        }
 
         if (!discordRes.ok) {
           return jsonResponse({ error: `Discord rejected webhook (${discordRes.status})` }, 502);

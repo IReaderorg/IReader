@@ -21,20 +21,24 @@ import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.isSuccess
-import io.ktor.util.encodeBase64
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
- * Implementation of DiscordQuoteRepository that sends quotes to Discord webhook
- * securely via Supabase Edge Function proxy, with direct webhook fallback.
+ * Implementation of DiscordQuoteRepository that sends quotes to Discord
+ * securely via the Cloudflare Worker community proxy (preferred), Supabase Edge Function proxy,
+ * or direct webhook fallback.
  */
+@OptIn(ExperimentalEncodingApi::class)
 class DiscordQuoteRepositoryImpl(
     private val webhookUrl: String = "",
     private val supabaseUrl: String = "",
     private val supabaseKey: String = "",
+    private val proxyUrl: String = "",
     private val httpClient: HttpClient,
     private val quoteCardGenerator: QuoteCardGenerator
 ) : DiscordQuoteRepository {
@@ -50,8 +54,9 @@ class DiscordQuoteRepositoryImpl(
         style: QuoteCardStyle,
         username: String
     ): Result<Unit> = runCatching {
-        if (supabaseUrl.isBlank() && webhookUrl.isBlank()) {
-            throw Exception("Neither Supabase nor Discord webhook URL configured")
+        val normalizedProxyUrl = proxyUrl.trim().trimEnd('/')
+        if (normalizedProxyUrl.isBlank() && supabaseUrl.isBlank() && webhookUrl.isBlank()) {
+            throw Exception("Neither Community proxy, Supabase, nor Discord webhook URL configured")
         }
         
         // Generate quote card image
@@ -59,8 +64,61 @@ class DiscordQuoteRepositoryImpl(
             quoteCardGenerator.generateQuoteCard(quote, style)
         }
         
-        if (supabaseUrl.isNotBlank()) {
-            val base64Image = imageBytes.encodeBase64()
+        if (normalizedProxyUrl.isNotBlank()) {
+            val base64Image = Base64.Default.encode(imageBytes)
+            val bodyJson = buildJsonObject {
+                put("type", "quote")
+                put("username", username)
+                put("fileBase64", base64Image)
+                put("fileName", "quote_${quote.createdAt}.png")
+                put("fileMimeType", "image/png")
+                putJsonArray("embeds") {
+                    addJsonObject {
+                        put("title", "📚 New Quote Shared")
+                        put("description", "\"${quote.text.take(2000)}\"")
+                        put("color", 5814783)
+                        putJsonArray("fields") {
+                            addJsonObject {
+                                put("name", "Book")
+                                put("value", quote.bookTitle)
+                                put("inline", true)
+                            }
+                            val authorValue = quote.author
+                            if (!authorValue.isNullOrBlank()) {
+                                addJsonObject {
+                                    put("name", "Author")
+                                    put("value", authorValue)
+                                    put("inline", true)
+                                }
+                            }
+                            if (quote.chapterTitle.isNotBlank()) {
+                                addJsonObject {
+                                    put("name", "Chapter")
+                                    put("value", quote.chapterTitle)
+                                    put("inline", false)
+                                }
+                            }
+                            addJsonObject {
+                                put("name", "Shared by")
+                                put("value", "@$username")
+                                put("inline", false)
+                            }
+                        }
+                    }
+                }
+            }.toString()
+
+            val response = httpClient.post("$normalizedProxyUrl/v1/webhooks/discord") {
+                header(HttpHeaders.ContentType, "application/json")
+                setBody(bodyJson)
+            }
+
+            if (!response.status.isSuccess()) {
+                val errorBody = response.bodyAsText()
+                throw Exception("Discord webhook via Community proxy failed: ${response.status} - $errorBody")
+            }
+        } else if (supabaseUrl.isNotBlank()) {
+            val base64Image = Base64.Default.encode(imageBytes)
             val bodyJson = buildJsonObject {
                 put("type", "quote")
                 put("title", "📚 New Quote Shared")

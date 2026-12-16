@@ -189,41 +189,68 @@ class BookDetailViewModel(
     var searchMode by mutableStateOf(false)
     var query by mutableStateOf<String?>(null)
     
+    // Delegates for chapter actions & EPUB export
+    val chapterActionsDelegate = BookDetailChapterActionsDelegate(
+        scope = scope,
+        selection = selection,
+        bookProvider = { book },
+        chaptersProvider = { chapters },
+        dispatchChapterCommand = { chapterController.dispatch(it) },
+        deleteChaptersAction = { chapterUseCases.deleteChapters(it) },
+        clearChapterContentAction = { chapterRepository.clearChapterContent(it) },
+        queueChaptersDownload = { downloadService.queueChapters(it) },
+        queueBooksDownload = { downloadService.queueBooks(it) },
+        findHistoriesByBookId = { historyUseCase.findHistoriesByBookId(it) },
+        onMessage = { emitEvent(BookDetailEvent.ShowSnackbar(it)) },
+        onSnackBar = { showSnackBar(it) },
+    )
+
+    val epubExportDelegate = BookDetailEpubExportDelegate(
+        scope = scope,
+        bookProvider = { book },
+        chaptersProvider = { chapters },
+        getTranslatedChapters = { getTranslatedChaptersByBookIdUseCase(it) },
+        createExportUri = { title, author -> platformHelper.createEpubExportUri(title, author) },
+        exportBookAsEpub = { bookId, uri, opts, onProgress ->
+            exportBookAsEpubUseCase(bookId = bookId, outputUri = uri, options = opts, onProgress = onProgress)
+        },
+        onMessage = { emitEvent(BookDetailEvent.ShowSnackbar(it)) },
+    )
+
     // Dialog states
     var showDialog by mutableStateOf(false)
     var showMigrationDialog by mutableStateOf(false)
-    var showEpubExportDialog by mutableStateOf(false)
+    var showEpubExportDialog: Boolean
+        get() = epubExportDelegate.showEpubExportDialog
+        set(value) { epubExportDelegate.showEpubExportDialog = value }
     var showImagePickerDialog by mutableStateOf(false)
     var showCategorySelectionDialog by mutableStateOf(false)
-    var showChapterRangeDownloadDialog by mutableStateOf(false)
+    var showChapterRangeDownloadDialog: Boolean
+        get() = chapterActionsDelegate.showChapterRangeDownloadDialog
+        set(value) { chapterActionsDelegate.showChapterRangeDownloadDialog = value }
     var availableMigrationSources by mutableStateOf<List<CatalogLocal>>(emptyList())
     
     // Chapter range download state
-    var chapterRangeStart by mutableStateOf("")
-        private set
-    var chapterRangeEnd by mutableStateOf("")
-        private set
+    val chapterRangeStart: String get() = chapterActionsDelegate.chapterRangeStart
+    val chapterRangeEnd: String get() = chapterActionsDelegate.chapterRangeEnd
     
     // Download next chapters state
-    var showDownloadNextChaptersDialog by mutableStateOf(false)
-    var downloadNextStartChapter by mutableStateOf("")
-        private set
-    var downloadNextChapterCount by mutableStateOf("")
-        private set
+    var showDownloadNextChaptersDialog: Boolean
+        get() = chapterActionsDelegate.showDownloadNextChaptersDialog
+        set(value) { chapterActionsDelegate.showDownloadNextChaptersDialog = value }
+    val downloadNextStartChapter: String get() = chapterActionsDelegate.downloadNextStartChapter
+    val downloadNextChapterCount: String get() = chapterActionsDelegate.downloadNextChapterCount
     
     // Translation export state
-    var hasTranslationsForExport by mutableStateOf(false)
-        private set
-    var translationExportTargetLanguage by mutableStateOf("en")
-        private set
+    val hasTranslationsForExport: Boolean get() = epubExportDelegate.hasTranslationsForExport
+    val translationExportTargetLanguage: String get() = epubExportDelegate.translationExportTargetLanguage
     
     // Chapter translations map - maps chapter ID to whether it has translation
     var chapterTranslationsMap by mutableStateOf<Map<Long, Boolean>>(emptyMap())
         private set
     
     // EPUB export progress state
-    private val _epubExportProgress = MutableStateFlow<EpubExportProgress>(EpubExportProgress.Idle)
-    val epubExportProgress: StateFlow<EpubExportProgress> = _epubExportProgress.asStateFlow()
+    val epubExportProgress: StateFlow<EpubExportProgress> get() = epubExportDelegate.epubExportProgress
     
     // Source switching state
     val sourceSwitchingState = SourceSwitchingState()
@@ -1502,436 +1529,37 @@ class BookDetailViewModel(
         }
     }
 
-    // ==================== Chapter Selection ====================
-    // Delegated to ChapterController (Requirements: 9.1, 9.4, 9.5)
-    
+    // ==================== Chapter Selection, Actions & Downloads (delegated) ====================
+
     fun toggleSelection(book: Book) {
-        // This is for book selection, but we use chapter selection
-    }
-    
-    /**
-     * Select chapters between the first and last selected chapter IDs.
-     * Note: This is a UI-specific operation that extends ChapterController's selection.
-     */
-    fun selectBetween() {
-        val selectedIds = selection.toSet()
-        val chapterIds = chapters.map { it.id }
-        val filteredIds = chapterIds.filter { it in selectedIds }.sorted()
-        
-        if (filteredIds.isNotEmpty()) {
-            val min = filteredIds.first()
-            val max = filteredIds.last()
-            // Clear and add range - this is a UI-specific operation
-            chapterController.dispatch(ChapterCommand.ClearSelection)
-            (min..max).forEach { id ->
-                chapterController.dispatch(ChapterCommand.SelectChapter(id))
-            }
-        }
-    }
-    
-    /**
-     * Select all chapters - dispatches to ChapterController for SSOT.
-     */
-    fun selectAllChapters() {
-        val allChapterIds = chapters.map { it.id }
-        // First clear, then select all via ChapterController
-        chapterController.dispatch(ChapterCommand.ClearSelection)
-        allChapterIds.forEach { id ->
-            chapterController.dispatch(ChapterCommand.SelectChapter(id))
-        }
-    }
-    
-    /**
-     * Invert selection - dispatches to ChapterController for SSOT.
-     */
-    fun invertSelection() {
-        val allChapterIds = chapters.map { it.id }.toSet()
-        val currentSelection = selection.toSet()
-        val invertedSelection = allChapterIds - currentSelection
-        // Clear and add inverted selection via ChapterController
-        chapterController.dispatch(ChapterCommand.ClearSelection)
-        invertedSelection.forEach { id ->
-            chapterController.dispatch(ChapterCommand.SelectChapter(id))
-        }
-    }
-    
-    /**
-     * Clear selection - dispatches to ChapterController for SSOT.
-     */
-    fun clearSelection() {
-        // Clear local selection immediately for responsive UI
-        selection.clear()
-        // Also dispatch to ChapterController to keep it in sync
-        chapterController.dispatch(ChapterCommand.ClearSelection)
-    }
-    
-    /**
-     * Toggle selection for a single chapter.
-     */
-    fun toggleChapterSelection(chapterId: Long) {
-        if (selection.contains(chapterId)) {
-            chapterController.dispatch(ChapterCommand.DeselectChapter(chapterId))
-        } else {
-            chapterController.dispatch(ChapterCommand.SelectChapter(chapterId))
-        }
+        // Book selection placeholder; chapter selection is used here.
     }
 
-    // ==================== Chapter Actions ====================
-    
-    fun deleteChapters(chapters: List<Chapter>) {
-        scope.launch(Dispatchers.IO) {
-            try {
-                chapterUseCases.deleteChapters(chapters)
-                selection.clear()
-                emitEvent(BookDetailEvent.ShowSnackbar("Chapters deleted"))
-            } catch (e: Exception) {
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to delete chapters: ${e.message}"))
-            }
-        }
-    }
-    
-    /**
-     * Deletes only the content of selected chapters, keeping the chapter records in DB.
-     * This clears the downloaded text content while preserving chapter metadata.
-     */
-    fun deleteChapterContent(chapters: List<Chapter>) {
-        scope.launch(Dispatchers.IO) {
-            try {
-                // Use the dedicated clearChapterContent method which explicitly clears content
-                // This is different from insertChapter with empty content, which now preserves existing content
-                chapterRepository.clearChapterContent(chapters.map { it.id })
-                selection.clear()
-                emitEvent(BookDetailEvent.ShowSnackbar("Chapter content deleted"))
-            } catch (e: Exception) {
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to delete chapter content: ${e.message}"))
-            }
-        }
-    }
+    fun selectBetween() = chapterActionsDelegate.selectBetween()
+    fun selectAllChapters() = chapterActionsDelegate.selectAllChapters()
+    fun invertSelection() = chapterActionsDelegate.invertSelection()
+    fun clearSelection() = chapterActionsDelegate.clearSelection()
+    fun toggleChapterSelection(chapterId: Long) = chapterActionsDelegate.toggleChapterSelection(chapterId)
 
-    // ==================== Download Actions ====================
-    
-    fun downloadChapters() {
-        val selectedIds = selection.toList()
-        if (selectedIds.isEmpty()) {
-            emitEvent(BookDetailEvent.ShowSnackbar("No chapters selected"))
-            return
-        }
-        
-        scope.launch {
-            when (val result = downloadService.queueChapters(selectedIds)) {
-                is ServiceResult.Success -> {
-                    emitEvent(BookDetailEvent.ShowSnackbar("${selectedIds.size} chapters queued for download"))
-                    selection.clear()
-                }
-                is ServiceResult.Error -> {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Download failed: ${result.message ?: "Unknown error"}"))
-                }
-                else -> {}
-            }
-        }
-    }
-    
-    fun startDownloadService(book: Book) {
-        scope.launch {
-            // queueBooks filters out chapters whose content column is already populated.
-            // For sources whose chapters get their content saved on read (like local HTML
-            // extensions), every chapter the user has opened is "already downloaded",
-            // which makes "Download all" look like it did nothing: Success snackbar but no
-            // rows appear in the Downloads screen. Pre-check here so the feedback matches
-            // reality.
-            val currentChapters = chapters
-            val needsDownload = currentChapters.count {
-                it.content.joinToString("").let { c -> c.isEmpty() || c.length < 50 }
-            }
-            if (currentChapters.isNotEmpty() && needsDownload == 0) {
-                showSnackBar(UiText.DynamicString("All ${currentChapters.size} chapters already downloaded"))
-                return@launch
-            }
-            when (val result = downloadService.queueBooks(listOf(book.id))) {
-                is ServiceResult.Success -> {
-                    val msg = if (needsDownload > 0) {
-                        "Queued $needsDownload chapter${if (needsDownload == 1) "" else "s"} for download"
-                    } else {
-                        "Book queued for download"
-                    }
-                    showSnackBar(UiText.DynamicString(msg))
-                }
-                is ServiceResult.Error -> {
-                    showSnackBar(UiText.DynamicString("Download failed: ${result.message ?: "Unknown error"}"))
-                }
-                else -> {}
-            }
-        }
-    }
-    
-    fun downloadUnreadChapters() {
-        scope.launch {
-            // Find the most recently read chapter via History
-            val currentBook = book
-            if (currentBook == null) {
-                emitEvent(BookDetailEvent.ShowSnackbar("No book loaded"))
-                return@launch
-            }
-            
-            val allChapters = chapters
-            if (allChapters.isEmpty()) {
-                emitEvent(BookDetailEvent.ShowSnackbar("No chapters available"))
-                return@launch
-            }
-            
-            // Get reading history for this book
-            val histories = historyUseCase.findHistoriesByBookId(currentBook.id)
-            val lastReadHistory = histories.maxByOrNull { it.readAt ?: 0L }
-            
-            val chaptersToDownload = if (lastReadHistory != null) {
-                // Find the index of the last read chapter
-                val lastReadChapterIndex = allChapters.indexOfFirst { it.id == lastReadHistory.chapterId }
-                
-                if (lastReadChapterIndex >= 0) {
-                    // Download chapters AFTER the last read chapter that don't have content
-                    allChapters.drop(lastReadChapterIndex + 1)
-                        .filter { it.content.joinToString("").isBlank() }
-                } else {
-                    // Last read chapter not found in current chapter list, download all without content
-                    allChapters.filter { it.content.joinToString("").isBlank() }
-                }
-            } else {
-                // No reading history - download all chapters without content
-                allChapters.filter { it.content.joinToString("").isBlank() }
-            }
-            
-            val chapterIds = chaptersToDownload.map { it.id }
-            if (chapterIds.isEmpty()) {
-                emitEvent(BookDetailEvent.ShowSnackbar("No chapters to download"))
-                return@launch
-            }
-            
-            when (val result = downloadService.queueChapters(chapterIds)) {
-                is ServiceResult.Success -> {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Downloading ${chapterIds.size} chapters from last read position"))
-                }
-                is ServiceResult.Error -> {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Download failed: ${result.message ?: "Unknown error"}"))
-                }
-                else -> {}
-            }
-        }
-    }
-    
-    fun downloadUndownloadedChapters() {
-        val undownloadedChapterIds = chapters.filter { it.content.joinToString("").isBlank() }.map { it.id }
-        if (undownloadedChapterIds.isEmpty()) {
-            emitEvent(BookDetailEvent.ShowSnackbar("All chapters already downloaded"))
-            return
-        }
-        
-        scope.launch {
-            when (val result = downloadService.queueChapters(undownloadedChapterIds)) {
-                is ServiceResult.Success -> {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Downloading ${undownloadedChapterIds.size} chapters"))
-                }
-                is ServiceResult.Error -> {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Download failed: ${result.message ?: "Unknown error"}"))
-                }
-                else -> {}
-            }
-        }
-    }
+    fun deleteChapters(chapters: List<Chapter>) = chapterActionsDelegate.deleteChapters(chapters)
+    fun deleteChapterContent(chapters: List<Chapter>) = chapterActionsDelegate.deleteChapterContent(chapters)
 
-    // ==================== Chapter Range Download ====================
-    
-    /**
-     * Shows the chapter range download dialog.
-     */
-    fun showChapterRangeDownloadDialog() {
-        chapterRangeStart = ""
-        chapterRangeEnd = ""
-        showChapterRangeDownloadDialog = true
-    }
-    
-    /**
-     * Hides the chapter range download dialog.
-     */
-    fun hideChapterRangeDownloadDialog() {
-        showChapterRangeDownloadDialog = false
-        chapterRangeStart = ""
-        chapterRangeEnd = ""
-    }
-    
-    /**
-     * Update chapter range start value.
-     */
-    fun updateChapterRangeStart(value: String) {
-        chapterRangeStart = value
-    }
-    
-    /**
-     * Update chapter range end value.
-     */
-    fun updateChapterRangeEnd(value: String) {
-        chapterRangeEnd = value
-    }
-    
-    // ==================== Download Next Chapapters ====================
-    
-    /**
-     * Shows the download next chapters dialog.
-     */
-    fun showDownloadNextChaptersDialog() {
-        downloadNextStartChapter = ""
-        downloadNextChapterCount = "10"
-        showDownloadNextChaptersDialog = true
-    }
-    
-    /**
-     * Hides the download next chapters dialog.
-     */
-    fun hideDownloadNextChaptersDialog() {
-        showDownloadNextChaptersDialog = false
-        downloadNextStartChapter = ""
-        downloadNextChapterCount = ""
-    }
-    
-    /**
-     * Update download next start chapter value.
-     */
-    fun updateDownloadNextStartChapter(value: String) {
-        downloadNextStartChapter = value
-    }
-    
-    /**
-     * Update download next chapter count value.
-     */
-    fun updateDownloadNextChapterCount(value: String) {
-        downloadNextChapterCount = value
-    }
-    
-    /**
-     * Download next N chapters starting from a specific chapter.
-     * If count is empty, downloads all remaining chapters.
-     */
-    fun downloadNextChapters() {
-        val allChapters = chapters
-        if (allChapters.isEmpty()) {
-            emitEvent(BookDetailEvent.ShowSnackbar("No chapters available"))
-            hideDownloadNextChaptersDialog()
-            return
-        }
-        
-        val startNum = downloadNextStartChapter.toIntOrNull()
-        if (startNum == null || startNum < 1) {
-            emitEvent(BookDetailEvent.ShowSnackbar("Please enter a valid start chapter number"))
-            return
-        }
-        
-        if (startNum > allChapters.size) {
-            emitEvent(BookDetailEvent.ShowSnackbar("Start chapter exceeds available chapters (${allChapters.size})"))
-            return
-        }
-        
-        // Get chapters from start position
-        val startIndex = startNum - 1
-        val remainingChapters = allChapters.drop(startIndex)
-        
-        // Determine how many chapters to download
-        val chaptersToDownload = if (downloadNextChapterCount.isBlank()) {
-            // Download all remaining
-            remainingChapters
-        } else {
-            val count = downloadNextChapterCount.toIntOrNull()
-            if (count == null || count < 1) {
-                emitEvent(BookDetailEvent.ShowSnackbar("Please enter a valid number of chapters"))
-                return
-            }
-            remainingChapters.take(count)
-        }
-        
-        if (chaptersToDownload.isEmpty()) {
-            emitEvent(BookDetailEvent.ShowSnackbar("No chapters to download"))
-            hideDownloadNextChaptersDialog()
-            return
-        }
-        
-        hideDownloadNextChaptersDialog()
-        
-        // Clear current selection and add chapters to download
-        selection.clear()
-        chaptersToDownload.forEach { chapter ->
-            selection.add(chapter.id)
-        }
-        
-        // Also update ChapterController for UI consistency
-        chapterController.dispatch(ChapterCommand.ClearSelection)
-        chaptersToDownload.forEach { chapter ->
-            chapterController.dispatch(ChapterCommand.SelectChapter(chapter.id))
-        }
-        
-        // Use the existing downloadChapters() which works correctly
-        downloadChapters()
-        
-        emitEvent(BookDetailEvent.ShowSnackbar("Downloading ${chaptersToDownload.size} chapters"))
-    }
-    
-    /**
-     * Download chapters in the specified range (inclusive).
-     * Range is 1-based (chapter number 1 = index 0).
-     * Uses the existing selection and download mechanism.
-     */
-    fun downloadChapterRange() {
-        val allChapters = chapters
-        if (allChapters.isEmpty()) {
-            emitEvent(BookDetailEvent.ShowSnackbar("No chapters available"))
-            hideChapterRangeDownloadDialog()
-            return
-        }
-        
-        val start = chapterRangeStart.toIntOrNull()
-        val end = chapterRangeEnd.toIntOrNull()
-        
-        if (start == null || end == null) {
-            emitEvent(BookDetailEvent.ShowSnackbar("Please enter valid chapter numbers"))
-            return
-        }
-        
-        if (start < 1 || end < 1) {
-            emitEvent(BookDetailEvent.ShowSnackbar("Chapter numbers must be greater than 0"))
-            return
-        }
-        
-        if (start > end) {
-            emitEvent(BookDetailEvent.ShowSnackbar("Start chapter must be less than or equal to end chapter"))
-            return
-        }
-        
-        if (start > allChapters.size || end > allChapters.size) {
-            emitEvent(BookDetailEvent.ShowSnackbar("Chapter range exceeds available chapters (${allChapters.size})"))
-            return
-        }
-        
-        // Convert 1-based to 0-based indices
-        val startIndex = start - 1
-        val endIndex = end - 1
-        
-        // Get chapters in range (inclusive)
-        val chaptersInRange = allChapters.subList(startIndex, endIndex + 1)
-        
-        hideChapterRangeDownloadDialog()
-        
-        // Clear current selection and add chapters in range
-        selection.clear()
-        chaptersInRange.forEach { chapter ->
-            selection.add(chapter.id)
-        }
-        
-        // Also update ChapterController for UI consistency
-        chapterController.dispatch(ChapterCommand.ClearSelection)
-        chaptersInRange.forEach { chapter ->
-            chapterController.dispatch(ChapterCommand.SelectChapter(chapter.id))
-        }
-        
-        // Use the existing downloadChapters() which works correctly
-        downloadChapters()
-    }
+    fun downloadChapters() = chapterActionsDelegate.downloadChapters()
+    fun startDownloadService(book: Book) = chapterActionsDelegate.startDownloadService(book)
+    fun downloadUnreadChapters() = chapterActionsDelegate.downloadUnreadChapters()
+    fun downloadUndownloadedChapters() = chapterActionsDelegate.downloadUndownloadedChapters()
+
+    fun showChapterRangeDownloadDialog() = chapterActionsDelegate.showChapterRangeDownloadDialog()
+    fun hideChapterRangeDownloadDialog() = chapterActionsDelegate.hideChapterRangeDownloadDialog()
+    fun updateChapterRangeStart(value: String) = chapterActionsDelegate.updateChapterRangeStart(value)
+    fun updateChapterRangeEnd(value: String) = chapterActionsDelegate.updateChapterRangeEnd(value)
+
+    fun showDownloadNextChaptersDialog() = chapterActionsDelegate.showDownloadNextChaptersDialog()
+    fun hideDownloadNextChaptersDialog() = chapterActionsDelegate.hideDownloadNextChaptersDialog()
+    fun updateDownloadNextStartChapter(value: String) = chapterActionsDelegate.updateDownloadNextStartChapter(value)
+    fun updateDownloadNextChapterCount(value: String) = chapterActionsDelegate.updateDownloadNextChapterCount(value)
+    fun downloadNextChapters() = chapterActionsDelegate.downloadNextChapters()
+    fun downloadChapterRange() = chapterActionsDelegate.downloadChapterRange()
 
 
     // ==================== Mass Translation ====================
@@ -2253,129 +1881,11 @@ class BookDetailViewModel(
     }
 
 
-    // ==================== EPUB Export ====================
-    
-    /**
-     * Check if the book has any translated chapters available for export.
-     * Should be called before showing the export dialog.
-     */
-    fun checkTranslationsForExport() {
-        val currentBook = book ?: return
-        scope.launch {
-            try {
-                val translations = getTranslatedChaptersByBookIdUseCase(currentBook.id)
-                hasTranslationsForExport = translations.isNotEmpty()
-                // Get the target language from the first translation if available
-                translations.firstOrNull()?.let {
-                    translationExportTargetLanguage = it.targetLanguage
-                }
-            } catch (e: Exception) {
-                Log.error("Failed to check translations for export", e)
-                hasTranslationsForExport = false
-            }
-        }
-    }
-    
-    fun exportAsEpub(options: ExportOptions) {
-        val currentBook = book ?: return
-        val chaptersToExport = chapters
-        
-        scope.launch {
-            try {
-                // Show progress dialog
-                _epubExportProgress.value = EpubExportProgress.Starting("Preparing export...")
-                
-                val outputUri = try {
-                    platformHelper.createEpubExportUri(currentBook.title, currentBook.author)
-                } catch (e: Exception) {
-                    Log.error("Failed to create export URI", e)
-                    _epubExportProgress.value = EpubExportProgress.Error("Failed to select save location: ${e.message}")
-                    return@launch
-                }
-                
-                if (outputUri == null) {
-                    _epubExportProgress.value = EpubExportProgress.Idle
-                    emitEvent(BookDetailEvent.ShowSnackbar("Export cancelled"))
-                    return@launch
-                }
-                
-                val domainOptions = ireader.domain.models.epub.ExportOptions(
-                    selectedChapters = options.selectedChapters.toSet(),
-                    includeCover = options.includeCover,
-                    paragraphSpacing = options.formatOptions.paragraphSpacing,
-                    chapterHeadingSize = options.formatOptions.chapterHeadingSize,
-                    fontFamily = when (options.formatOptions.typography) {
-                        ireader.presentation.ui.book.components.Typography.SERIF -> "serif"
-                        ireader.presentation.ui.book.components.Typography.SANS_SERIF -> "sans-serif"
-                        else -> "serif"
-                    },
-                    fontSize = 16,
-                    useTranslatedContent = options.useTranslatedContent,
-                    translationTargetLanguage = options.translationTargetLanguage
-                )
-                
-                val totalChapters = if (options.selectedChapters.isEmpty()) {
-                    chaptersToExport.size
-                } else {
-                    options.selectedChapters.size
-                }
-                
-                val result = exportBookAsEpubUseCase(
-                    bookId = currentBook.id,
-                    outputUri = ireader.domain.models.common.Uri.parse(outputUri),
-                    options = domainOptions
-                ) { progressMessage ->
-                    // Parse progress message to update UI
-                    when {
-                        progressMessage.contains("chapter", ignoreCase = true) -> {
-                            // Extract chapter number from message like "Exporting chapter 5/20: Chapter Title"
-                            val regex = """(\d+)/(\d+)""".toRegex()
-                            val match = regex.find(progressMessage)
-                            if (match != null) {
-                                val current = match.groupValues[1].toIntOrNull() ?: 0
-                                val total = match.groupValues[2].toIntOrNull() ?: totalChapters
-                                val chapterName = progressMessage.substringAfter(":").trim().ifEmpty { "Processing..." }
-                                _epubExportProgress.value = EpubExportProgress.InProgress(
-                                    currentChapter = current,
-                                    totalChapters = total,
-                                    chapterName = chapterName
-                                )
-                            }
-                        }
-                        progressMessage.contains("Creating", ignoreCase = true) ||
-                        progressMessage.contains("Compressing", ignoreCase = true) -> {
-                            _epubExportProgress.value = EpubExportProgress.Compressing(progressMessage)
-                        }
-                        progressMessage.contains("Saving", ignoreCase = true) ||
-                        progressMessage.contains("Writing", ignoreCase = true) -> {
-                            _epubExportProgress.value = EpubExportProgress.Writing(progressMessage)
-                        }
-                    }
-                }
-                
-                result.onSuccess { filePath ->
-                    val exportType = if (options.useTranslatedContent) "translated " else ""
-                    _epubExportProgress.value = EpubExportProgress.Complete(
-                        filePath = filePath,
-                        message = "${exportType}EPUB exported successfully"
-                    )
-                }.onFailure { error ->
-                    _epubExportProgress.value = EpubExportProgress.Error(error.message ?: "Export failed")
-                    Log.error("EPUB export failed", error)
-                }
-            } catch (e: Exception) {
-                Log.error("Error in EPUB export", e)
-                _epubExportProgress.value = EpubExportProgress.Error(e.message ?: "Export failed")
-            }
-        }
-    }
-    
-    /**
-     * Dismiss the EPUB export progress dialog
-     */
-    fun dismissEpubExportProgress() {
-        _epubExportProgress.value = EpubExportProgress.Idle
-    }
+    // ==================== EPUB Export (delegated to BookDetailEpubExportDelegate) ====================
+
+    fun checkTranslationsForExport() = epubExportDelegate.checkTranslationsForExport()
+    fun exportAsEpub(options: ExportOptions) = epubExportDelegate.exportAsEpub(options)
+    fun dismissEpubExportProgress() = epubExportDelegate.dismissEpubExportProgress()
 
     // ==================== Archive ====================
     

@@ -313,16 +313,19 @@ fun CrashScreen(crashReport: CrashReport) {
                         if (!isSendingReport && !reportSent) {
                             isSendingReport = true
                             scope.launch {
+                                val client = io.ktor.client.HttpClient()
                                 try {
                                     val supabaseUrl = ireader.domain.config.PlatformConfig.getSupabaseAuthUrl()
                                     val supabaseKey = ireader.domain.config.PlatformConfig.getSupabaseAuthKey()
                                     val webhookUrl = ireader.domain.config.PlatformConfig.getDiscordQuoteWebhookUrl()
+                                    val proxyUrl = ireader.domain.config.PlatformConfig.getCommunityProxyUrl()
                                     
-                                    val service = ireader.domain.services.discord.DiscordWebhookService(
-                                        httpClient = io.ktor.client.HttpClient(),
+                                    val service = ireader.data.discord.DiscordWebhookService(
+                                        httpClient = client,
                                         webhookUrl = webhookUrl,
                                         supabaseUrl = supabaseUrl,
-                                        supabaseKey = supabaseKey
+                                        supabaseKey = supabaseKey,
+                                        proxyUrl = proxyUrl,
                                     )
                                     val result = service.postCrashReport(
                                         exceptionType = crashReport.exceptionType,
@@ -342,6 +345,7 @@ fun CrashScreen(crashReport: CrashReport) {
                                 } catch (e: Exception) {
                                     Toast.makeText(context, "Error sending report: ${e.message}", Toast.LENGTH_LONG).show()
                                 } finally {
+                                    client.close()
                                     isSendingReport = false
                                 }
                             }

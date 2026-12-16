@@ -1,6 +1,5 @@
 package ireader.domain.data.engines
 
-import ireader.domain.usecases.translate.OpenAITranslateEngine
 import ireader.i18n.UiText
 
 abstract class TranslateEngine {

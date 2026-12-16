@@ -98,6 +98,7 @@ Desktop.ini
 # ============================================
 node_modules/
 .wrangler/
+kotlin-js-store/
 
 # ============================================
 # Kotlin / Agent / Dev-tool state

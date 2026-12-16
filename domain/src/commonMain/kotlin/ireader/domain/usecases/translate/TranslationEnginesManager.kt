@@ -34,24 +34,22 @@ sealed class TranslationEngineSource {
 class TranslationEnginesManager(
     private val readerPreferences: ReaderPreferences,
     private val httpClients: HttpClients,
-    private val pluginManager: PluginManager? = null
+    private val pluginManager: PluginManager? = null,
+    private val engineProvider: TranslationEngineProvider? = null,
 ) {
 
     // Built-in translation engines / AI models:
-    val builtInEngines = listOf(
-        GoogleTranslateML(),  // id=0, offline
-        GoogleTranslateFree(),  // id=11, online free, no setup required
-        GeminiNano(),  // id=12, offline AI, Android 14+
-        ClaudeTranslateEngine(httpClients, readerPreferences),  // id=13, Claude AI (Anthropic)
-        GeminiTranslateEngine(httpClients, readerPreferences),  // id=8, Google Gemini API
-        OpenAITranslateEngine(httpClients, readerPreferences),  // id=2, OpenAI (ChatGPT)
-        DeepSeekTranslateEngine(httpClients, readerPreferences),  // id=3, DeepSeek AI
-        OpenRouterTranslateEngine(httpClients, readerPreferences),  // id=9, OpenRouter AI
-        NvidiaTranslateEngine(httpClients, readerPreferences),  // id=10, NVIDIA NIM
-        OllamaTranslateEngine(httpClients, readerPreferences),  // id=5, Ollama Local LLM
-        LibreTranslateEngine(httpClients),  // id=4, LibreTranslate
-        FreeAITranslateEngine(httpClients)  // id=7, AI Webscraping
-    )
+    // Remote Ktor REST engines (Claude, OpenAI, DeepSeek, Ollama, LibreTranslate, FreeAI)
+    // are supplied from `:data` via [TranslationEngineProvider].
+    val builtInEngines: List<TranslateEngine> = buildList {
+        add(GoogleTranslateML())                                    // id=0, offline
+        add(GoogleTranslateFree())                                  // id=11, online free, no setup required
+        add(GeminiNano())                                           // id=12, offline AI, Android 14+
+        add(GeminiTranslateEngine(httpClients, readerPreferences))  // id=8, Google Gemini API
+        add(OpenRouterTranslateEngine(httpClients, readerPreferences)) // id=9, OpenRouter AI
+        add(NvidiaTranslateEngine(httpClients, readerPreferences))  // id=10, NVIDIA NIM
+        engineProvider?.createEngines()?.let { addAll(it) }
+    }
 
     /**
      * Alias for builtInEngines as these models are used for multiple tasks (AI models)

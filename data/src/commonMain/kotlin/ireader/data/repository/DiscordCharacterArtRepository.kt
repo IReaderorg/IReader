@@ -1,8 +1,8 @@
 package ireader.data.repository
 
+import ireader.data.discord.DiscordWebhookService
 import ireader.domain.data.repository.CharacterArtRepository
 import ireader.domain.models.characterart.*
-import ireader.domain.services.discord.DiscordWebhookService
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.core.util.synchronized
 
