@@ -153,21 +153,20 @@ class BookDetailViewModel(
     val events = _events.asSharedFlow()
     
     // Jobs for cancellation
-    private var getBookDetailJob: Job? = null
-    private var getChapterDetailJob: Job? = null
     private var subscriptionJob: Job? = null
-    private var getRecommendationsJob: Job? = null
-    
-    // Preferences - exposed for UI compatibility
-    // Chapter filters, sort and display mode are stored per book so one novel's
-    // settings never change another novel's chapter list.
-    var filters = mutableStateOf<List<ChaptersFilters>>(
-        ChaptersFilters.deserializeList(
-            readerPreferences.chapterFilters(bookId).get(),
-            includeAll = true,
-        )
+
+    val chapterFilterDelegate = BookDetailChapterFilterDelegate(
+        scope = scope,
+        bookIdProvider = { bookId },
+        readerPreferences = readerPreferences,
+        getTranslationsMapAction = { getTranslatedChaptersByBookIdUseCase.getTranslationsMap(it) },
     )
-    var sorting = mutableStateOf<ChapterSort>(loadSortingPreference())
+
+    // Preferences - exposed for UI compatibility
+    var filters get() = chapterFilterDelegate.filters
+        set(_) {}
+    var sorting get() = chapterFilterDelegate.sorting
+        set(_) {}
     var layout by readerPreferences.showChapterNumberPreferences(bookId).asState()
     
     // Selection state - using SnapshotStateList for compatibility with existing UI
@@ -178,7 +177,8 @@ class BookDetailViewModel(
     var searchMode by mutableStateOf(false)
     var query by mutableStateOf<String?>(null)
     
-    // Delegates for chapter actions, EPUB export, mass translation & source switching
+    // Delegates for chapter actions, EPUB export, mass translation, source switching,
+    // chapter pagination, book actions & recommendations
     val chapterActionsDelegate = BookDetailChapterActionsDelegate(
         scope = scope,
         selection = selection,
@@ -228,51 +228,90 @@ class BookDetailViewModel(
         onSnackBar = { showSnackBar(it) },
     )
 
+    val paginationDelegate = BookDetailPaginationDelegate(
+        scope = scope,
+        successStateProvider = { _state.value as? BookDetailState.Success },
+        updateSuccessState = { updateSuccessState(it) },
+        supportsPaginatedChaptersAction = { remoteUseCases.getRemoteChapters.supportsPaginatedChapters(it) },
+        getChapterPageCountAction = { b, cat -> remoteUseCases.getRemoteChapters.getChapterPageCount(b, cat) },
+        getChapterPageAction = { b, cat, page -> remoteUseCases.getRemoteChapters.getChapterPage(book = b, catalog = cat, page = page) },
+        insertChaptersAction = { localInsertUseCases.insertChapters(it) },
+        updateChapterPageAction = { id, page -> bookUseCases.updateChapterPage(id, page) },
+        onSnackBar = { showSnackBar(it) },
+    )
+
+    val bookActionsDelegate = BookDetailBookActionsDelegate(
+        scope = scope,
+        applicationScope = applicationScope,
+        bookProvider = { book },
+        updateSuccessState = { updateSuccessState(it) },
+        getAvailableCategoriesAction = { bookUseCases.addToLibrary.getAvailableCategories() },
+        addToLibraryWithCategoriesAction = { b, catIds -> bookUseCases.addToLibrary.awaitWithCategoriesFromBook(b, catIds) },
+        getBookByIdAction = { bookUseCases.getBookById(it) },
+        syncBookToRemoteAction = syncUseCases?.let { s -> { b -> s.syncBookToRemote(b) } },
+        dispatchBookCommand = { bookController.dispatch(it) },
+        removeFromLibraryAction = { b ->
+            syncUseCases?.toggleBookInLibrary?.invoke(b) ?: deleteUseCase.unFavoriteBook(listOf(b.id))
+        },
+        updateArchiveStatusAction = { id, archived -> bookUseCases.updateArchiveStatus(id, isArchived = archived) },
+        shareTextAction = { text, title -> shareService.shareText(text, title) },
+        copyTextAction = { text, label -> clipboardService.copyText(text, label) },
+        copyImageToCustomCoverAction = { uri, id -> platformHelper.copyImageToCustomCover(uri, id) },
+        updateBookAction = { localInsertUseCases.updateBook.update(it) },
+        onMessage = { emitEvent(BookDetailEvent.ShowSnackbar(it)) },
+        onSnackBar = { showSnackBar(it) },
+    )
+
+    val recommendationsDelegate = BookDetailRecommendationsDelegate(
+        scope = scope,
+        uiPreferences = uiPreferences,
+        remoteUseCases = remoteUseCases,
+        localizeHelper = localizeHelper,
+        catalogLookup = { getLocalCatalog.get(it) },
+        findBookByKey = { getBookUseCases.findBookByKey(it) },
+        findBookById = { getBookUseCases.findBookById(it) },
+        insertBook = { localInsertUseCases.insertBook(it) },
+        deleteBookById = { deleteUseCase.deleteBookById(it) },
+        updateSuccessState = { updateSuccessState(it) },
+        onEmitEvent = { _events.emit(it) },
+    )
+
+    val remoteRefreshDelegate = BookDetailRemoteRefreshDelegate(
+        scope = scope,
+        remoteUseCases = remoteUseCases,
+        translateBookMetadataUseCase = translateBookMetadataUseCase,
+        successStateProvider = { _state.value as? BookDetailState.Success },
+        chaptersProvider = { chapters },
+        updateSuccessState = { updateSuccessState(it) },
+        updateBookAction = { localInsertUseCases.updateBook.update(it) },
+        insertChaptersAction = { localInsertUseCases.insertChapters(it) },
+        onSnackBar = { showSnackBar(it) },
+    )
+
     // Mass Translation State (forwarded to massTranslationDelegate)
-    var showTranslationOptionsDialog: Boolean
-        get() = massTranslationDelegate.showTranslationOptionsDialog
-        set(value) { massTranslationDelegate.showTranslationOptionsDialog = value }
-    var showTranslationWarningDialog: Boolean
-        get() = massTranslationDelegate.showTranslationWarningDialog
-        set(value) { massTranslationDelegate.showTranslationWarningDialog = value }
-    var showTranslationProgressDialog: Boolean
-        get() = massTranslationDelegate.showTranslationProgressDialog
-        set(value) { massTranslationDelegate.showTranslationProgressDialog = value }
-    var translationWarningChapterCount: Int
-        get() = massTranslationDelegate.translationWarningChapterCount
-        set(value) { massTranslationDelegate.translationWarningChapterCount = value }
-    var translationWarningEstimatedTime: Long
-        get() = massTranslationDelegate.translationWarningEstimatedTime
-        set(value) { massTranslationDelegate.translationWarningEstimatedTime = value }
-    var translationWarningEngineName: String
-        get() = massTranslationDelegate.translationWarningEngineName
-        set(value) { massTranslationDelegate.translationWarningEngineName = value }
-    var selectedTranslationEngineId: Long
-        get() = massTranslationDelegate.selectedTranslationEngineId
-        set(value) { massTranslationDelegate.selectedTranslationEngineId = value }
-    var translationSourceLanguage: String
-        get() = massTranslationDelegate.translationSourceLanguage
-        set(value) { massTranslationDelegate.translationSourceLanguage = value }
-    var translationTargetLanguage: String
-        get() = massTranslationDelegate.translationTargetLanguage
-        set(value) { massTranslationDelegate.translationTargetLanguage = value }
+    var showTranslationOptionsDialog by massTranslationDelegate::showTranslationOptionsDialog
+    var showTranslationWarningDialog by massTranslationDelegate::showTranslationWarningDialog
+    var showTranslationProgressDialog by massTranslationDelegate::showTranslationProgressDialog
+    var translationWarningChapterCount by massTranslationDelegate::translationWarningChapterCount
+    var translationWarningEstimatedTime by massTranslationDelegate::translationWarningEstimatedTime
+    var translationWarningEngineName by massTranslationDelegate::translationWarningEngineName
+    var selectedTranslationEngineId by massTranslationDelegate::selectedTranslationEngineId
+    var translationSourceLanguage by massTranslationDelegate::translationSourceLanguage
+    var translationTargetLanguage by massTranslationDelegate::translationTargetLanguage
 
     // Dialog states
     var showDialog by mutableStateOf(false)
-    var showMigrationDialog: Boolean
-        get() = sourceSwitchingDelegate.showMigrationDialog
-        set(value) { sourceSwitchingDelegate.showMigrationDialog = value }
-    var showEpubExportDialog: Boolean
-        get() = epubExportDelegate.showEpubExportDialog
-        set(value) { epubExportDelegate.showEpubExportDialog = value }
-    var showImagePickerDialog by mutableStateOf(false)
-    var showCategorySelectionDialog by mutableStateOf(false)
+    var showMigrationDialog by sourceSwitchingDelegate::showMigrationDialog
+    var showEpubExportDialog by epubExportDelegate::showEpubExportDialog
+    var showImagePickerDialog by bookActionsDelegate::showImagePickerDialog
+    var showCategorySelectionDialog by bookActionsDelegate::showCategorySelectionDialog
+    var showCoverPreviewDialog by bookActionsDelegate::showCoverPreviewDialog
+    val availableCategories: StateFlow<List<ireader.domain.models.entities.CategoryWithCount>>
+        get() = bookActionsDelegate.availableCategories
     var showChapterRangeDownloadDialog: Boolean
         get() = chapterActionsDelegate.showChapterRangeDownloadDialog
         set(value) { chapterActionsDelegate.showChapterRangeDownloadDialog = value }
-    var availableMigrationSources: List<CatalogLocal>
-        get() = sourceSwitchingDelegate.availableMigrationSources
-        set(value) { sourceSwitchingDelegate.availableMigrationSources = value }
+    var availableMigrationSources by sourceSwitchingDelegate::availableMigrationSources
     
     // Chapter range download state
     val chapterRangeStart: String get() = chapterActionsDelegate.chapterRangeStart
@@ -290,8 +329,7 @@ class BookDetailViewModel(
     val translationExportTargetLanguage: String get() = epubExportDelegate.translationExportTargetLanguage
     
     // Chapter translations map - maps chapter ID to whether it has translation
-    var chapterTranslationsMap by mutableStateOf<Map<Long, Boolean>>(emptyMap())
-        private set
+    val chapterTranslationsMap: Map<Long, Boolean> get() = chapterFilterDelegate.chapterTranslationsMap
     
     // EPUB export progress state
     val epubExportProgress: StateFlow<EpubExportProgress> get() = epubExportDelegate.epubExportProgress
@@ -300,10 +338,8 @@ class BookDetailViewModel(
     val sourceSwitchingState: SourceSwitchingState get() = sourceSwitchingDelegate.sourceSwitchingState
     
     // Scroll state persistence
-    var savedScrollIndex by mutableStateOf(0)
-        private set
-    var savedScrollOffset by mutableStateOf(0)
-        private set
+    val savedScrollIndex: Int get() = chapterFilterDelegate.savedScrollIndex
+    val savedScrollOffset: Int get() = chapterFilterDelegate.savedScrollOffset
     
     // Derived state from sealed state
     val book: Book? get() = (_state.value as? BookDetailState.Success)?.book
@@ -731,135 +767,15 @@ class BookDetailViewModel(
         }
     }
     
-    // Fetch functions for initial load - now show loading indicator
-    private suspend fun getRemoteBookDetailSilent(book: Book, catalog: CatalogLocal?) {
-        updateSuccessState { it.copy(isRefreshingBook = true) }
-        getBookDetailJob?.cancel()
-        val job = scope.launch {
-            remoteUseCases.getBookDetail(
-                book = book,
-                catalog = catalog,
-                onError = { message ->
-                    withUIContext {
-                        updateSuccessState { it.copy(isRefreshingBook = false) }
-                    }
-                    message?.let { showSnackBar(it) }
-                },
-                onSuccess = { resultBook ->
-                    withUIContext {
-                        updateSuccessState { it.copy(isRefreshingBook = false) }
-                    }
-                    // Translate book metadata before saving if auto-translate is enabled
-                    val translatedBook = translateBookMetadata(resultBook)
-                    localInsertUseCases.updateBook.update(translatedBook)
-                }
-            )
-        }
-        getBookDetailJob = job
-        job.join()
-    }
-    
-    private suspend fun getRemoteChapterDetailSilent(book: Book, catalog: CatalogLocal?) {
-        withUIContext {
-            updateSuccessState { it.copy(isRefreshingChapters = true) }
-        }
-        getChapterDetailJob?.cancel()
-        getChapterDetailJob = scope.launch {
-            remoteUseCases.getRemoteChapters(
-                book = book,
-                catalog = catalog,
-                onError = { message ->
-                    withUIContext {
-                        updateSuccessState { it.copy(isRefreshingChapters = false) }
-                    }
-                    message?.let { showSnackBar(it) }
-                },
-                onSuccess = { result ->
-                    withUIContext {
-                        updateSuccessState { it.copy(isRefreshingChapters = false) }
-                    }
-                    localInsertUseCases.insertChapters(result)
-                },
-                commands = emptyList(),
-                oldChapters = chapters
-            )
-        }
-    }
-    
-    private fun loadSourceRecommendations(book: Book, catalog: CatalogLocal?) {
-        if (!uiPreferences.showSimilarTitles().get()) return
-        if (catalog == null) return
-        
-        getRecommendationsJob?.cancel()
-        updateSuccessState { it.copy(isLoadingRecommendations = true) }
-        getRecommendationsJob = scope.launch(ioDispatcher) {
-            val sourceFilter = uiPreferences.similarTitlesSource().get()
-            val matchMode = uiPreferences.similarTitlesMatchMode().get()
-            val maxCount = uiPreferences.similarTitlesMaxCount().get()
-            
-            when (matchMode) {
-                PreferenceValues.SimilarTitlesMatchMode.ByName -> {
-                    searchSimilarByName(book, catalog, sourceFilter, maxCount)
-                }
-                // ponytail: no installed source overrides getRecommendations yet, so
-                // ByGenre/ByCategory always return empty — fall back to name search
-                // until sources ship native recommendation support.
-                PreferenceValues.SimilarTitlesMatchMode.ByGenre,
-                PreferenceValues.SimilarTitlesMatchMode.ByCategory -> {
-                    remoteUseCases.getSourceRecommendations(
-                        book = book,
-                        catalog = catalog,
-                        onError = { message ->
-                            Log.error { "Failed to load similar titles: ${message?.toString() ?: "unknown"}" }
-                            updateSuccessState { it.copy(isLoadingRecommendations = false) }
-                        },
-                        onSuccess = { recommendations ->
-                            if (recommendations.isNotEmpty()) {
-                                applyRecommendationLimit(recommendations)
-                            } else {
-                                Log.debug { "Source returned no native recommendations; falling back to title search" }
-                                searchSimilarByName(book, catalog, sourceFilter, maxCount)
-                            }
-                        }
-                    )
-                }
-            }
-        }
-    }
-    
-    private suspend fun searchSimilarByName(
-        book: Book,
-        catalog: CatalogLocal?,
-        sourceFilter: PreferenceValues.SimilarTitlesSource,
-        maxCount: Int
-    ) {
-        remoteUseCases.getSimilarBooksByTitle(
-            book = book,
-            onError = { message ->
-                Log.error { "Failed to load similar books by name: ${message?.toString() ?: "unknown"}" }
-                updateSuccessState { it.copy(isLoadingRecommendations = false) }
-            },
-            onSuccess = { recommendations ->
-                applyRecommendationLimit(recommendations)
-            },
-            maxResults = maxCount,
-            sourceFilter = sourceFilter
-        )
-    }
+    // Fetch functions for initial load (delegated to BookDetailRemoteRefreshDelegate)
+    private suspend fun getRemoteBookDetailSilent(book: Book, catalog: CatalogLocal?) =
+        remoteRefreshDelegate.getRemoteBookDetailSilent(book, catalog)
 
-    private fun applyRecommendationLimit(recommendations: List<Recommendation>) {
-        val maxCount = uiPreferences.similarTitlesMaxCount().get()
-        val limited = if (maxCount <= 0) {
-            recommendations.toImmutableList()
-        } else {
-            if (recommendations.size > maxCount) {
-                recommendations.take(maxCount).toImmutableList()
-            } else {
-                recommendations.toImmutableList()
-            }
-        }
-        updateSuccessState { it.copy(sourceRecommendations = limited, isLoadingRecommendations = false) }
-    }
+    private suspend fun getRemoteChapterDetailSilent(book: Book, catalog: CatalogLocal?) =
+        remoteRefreshDelegate.getRemoteChapterDetailSilent(book, catalog)
+    
+    private fun loadSourceRecommendations(book: Book, catalog: CatalogLocal?) =
+        recommendationsDelegate.loadSourceRecommendations(book, catalog)
     
     private fun subscribeToBookAndChapters(bookId: Long, initialCatalog: CatalogLocal?) {
         // Cancel previous subscription if any
@@ -971,122 +887,20 @@ class BookDetailViewModel(
         scope.launch { _events.emit(event) }
     }
 
-    // ==================== Book Metadata Translation ====================
+    // ==================== Book Metadata Translation (delegated) ====================
 
-    /**
-     * Translate book title and description if auto-translate is enabled.
-     * Returns a new Book with translated fields, or the original if translation is disabled/fails.
-     */
-    private suspend fun translateBookMetadata(book: Book): Book {
-        val useCase = translateBookMetadataUseCase ?: return book
-        
-        val translateNames = useCase.isAutoTranslateNamesEnabled()
-        val translateDescriptions = useCase.isAutoTranslateDescriptionsEnabled()
-        
-        if (!translateNames && !translateDescriptions) return book
-        
-        var translatedTitle = book.title
-        var translatedDescription = book.description
-        
-        try {
-            if (translateNames && book.title.isNotBlank()) {
-                translatedTitle = useCase.translateText(book.title)
-            }
-            if (translateDescriptions && !book.description.isNullOrBlank()) {
-                translatedDescription = useCase.translateText(book.description)
-            }
-        } catch (e: Exception) {
-            Log.error { "BookDetailViewModel: Failed to translate book metadata: ${e.message}" }
-        }
-        
-        return book.copy(
-            title = translatedTitle,
-            description = translatedDescription
-        )
-    }
+    private suspend fun translateBookMetadata(book: Book): Book =
+        remoteRefreshDelegate.translateBookMetadata(book)
 
-    // ==================== Chapter Translations ====================
+    // ==================== Chapter Translations, Scroll & Preferences (delegated) ====================
+
+    private fun loadChapterTranslations(bookId: Long) = chapterFilterDelegate.loadChapterTranslations(bookId)
+    fun saveScrollPosition(index: Int, offset: Int) = chapterFilterDelegate.saveScrollPosition(index, offset)
+    fun resetScrollPosition() = chapterFilterDelegate.resetScrollPosition()
+    fun toggleFilter(type: ChaptersFilters.Type) = chapterFilterDelegate.toggleFilter(type)
+    fun toggleSort(type: ChapterSort.Type) = chapterFilterDelegate.toggleSort(type)
     
-    /**
-     * Load chapter translations map to show translation indicators in chapter list.
-     * Maps chapter ID to whether it has translation content (translatedContent.size > 0).
-     */
-    private fun loadChapterTranslations(bookId: Long) {
-        scope.launch(ioDispatcher) {
-            try {
-                val translationsMap = getTranslatedChaptersByBookIdUseCase.getTranslationsMap(bookId)
-                // Create a map of chapter ID to whether it has translation content
-                chapterTranslationsMap = translationsMap.mapValues { (_, translatedChapter) ->
-                    translatedChapter.translatedContent.size > 0
-                }
-            } catch (e: Exception) {
-                Log.error("Failed to load chapter translations", e)
-                chapterTranslationsMap = emptyMap()
-            }
-        }
-    }
-
-    // ==================== Scroll Position ====================
-    
-    fun saveScrollPosition(index: Int, offset: Int) {
-        savedScrollIndex = index
-        savedScrollOffset = offset
-    }
-    
-    fun resetScrollPosition() {
-        savedScrollIndex = 0
-        savedScrollOffset = 0
-    }
-
-    // ==================== Preferences ====================
-    
-    private fun loadSortingPreference(): ChapterSort {
-        val sortTypeName = readerPreferences.chapterSortType(bookId).get()
-        val isAscending = readerPreferences.chapterSortAscending(bookId).get()
-        return try {
-            val type = ChapterSort.Type.valueOf(sortTypeName)
-            ChapterSort(type, isAscending)
-        } catch (e: Exception) {
-            ChapterSort.default
-        }
-    }
-
-    private fun saveSortingPreference(sort: ChapterSort) {
-        readerPreferences.chapterSortType(bookId).set(sort.type.name)
-        readerPreferences.chapterSortAscending(bookId).set(sort.isAscending)
-    }
-
-    fun toggleFilter(type: ChaptersFilters.Type) {
-        val newFilters = filters.value.map { filterState ->
-            if (type == filterState.type) {
-                ChaptersFilters(
-                    type,
-                    when (filterState.value) {
-                        ChaptersFilters.Value.Included -> ChaptersFilters.Value.Excluded
-                        ChaptersFilters.Value.Excluded -> ChaptersFilters.Value.Missing
-                        ChaptersFilters.Value.Missing -> ChaptersFilters.Value.Included
-                    }
-                )
-            } else {
-                filterState
-            }
-        }
-        this.filters.value = newFilters
-        readerPreferences.chapterFilters(bookId).set(newFilters.serialize())
-    }
-
-    fun toggleSort(type: ChapterSort.Type) {
-        val currentSort = sorting.value
-        val newSort = if (type == currentSort.type) {
-            currentSort.copy(isAscending = !currentSort.isAscending)
-        } else {
-            currentSort.copy(type = type)
-        }
-        sorting.value = newSort
-        saveSortingPreference(newSort)
-    }
-    
-    // ==================== Summary ====================
+    // ==================== Summary & Recommendations ====================
     
     var expandedSummaryState by mutableStateOf(false)
     
@@ -1095,483 +909,41 @@ class BookDetailViewModel(
         updateSuccessState { it.copy(isSummaryExpanded = expandedSummaryState) }
     }
 
-    fun openRecommendation(recommendation: Recommendation) {
-        val catalog = getLocalCatalog.get(recommendation.sourceId)
-        if (catalog == null) {
-            scope.launch { _events.emit(BookDetailEvent.ShowSnackbar("Source not available")) }
-            return
-        }
-        
-        val tempBook = Book(
-            key = recommendation.key,
-            title = recommendation.title,
-            cover = recommendation.cover,
-            sourceId = recommendation.sourceId
-        )
-        
-        scope.launch {
-            try {
-                val existingBook = getBookUseCases.findBookByKey(recommendation.key)
-                val isNewBook = existingBook == null
-                val savedBookId = existingBook?.id ?: localInsertUseCases.insertBook(tempBook)
-                val savedBook = getBookUseCases.findBookById(savedBookId) ?: tempBook
+    fun openRecommendation(recommendation: Recommendation) = recommendationsDelegate.openRecommendation(recommendation)
 
-                remoteUseCases.getBookDetail(
-                    book = savedBook,
-                    catalog = catalog,
-                    onError = { message ->
-                        // Remove the stub row only if it was newly created — the detail screen only makes sense
-                        // with real source data behind it.
-                        if (isNewBook && savedBookId > 0) {
-                            scope.launch { deleteUseCase.deleteBookById(savedBookId) }
-                        }
-                        _events.emit(BookDetailEvent.ShowSnackbar(message?.asString(localizeHelper) ?: "Failed to load book"))
-                    },
-                    onSuccess = { book ->
-                        _events.emit(BookDetailEvent.NavigateToBookDetail(book.id))
-                    }
-                )
-            } catch (e: Exception) {
-                _events.emit(BookDetailEvent.ShowSnackbar("Failed to open recommendation: ${e.message}"))
-            }
-        }
-    }
+    // ==================== Library Actions (delegated to BookDetailBookActionsDelegate) ====================
 
+    fun toggleInLibrary(book: Book) = bookActionsDelegate.toggleInLibrary(book)
+    fun confirmCategorySelection(selectedCategoryIds: Set<Long>) = bookActionsDelegate.confirmCategorySelection(selectedCategoryIds)
+    fun dismissCategorySelection() = bookActionsDelegate.dismissCategorySelection()
 
-    // ==================== Library Actions ====================
-    
-    // Categories state for category selection dialog
-    private val _availableCategories = MutableStateFlow<List<ireader.domain.models.entities.CategoryWithCount>>(emptyList())
-    val availableCategories: StateFlow<List<ireader.domain.models.entities.CategoryWithCount>> = _availableCategories.asStateFlow()
-    
-    // Pending book to add to library (used when showing category selection dialog)
-    private var pendingBookForLibrary: Book? = null
-    
-    /**
-     * Toggle the book's favorite status.
-     * If adding to library and categories exist, shows category selection dialog.
-     * Requirements: 4.3
-     */
-    fun toggleInLibrary(book: Book) {
-        if (book.favorite) {
-            // Removing from library - no dialog needed
-            removeFromLibrary(book)
-        } else {
-            // Adding to library - check if we should show category selection
-            scope.launch {
-                val categories = withIOContext {
-                    bookUseCases.addToLibrary.getAvailableCategories()
-                }
-                
-                if (categories.isNotEmpty()) {
-                    // Store pending book and show dialog
-                    pendingBookForLibrary = book
-                    _availableCategories.value = categories
-                    showCategorySelectionDialog = true
-                } else {
-                    // No categories - add directly
-                    addToLibraryWithCategories(book, emptySet())
-                }
-            }
-        }
-    }
-    
-    /**
-     * Called when user confirms category selection from dialog.
-     */
-    fun confirmCategorySelection(selectedCategoryIds: Set<Long>) {
-        val book = pendingBookForLibrary ?: return
-        showCategorySelectionDialog = false
-        pendingBookForLibrary = null
-        addToLibraryWithCategories(book, selectedCategoryIds)
-    }
-    
-    /**
-     * Called when user dismisses category selection dialog.
-     */
-    fun dismissCategorySelection() {
-        showCategorySelectionDialog = false
-        pendingBookForLibrary = null
-    }
-    
-    /**
-     * Add book to library with specified categories.
-     */
-    private fun addToLibraryWithCategories(book: Book, categoryIds: Set<Long>) {
-        updateSuccessState { it.copy(isInLibraryLoading = true) }
-        
-        applicationScope.launch {
-            try {
-                val bookId = withIOContext {
-                    // Use AddToLibrary use case with full book object to ensure book exists in database
-                    // This handles the case where book is from explore screen and not yet in database
-                    bookUseCases.addToLibrary.awaitWithCategoriesFromBook(book, categoryIds)
-                }
-                
-                if (bookId > 0) {
-                    // Sync if available - use syncBookToRemote directly instead of toggleBookInLibrary
-                    // because toggleBookInLibrary checks the favorite status and would remove the book
-                    // if we pass favorite=true (it thinks the book is already in library and toggles it off)
-                    withIOContext {
-                        // Get the updated book from database to sync
-                        val updatedBook = bookUseCases.getBookById(bookId)
-                        if (updatedBook != null && syncUseCases != null) {
-                            try {
-                                syncUseCases.syncBookToRemote(updatedBook)
-                            } catch (e: Exception) {
-                                // Sync failure shouldn't prevent local add from succeeding
-                                ireader.core.log.Log.warn { "Failed to sync book to remote: ${e.message}" }
-                            }
-                        }
-                    }
-                    // Update the book state to reflect the change
-                    // Also update the book ID in case it was newly inserted
-                    updateSuccessState { state ->
-                        state.copy(
-                            isInLibraryLoading = false,
-                            book = state.book.copy(id = bookId, favorite = true)
-                        )
-                    }
-                    emitEvent(BookDetailEvent.ShowSnackbar("Added to library"))
-                } else {
-                    updateSuccessState { it.copy(isInLibraryLoading = false) }
-                    emitEvent(BookDetailEvent.ShowSnackbar("Failed to add to library"))
-                }
-            } catch (e: Exception) {
-                updateSuccessState { it.copy(isInLibraryLoading = false) }
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to add to library: ${e.message}"))
-            }
-        }
-    }
-    
-    /**
-     * Remove book from library.
-     */
-    private fun removeFromLibrary(book: Book) {
-        updateSuccessState { it.copy(isInLibraryLoading = true) }
-        
-        bookController.dispatch(BookCommand.ToggleFavorite)
-        
-        applicationScope.launch {
-            try {
-                withIOContext {
-                    syncUseCases?.toggleBookInLibrary?.invoke(book)
-                        ?: deleteUseCase.unFavoriteBook(listOf(book.id))
-                }
-                updateSuccessState { it.copy(isInLibraryLoading = false) }
-                emitEvent(BookDetailEvent.ShowSnackbar("Removed from library"))
-            } catch (e: Exception) {
-                updateSuccessState { it.copy(isInLibraryLoading = false) }
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to update library: ${e.message}"))
-            }
-        }
-    }
+    // ==================== Remote Data Fetching (delegated to BookDetailRemoteRefreshDelegate) ====================
 
-    // ==================== Remote Data Fetching ====================
-    
-    suspend fun getRemoteBookDetail(book: Book?, catalog: CatalogLocal?) {
-        if (book == null) return
-        updateSuccessState { it.copy(isRefreshingBook = true) }
-        
-        getBookDetailJob?.cancel()
-        getBookDetailJob = scope.launch {
-            remoteUseCases.getBookDetail(
-                book = book,
-                catalog = catalog,
-                onError = { message ->
-                    withUIContext {
-                        updateSuccessState { it.copy(isRefreshingBook = false) }
-                        message?.let { showSnackBar(it) }
-                    }
-                },
-                onSuccess = { resultBook ->
-                    withUIContext {
-                        updateSuccessState { it.copy(isRefreshingBook = false) }
-                    }
-                    // Translate book metadata before saving if auto-translate is enabled
-                    val translatedBook = translateBookMetadata(resultBook)
-                    localInsertUseCases.updateBook.update(translatedBook)
-                }
-            )
-        }
-    }
-    
-    fun refreshBookFromSource(book: Book? = null, catalog: CatalogLocal? = null) {
-        val currentState = _state.value as? BookDetailState.Success
-        val targetBook = book ?: currentState?.book ?: return
-        val targetCatalog = catalog ?: currentState?.catalogSource
-        
-        scope.launch {
-            getRemoteBookDetail(targetBook, targetCatalog)
-        }
-    }
-    
+    suspend fun getRemoteBookDetail(book: Book?, catalog: CatalogLocal?) =
+        remoteRefreshDelegate.getRemoteBookDetail(book, catalog)
+
+    fun refreshBookFromSource(book: Book? = null, catalog: CatalogLocal? = null) =
+        remoteRefreshDelegate.refreshBookFromSource(book, catalog)
+
     suspend fun getRemoteChapterDetail(
         book: Book?,
         catalog: CatalogLocal?,
-        commands: CommandList = emptyList()
-    ) {
-        if (book == null) return
-        
-        // Only update if we're in Success state, otherwise the loading indicator won't show
-        if (_state.value is BookDetailState.Success) {
-            updateSuccessState { it.copy(isRefreshingChapters = true) }
-        }
-        
-        getChapterDetailJob?.cancel()
-        getChapterDetailJob = scope.launch {
-            remoteUseCases.getRemoteChapters(
-                book = book,
-                catalog = catalog,
-                onError = { message ->
-                    message?.let { showSnackBar(it) }
-                    withUIContext {
-                        updateSuccessState { it.copy(isRefreshingChapters = false) }
-                    }
-                },
-                onSuccess = { result ->
-                    localInsertUseCases.insertChapters(result)
-                    withUIContext {
-                        updateSuccessState { it.copy(isRefreshingChapters = false) }
-                    }
-                },
-                commands = commands,
-                oldChapters = chapters
-            )
-        }
-    }
-    
-    fun refreshChaptersFromSource(commands: CommandList = emptyList()) {
-        val currentState = _state.value as? BookDetailState.Success ?: return
-        scope.launch {
-            getRemoteChapterDetail(currentState.book, currentState.catalogSource, commands)
-        }
-    }
-    
-    // ==================== Chapter Pagination ====================
-    
-    /**
-     * Reuse the stored row when a source returns a chapter under a new key on a
-     * later page. Inserting a fresh row in that case creates a duplicate chapter
-     * and pushes it to the end of the list.
-     */
-    private fun Chapter.mergeWithStoredChapter(): Chapter {
-        val stored = chapters.firstOrNull { it.isSameChapter(this) } ?: return this
-        return stored.copy(
-            key = key,
-            name = name,
-            number = number,
-            dateUpload = dateUpload,
-            sourceOrder = sourceOrder,
-            translator = translator,
-            type = type,
-        )
-    }
+        commands: CommandList = emptyList(),
+    ) = remoteRefreshDelegate.getRemoteChapterDetail(book, catalog, commands)
 
-    private fun List<Chapter>.mergedWithStoredChapters(): List<Chapter> {
-        val merged = mutableListOf<Chapter>()
-        for (chapter in this) {
-            val candidate = chapter.mergeWithStoredChapter()
-            if (merged.none { it.isSameChapter(candidate) }) merged.add(candidate)
-        }
-        return merged
-    }
+    fun refreshChaptersFromSource(commands: CommandList = emptyList()) =
+        remoteRefreshDelegate.refreshChaptersFromSource(commands)
+    
+    // ==================== Chapter Pagination (delegated to BookDetailPaginationDelegate) ====================
 
-    /**
-     * Check if the current source supports paginated chapter loading
-     * and initialize pagination state if it does.
-     * If pagination is supported and no chapters are loaded, automatically loads page 1.
-     * Uses the saved chapter page from the database if available.
-     */
-    fun checkPaginationSupport() {
-        val currentState = _state.value as? BookDetailState.Success ?: return
-        val catalog = currentState.catalogSource
-        
-        val supportsPagination = remoteUseCases.getRemoteChapters.supportsPaginatedChapters(catalog)
-        
-        if (supportsPagination) {
-            scope.launch {
-                try {
-                    val pageCount = remoteUseCases.getRemoteChapters.getChapterPageCount(
-                        currentState.book,
-                        catalog
-                    )
-                    
-                    // Only enable pagination UI if there are multiple pages
-                    if (pageCount > 1) {
-                        // Use saved page from book entity, clamped to valid range
-                        val savedPage = currentState.book.chapterPage.coerceIn(1, pageCount)
-                        
-                        updateSuccessState { 
-                            it.copy(
-                                supportsPaginatedChapters = true,
-                                chapterTotalPages = pageCount,
-                                chapterCurrentPage = savedPage
-                            )
-                        }
-                        
-                        // If no chapters loaded yet, automatically load the saved page
-                        val updatedState = _state.value as? BookDetailState.Success
-                        if (updatedState != null && updatedState.chapters.isEmpty()) {
-                            fetchChapterPage(savedPage)
-                        }
-                    } else {
-                        // Only 1 page, disable pagination UI
-                        updateSuccessState { 
-                            it.copy(
-                                supportsPaginatedChapters = false,
-                                chapterTotalPages = 1,
-                                chapterCurrentPage = 1
-                            )
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.error { "Error checking pagination support: ${e.message}" }
-                    // On error, disable pagination UI
-                    updateSuccessState { 
-                        it.copy(supportsPaginatedChapters = false)
-                    }
-                }
-            }
-        } else {
-            // Source doesn't support pagination, ensure UI is disabled
-            updateSuccessState { 
-                it.copy(supportsPaginatedChapters = false)
-            }
-        }
-    }
-    
-    /**
-     * Fetch and save a specific page of chapters from the source to the database.
-     * Chapters are added to the existing list in the database, not replaced.
-     * The UI will update automatically via the database subscription.
-     */
-    fun fetchChapterPage(page: Int) {
-        val currentState = _state.value as? BookDetailState.Success ?: return
-        if (!currentState.supportsPaginatedChapters) return
-        if (page < 1 || page > currentState.chapterTotalPages) return
-        if (currentState.isLoadingChapterPage) return
-        
-        updateSuccessState { it.copy(isLoadingChapterPage = true, chapterCurrentPage = page) }
-        
-        scope.launch {
-            val result = remoteUseCases.getRemoteChapters.getChapterPage(
-                book = currentState.book,
-                catalog = currentState.catalogSource,
-                page = page
-            )
-            
-            when (result) {
-                is ireader.domain.usecases.remote.ChapterPageResult.Success -> {
-                    val chaptersToSave = result.chapters.mergedWithStoredChapters()
-
-                    if (chaptersToSave.isNotEmpty()) {
-                        // Save chapters to database - UI will update via subscription.
-                        // Stored rows are included so their source order is refreshed.
-                        localInsertUseCases.insertChapters(chaptersToSave)
-                    }
-                    
-                    // Save current page to database for persistence
-                    bookUseCases.updateChapterPage(currentState.book.id, result.currentPage)
-                    
-                    updateSuccessState { state ->
-                        state.copy(
-                            chapterCurrentPage = result.currentPage,
-                            chapterTotalPages = result.totalPages,
-                            isLoadingChapterPage = false
-                        )
-                    }
-                }
-                is ireader.domain.usecases.remote.ChapterPageResult.Error -> {
-                    updateSuccessState { it.copy(isLoadingChapterPage = false) }
-                    result.error?.let { showSnackBar(it) }
-                }
-            }
-        }
-    }
-    
-    /**
-     * Fetch the next page of chapters and add to database.
-     */
-    fun fetchNextChapterPage() {
-        val currentState = _state.value as? BookDetailState.Success ?: return
-        if (currentState.hasNextPage) {
-            fetchChapterPage(currentState.chapterCurrentPage + 1)
-        }
-    }
-    
-    /**
-     * Fetch the previous page of chapters and add to database.
-     */
-    fun fetchPreviousChapterPage() {
-        val currentState = _state.value as? BookDetailState.Success ?: return
-        if (currentState.hasPreviousPage) {
-            fetchChapterPage(currentState.chapterCurrentPage - 1)
-        }
-    }
-    
-    // Keep old methods for backward compatibility but redirect to new ones
-    fun loadChapterPage(page: Int) = fetchChapterPage(page)
-    fun nextChapterPage() = fetchNextChapterPage()
-    fun previousChapterPage() = fetchPreviousChapterPage()
-    
-    /**
-     * Fetch all chapters from all pages and save to database.
-     * Chapters are added to the existing list, not replaced.
-     */
-    fun loadAllChapters() {
-        val currentState = _state.value as? BookDetailState.Success ?: return
-        if (!currentState.supportsPaginatedChapters) return
-        if (currentState.isLoadingChapterPage) return
-        
-        updateSuccessState { it.copy(isLoadingChapterPage = true) }
-        
-        scope.launch {
-            try {
-                val chaptersToSave = mutableListOf<Chapter>()
-                val totalPages = currentState.chapterTotalPages
-                
-                // Fetch all pages sequentially
-                for (page in 1..totalPages) {
-                    updateSuccessState { it.copy(chapterCurrentPage = page) }
-                    
-                    val result = remoteUseCases.getRemoteChapters.getChapterPage(
-                        book = currentState.book,
-                        catalog = currentState.catalogSource,
-                        page = page
-                    )
-                    
-                    when (result) {
-                        is ireader.domain.usecases.remote.ChapterPageResult.Success -> {
-                            for (chapter in result.chapters.mergedWithStoredChapters()) {
-                                if (chaptersToSave.none { it.isSameChapter(chapter) }) {
-                                    chaptersToSave.add(chapter)
-                                }
-                            }
-                        }
-                        is ireader.domain.usecases.remote.ChapterPageResult.Error -> {
-                            Log.warn { "Failed to load page $page: ${result.error}" }
-                        }
-                    }
-                }
-                
-                // Save chapters to database - UI will update via subscription
-                if (chaptersToSave.isNotEmpty()) {
-                    localInsertUseCases.insertChapters(chaptersToSave)
-                }
-                
-                updateSuccessState { state ->
-                    state.copy(
-                        chapterCurrentPage = totalPages,
-                        isLoadingChapterPage = false
-                    )
-                }
-            } catch (e: Exception) {
-                Log.error { "Error loading all chapters: ${e.message}" }
-                updateSuccessState { it.copy(isLoadingChapterPage = false) }
-            }
-        }
-    }
+    fun checkPaginationSupport() = paginationDelegate.checkPaginationSupport()
+    fun fetchChapterPage(page: Int) = paginationDelegate.fetchChapterPage(page)
+    fun fetchNextChapterPage() = paginationDelegate.fetchNextChapterPage()
+    fun fetchPreviousChapterPage() = paginationDelegate.fetchPreviousChapterPage()
+    fun loadChapterPage(page: Int) = paginationDelegate.fetchChapterPage(page)
+    fun nextChapterPage() = paginationDelegate.fetchNextChapterPage()
+    fun previousChapterPage() = paginationDelegate.fetchPreviousChapterPage()
+    fun loadAllChapters() = paginationDelegate.loadAllChapters()
 
     // ==================== Chapter Selection, Actions & Downloads (delegated) ====================
 
@@ -1634,53 +1006,10 @@ class BookDetailViewModel(
     fun migrateToSource() = sourceSwitchingDelegate.migrateToSource()
     fun dismissSourceSwitchingBanner() = sourceSwitchingDelegate.dismissSourceSwitchingBanner()
 
-    // ==================== Share & Clipboard ====================
-    
-    fun shareBook() {
-        val currentBook = book ?: return
-        
-        scope.launch {
-            try {
-                val shareText = buildString {
-                    append(currentBook.title)
-                    if (currentBook.author.isNotBlank()) {
-                        append(" by ${currentBook.author}")
-                    }
-                    append("\n\n")
-                    if (currentBook.description.isNotBlank()) {
-                        append(currentBook.description)
-                        append("\n\n")
-                    }
-                    append("Read on iReader")
-                }
-                
-                when (val result = shareService.shareText(shareText, currentBook.title)) {
-                    is ServiceResult.Error -> {
-                        emitEvent(BookDetailEvent.ShowSnackbar("Failed to share: ${result.message}"))
-                    }
-                    else -> {}
-                }
-            } catch (e: Exception) {
-                Log.error("Error sharing book", e)
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to share: ${e.message}"))
-            }
-        }
-    }
-    
-    fun copyToClipboard(label: String, text: String) {
-        scope.launch {
-            when (val result = clipboardService.copyText(text, label)) {
-                is ServiceResult.Success -> {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Copied to clipboard"))
-                }
-                is ServiceResult.Error -> {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Failed to copy: ${result.message ?: "Unknown error"}"))
-                }
-                else -> {}
-            }
-        }
-    }
+    // ==================== Share, Clipboard, Archive & Custom Cover (delegated) ====================
 
+    fun shareBook() = bookActionsDelegate.shareBook()
+    fun copyToClipboard(label: String, text: String) = bookActionsDelegate.copyToClipboard(label, text)
 
     // ==================== EPUB Export (delegated to BookDetailEpubExportDelegate) ====================
 
@@ -1688,36 +1017,12 @@ class BookDetailViewModel(
     fun exportAsEpub(options: ExportOptions) = epubExportDelegate.exportAsEpub(options)
     fun dismissEpubExportProgress() = epubExportDelegate.dismissEpubExportProgress()
 
-    // ==================== Archive ====================
-    
-    fun archiveBook(book: Book) {
-        applicationScope.launch {
-            try {
-                bookUseCases.updateArchiveStatus(book.id, isArchived = true)
-                showSnackBar(UiText.DynamicString("Book archived: ${book.title}"))
-            } catch (e: Exception) {
-                showSnackBar(UiText.ExceptionString(e))
-            }
-        }
-    }
-    
-    fun unarchiveBook(book: Book) {
-        applicationScope.launch {
-            try {
-                bookUseCases.updateArchiveStatus(book.id, isArchived = false)
-                showSnackBar(UiText.DynamicString("Book unarchived: ${book.title}"))
-            } catch (e: Exception) {
-                showSnackBar(UiText.ExceptionString(e))
-            }
-        }
-    }
+    fun archiveBook(book: Book) = bookActionsDelegate.archiveBook(book)
+    fun unarchiveBook(book: Book) = bookActionsDelegate.unarchiveBook(book)
 
     // ==================== Navigation Helpers ====================
     
-    fun getLastChapterIndex(): Int {
-        val lastReadId = lastRead ?: return -1
-        return chapters.reversed().indexOfFirst { it.id == lastReadId }
-    }
+    fun getLastChapterIndex(): Int = chapterFilterDelegate.getLastChapterIndex(chapters, lastRead)
 
     // ==================== Snackbar ====================
     
@@ -1749,94 +1054,9 @@ class BookDetailViewModel(
         updateSuccessState { it.copy(modifiedCommands = commands.toImmutableList()) }
     }
     
-    // ==================== Custom Cover ====================
-    
-    /**
-     * Handle image selection from the image picker.
-     * Copies the image to app storage and updates the book's customCover field.
-     * Also updates lastUpdate to invalidate image cache.
-     * 
-     * @param sourceUri The URI of the selected image (content:// or file://)
-     */
-    fun handleImageSelected(sourceUri: String) {
-        val currentBook = book ?: return
-        
-        scope.launch {
-            try {
-                // Copy the image to app's custom cover directory
-                val localFileUri = platformHelper.copyImageToCustomCover(sourceUri, currentBook.id)
-                
-                if (localFileUri != null) {
-                    // Update the book's customCover field and lastUpdate in the database
-                    // lastUpdate change ensures the image cache key changes
-                    val updatedBook = currentBook.copy(
-                        customCover = localFileUri,
-                        lastUpdate = currentTimeToLong()
-                    )
-                    localInsertUseCases.updateBook.update(updatedBook)
-                    
-                    emitEvent(BookDetailEvent.ShowSnackbar("Custom cover set successfully"))
-                } else {
-                    emitEvent(BookDetailEvent.ShowSnackbar("Failed to copy image"))
-                }
-            } catch (e: Exception) {
-                Log.error("Failed to set custom cover", e)
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to set custom cover: ${e.message}"))
-            }
-        }
-    }
-    
-    /**
-     * Update the book's custom cover from a local file URI.
-     * The URI should be a file:// path pointing to the copied image in app storage.
-     * This is called after the platform-specific image picker copies the image.
-     * 
-     * @param localFileUri The file:// URI of the copied image
-     */
-    fun updateCustomCoverFromLocal(localFileUri: String) {
-        val currentBook = book ?: return
-        
-        scope.launch {
-            try {
-                // Update the book's customCover field in the database
-                val updatedBook = currentBook.copy(customCover = localFileUri)
-                localInsertUseCases.updateBook.update(updatedBook)
-                
-                emitEvent(BookDetailEvent.ShowSnackbar("Custom cover set successfully"))
-            } catch (e: Exception) {
-                Log.error("Failed to update custom cover", e)
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to set custom cover: ${e.message}"))
-            }
-        }
-    }
-    
-    /**
-     * Reset the custom cover to the original cover from source.
-     * Clears the customCover field and updates lastUpdate to invalidate cache.
-     */
-    fun resetCustomCover() {
-        val currentBook = book ?: return
-        
-        scope.launch {
-            try {
-                // Reset customCover to empty (will fall back to original cover)
-                val updatedBook = currentBook.copy(
-                    customCover = "",
-                    lastUpdate = currentTimeToLong()
-                )
-                localInsertUseCases.updateBook.update(updatedBook)
-                
-                Log.info { "Custom cover reset to original" }
-                emitEvent(BookDetailEvent.ShowSnackbar("Cover reset to original"))
-            } catch (e: Exception) {
-                Log.error("Failed to reset custom cover", e)
-                emitEvent(BookDetailEvent.ShowSnackbar("Failed to reset cover: ${e.message}"))
-            }
-        }
-    }
-    
-    // Cover preview dialog state
-    var showCoverPreviewDialog by mutableStateOf(false)
+    fun handleImageSelected(sourceUri: String) = bookActionsDelegate.handleImageSelected(sourceUri)
+    fun updateCustomCoverFromLocal(localFileUri: String) = bookActionsDelegate.updateCustomCoverFromLocal(localFileUri)
+    fun resetCustomCover() = bookActionsDelegate.resetCustomCover()
     
     // ==================== Tracking (delegated to BookDetailTrackingDelegate) ====================
 
@@ -1847,139 +1067,61 @@ class BookDetailViewModel(
         onMessage = { message -> emitEvent(BookDetailEvent.ShowSnackbar(message)) },
     )
 
-    var showTrackingBottomSheet: Boolean
-        get() = trackingDelegate.showTrackingBottomSheet
-        set(value) { trackingDelegate.showTrackingBottomSheet = value }
+    var showTrackingBottomSheet by trackingDelegate::showTrackingBottomSheet
 
     // AniList tracking state
-    var isAniListLoggedIn: Boolean
-        get() = trackingDelegate.isAniListLoggedIn
-        set(value) { trackingDelegate.isAniListLoggedIn = value }
-    var isAniListTracked: Boolean
-        get() = trackingDelegate.isAniListTracked
-        set(value) { trackingDelegate.isAniListTracked = value }
-    var aniListStatus: String?
-        get() = trackingDelegate.aniListStatus
-        set(value) { trackingDelegate.aniListStatus = value }
-    var aniListProgress: Int?
-        get() = trackingDelegate.aniListProgress
-        set(value) { trackingDelegate.aniListProgress = value }
-    var aniListScore: Float?
-        get() = trackingDelegate.aniListScore
-        set(value) { trackingDelegate.aniListScore = value }
+    var isAniListLoggedIn by trackingDelegate::isAniListLoggedIn
+    var isAniListTracked by trackingDelegate::isAniListTracked
+    var aniListStatus by trackingDelegate::aniListStatus
+    var aniListProgress by trackingDelegate::aniListProgress
+    var aniListScore by trackingDelegate::aniListScore
 
     // MAL tracking state
-    var isMalLoggedIn: Boolean
-        get() = trackingDelegate.isMalLoggedIn
-        set(value) { trackingDelegate.isMalLoggedIn = value }
-    var isMalTracked: Boolean
-        get() = trackingDelegate.isMalTracked
-        set(value) { trackingDelegate.isMalTracked = value }
-    var malStatus: String?
-        get() = trackingDelegate.malStatus
-        set(value) { trackingDelegate.malStatus = value }
-    var malProgress: Int?
-        get() = trackingDelegate.malProgress
-        set(value) { trackingDelegate.malProgress = value }
-    var malScore: Float?
-        get() = trackingDelegate.malScore
-        set(value) { trackingDelegate.malScore = value }
+    var isMalLoggedIn by trackingDelegate::isMalLoggedIn
+    var isMalTracked by trackingDelegate::isMalTracked
+    var malStatus by trackingDelegate::malStatus
+    var malProgress by trackingDelegate::malProgress
+    var malScore by trackingDelegate::malScore
 
     // Kitsu tracking state
-    var isKitsuLoggedIn: Boolean
-        get() = trackingDelegate.isKitsuLoggedIn
-        set(value) { trackingDelegate.isKitsuLoggedIn = value }
-    var isKitsuTracked: Boolean
-        get() = trackingDelegate.isKitsuTracked
-        set(value) { trackingDelegate.isKitsuTracked = value }
-    var kitsuStatus: String?
-        get() = trackingDelegate.kitsuStatus
-        set(value) { trackingDelegate.kitsuStatus = value }
-    var kitsuProgress: Int?
-        get() = trackingDelegate.kitsuProgress
-        set(value) { trackingDelegate.kitsuProgress = value }
-    var kitsuScore: Float?
-        get() = trackingDelegate.kitsuScore
-        set(value) { trackingDelegate.kitsuScore = value }
+    var isKitsuLoggedIn by trackingDelegate::isKitsuLoggedIn
+    var isKitsuTracked by trackingDelegate::isKitsuTracked
+    var kitsuStatus by trackingDelegate::kitsuStatus
+    var kitsuProgress by trackingDelegate::kitsuProgress
+    var kitsuScore by trackingDelegate::kitsuScore
 
     // MangaUpdates tracking state
-    var isMangaUpdatesLoggedIn: Boolean
-        get() = trackingDelegate.isMangaUpdatesLoggedIn
-        set(value) { trackingDelegate.isMangaUpdatesLoggedIn = value }
-    var isMangaUpdatesTracked: Boolean
-        get() = trackingDelegate.isMangaUpdatesTracked
-        set(value) { trackingDelegate.isMangaUpdatesTracked = value }
-    var mangaUpdatesStatus: String?
-        get() = trackingDelegate.mangaUpdatesStatus
-        set(value) { trackingDelegate.mangaUpdatesStatus = value }
-    var mangaUpdatesProgress: Int?
-        get() = trackingDelegate.mangaUpdatesProgress
-        set(value) { trackingDelegate.mangaUpdatesProgress = value }
-    var mangaUpdatesScore: Float?
-        get() = trackingDelegate.mangaUpdatesScore
-        set(value) { trackingDelegate.mangaUpdatesScore = value }
+    var isMangaUpdatesLoggedIn by trackingDelegate::isMangaUpdatesLoggedIn
+    var isMangaUpdatesTracked by trackingDelegate::isMangaUpdatesTracked
+    var mangaUpdatesStatus by trackingDelegate::mangaUpdatesStatus
+    var mangaUpdatesProgress by trackingDelegate::mangaUpdatesProgress
+    var mangaUpdatesScore by trackingDelegate::mangaUpdatesScore
 
     // MyNovelList tracking state
-    var isMyNovelListLoggedIn: Boolean
-        get() = trackingDelegate.isMyNovelListLoggedIn
-        set(value) { trackingDelegate.isMyNovelListLoggedIn = value }
-    var isMyNovelListTracked: Boolean
-        get() = trackingDelegate.isMyNovelListTracked
-        set(value) { trackingDelegate.isMyNovelListTracked = value }
-    var myNovelListStatus: String?
-        get() = trackingDelegate.myNovelListStatus
-        set(value) { trackingDelegate.myNovelListStatus = value }
-    var myNovelListProgress: Int?
-        get() = trackingDelegate.myNovelListProgress
-        set(value) { trackingDelegate.myNovelListProgress = value }
-    var myNovelListScore: Float?
-        get() = trackingDelegate.myNovelListScore
-        set(value) { trackingDelegate.myNovelListScore = value }
+    var isMyNovelListLoggedIn by trackingDelegate::isMyNovelListLoggedIn
+    var isMyNovelListTracked by trackingDelegate::isMyNovelListTracked
+    var myNovelListStatus by trackingDelegate::myNovelListStatus
+    var myNovelListProgress by trackingDelegate::myNovelListProgress
+    var myNovelListScore by trackingDelegate::myNovelListScore
 
     // MangaBaka tracking state (public API — no login required)
-    var isMangaBakaLoggedIn: Boolean
-        get() = trackingDelegate.isMangaBakaLoggedIn
-        set(value) { trackingDelegate.isMangaBakaLoggedIn = value }
-    var isMangaBakaTracked: Boolean
-        get() = trackingDelegate.isMangaBakaTracked
-        set(value) { trackingDelegate.isMangaBakaTracked = value }
-    var mangaBakaStatus: String?
-        get() = trackingDelegate.mangaBakaStatus
-        set(value) { trackingDelegate.mangaBakaStatus = value }
-    var mangaBakaProgress: Int?
-        get() = trackingDelegate.mangaBakaProgress
-        set(value) { trackingDelegate.mangaBakaProgress = value }
-    var mangaBakaScore: Float?
-        get() = trackingDelegate.mangaBakaScore
-        set(value) { trackingDelegate.mangaBakaScore = value }
+    var isMangaBakaLoggedIn by trackingDelegate::isMangaBakaLoggedIn
+    var isMangaBakaTracked by trackingDelegate::isMangaBakaTracked
+    var mangaBakaStatus by trackingDelegate::mangaBakaStatus
+    var mangaBakaProgress by trackingDelegate::mangaBakaProgress
+    var mangaBakaScore by trackingDelegate::mangaBakaScore
 
     // Legacy compatibility properties
-    var isTracked: Boolean
-        get() = trackingDelegate.isTracked
-        set(value) { trackingDelegate.isTracked = value }
-    var trackingStatus: String?
-        get() = trackingDelegate.trackingStatus
-        set(value) { trackingDelegate.trackingStatus = value }
-    var trackingProgress: Int?
-        get() = trackingDelegate.trackingProgress
-        set(value) { trackingDelegate.trackingProgress = value }
-    var trackingScore: Float?
-        get() = trackingDelegate.trackingScore
-        set(value) { trackingDelegate.trackingScore = value }
+    var isTracked by trackingDelegate::isTracked
+    var trackingStatus by trackingDelegate::trackingStatus
+    var trackingProgress by trackingDelegate::trackingProgress
+    var trackingScore by trackingDelegate::trackingScore
 
     // Search state
-    var trackingSearchResults: List<ireader.domain.models.entities.TrackSearchResult>
-        get() = trackingDelegate.trackingSearchResults
-        set(value) { trackingDelegate.trackingSearchResults = value }
-    var showTrackingSearchDialog: Boolean
-        get() = trackingDelegate.showTrackingSearchDialog
-        set(value) { trackingDelegate.showTrackingSearchDialog = value }
-    var isSearchingTracking: Boolean
-        get() = trackingDelegate.isSearchingTracking
-        set(value) { trackingDelegate.isSearchingTracking = value }
-    var currentSearchServiceId: Int
-        get() = trackingDelegate.currentSearchServiceId
-        set(value) { trackingDelegate.currentSearchServiceId = value }
+    var trackingSearchResults by trackingDelegate::trackingSearchResults
+    var showTrackingSearchDialog by trackingDelegate::showTrackingSearchDialog
+    var isSearchingTracking by trackingDelegate::isSearchingTracking
+    var currentSearchServiceId by trackingDelegate::currentSearchServiceId
 
     init {
         trackingDelegate.loadInitialTrackingStatus()
@@ -2016,10 +1158,9 @@ class BookDetailViewModel(
         super.onCleared()
         
         // Cancel all jobs when ViewModel is destroyed
-        getBookDetailJob?.cancel()
-        getChapterDetailJob?.cancel()
+        remoteRefreshDelegate.cancel()
         subscriptionJob?.cancel()
-        getRecommendationsJob?.cancel()
+        recommendationsDelegate.cancel()
         
         // Cleanup ChapterController state for this book (Requirements: 9.4, 9.5)
         chapterController.dispatch(ChapterCommand.Cleanup)

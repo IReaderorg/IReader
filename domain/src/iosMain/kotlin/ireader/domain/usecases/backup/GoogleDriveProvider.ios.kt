@@ -1,20 +1,18 @@
 package ireader.domain.usecases.backup
 
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.models.BackupResult
 import platform.Foundation.*
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.*
-import io.ktor.client.*
-import io.ktor.client.request.*
-import io.ktor.client.request.forms.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
 import kotlinx.serialization.json.*
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.SYSTEM
 import okio.buffer
 import okio.use
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 /**
  * iOS implementation of GoogleDriveProvider
@@ -37,11 +35,11 @@ import okio.use
  * - `https://www.googleapis.com/auth/drive.appdata` - Access to app-specific folder
  */
 @OptIn(ExperimentalForeignApi::class)
-class GoogleDriveProvider : CloudStorageProvider {
+class GoogleDriveProvider : CloudStorageProvider, KoinComponent {
     
     override val providerName: String = "Google Drive"
     
-    private val httpClient = HttpClient()
+    private val httpClient: DomainHttpClient by inject()
     private val json = Json { ignoreUnknownKeys = true }
     private val fileSystem = FileSystem.SYSTEM
     
@@ -150,23 +148,23 @@ class GoogleDriveProvider : CloudStorageProvider {
         
         return try {
             // Exchange code for tokens
-            val response = httpClient.post(tokenUrl) {
-                contentType(ContentType.Application.FormUrlEncoded)
-                setBody(FormDataContent(Parameters.build {
-                    append("grant_type", "authorization_code")
-                    append("code", code)
-                    append("client_id", id)
-                    append("redirect_uri", redirectUri)
-                    append("code_verifier", verifier)
-                }))
+            val response = httpClient.postForm(
+                url = tokenUrl,
+                formParams = mapOf(
+                    "grant_type" to "authorization_code",
+                    "code" to code,
+                    "client_id" to id,
+                    "redirect_uri" to redirectUri,
+                    "code_verifier" to verifier,
+                ),
+            )
+            
+            if (!response.isSuccess) {
+                val errorBody = response.bodyText
+                return Result.failure(Exception("Token exchange failed: ${response.statusCode} - $errorBody"))
             }
             
-            if (!response.status.isSuccess()) {
-                val errorBody = response.bodyAsText()
-                return Result.failure(Exception("Token exchange failed: ${response.status} - $errorBody"))
-            }
-            
-            val responseText = response.bodyAsText()
+            val responseText = response.bodyText
             val tokenResponse = json.parseToJsonElement(responseText).jsonObject
             
             accessToken = tokenResponse["access_token"]?.jsonPrimitive?.content
@@ -202,20 +200,20 @@ class GoogleDriveProvider : CloudStorageProvider {
         val refresh = refreshToken ?: return false
         
         return try {
-            val response = httpClient.post(tokenUrl) {
-                contentType(ContentType.Application.FormUrlEncoded)
-                setBody(FormDataContent(Parameters.build {
-                    append("grant_type", "refresh_token")
-                    append("refresh_token", refresh)
-                    append("client_id", id)
-                }))
-            }
+            val response = httpClient.postForm(
+                url = tokenUrl,
+                formParams = mapOf(
+                    "grant_type" to "refresh_token",
+                    "refresh_token" to refresh,
+                    "client_id" to id,
+                ),
+            )
             
-            if (!response.status.isSuccess()) {
+            if (!response.isSuccess) {
                 return false
             }
             
-            val responseText = response.bodyAsText()
+            val responseText = response.bodyText
             val tokenResponse = json.parseToJsonElement(responseText).jsonObject
             
             accessToken = tokenResponse["access_token"]?.jsonPrimitive?.content
@@ -263,12 +261,10 @@ class GoogleDriveProvider : CloudStorageProvider {
         // Revoke token
         accessToken?.let { token ->
             try {
-                httpClient.post("https://oauth2.googleapis.com/revoke") {
-                    contentType(ContentType.Application.FormUrlEncoded)
-                    setBody(FormDataContent(Parameters.build {
-                        append("token", token)
-                    }))
-                }
+                httpClient.postForm(
+                    url = "https://oauth2.googleapis.com/revoke",
+                    formParams = mapOf("token" to token),
+                )
             } catch (e: Exception) {
                 // Ignore revocation errors
             }
@@ -318,11 +314,12 @@ class GoogleDriveProvider : CloudStorageProvider {
             val folderId = backupFolderId ?: ensureBackupFolder() ?: return BackupResult.Error("Backup folder not found")
             val fileId = findFile(cloudFileName, folderId) ?: return BackupResult.Error("File not found: $cloudFileName")
             
-            val response = httpClient.get("$driveApiUrl/files/$fileId?alt=media") {
-                header("Authorization", "Bearer $token")
-            }
+            val response = httpClient.getBytes(
+                url = "$driveApiUrl/files/$fileId?alt=media",
+                headers = mapOf("Authorization" to "Bearer $token"),
+            )
             
-            val content = response.readBytes()
+            val content = response.bodyBytes
             val localPath = localFilePath.toPath()
             localPath.parent?.let { parent ->
                 if (!fileSystem.exists(parent)) fileSystem.createDirectories(parent)
@@ -342,13 +339,16 @@ class GoogleDriveProvider : CloudStorageProvider {
             val folderId = backupFolderId ?: ensureBackupFolder() ?: return Result.success(emptyList())
             
             val query = "'$folderId' in parents and trashed = false"
-            val response = httpClient.get("$driveApiUrl/files") {
-                header("Authorization", "Bearer $token")
-                parameter("q", query)
-                parameter("fields", "files(id,name,size,modifiedTime)")
-            }
+            val response = httpClient.getText(
+                url = "$driveApiUrl/files",
+                headers = mapOf("Authorization" to "Bearer $token"),
+                queryParams = mapOf(
+                    "q" to query,
+                    "fields" to "files(id,name,size,modifiedTime)",
+                ),
+            )
             
-            val responseText = response.bodyAsText()
+            val responseText = response.bodyText
             val jsonResponse = json.parseToJsonElement(responseText).jsonObject
             
             val files = jsonResponse["files"]?.jsonArray?.mapNotNull { file ->
@@ -374,9 +374,10 @@ class GoogleDriveProvider : CloudStorageProvider {
             val folderId = backupFolderId ?: return Result.failure(Exception("Backup folder not found"))
             val fileId = findFile(fileName, folderId) ?: return Result.failure(Exception("File not found: $fileName"))
             
-            httpClient.delete("$driveApiUrl/files/$fileId") {
-                header("Authorization", "Bearer $token")
-            }
+            httpClient.delete(
+                url = "$driveApiUrl/files/$fileId",
+                headers = mapOf("Authorization" to "Bearer $token"),
+            )
             
             Result.success(Unit)
         } catch (e: Exception) {
@@ -389,13 +390,13 @@ class GoogleDriveProvider : CloudStorageProvider {
         val token = getValidToken() ?: return null
         
         val query = "name = '$backupFolderName' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
-        val searchResponse = httpClient.get("$driveApiUrl/files") {
-            header("Authorization", "Bearer $token")
-            parameter("q", query)
-            parameter("fields", "files(id)")
-        }
+        val searchResponse = httpClient.getText(
+            url = "$driveApiUrl/files",
+            headers = mapOf("Authorization" to "Bearer $token"),
+            queryParams = mapOf("q" to query, "fields" to "files(id)"),
+        )
         
-        val searchJson = json.parseToJsonElement(searchResponse.bodyAsText()).jsonObject
+        val searchJson = json.parseToJsonElement(searchResponse.bodyText).jsonObject
         val existingFolder = searchJson["files"]?.jsonArray?.firstOrNull()
         
         if (existingFolder != null) {
@@ -408,13 +409,14 @@ class GoogleDriveProvider : CloudStorageProvider {
             put("mimeType", "application/vnd.google-apps.folder")
         }
         
-        val createResponse = httpClient.post("$driveApiUrl/files") {
-            header("Authorization", "Bearer $token")
-            contentType(ContentType.Application.Json)
-            setBody(metadata.toString())
-        }
+        val createResponse = httpClient.postText(
+            url = "$driveApiUrl/files",
+            body = metadata.toString(),
+            contentType = "application/json",
+            headers = mapOf("Authorization" to "Bearer $token"),
+        )
         
-        val createJson = json.parseToJsonElement(createResponse.bodyAsText()).jsonObject
+        val createJson = json.parseToJsonElement(createResponse.bodyText).jsonObject
         backupFolderId = createJson["id"]?.jsonPrimitive?.content
         return backupFolderId
     }
@@ -422,12 +424,12 @@ class GoogleDriveProvider : CloudStorageProvider {
     private suspend fun findFile(fileName: String, folderId: String): String? {
         val token = getValidToken() ?: return null
         val query = "name = '$fileName' and '$folderId' in parents and trashed = false"
-        val response = httpClient.get("$driveApiUrl/files") {
-            header("Authorization", "Bearer $token")
-            parameter("q", query)
-            parameter("fields", "files(id)")
-        }
-        val jsonResponse = json.parseToJsonElement(response.bodyAsText()).jsonObject
+        val response = httpClient.getText(
+            url = "$driveApiUrl/files",
+            headers = mapOf("Authorization" to "Bearer $token"),
+            queryParams = mapOf("q" to query, "fields" to "files(id)"),
+        )
+        val jsonResponse = json.parseToJsonElement(response.bodyText).jsonObject
         return jsonResponse["files"]?.jsonArray?.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.content
     }
     
@@ -436,25 +438,30 @@ class GoogleDriveProvider : CloudStorageProvider {
             put("name", fileName)
             putJsonArray("parents") { add(folderId) }
         }
-        httpClient.post("$uploadApiUrl/files?uploadType=multipart") {
-            header("Authorization", "Bearer $token")
-            setBody(MultiPartFormDataContent(formData {
-                append("metadata", metadata.toString(), Headers.build { append(HttpHeaders.ContentType, "application/json") })
-                append("file", content, Headers.build {
-                    append(HttpHeaders.ContentType, "application/octet-stream")
-                    append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
-                })
-            }))
-        }
+        httpClient.postMultipart(
+            url = "$uploadApiUrl/files?uploadType=multipart",
+            metadataJson = metadata.toString(),
+            fileBytes = content,
+            fileName = fileName,
+            fileContentType = "application/octet-stream",
+            headers = mapOf("Authorization" to "Bearer $token"),
+        )
     }
     
     private suspend fun updateFile(fileId: String, content: ByteArray, token: String) {
-        httpClient.patch("$uploadApiUrl/files/$fileId?uploadType=media") {
-            header("Authorization", "Bearer $token")
-            contentType(ContentType.Application.OctetStream)
-            setBody(content)
-        }
+        httpClient.patchBytes(
+            url = "$uploadApiUrl/files/$fileId?uploadType=media",
+            body = content,
+            contentType = "application/octet-stream",
+            headers = mapOf("Authorization" to "Bearer $token"),
+        )
     }
+
+    private fun String.encodeURLParameter(): String =
+        NSString.create(string = this)
+            .stringByAddingPercentEncodingWithAllowedCharacters(
+                NSCharacterSet.URLQueryAllowedCharacterSet,
+            ) ?: this
     
     // PKCE helpers
     private fun generateCodeVerifier(): String {

@@ -105,9 +105,6 @@ kotlin {
                 api(libs.compose.components.resources)
                 implementation(libs.compose.runtime)
                 api(kotlinx.coroutines.core)
-                implementation(libs.ktor.core)
-                implementation(libs.ktor.contentNegotiation)
-                implementation(libs.ktor.contentNegotiation.kotlinx)
                 implementation(kotlinx.serialization.protobuf)
                 implementation(kotlinx.datetime)
                 implementation(libs.okio)
@@ -126,16 +123,11 @@ kotlin {
                 implementation(kotlin("test"))
                 implementation(libs.coroutines.test)
                 implementation(libs.test.truth)
-                // Ktor mock engine for HTTP testing
-                implementation(libs.ktor.client.mock)
             }
         }
 
         androidMain {
             dependencies {
-                // Platform-specific Ktor engine (OkHttp)
-                implementation(libs.ktor.okhttp)
-
                 // DocumentFile for SAF (Storage Access Framework) support
                 implementation(androidx.documentfile)
                 implementation(androidx.biometric)
@@ -169,9 +161,6 @@ kotlin {
         getByName("desktopMain") {
             kotlin.srcDir("./src/jvmMain/kotlin")
             dependencies {
-                // Platform-specific Ktor engine
-                implementation(libs.ktor.okhttp)
-
                 // PDF parsing for desktop
                 implementation(libs.pdfbox)
             }
@@ -190,10 +179,6 @@ kotlin {
                 dependsOn(commonMain.get())
                 iosArm64Main.dependsOn(this)
                 iosSimulatorArm64Main.dependsOn(this)
-                dependencies {
-                    implementation(libs.ktor.core)
-                    implementation(libs.ktor.client.darwin)
-                }
             }
 
             val iosArm64Test = getByName("iosArm64Test")

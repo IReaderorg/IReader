@@ -1,12 +1,7 @@
 package ireader.domain.services.tts_service.local
 
-import io.ktor.client.*
-import io.ktor.client.call.*
-import io.ktor.client.plugins.timeout
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
 import ireader.core.log.Log
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.services.tts_service.GradioAudioPlayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +12,7 @@ import kotlinx.serialization.json.Json
  * Manager for Local TTS Server configuration, health checking, voice discovery, and engine creation.
  */
 class LocalTTSManager(
-    private val httpClient: HttpClient,
+    private val httpClient: DomainHttpClient,
     private val audioPlayerFactory: () -> GradioAudioPlayer,
     private val saveConfig: (String) -> Unit,
     private val loadConfig: () -> String?
@@ -76,22 +71,17 @@ class LocalTTSManager(
 
         return try {
             val endpoint = "$targetUrl/health"
-            val response = httpClient.get(endpoint) {
-                accept(ContentType.Application.Json)
-                key?.takeIf { it.isNotBlank() }?.let {
-                    header(HttpHeaders.Authorization, "Bearer $it")
-                }
-                timeout {
-                    requestTimeoutMillis = 10000L
-                }
+            val headers = buildMap {
+                put("Accept", "application/json")
+                key?.takeIf { it.isNotBlank() }?.let { put("Authorization", "Bearer $it") }
             }
+            val response = httpClient.getText(endpoint, headers = headers, timeoutMs = 10_000L)
 
-            if (response.status.isSuccess()) {
-                val bodyText = response.bodyAsText()
-                val health = json.decodeFromString<LocalTTSHealthResponse>(bodyText)
+            if (response.isSuccess) {
+                val health = json.decodeFromString<LocalTTSHealthResponse>(response.bodyText)
                 Result.success(health)
             } else {
-                Result.failure(Exception("Server returned HTTP ${response.status.value}: ${response.status.description}"))
+                Result.failure(Exception("Server returned HTTP ${response.statusCode}: ${response.statusDescription}"))
             }
         } catch (e: Exception) {
             Log.error { "$TAG: Health check failed for $targetUrl: ${e.message}" }
@@ -108,19 +98,14 @@ class LocalTTSManager(
 
         return try {
             val endpoint = "$targetUrl/api/voices"
-            val response = httpClient.get(endpoint) {
-                accept(ContentType.Application.Json)
-                key?.takeIf { it.isNotBlank() }?.let {
-                    header(HttpHeaders.Authorization, "Bearer $it")
-                }
-                timeout {
-                    requestTimeoutMillis = 10000L
-                }
+            val headers = buildMap {
+                put("Accept", "application/json")
+                key?.takeIf { it.isNotBlank() }?.let { put("Authorization", "Bearer $it") }
             }
+            val response = httpClient.getText(endpoint, headers = headers, timeoutMs = 10_000L)
 
-            if (response.status.isSuccess()) {
-                val bodyText = response.bodyAsText()
-                val voices = json.decodeFromString<List<LocalTTSVoice>>(bodyText)
+            if (response.isSuccess) {
+                val voices = json.decodeFromString<List<LocalTTSVoice>>(response.bodyText)
                 if (voices.isNotEmpty()) voices else DEFAULT_VOICES
             } else {
                 DEFAULT_VOICES

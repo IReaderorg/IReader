@@ -78,6 +78,9 @@ actual val dataPlatformModule = module {
         )
     }
     single<PackageInstaller>(createdAtStart = false) { PackageInstaller(get(), get()) }
+    single<io.ktor.client.plugins.cookies.CookiesStorage> {
+        ireader.core.http.AcceptAllCookiesStorage()
+    }
     single<WebViewCookieJar>(createdAtStart = false) { WebViewCookieJar(get()) }
     single<InstallCatalog>(createdAtStart = false) { InstallCatalogImpl(get(), get(), get()) }
     single<CatalogInstallationChanges>(createdAtStart = false) { get<AndroidCatalogInstallationChanges>() }

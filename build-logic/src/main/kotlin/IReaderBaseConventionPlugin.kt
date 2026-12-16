@@ -22,13 +22,14 @@ class IReaderBaseConventionPlugin : Plugin<Project> {
             val violations = configurations.filter { it.isCanBeDeclared }.flatMap { config ->
                 config.dependencies.mapNotNull { dependency ->
                     val id = (dependency as? ProjectDependency)?.path ?: "${dependency.group}:${dependency.name}"
-                    val forbidden = when (id) {
-                        "org.jetbrains.compose.ui:ui", "androidx.compose.ui:ui" ->
+                    val forbidden = when {
+                        id == "org.jetbrains.compose.ui:ui" || id == "androidx.compose.ui:ui" ->
                             module.startsWith(":domain") || module == ":data"
-                        ":data" -> config.name.startsWith("commonMain") &&
+                        id == ":data" -> config.name.startsWith("commonMain") &&
                             (module == ":presentation" || module.startsWith(":feature:"))
-                        "org.jetbrains.compose.material:material-icons-extended",
-                        "androidx.compose.material:material-icons-extended" -> true
+                        id == "org.jetbrains.compose.material:material-icons-extended" ||
+                            id == "androidx.compose.material:material-icons-extended" -> true
+                        id.startsWith("io.ktor:") -> module == ":domain" || module == ":domain-models"
                         else -> false
                     }
                     if (forbidden) "$module ${config.name} must not depend on $id" else null

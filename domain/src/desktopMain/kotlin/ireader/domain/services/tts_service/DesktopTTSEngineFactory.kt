@@ -185,7 +185,8 @@ private class DesktopKokoroTTSEngine(
 private class DesktopGradioTTSEngine(
     config: GradioTTSConfig
 ) : TTSEngine {
-    private val httpClient = io.ktor.client.HttpClient()
+    private val httpClient: ireader.domain.http.DomainHttpClient =
+        org.koin.core.context.GlobalContext.get().get()
     private val audioPlayer = DesktopGradioAudioPlayer()
     private val engine = GenericGradioTTSEngine(config, httpClient, audioPlayer)
     
@@ -198,7 +199,6 @@ private class DesktopGradioTTSEngine(
     override fun isReady() = engine.isReady()
     override fun cleanup() {
         engine.cleanup()
-        httpClient.close()
     }
     override fun getEngineName() = engine.getEngineName()
     override fun setCallback(callback: TTSEngineCallback) = engine.setCallback(callback)

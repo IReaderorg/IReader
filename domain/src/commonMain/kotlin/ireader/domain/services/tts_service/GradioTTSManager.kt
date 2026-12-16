@@ -1,7 +1,7 @@
 package ireader.domain.services.tts_service
 
-import io.ktor.client.*
 import ireader.core.log.Log
+import ireader.domain.http.DomainHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,7 +17,7 @@ import kotlinx.serialization.json.Json
  * Also loads configurations from installed GRADIO_TTS plugins.
  */
 class GradioTTSManager(
-    private val httpClient: HttpClient,
+    private val httpClient: DomainHttpClient,
     private val audioPlayerFactory: () -> GradioAudioPlayer,
     private val saveConfigs: (String) -> Unit,
     private val loadConfigs: () -> String?,

@@ -1,0 +1,123 @@
+package ireader.presentation.ui.book.viewmodel
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import ireader.core.log.Log
+import ireader.domain.models.entities.Chapter
+import ireader.domain.models.entities.TranslatedChapter
+import ireader.domain.preferences.prefs.ReaderPreferences
+import ireader.domain.utils.extensions.ioDispatcher
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * Delegate managing per-book chapter filters, sorting preferences, scroll persistence,
+ * and chapter translation lookup state for [BookDetailViewModel].
+ */
+@Stable
+class BookDetailChapterFilterDelegate(
+    private val scope: CoroutineScope,
+    private val bookIdProvider: () -> Long,
+    private val readerPreferences: ReaderPreferences,
+    private val getTranslationsMapAction: suspend (Long) -> Map<Long, TranslatedChapter>,
+) {
+    val filters = mutableStateOf(
+        ChaptersFilters.deserializeList(
+            readerPreferences.chapterFilters(bookIdProvider()).get(),
+            includeAll = true,
+        ),
+    )
+
+    val sorting = mutableStateOf(loadSortingPreference())
+
+    var chapterTranslationsMap by mutableStateOf<Map<Long, Boolean>>(emptyMap())
+        private set
+
+    var savedScrollIndex by mutableStateOf(0)
+        private set
+
+    var savedScrollOffset by mutableStateOf(0)
+        private set
+
+    fun loadChapterTranslations(bookId: Long) {
+        scope.launch(ioDispatcher) {
+            try {
+                val translationsMap = getTranslationsMapAction(bookId)
+                chapterTranslationsMap = translationsMap.mapValues { (_, translatedChapter) ->
+                    translatedChapter.translatedContent.isNotEmpty()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.error("Failed to load chapter translations", e)
+                chapterTranslationsMap = emptyMap()
+            }
+        }
+    }
+
+    fun saveScrollPosition(index: Int, offset: Int) {
+        savedScrollIndex = index
+        savedScrollOffset = offset
+    }
+
+    fun resetScrollPosition() {
+        savedScrollIndex = 0
+        savedScrollOffset = 0
+    }
+
+    private fun loadSortingPreference(): ChapterSort {
+        val bookId = bookIdProvider()
+        val sortTypeName = readerPreferences.chapterSortType(bookId).get()
+        val isAscending = readerPreferences.chapterSortAscending(bookId).get()
+        return try {
+            val type = ChapterSort.Type.valueOf(sortTypeName)
+            ChapterSort(type, isAscending)
+        } catch (_: Exception) {
+            ChapterSort.default
+        }
+    }
+
+    private fun saveSortingPreference(sort: ChapterSort) {
+        val bookId = bookIdProvider()
+        readerPreferences.chapterSortType(bookId).set(sort.type.name)
+        readerPreferences.chapterSortAscending(bookId).set(sort.isAscending)
+    }
+
+    fun toggleFilter(type: ChaptersFilters.Type) {
+        val newFilters = filters.value.map { filterState ->
+            if (type == filterState.type) {
+                ChaptersFilters(
+                    type,
+                    when (filterState.value) {
+                        ChaptersFilters.Value.Included -> ChaptersFilters.Value.Excluded
+                        ChaptersFilters.Value.Excluded -> ChaptersFilters.Value.Missing
+                        ChaptersFilters.Value.Missing -> ChaptersFilters.Value.Included
+                    },
+                )
+            } else {
+                filterState
+            }
+        }
+        filters.value = newFilters
+        readerPreferences.chapterFilters(bookIdProvider()).set(newFilters.serialize())
+    }
+
+    fun toggleSort(type: ChapterSort.Type) {
+        val currentSort = sorting.value
+        val newSort = if (type == currentSort.type) {
+            currentSort.copy(isAscending = !currentSort.isAscending)
+        } else {
+            currentSort.copy(type = type)
+        }
+        sorting.value = newSort
+        saveSortingPreference(newSort)
+    }
+
+    fun getLastChapterIndex(chapters: List<Chapter>, lastReadId: Long?): Int {
+        if (lastReadId == null) return -1
+        return chapters.reversed().indexOfFirst { it.id == lastReadId }
+    }
+}

@@ -216,11 +216,7 @@ actual val DomainModule = module {
         get<PreferenceStoreFactory>().create("ireader")
     }
     
-    // Network components
-    single<io.ktor.client.plugins.cookies.CookiesStorage> { 
-        ireader.core.http.AcceptAllCookiesStorage() 
-    }
-    
+    // Network components (CookiesStorage is provided by :data's dataPlatformModule)
     single<ireader.core.http.WebViewCookieJar> { 
         ireader.core.http.WebViewCookieJar(get())
     }
@@ -357,7 +353,7 @@ actual val DomainModule = module {
     single<ireader.domain.services.tts_service.GradioTTSManager> {
         val appPrefs: ireader.domain.preferences.prefs.AppPreferences = get()
         ireader.domain.services.tts_service.GradioTTSManager(
-            httpClient = get<ireader.core.http.HttpClients>().default,
+            httpClient = get(),
             audioPlayerFactory = { ireader.domain.services.tts_service.AndroidGradioAudioPlayer(androidContext()) },
             saveConfigs = { json -> appPrefs.gradioTTSConfigs().set(json) },
             loadConfigs = { appPrefs.gradioTTSConfigs().get().ifEmpty { null } },
@@ -369,7 +365,7 @@ actual val DomainModule = module {
     single<ireader.domain.services.tts_service.local.LocalTTSManager> {
         val appPrefs: ireader.domain.preferences.prefs.AppPreferences = get()
         ireader.domain.services.tts_service.local.LocalTTSManager(
-            httpClient = get<ireader.core.http.HttpClients>().default,
+            httpClient = get(),
             audioPlayerFactory = { ireader.domain.services.tts_service.AndroidGradioAudioPlayer(androidContext()) },
             saveConfig = { json -> appPrefs.localTTSConfig().set(json) },
             loadConfig = { appPrefs.localTTSConfig().get().ifEmpty { null } }

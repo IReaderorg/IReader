@@ -1,14 +1,9 @@
 package ireader.domain.services.tts_service.local
 
-import io.ktor.client.*
-import io.ktor.client.call.*
-import io.ktor.client.plugins.timeout
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
 import ireader.core.log.Log
 import ireader.core.util.synchronized
 import ireader.core.util.synchronizedMapOf
+import ireader.domain.http.DomainHttpClient
 import kotlin.concurrent.Volatile
 import ireader.domain.services.tts_service.GradioAudioPlayer
 import ireader.domain.services.tts_service.TTSEngine
@@ -31,7 +26,7 @@ import kotlinx.serialization.json.put
  */
 class LocalTTSEngine(
     val config: LocalTTSConfig,
-    private val httpClient: HttpClient,
+    private val httpClient: DomainHttpClient,
     private val audioPlayer: GradioAudioPlayer,
     dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : TTSEngine {
@@ -201,22 +196,22 @@ class LocalTTSEngine(
             put("speed", speed)
         }.toString()
 
-        val response = httpClient.post(url) {
-            contentType(ContentType.Application.Json)
-            accept(ContentType.parse("audio/*"))
-            config.apiKey?.takeIf { it.isNotBlank() }?.let { key ->
-                header(HttpHeaders.Authorization, "Bearer $key")
-            }
-            timeout {
-                requestTimeoutMillis = config.timeoutMs
-            }
-            setBody(jsonPayload)
+        val headers = buildMap {
+            put("Accept", "audio/*")
+            config.apiKey?.takeIf { it.isNotBlank() }?.let { put("Authorization", "Bearer $it") }
         }
+        val response = httpClient.postBytes(
+            url = url,
+            body = jsonPayload,
+            contentType = "application/json",
+            headers = headers,
+            timeoutMs = config.timeoutMs,
+        )
 
-        return if (response.status.isSuccess()) {
-            response.body<ByteArray>()
+        return if (response.isSuccess) {
+            response.bodyBytes
         } else {
-            Log.error { "$TAG: Simple REST returned status ${response.status.value}" }
+            Log.error { "$TAG: Simple REST returned status ${response.statusCode}" }
             null
         }
     }
@@ -231,22 +226,22 @@ class LocalTTSEngine(
             put("response_format", "wav")
         }.toString()
 
-        val response = httpClient.post(url) {
-            contentType(ContentType.Application.Json)
-            accept(ContentType.parse("audio/*"))
-            config.apiKey?.takeIf { it.isNotBlank() }?.let { key ->
-                header(HttpHeaders.Authorization, "Bearer $key")
-            }
-            timeout {
-                requestTimeoutMillis = config.timeoutMs
-            }
-            setBody(jsonPayload)
+        val headers = buildMap {
+            put("Accept", "audio/*")
+            config.apiKey?.takeIf { it.isNotBlank() }?.let { put("Authorization", "Bearer $it") }
         }
+        val response = httpClient.postBytes(
+            url = url,
+            body = jsonPayload,
+            contentType = "application/json",
+            headers = headers,
+            timeoutMs = config.timeoutMs,
+        )
 
-        return if (response.status.isSuccess()) {
-            response.body<ByteArray>()
+        return if (response.isSuccess) {
+            response.bodyBytes
         } else {
-            Log.error { "$TAG: OpenAI speech API returned status ${response.status.value}" }
+            Log.error { "$TAG: OpenAI speech API returned status ${response.statusCode}" }
             null
         }
     }

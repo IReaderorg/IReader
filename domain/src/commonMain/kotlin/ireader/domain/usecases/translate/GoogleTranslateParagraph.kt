@@ -1,10 +1,6 @@
 package ireader.domain.usecases.translate
 
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.isSuccess
+import ireader.domain.http.DomainHttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -19,7 +15,7 @@ private const val MAX_RETRIES = 3
 private const val MAX_BATCH_BYTES = 1100 // Leave room for percent encoding in the GET URL.
 
 internal suspend fun translateGoogleParagraphs(
-    client: HttpClient,
+    client: DomainHttpClient,
     texts: List<String>,
     source: String,
     target: String,
@@ -65,7 +61,7 @@ internal suspend fun translateGoogleParagraphs(
 }
 
 internal suspend fun translateGoogleParagraph(
-    client: HttpClient,
+    client: DomainHttpClient,
     text: String,
     source: String,
     target: String,
@@ -73,16 +69,19 @@ internal suspend fun translateGoogleParagraph(
     if (text.isBlank()) return text
 
     suspend fun request(): String {
-        val response = client.get("https://translate.googleapis.com/translate_a/single") {
-            parameter("client", "gtx")
-            parameter("sl", source)
-            parameter("tl", target)
-            parameter("dt", "t")
-            parameter("q", text)
-        }
-        check(response.status.isSuccess()) { "Google Translate HTTP ${response.status.value}" }
+        val response = client.getText(
+            url = "https://translate.googleapis.com/translate_a/single",
+            queryParams = mapOf(
+                "client" to "gtx",
+                "sl" to source,
+                "tl" to target,
+                "dt" to "t",
+                "q" to text,
+            ),
+        )
+        check(response.isSuccess) { "Google Translate HTTP ${response.statusCode}" }
 
-        val segments = Json.parseToJsonElement(response.bodyAsText()).jsonArray.firstOrNull()?.jsonArray
+        val segments = Json.parseToJsonElement(response.bodyText).jsonArray.firstOrNull()?.jsonArray
         val translation = segments.orEmpty().joinToString("") { segment ->
             val value = segment.jsonArray.first().jsonPrimitive
             check(value.isString) { "Google Translate returned an incomplete translation" }

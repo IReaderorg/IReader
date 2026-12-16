@@ -1,8 +1,8 @@
 package ireader.domain.services.tts_service.v2
 
 import android.content.Context
-import io.ktor.client.HttpClient
 import ireader.core.log.Log
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.services.tts_service.AndroidGradioAudioPlayer
 import ireader.domain.services.tts_service.GenericGradioTTSEngine
 import ireader.domain.services.tts_service.GradioTTSConfig
@@ -23,7 +23,7 @@ import org.koin.core.component.inject
  */
 actual object TTSEngineFactory : KoinComponent {
     private val context: Context by inject()
-    private val httpClient: HttpClient by inject()
+    private val httpClient: DomainHttpClient by inject()
     
     // Shared audio cache instance (500MB limit by default)
     private val audioCache: TTSAudioCache by lazy {
@@ -201,7 +201,7 @@ class AndroidNativeTTSEngineV2(private val context: Context) : TTSEngine, KoinCo
  */
 class AndroidGradioTTSEngineV2(
     private val context: Context,
-    private val httpClient: HttpClient,
+    private val httpClient: DomainHttpClient,
     private val config: GradioConfig,
     private val audioCache: TTSAudioCache? = null
 ) : TTSEngine {

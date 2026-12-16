@@ -1,5 +1,6 @@
 package ireader.data.di
 
+import io.ktor.serialization.kotlinx.json.json
 import ireader.data.util.AppDataDirectory
 import ireader.data.database.RepairDatabaseUseCaseImpl
 import ireader.data.plugin.PluginDatabaseImpl
@@ -48,6 +49,28 @@ val repositoryInjectModule = module {
     includes(ireader.data.community.cloudflare.communityTranslationModule)
     // Include platform-specific module for platform implementations
     includes(dataPlatformModule)
+
+    // Pure-Kotlin HTTP port for :domain (Ktor-backed adapter)
+    single<ireader.domain.http.DomainHttpClient> {
+        ireader.data.http.KtorDomainHttpClient(get<ireader.core.http.HttpClients>().default)
+    }
+
+    // Shared Ktor HttpClient & CookiesStorage (owned by :data, not :domain)
+    single(createdAtStart = false) {
+        io.ktor.client.HttpClient {
+            install(io.ktor.client.plugins.contentnegotiation.ContentNegotiation) {
+                json(
+                    kotlinx.serialization.json.Json {
+                        ignoreUnknownKeys = true
+                        isLenient = true
+                    },
+                )
+            }
+        }
+    }
+    single<io.ktor.client.plugins.cookies.CookiesStorage> {
+        io.ktor.client.plugins.cookies.AcceptAllCookiesStorage()
+    }
 
     // Community source repository (Ktor/Supabase backed)
     single<ireader.domain.community.CommunityRepository> {

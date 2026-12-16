@@ -1,15 +1,14 @@
 package ireader.domain.usecases.translate
 
 import ireader.domain.data.engines.TranslateEngine
+import ireader.domain.http.DomainHttpClient
 import ireader.i18n.UiText
 import platform.Foundation.*
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.*
-import io.ktor.client.*
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
 import kotlinx.serialization.json.*
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 /**
  * iOS implementation of GoogleTranslateML
@@ -29,7 +28,7 @@ import kotlinx.serialization.json.*
  * - Consider LibreTranslate (self-hosted) for privacy
  */
 @OptIn(ExperimentalForeignApi::class)
-actual class GoogleTranslateML actual constructor() : TranslateEngine() {
+actual class GoogleTranslateML actual constructor() : TranslateEngine(), KoinComponent {
     
     override val id: Long = TranslateEngine.GOOGLE
     override val engineName: String = "Google Translate (iOS)"
@@ -48,7 +47,7 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine() {
         onSuccess("Google Translate (iOS) is ready - no model download required")
     }
     
-    private val httpClient = HttpClient()
+    private val httpClient: DomainHttpClient by inject()
     private val json = Json { ignoreUnknownKeys = true }
     
     // Optional: Set your Google Cloud Translation API key
@@ -216,29 +215,30 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine() {
     ): List<String> {
         val key = apiKey ?: throw IllegalStateException("API key not set")
         
-        val response = httpClient.post("https://translation.googleapis.com/language/translate/v2") {
-            parameter("key", key)
-            contentType(ContentType.Application.Json)
-            setBody(buildJsonObject {
+        val response = httpClient.postText(
+            url = "https://translation.googleapis.com/language/translate/v2",
+            body = buildJsonObject {
                 putJsonArray("q") {
                     texts.forEach { add(it) }
                 }
                 put("source", source)
                 put("target", target)
                 put("format", "text")
-            }.toString())
-        }
+            }.toString(),
+            contentType = "application/json",
+            queryParams = mapOf("key" to key),
+        )
         
         // Check for rate limiting
-        if (response.status.value == 429) {
+        if (response.statusCode == 429) {
             throw RateLimitException("Rate limit exceeded")
         }
         
-        if (!response.status.isSuccess()) {
-            throw Exception("API error: ${response.status}")
+        if (!response.isSuccess) {
+            throw Exception("API error: ${response.statusCode}")
         }
         
-        val responseText = response.bodyAsText()
+        val responseText = response.bodyText
         val jsonResponse = json.parseToJsonElement(responseText).jsonObject
         
         // Check for error in response
@@ -281,18 +281,18 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine() {
                     "&dt=t" +
                     "&q=$encodedText"
             
-            val response = httpClient.get(url)
+            val response = httpClient.getText(url)
             
             // Check for rate limiting
-            if (response.status.value == 429) {
+            if (response.statusCode == 429) {
                 throw RateLimitException("Rate limit exceeded")
             }
             
-            if (!response.status.isSuccess()) {
-                throw Exception("HTTP error: ${response.status}")
+            if (!response.isSuccess) {
+                throw Exception("HTTP error: ${response.statusCode}")
             }
             
-            val responseText = response.bodyAsText()
+            val responseText = response.bodyText
             
             // Check for error responses
             if (responseText.contains("\"error\"") || responseText.startsWith("{")) {
@@ -407,14 +407,14 @@ actual class GoogleTranslateML actual constructor() : TranslateEngine() {
                     "&dt=t" +
                     "&q=$encodedText"
             
-            val response = httpClient.get(url)
+            val response = httpClient.getText(url)
             
-            if (response.status.value == 429) {
+            if (response.statusCode == 429) {
                 println("[GoogleTranslateML] Rate limited during language detection")
                 return null
             }
             
-            val responseText = response.bodyAsText()
+            val responseText = response.bodyText
             val jsonArray = json.parseToJsonElement(responseText).jsonArray
             
             // The detected language is usually in the second element

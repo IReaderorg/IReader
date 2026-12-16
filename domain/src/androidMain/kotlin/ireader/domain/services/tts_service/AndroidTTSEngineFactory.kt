@@ -1,7 +1,7 @@
 package ireader.domain.services.tts_service
 
 import android.content.Context
-import io.ktor.client.*
+import ireader.domain.http.DomainHttpClient
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -10,7 +10,7 @@ import org.koin.core.component.inject
  */
 actual object TTSEngineFactory : KoinComponent {
     private val context: Context by inject()
-    private val httpClient: HttpClient by inject()
+    private val httpClient: DomainHttpClient by inject()
     
     actual fun createNativeEngine(): TTSEngine {
         return AndroidNativeTTSEngine(context)
@@ -72,7 +72,7 @@ class AndroidNativeTTSEngine(context: Context) : TTSEngine {
  */
 class AndroidGradioTTSEngine(
     context: Context,
-    httpClient: HttpClient,
+    httpClient: DomainHttpClient,
     config: GradioTTSConfig
 ) : TTSEngine {
     

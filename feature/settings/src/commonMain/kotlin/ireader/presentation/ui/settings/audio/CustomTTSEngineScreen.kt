@@ -16,7 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.ktor.client.HttpClient
+import ireader.domain.http.DomainHttpClient
+import org.koin.core.context.GlobalContext
 import ireader.domain.services.tts_service.*
 import ireader.presentation.ui.component.IScaffold
 import kotlinx.coroutines.launch
@@ -220,7 +221,7 @@ fun CustomTTSEngineScreen(
                                     }
                                 } else {
                                     scope.launch {
-                                        val client = HttpClient()
+                                        val client = GlobalContext.get().get<DomainHttpClient>()
                                         val res = GradioSpaceDetector.detectSpace(client, rawInputUrl, apiKey.ifBlank { null })
                                         isAutoDetecting = false
                                         res.onSuccess { detected ->

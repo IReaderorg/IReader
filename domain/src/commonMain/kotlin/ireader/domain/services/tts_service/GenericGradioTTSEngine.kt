@@ -1,12 +1,7 @@
 package ireader.domain.services.tts_service
 
-import io.ktor.client.*
-import io.ktor.client.call.*
-import io.ktor.client.plugins.timeout
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
 import ireader.core.log.Log
+import ireader.domain.http.DomainHttpClient
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -35,7 +30,7 @@ private data class SpeechRequest(
  */
 class GenericGradioTTSEngine(
     private val config: GradioTTSConfig,
-    private val httpClient: HttpClient,
+    private val httpClient: DomainHttpClient,
     private val audioPlayer: GradioAudioPlayer
 ) : TTSEngine {
     
@@ -548,6 +543,11 @@ class GenericGradioTTSEngine(
         return tryCallEndpoint(apiUrl, requestBody)
     }
     
+    private fun authHeaders(extra: Map<String, String> = emptyMap()): Map<String, String> = buildMap {
+        putAll(extra)
+        config.apiKey?.let { put("Authorization", "Bearer $it") }
+    }
+
     /**
      * Try /api/predict endpoint (legacy Gradio 3.x)
      */
@@ -559,15 +559,11 @@ class GenericGradioTTSEngine(
         for (apiUrl in listOf("$baseUrl/api/predict", "$baseUrl/gradio_api/predict")) {
             try {
                 Log.warn { "$TAG: Trying API_PREDICT: $apiUrl" }
-                val response = httpClient.post(apiUrl) {
-                    contentType(ContentType.Application.Json)
-                    config.apiKey?.let { header("Authorization", "Bearer $it") }
-                    setBody(legacyBody)
-                }
+                val response = httpClient.postText(apiUrl, legacyBody, headers = authHeaders())
                 
-                Log.warn { "$TAG: API_PREDICT response: ${response.status}" }
-                if (response.status.isSuccess()) {
-                    val responseText = response.bodyAsText()
+                Log.warn { "$TAG: API_PREDICT response: ${response.statusCode}" }
+                if (response.isSuccess) {
+                    val responseText = response.bodyText
                     Log.warn { "$TAG: API_PREDICT body: ${responseText.take(300)}" }
                     val result = parseGradioResponse(responseText)
                     if (result != null) return result
@@ -589,15 +585,11 @@ class GenericGradioTTSEngine(
         for (apiUrl in listOf("$baseUrl/run/$apiName", "$baseUrl/gradio_api/run/$apiName")) {
             try {
                 Log.warn { "$TAG: Trying RUN: $apiUrl" }
-                val response = httpClient.post(apiUrl) {
-                    contentType(ContentType.Application.Json)
-                    config.apiKey?.let { header("Authorization", "Bearer $it") }
-                    setBody(requestBody)
-                }
+                val response = httpClient.postText(apiUrl, requestBody, headers = authHeaders())
                 
-                Log.warn { "$TAG: RUN response: ${response.status}" }
-                if (response.status.isSuccess()) {
-                    val responseText = response.bodyAsText()
+                Log.warn { "$TAG: RUN response: ${response.statusCode}" }
+                if (response.isSuccess) {
+                    val responseText = response.bodyText
                     Log.warn { "$TAG: RUN body: ${responseText.take(300)}" }
                     val result = parseGradioResponse(responseText)
                     if (result != null) return result
@@ -622,25 +614,19 @@ class GenericGradioTTSEngine(
                 val queueUrl = "$queuePrefix/join"
                 Log.warn { "$TAG: Trying QUEUE: $queueUrl" }
                 
-                val response = httpClient.post(queueUrl) {
-                    contentType(ContentType.Application.Json)
-                    config.apiKey?.let { header("Authorization", "Bearer $it") }
-                    setBody(queueBody)
-                }
+                val response = httpClient.postText(queueUrl, queueBody, headers = authHeaders())
                 
-                Log.warn { "$TAG: QUEUE join response: ${response.status}" }
-                if (!response.status.isSuccess()) continue
+                Log.warn { "$TAG: QUEUE join response: ${response.statusCode}" }
+                if (!response.isSuccess) continue
                 
                 // Poll for result
                 val dataUrl = "$queuePrefix/data?session_hash=$sessionHash"
                 Log.warn { "$TAG: Polling QUEUE data: $dataUrl" }
                 repeat(30) { attempt ->
                     delay(1000)
-                    val dataResponse = httpClient.get(dataUrl) {
-                        config.apiKey?.let { header("Authorization", "Bearer $it") }
-                    }
-                    if (dataResponse.status.isSuccess()) {
-                        val responseText = dataResponse.bodyAsText()
+                    val dataResponse = httpClient.getText(dataUrl, headers = authHeaders())
+                    if (dataResponse.isSuccess) {
+                        val responseText = dataResponse.bodyText
                         Log.warn { "$TAG: QUEUE data attempt $attempt: ${responseText.take(200)}" }
                         val result = parseGradioResponse(responseText)
                         if (result != null) return result
@@ -659,19 +645,15 @@ class GenericGradioTTSEngine(
     private suspend fun tryCallEndpoint(apiUrl: String, requestBody: String): ByteArray? {
         return try {
             Log.warn { "$TAG: POST $apiUrl" }
-            val response = httpClient.post(apiUrl) {
-                contentType(ContentType.Application.Json)
-                config.apiKey?.let { header("Authorization", "Bearer $it") }
-                setBody(requestBody)
-            }
+            val response = httpClient.postText(apiUrl, requestBody, headers = authHeaders())
             
-            Log.warn { "$TAG: Response status: ${response.status}" }
-            if (!response.status.isSuccess()) {
-                Log.warn { "$TAG: Request failed with status ${response.status}" }
+            Log.warn { "$TAG: Response status: ${response.statusCode}" }
+            if (!response.isSuccess) {
+                Log.warn { "$TAG: Request failed with status ${response.statusCode}" }
                 return null
             }
             
-            val responseText = response.bodyAsText()
+            val responseText = response.bodyText
             Log.warn { "$TAG: Response: ${responseText.take(500)}" }
             
             // Extract event_id for SSE streaming
@@ -687,23 +669,19 @@ class GenericGradioTTSEngine(
             // Get result using event_id - use longer timeout for TTS generation
             val resultUrl = "$apiUrl/$eventId"
             Log.warn { "$TAG: GET SSE result: $resultUrl" }
-            val resultResponse = httpClient.get(resultUrl) {
-                config.apiKey?.let { header("Authorization", "Bearer $it") }
-                header("Accept", "text/event-stream")
-                // TTS generation can take 30-60 seconds, especially on cold start
-                timeout {
-                    requestTimeoutMillis = 240_000 // 2 minutes
-                    socketTimeoutMillis = 240_000
-                }
-            }
+            val resultResponse = httpClient.getText(
+                url = resultUrl,
+                headers = authHeaders(mapOf("Accept" to "text/event-stream")),
+                timeoutMs = 240_000L,
+            )
             
-            Log.warn { "$TAG: SSE response status: ${resultResponse.status}" }
-            if (!resultResponse.status.isSuccess()) {
-                Log.warn { "$TAG: SSE request failed with status ${resultResponse.status}" }
+            Log.warn { "$TAG: SSE response status: ${resultResponse.statusCode}" }
+            if (!resultResponse.isSuccess) {
+                Log.warn { "$TAG: SSE request failed with status ${resultResponse.statusCode}" }
                 return null
             }
             
-            val sseBody = resultResponse.bodyAsText()
+            val sseBody = resultResponse.bodyText
             Log.warn { "$TAG: SSE body: ${sseBody.take(500)}" }
             parseSSEResponse(sseBody)
         } catch (e: Exception) {
@@ -967,15 +945,13 @@ class GenericGradioTTSEngine(
     private suspend fun downloadAudio(url: String): ByteArray? {
         return try {
             Log.warn { "$TAG: downloadAudio - GET $url" }
-            val response = httpClient.get(url) {
-                config.apiKey?.let { header("Authorization", "Bearer $it") }
-            }
-            if (response.status.isSuccess()) {
-                val bytes: ByteArray = response.body()
+            val response = httpClient.getBytes(url, headers = authHeaders())
+            if (response.isSuccess) {
+                val bytes = response.bodyBytes
                 Log.warn { "$TAG: downloadAudio - SUCCESS, ${bytes.size} bytes" }
                 bytes
             } else {
-                Log.error { "$TAG: Failed to download audio: ${response.status}" }
+                Log.error { "$TAG: Failed to download audio: ${response.statusCode}" }
                 null
             }
         } catch (e: Exception) {

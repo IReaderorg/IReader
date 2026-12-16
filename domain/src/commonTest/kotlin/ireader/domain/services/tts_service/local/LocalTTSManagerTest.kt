@@ -1,8 +1,8 @@
 package ireader.domain.services.tts_service.local
 
-import io.ktor.client.*
-import io.ktor.client.engine.mock.*
-import io.ktor.http.*
+import ireader.domain.http.DomainHttpResponse
+import ireader.domain.http.FakeDomainHttpClient
+import ireader.domain.http.RecordedHttpRequest
 import ireader.domain.services.tts_service.GradioAudioPlayer
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
@@ -23,23 +23,21 @@ class LocalTTSManagerTest {
     private var savedConfigJson: String? = null
 
     private fun createManager(
-        mockEngine: MockEngine,
-        initialSavedJson: String? = null
+        handler: suspend (RecordedHttpRequest) -> DomainHttpResponse = { DomainHttpResponse(200) },
+        initialSavedJson: String? = null,
     ): LocalTTSManager {
         savedConfigJson = initialSavedJson
-        val client = HttpClient(mockEngine)
         return LocalTTSManager(
-            httpClient = client,
+            httpClient = FakeDomainHttpClient(handler),
             audioPlayerFactory = { MockAudioPlayer() },
             saveConfig = { json -> savedConfigJson = json },
-            loadConfig = { savedConfigJson }
+            loadConfig = { savedConfigJson },
         )
     }
 
     @Test
     fun `initializes with default config when loadConfig returns null`() {
-        val engine = MockEngine { respondOk() }
-        val manager = createManager(engine, null)
+        val manager = createManager(initialSavedJson = null)
         val config = manager.config.value
 
         assertEquals("http://127.0.0.1:8000", config.serverUrl)
@@ -49,9 +47,8 @@ class LocalTTSManagerTest {
 
     @Test
     fun `initializes with saved config when loadConfig returns json`() {
-        val engine = MockEngine { respondOk() }
         val savedJson = """{"serverUrl":"http://192.168.1.50:8000","voice":"persian_female","speed":1.2,"pitch":1.0,"apiKey":"secret","apiFormat":"OPENAI_SPEECH","enabled":true,"name":"Custom Server","timeoutMs":30000}"""
-        val manager = createManager(engine, savedJson)
+        val manager = createManager(initialSavedJson = savedJson)
         val config = manager.config.value
 
         assertEquals("http://192.168.1.50:8000", config.serverUrl)
@@ -63,13 +60,12 @@ class LocalTTSManagerTest {
 
     @Test
     fun `updateConfig updates state and calls saveConfig`() {
-        val engine = MockEngine { respondOk() }
-        val manager = createManager(engine, null)
+        val manager = createManager(initialSavedJson = null)
 
         val newConfig = LocalTTSConfig(
             serverUrl = "http://192.168.1.200:8000",
             voice = "persian_male",
-            speed = 1.1f
+            speed = 1.1f,
         )
         manager.updateConfig(newConfig)
 
@@ -81,15 +77,14 @@ class LocalTTSManagerTest {
 
     @Test
     fun `testConnection successfully decodes health response`() = runTest {
-        val engine = MockEngine { request ->
-            assertEquals("/health", request.url.encodedPath)
-            respond(
-                content = """{"status":"ok","model":"Thomcles/Chatterbox-TTS-Persian-Farsi","device":"cuda","loaded":true,"sample_rate":24000,"error":null}""",
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "application/json")
+        val manager = createManager(handler = { request ->
+            assertTrue(request.url.endsWith("/health"))
+            DomainHttpResponse(
+                statusCode = 200,
+                bodyText = """{"status":"ok","model":"Thomcles/Chatterbox-TTS-Persian-Farsi","device":"cuda","loaded":true,"sample_rate":24000,"error":null}""",
+                headers = mapOf("Content-Type" to "application/json"),
             )
-        }
-        val manager = createManager(engine)
+        })
         val result = manager.testConnection("http://127.0.0.1:8000")
 
         assertTrue(result.isSuccess)
@@ -102,13 +97,9 @@ class LocalTTSManagerTest {
 
     @Test
     fun `testConnection returns failure on server error`() = runTest {
-        val engine = MockEngine {
-            respond(
-                content = "Internal Server Error",
-                status = HttpStatusCode.InternalServerError
-            )
-        }
-        val manager = createManager(engine)
+        val manager = createManager(handler = {
+            DomainHttpResponse(statusCode = 500, bodyText = "Internal Server Error")
+        })
         val result = manager.testConnection("http://127.0.0.1:8000")
 
         assertTrue(result.isFailure)
@@ -116,15 +107,14 @@ class LocalTTSManagerTest {
 
     @Test
     fun `fetchVoices returns list of voices from server`() = runTest {
-        val engine = MockEngine { request ->
-            assertEquals("/api/voices", request.url.encodedPath)
-            respond(
-                content = """[{"id":"default","name":"Persian Standard","language":"fa","gender":"female"},{"id":"persian_male","name":"Persian Male","language":"fa","gender":"male"}]""",
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "application/json")
+        val manager = createManager(handler = { request ->
+            assertTrue(request.url.endsWith("/api/voices"))
+            DomainHttpResponse(
+                statusCode = 200,
+                bodyText = """[{"id":"default","name":"Persian Standard","language":"fa","gender":"female"},{"id":"persian_male","name":"Persian Male","language":"fa","gender":"male"}]""",
+                headers = mapOf("Content-Type" to "application/json"),
             )
-        }
-        val manager = createManager(engine)
+        })
         val voices = manager.fetchVoices("http://127.0.0.1:8000")
 
         assertEquals(2, voices.size)
@@ -135,13 +125,9 @@ class LocalTTSManagerTest {
 
     @Test
     fun `fetchVoices falls back to default Persian voices on failure`() = runTest {
-        val engine = MockEngine {
-            respond(
-                content = "Not Found",
-                status = HttpStatusCode.NotFound
-            )
-        }
-        val manager = createManager(engine)
+        val manager = createManager(handler = {
+            DomainHttpResponse(statusCode = 404, bodyText = "Not Found")
+        })
         val voices = manager.fetchVoices("http://127.0.0.1:8000")
 
         assertTrue(voices.isNotEmpty())

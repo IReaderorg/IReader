@@ -1,6 +1,5 @@
 package ireader.domain.services.tts_service.player
 
-import io.ktor.utils.io.core.toByteArray
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -543,7 +542,7 @@ class MockAudioGenerator : GradioAudioGenerator {
         generatedTexts.add(text)
         if (shouldFail) return null
         // Return fake audio data
-        return "fake_audio_$text".toByteArray()
+        return "fake_audio_$text".encodeToByteArray()
     }
     
     override fun setSpeed(speed: Float) {

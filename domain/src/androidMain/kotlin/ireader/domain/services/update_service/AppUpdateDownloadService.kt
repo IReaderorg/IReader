@@ -13,12 +13,8 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
-import io.ktor.utils.io.*
-import ireader.core.http.HttpClients
 import ireader.core.log.Log
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.utils.extensions.ioDispatcher
 import kotlinx.coroutines.*
 import java.io.File
@@ -31,12 +27,12 @@ class AppUpdateDownloadService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private var downloadJob: Job? = null
     
-    // Pre-initialize HttpClients to avoid Koin lookup delay during download
-    private val httpClients: HttpClients by lazy {
+    // Pre-initialize DomainHttpClient to avoid Koin lookup delay during download
+    private val httpClient: DomainHttpClient by lazy {
         try {
-            org.koin.core.context.GlobalContext.get().get<HttpClients>()
+            org.koin.core.context.GlobalContext.get().get<DomainHttpClient>()
         } catch (e: Exception) {
-            Log.error("$TAG: Failed to get HttpClients from Koin during initialization", e)
+            Log.error("$TAG: Failed to get DomainHttpClient from Koin during initialization", e)
             throw e
         }
     }
@@ -83,9 +79,9 @@ class AppUpdateDownloadService : Service() {
         super.onCreate()
         createNotificationChannel()
         
-        // Pre-initialize HttpClients to reduce startup delay
+        // Pre-initialize DomainHttpClient to reduce startup delay
         try {
-            httpClients
+            httpClient
         } catch (e: Exception) {
             // Continue anyway
         }
@@ -175,129 +171,113 @@ class AppUpdateDownloadService : Service() {
                 }
                 sendBroadcast(connectingIntent)
                 
-                httpClients.default.prepareGet(downloadUrl) {
-                    headers {
-                        append(HttpHeaders.UserAgent, "IReader-App")
-                        append(HttpHeaders.AcceptEncoding, "identity")
-                    }
-                }.execute { httpResponse ->
-                    if (httpResponse.status.value !in 200..299) {
-                        throw Exception("HTTP error: ${httpResponse.status}")
-                    }
-                    
-                    val rawContentLength = httpResponse.contentLength() ?: 0L
-                    val effectiveTotal = when {
-                        rawContentLength > 0L -> rawContentLength
-                        totalSizeExtra > 0L -> totalSizeExtra
-                        else -> -1L
-                    }
+                var effectiveTotal = if (totalSizeExtra > 0L) totalSizeExtra else -1L
+                var downloadedBytes = 0L
+                var lastProgressUpdate = 0L
+                var lastProgressTime = System.currentTimeMillis()
 
-                    val channel = httpResponse.bodyAsChannel()
-                    var downloadedBytes = 0L
-                    var lastProgressUpdate = 0L
-                    var lastProgressTime = System.currentTimeMillis()
-                    
-                    outputFile.outputStream().use { output ->
-                        val buffer = ByteArray(8192)
-                        
-                        while (!channel.isClosedForRead && isActive) {
-                            val bytesRead = try {
-                                channel.readAvailable(buffer)
-                            } catch (e: Exception) {
-                                throw Exception("Network error during download: ${e.message}")
-                            }
-                            
-                            if (bytesRead <= 0) break
-                            
-                            try {
-                                output.write(buffer, 0, bytesRead)
-                                downloadedBytes += bytesRead
-                            } catch (e: Exception) {
-                                throw Exception("File write error: ${e.message}")
-                            }
-                            
-                            val currentTime = System.currentTimeMillis()
-                            val progressBytes = downloadedBytes - lastProgressUpdate
-                            val timeDiff = currentTime - lastProgressTime
-                            
-                            if (progressBytes >= 32 * 1024 || timeDiff >= 100) {
-                                lastProgressUpdate = downloadedBytes
-                                lastProgressTime = currentTime
-                                
-                                if (effectiveTotal > 0L) {
-                                    val progress = (downloadedBytes.toFloat() / effectiveTotal.toFloat()).coerceIn(0f, 1f)
-                                    val progressPercent = (progress * 100).toInt()
-                                    val progressMB = downloadedBytes / (1024 * 1024)
-                                    val totalMB = effectiveTotal / (1024 * 1024)
-                                    
-                                    // Update notification
-                                    try {
-                                        val notification = createProgressNotification(
-                                            version = version,
-                                            progress = progressPercent,
-                                            isIndeterminate = false,
-                                            status = "Downloading... ${progressPercent}% (${progressMB}MB / ${totalMB}MB)"
-                                        )
-                                        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                                        notificationManager.notify(NOTIFICATION_ID, notification)
-                                    } catch (_: Exception) {}
-                                    
-                                    // Broadcast progress
-                                    try {
-                                        val progressIntent = Intent("ireader.UPDATE_DOWNLOAD_PROGRESS").apply {
-                                            setPackage(packageName)
-                                            putExtra("progress", progress)
-                                            putExtra("downloaded_bytes", downloadedBytes)
-                                            putExtra("total_bytes", effectiveTotal)
-                                            putExtra("version", version)
-                                        }
-                                        sendBroadcast(progressIntent)
-                                    } catch (_: Exception) {}
-                                } else {
-                                    val progressMB = downloadedBytes / (1024 * 1024)
-                                    try {
-                                        val notification = createProgressNotification(
-                                            version = version,
-                                            progress = 0,
-                                            isIndeterminate = true,
-                                            status = "Downloading... ${progressMB}MB"
-                                        )
-                                        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                                        notificationManager.notify(NOTIFICATION_ID, notification)
-                                    } catch (_: Exception) {}
-                                    
-                                    try {
-                                        val progressIntent = Intent("ireader.UPDATE_DOWNLOAD_PROGRESS").apply {
-                                            setPackage(packageName)
-                                            putExtra("progress", -1f)
-                                            putExtra("downloaded_bytes", downloadedBytes)
-                                            putExtra("version", version)
-                                        }
-                                        sendBroadcast(progressIntent)
-                                    } catch (_: Exception) {}
-                                }
+                outputFile.outputStream().use { output ->
+                    val statusCode = httpClient.downloadStream(
+                        url = downloadUrl,
+                        headers = mapOf(
+                            "User-Agent" to "IReader-App",
+                            "Accept-Encoding" to "identity",
+                        ),
+                    ) { buffer, bytesRead, rawContentLength ->
+                        ensureActive()
+                        if (rawContentLength > 0L) {
+                            effectiveTotal = rawContentLength
+                        }
+                        try {
+                            output.write(buffer, 0, bytesRead)
+                            downloadedBytes += bytesRead
+                        } catch (e: Exception) {
+                            throw Exception("File write error: ${e.message}")
+                        }
+
+                        val currentTime = System.currentTimeMillis()
+                        val progressBytes = downloadedBytes - lastProgressUpdate
+                        val timeDiff = currentTime - lastProgressTime
+
+                        if (progressBytes >= 32 * 1024 || timeDiff >= 100) {
+                            lastProgressUpdate = downloadedBytes
+                            lastProgressTime = currentTime
+
+                            if (effectiveTotal > 0L) {
+                                val progress = (downloadedBytes.toFloat() / effectiveTotal.toFloat()).coerceIn(0f, 1f)
+                                val progressPercent = (progress * 100).toInt()
+                                val progressMB = downloadedBytes / (1024 * 1024)
+                                val totalMB = effectiveTotal / (1024 * 1024)
+
+                                try {
+                                    val notification = createProgressNotification(
+                                        version = version,
+                                        progress = progressPercent,
+                                        isIndeterminate = false,
+                                        status = "Downloading... ${progressPercent}% (${progressMB}MB / ${totalMB}MB)"
+                                    )
+                                    val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                    notificationManager.notify(NOTIFICATION_ID, notification)
+                                } catch (_: Exception) {}
+
+                                try {
+                                    val progressIntent = Intent("ireader.UPDATE_DOWNLOAD_PROGRESS").apply {
+                                        setPackage(packageName)
+                                        putExtra("progress", progress)
+                                        putExtra("downloaded_bytes", downloadedBytes)
+                                        putExtra("total_bytes", effectiveTotal)
+                                        putExtra("version", version)
+                                    }
+                                    sendBroadcast(progressIntent)
+                                } catch (_: Exception) {}
+                            } else {
+                                val progressMB = downloadedBytes / (1024 * 1024)
+                                try {
+                                    val notification = createProgressNotification(
+                                        version = version,
+                                        progress = 0,
+                                        isIndeterminate = true,
+                                        status = "Downloading... ${progressMB}MB"
+                                    )
+                                    val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                    notificationManager.notify(NOTIFICATION_ID, notification)
+                                } catch (_: Exception) {}
+
+                                try {
+                                    val progressIntent = Intent("ireader.UPDATE_DOWNLOAD_PROGRESS").apply {
+                                        setPackage(packageName)
+                                        putExtra("progress", -1f)
+                                        putExtra("downloaded_bytes", downloadedBytes)
+                                        putExtra("version", version)
+                                    }
+                                    sendBroadcast(progressIntent)
+                                } catch (_: Exception) {}
                             }
                         }
-                        output.flush()
                     }
-                    
-                    // Strict file verification
-                    if (!outputFile.exists() || outputFile.length() != downloadedBytes) {
-                        outputFile.delete()
-                        throw Exception("File verification failed: size mismatch")
+                    if (statusCode !in 200..299) {
+                        throw Exception("HTTP error: $statusCode")
                     }
-                    
-                    // Verify that download wasn't prematurely closed before expected size was received
-                    if (effectiveTotal > 0L && downloadedBytes < effectiveTotal) {
-                        outputFile.delete()
-                        throw Exception("Download incomplete: received $downloadedBytes bytes of expected $effectiveTotal bytes")
-                    }
-                    
-                    // Verify minimum valid APK size (at least 1MB)
-                    if (outputFile.length() < 1024 * 1024) {
-                        outputFile.delete()
-                        throw Exception("Downloaded file is too small to be a valid APK (${outputFile.length() / 1024} KB)")
-                    }
+                    output.flush()
+                }
+
+                // Strict file verification
+                if (!outputFile.exists() || outputFile.length() != downloadedBytes) {
+                    outputFile.delete()
+                    throw Exception("File verification failed: size mismatch")
+                }
+
+                // Verify that download wasn't prematurely closed before expected size was received
+                if (effectiveTotal > 0L && downloadedBytes < effectiveTotal) {
+                    outputFile.delete()
+                    throw Exception("Download incomplete: received $downloadedBytes bytes of expected $effectiveTotal bytes")
+                }
+
+                // Verify minimum valid APK size (at least 1MB)
+                if (outputFile.length() < 1024 * 1024) {
+                    outputFile.delete()
+                    throw Exception("Downloaded file is too small to be a valid APK (${outputFile.length() / 1024} KB)")
+                }
                     
                     // Verify valid APK package archive structure
                     val archiveInfo = packageManager.getPackageArchiveInfo(outputFile.absolutePath, 0)
@@ -317,9 +297,6 @@ class AppUpdateDownloadService : Service() {
                         }
                         sendBroadcast(finalProgressIntent)
                     } catch (_: Exception) {}
-                    
-                    httpResponse
-                }
                 
                 // Download completed successfully
                 try {

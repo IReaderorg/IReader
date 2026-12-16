@@ -1,15 +1,13 @@
 package ireader.domain.services.tts_service.local
 
-import io.ktor.client.*
-import io.ktor.client.engine.mock.*
-import io.ktor.http.*
+import ireader.domain.http.DomainHttpResponse
+import ireader.domain.http.FakeDomainHttpClient
 import ireader.domain.services.tts_service.GradioAudioPlayer
 import ireader.domain.services.tts_service.TTSEngineCallback
 import ireader.domain.services.tts_service.v2.EngineEvent
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
@@ -54,35 +52,36 @@ class LocalTTSEngineTest {
 
     private val sampleAudioBytes = byteArrayOf(0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00) // RIFF...
 
+    private fun okAudioResponse() = DomainHttpResponse(
+        statusCode = 200,
+        bodyBytes = sampleAudioBytes,
+        headers = mapOf("Content-Type" to "audio/wav"),
+    )
+
     @Test
     fun `generateAudio sends correct payload for SIMPLE_REST`() = runTest {
-        var capturedPath: String? = null
+        var capturedUrl: String? = null
         var capturedBody: String? = null
 
-        val engine = MockEngine { request ->
-            capturedPath = request.url.encodedPath
-            capturedBody = request.body.toByteArray().decodeToString()
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
+        val client = FakeDomainHttpClient { request ->
+            capturedUrl = request.url
+            capturedBody = request.body
+            okAudioResponse()
         }
 
         val config = LocalTTSConfig(
             serverUrl = "http://127.0.0.1:8000",
             voice = "default",
             speed = 1.0f,
-            apiFormat = LocalTTSApiFormat.SIMPLE_REST
+            apiFormat = LocalTTSApiFormat.SIMPLE_REST,
         )
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(engine), player, UnconfinedTestDispatcher())
+        val ttsEngine = LocalTTSEngine(config, client, player, UnconfinedTestDispatcher())
 
         val result = ttsEngine.generateAudio("سلام دنیا")
 
         assertNotNull(result)
-        assertEquals("/api/tts", capturedPath)
-        assertNotNull(capturedBody)
+        assertTrue(capturedUrl.orEmpty().endsWith("/api/tts"))
         val body1 = capturedBody
         assertNotNull(body1)
         assertTrue(body1.contains("سلام دنیا"))
@@ -92,32 +91,28 @@ class LocalTTSEngineTest {
 
     @Test
     fun `generateAudio sends correct payload for OPENAI_SPEECH`() = runTest {
-        var capturedPath: String? = null
+        var capturedUrl: String? = null
         var capturedBody: String? = null
 
-        val engine = MockEngine { request ->
-            capturedPath = request.url.encodedPath
-            capturedBody = request.body.toByteArray().decodeToString()
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
+        val client = FakeDomainHttpClient { request ->
+            capturedUrl = request.url
+            capturedBody = request.body
+            okAudioResponse()
         }
 
         val config = LocalTTSConfig(
             serverUrl = "http://127.0.0.1:8000",
             voice = "persian_female",
             speed = 1.25f,
-            apiFormat = LocalTTSApiFormat.OPENAI_SPEECH
+            apiFormat = LocalTTSApiFormat.OPENAI_SPEECH,
         )
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(engine), player, UnconfinedTestDispatcher())
+        val ttsEngine = LocalTTSEngine(config, client, player, UnconfinedTestDispatcher())
 
         val result = ttsEngine.generateAudio("آزمایش متن")
 
         assertNotNull(result)
-        assertEquals("/v1/audio/speech", capturedPath)
+        assertTrue(capturedUrl.orEmpty().endsWith("/v1/audio/speech"))
         val body2 = capturedBody
         assertNotNull(body2)
         assertTrue(body2.contains("آزمایش متن"))
@@ -128,17 +123,11 @@ class LocalTTSEngineTest {
 
     @Test
     fun `speak triggers callback onStart and onDone and plays audio`() = runTest {
-        val engine = MockEngine {
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
-        }
+        val client = FakeDomainHttpClient { okAudioResponse() }
 
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(engine), player, UnconfinedTestDispatcher())
+        val ttsEngine = LocalTTSEngine(config, client, player, UnconfinedTestDispatcher())
 
         var started = false
         var done = false
@@ -168,18 +157,14 @@ class LocalTTSEngineTest {
     @Test
     fun `precache populates cache and subsequent speak uses cached audio`() = runTest {
         var requestCount = 0
-        val engine = MockEngine {
+        val client = FakeDomainHttpClient {
             requestCount++
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
+            okAudioResponse()
         }
 
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(engine), player, UnconfinedTestDispatcher())
+        val ttsEngine = LocalTTSEngine(config, client, player, UnconfinedTestDispatcher())
 
         val job = ttsEngine.precache("utt_cache", "متن ذخیره شده")
         job?.join()
@@ -187,10 +172,8 @@ class LocalTTSEngineTest {
         assertTrue(ttsEngine.isTextCached("متن ذخیره شده"))
         assertEquals(1, requestCount)
 
-        // Now speak the cached text
         ttsEngine.speak("متن ذخیره شده", "utt_cache")
 
-        // Request count should still be 1 (cache hit!)
         assertEquals(1, requestCount)
         assertNotNull(player.playedBytes)
         ttsEngine.cleanup()
@@ -200,16 +183,14 @@ class LocalTTSEngineTest {
     fun `hasContent correctly classifies valid content vs solitary punctuation`() {
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(MockEngine { respondOk() }), player)
+        val ttsEngine = LocalTTSEngine(config, FakeDomainHttpClient(), player)
 
-        // Valid Persian & alphanumeric content
         assertTrue(ttsEngine.hasContent("سلام دنیا"))
         assertTrue(ttsEngine.hasContent("سلام"))
         assertTrue(ttsEngine.hasContent("Hello 123"))
         assertTrue(ttsEngine.hasContent("«متن داخل گیومه»"))
         assertTrue(ttsEngine.hasContent("آیا این یک سوال است؟"))
 
-        // Punctuation-only or too short chunks (should be false)
         assertFalse(ttsEngine.hasContent(""))
         assertFalse(ttsEngine.hasContent("   "))
         assertFalse(ttsEngine.hasContent("."))
@@ -220,33 +201,25 @@ class LocalTTSEngineTest {
         assertFalse(ttsEngine.hasContent("!"))
         assertFalse(ttsEngine.hasContent("!؟"))
         assertFalse(ttsEngine.hasContent("، ؛"))
-        assertFalse(ttsEngine.hasContent("a")) // length < 2
+        assertFalse(ttsEngine.hasContent("a"))
         ttsEngine.cleanup()
     }
 
     @Test
     fun `generateAudio returns null for punctuation-only chunk without HTTP requests`() = runTest {
         var requestCount = 0
-        val engine = MockEngine {
+        val client = FakeDomainHttpClient {
             requestCount++
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
+            okAudioResponse()
         }
 
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(engine), player, UnconfinedTestDispatcher())
+        val ttsEngine = LocalTTSEngine(config, client, player, UnconfinedTestDispatcher())
 
-        val result1 = ttsEngine.generateAudio("...")
-        val result2 = ttsEngine.generateAudio("؟")
-        val result3 = ttsEngine.generateAudio("« »")
-
-        assertNull(result1)
-        assertNull(result2)
-        assertNull(result3)
+        assertNull(ttsEngine.generateAudio("..."))
+        assertNull(ttsEngine.generateAudio("؟"))
+        assertNull(ttsEngine.generateAudio("« »"))
         assertEquals(0, requestCount, "No HTTP requests should be made for punctuation-only chunks")
         ttsEngine.cleanup()
     }
@@ -254,18 +227,14 @@ class LocalTTSEngineTest {
     @Test
     fun `speak treats punctuation-only chunks as pause without HTTP requests`() = runTest {
         var requestCount = 0
-        val engine = MockEngine {
+        val client = FakeDomainHttpClient {
             requestCount++
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
+            okAudioResponse()
         }
 
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(engine), player, UnconfinedTestDispatcher())
+        val ttsEngine = LocalTTSEngine(config, client, player, UnconfinedTestDispatcher())
 
         var started = false
         var done = false
@@ -298,25 +267,20 @@ class LocalTTSEngineTest {
         var concurrentCount = 0
         var maxConcurrent = 0
 
-        val engine = MockEngine {
+        val client = FakeDomainHttpClient {
             concurrentCount++
             if (concurrentCount > maxConcurrent) {
                 maxConcurrent = concurrentCount
             }
-            kotlinx.coroutines.delay(20)
+            delay(20)
             concurrentCount--
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
+            okAudioResponse()
         }
 
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(engine), player, Dispatchers.Default)
+        val ttsEngine = LocalTTSEngine(config, client, player, Dispatchers.Default)
 
-        // Launch 4 concurrent synthesis calls
         val results = coroutineScope {
             val j1 = async { ttsEngine.generateAudio("جمله اول تستی برای بررسی") }
             val j2 = async { ttsEngine.generateAudio("جمله دوم تستی برای بررسی") }
@@ -335,19 +299,14 @@ class LocalTTSEngineTest {
         val synthesizedTexts = mutableListOf<String>()
         val cachedUtterances = mutableListOf<String>()
 
-        val engine = MockEngine { request ->
-            val body = request.body.toByteArray().decodeToString()
-            synthesizedTexts.add(body)
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
+        val client = FakeDomainHttpClient { request ->
+            synthesizedTexts.add(request.body.orEmpty())
+            okAudioResponse()
         }
 
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(engine), player, UnconfinedTestDispatcher())
+        val ttsEngine = LocalTTSEngine(config, client, player, UnconfinedTestDispatcher())
 
         ttsEngine.setCallback(object : TTSEngineCallback {
             override fun onStart(utteranceId: String) {}
@@ -362,7 +321,7 @@ class LocalTTSEngineTest {
             "p_1" to "پاراگراف شماره یک برای خوانش",
             "p_2" to "پاراگراف شماره دو برای خوانش",
             "p_3" to "پاراگراف شماره سه برای خوانش",
-            "p_4" to "پاراگراف شماره چهار برای خوانش"
+            "p_4" to "پاراگراف شماره چهار برای خوانش",
         )
 
         val job = ttsEngine.precacheNext(items)
@@ -378,57 +337,40 @@ class LocalTTSEngineTest {
     @Test
     fun `speak does not cancel in-flight prefetch and plays cached audio immediately`() = runTest {
         var networkCalls = 0
-
-        val engine = MockEngine {
+        val client = FakeDomainHttpClient {
             networkCalls++
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
+            okAudioResponse()
         }
 
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(engine), player, UnconfinedTestDispatcher())
+        val ttsEngine = LocalTTSEngine(config, client, player, UnconfinedTestDispatcher())
 
         val items = listOf(
             "p_1" to "جمله اول برای پیش‌بارگذاری",
-            "p_2" to "جمله دوم برای پیش‌بارگذاری"
+            "p_2" to "جمله دوم برای پیش‌بارگذاری",
         )
 
         ttsEngine.precacheNext(items)?.join()
-
         assertEquals(2, networkCalls, "Both items pre-cached")
 
-        // Now speak p_1 (which is already cached)
         ttsEngine.speak("جمله اول برای پیش‌بارگذاری", "p_1")
 
-        // Network calls should NOT increase because p_1 was cached
         assertEquals(2, networkCalls, "speak should use cached audio without re-requesting")
         assertNotNull(player.playedBytes)
-
-        // Check that p_2 is still cached and not cancelled/cleared
         assertTrue(ttsEngine.isTextCached("جمله دوم برای پیش‌بارگذاری"))
         ttsEngine.cleanup()
     }
 
     @Test
     fun `clearState cancels pending queue and clears cache`() = runTest {
-        val engine = MockEngine {
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
-        }
+        val client = FakeDomainHttpClient { okAudioResponse() }
 
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(engine), player, UnconfinedTestDispatcher())
+        val ttsEngine = LocalTTSEngine(config, client, player, UnconfinedTestDispatcher())
 
         ttsEngine.precacheNext(listOf("p_1" to "تست برای پاکسازی کش"))?.join()
-
         assertTrue(ttsEngine.isTextCached("تست برای پاکسازی کش"))
 
         ttsEngine.clearState()
@@ -441,19 +383,16 @@ class LocalTTSEngineTest {
     fun `cache retains items up to capacity and evicts oldest entries`() = runTest {
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
         val player = TestAudioPlayer()
-        val ttsEngine = LocalTTSEngine(config, HttpClient(MockEngine { respondOk() }), player)
+        val ttsEngine = LocalTTSEngine(config, FakeDomainHttpClient(), player)
 
-        // Directly cache 105 entries (capacity is 100)
         for (i in 1..105) {
             ttsEngine.cacheAudio("p_$i", "متن شماره $i", sampleAudioBytes)
         }
 
-        // The earliest 5 entries (1..5) should have been evicted
         for (i in 1..5) {
             assertFalse(ttsEngine.isTextCached("متن شماره $i"), "Entry $i should have been evicted")
         }
 
-        // The remaining entries (6..105) should still be in cache
         for (i in 6..105) {
             assertTrue(ttsEngine.isTextCached("متن شماره $i"), "Entry $i should still be cached")
         }
@@ -463,20 +402,11 @@ class LocalTTSEngineTest {
 
     @Test
     fun `LocalTTSEngineV2 emits EngineEvent Cached when utterance is synthesized`() = runTest {
-        val engine = MockEngine {
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
-        }
-
+        val client = FakeDomainHttpClient { okAudioResponse() }
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
-        val localEngine = LocalTTSEngine(config, HttpClient(engine), TestAudioPlayer(), UnconfinedTestDispatcher())
+        val localEngine = LocalTTSEngine(config, client, TestAudioPlayer(), UnconfinedTestDispatcher())
         val v2Engine = localEngine.asV2()
 
-        // Subscribe before starting synthesis. The flow has no replay and the worker
-        // may finish before the collector's continuation has been scheduled.
         val cached = async(start = CoroutineStart.UNDISPATCHED) {
             v2Engine.events.first { it is EngineEvent.Cached } as EngineEvent.Cached
         }
@@ -489,16 +419,9 @@ class LocalTTSEngineTest {
 
     @Test
     fun `LocalTTSEngineV2 clearState delegates to local engine`() = runTest {
-        val engine = MockEngine {
-            respond(
-                content = sampleAudioBytes,
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "audio/wav")
-            )
-        }
-
+        val client = FakeDomainHttpClient { okAudioResponse() }
         val config = LocalTTSConfig(serverUrl = "http://127.0.0.1:8000")
-        val localEngine = LocalTTSEngine(config, HttpClient(engine), TestAudioPlayer(), UnconfinedTestDispatcher())
+        val localEngine = LocalTTSEngine(config, client, TestAudioPlayer(), UnconfinedTestDispatcher())
         val v2Engine = localEngine.asV2()
 
         localEngine.precacheNext(listOf("p_5" to "متن آزمایشی برای پاکسازی"))?.join()
@@ -510,4 +433,3 @@ class LocalTTSEngineTest {
         v2Engine.release()
     }
 }
-

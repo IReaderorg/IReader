@@ -203,7 +203,7 @@ class DesktopTTSService : KoinComponent {
     
     // Gradio TTS components - using the new GradioTTSPlayer system
     private var gradioPlayer: ireader.domain.services.tts_service.player.GradioTTSPlayer? = null
-    private var gradioHttpClient: io.ktor.client.HttpClient? = null
+    private var gradioHttpClient: ireader.domain.http.DomainHttpClient? = null
     private var gradioAudioPlayer: DesktopGradioAudioPlayer? = null
     private var gradioAdapter: GradioTTSEngineAdapter? = null  // Shared adapter for caching
     var gradioAvailable = false
@@ -1993,11 +1993,10 @@ class DesktopTTSService : KoinComponent {
         if (config != null && config.spaceUrl.isNotEmpty() && config.enabled) {
             // Cleanup old player
             gradioPlayer?.release()
-            gradioHttpClient?.close()
             gradioAudioPlayer?.release()
             
-            // Create new components
-            gradioHttpClient = io.ktor.client.HttpClient()
+            // Resolve shared DomainHttpClient
+            gradioHttpClient = org.koin.core.context.GlobalContext.get().get()
             gradioAudioPlayer = DesktopGradioAudioPlayer()
             
             // Create the adapter that implements both GradioAudioGenerator and GradioAudioPlayback
@@ -2023,7 +2022,6 @@ class DesktopTTSService : KoinComponent {
             // Cleanup all Gradio components
             gradioPlayer?.release()
             gradioAdapter?.release()
-            gradioHttpClient?.close()
             gradioAudioPlayer?.release()
             gradioPlayer = null
             gradioAdapter = null
@@ -2339,7 +2337,6 @@ class DesktopTTSService : KoinComponent {
                 Log.info { "Shutting down Gradio TTS..." }
                 gradioPlayer?.release()
                 gradioAdapter?.release()
-                gradioHttpClient?.close()
                 gradioAudioPlayer?.release()
                 gradioPlayer = null
                 gradioAdapter = null

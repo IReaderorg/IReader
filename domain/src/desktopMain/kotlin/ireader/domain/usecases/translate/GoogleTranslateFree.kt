@@ -1,7 +1,7 @@
 package ireader.domain.usecases.translate
 
-import ireader.core.http.HttpClients
 import ireader.domain.data.engines.TranslateEngine
+import ireader.domain.http.DomainHttpClient
 import ireader.i18n.UiText
 import kotlinx.coroutines.CancellationException
 import org.koin.core.component.KoinComponent
@@ -14,7 +14,7 @@ import org.koin.core.component.inject
  */
 actual class GoogleTranslateFree actual constructor() : TranslateEngine(), KoinComponent {
 
-    private val httpClients: HttpClients by inject()
+    private val httpClient: DomainHttpClient by inject()
 
     override val id: Long = 11L
     override val engineName: String = "Google Translate (Free)"
@@ -102,7 +102,7 @@ actual class GoogleTranslateFree actual constructor() : TranslateEngine(), KoinC
         
         try {
             onProgress(0)
-            onSuccess(translateGoogleParagraphs(httpClients.default, texts, source, target, onProgress))
+            onSuccess(translateGoogleParagraphs(httpClient, texts, source, target, onProgress))
             
         } catch (e: CancellationException) {
             throw e
@@ -124,5 +124,5 @@ actual class GoogleTranslateFree actual constructor() : TranslateEngine(), KoinC
     }
 
     internal suspend fun translateSingleWithRetry(text: String, source: String, target: String): String =
-        translateGoogleParagraph(httpClients.default, text, source, target)
+        translateGoogleParagraph(httpClient, text, source, target)
 }

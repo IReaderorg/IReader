@@ -1,19 +1,12 @@
 package ireader.domain.usecases.translate
 import ireader.domain.utils.extensions.ioDispatcher
 
-import io.ktor.client.call.body
-import io.ktor.client.plugins.timeout
-import io.ktor.client.request.get
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.content.TextContent
-import io.ktor.http.contentType
 import ireader.core.http.HttpClients
 import ireader.domain.data.engines.ContentType
 import ireader.domain.data.engines.ToneType
 import ireader.domain.data.engines.TranslateEngine
 import ireader.domain.data.engines.TranslationContext
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.preferences.prefs.ReaderPreferences
 import ireader.i18n.UiText
 import ireader.i18n.resources.Res
@@ -27,6 +20,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 /**
  * WebscrapingTranslateEngine
@@ -36,7 +31,9 @@ import kotlinx.serialization.json.Json
 open class WebscrapingTranslateEngine(
     protected val client: HttpClients,
     val readerPreferences: ReaderPreferences
-) : TranslateEngine() {
+) : TranslateEngine(), KoinComponent {
+
+    protected val domainHttpClient: DomainHttpClient by inject()
 
     override val id: Long = 6L
     override val engineName: String
@@ -648,17 +645,14 @@ open class WebscrapingTranslateEngine(
         return try {
             val endpoint = "https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey"
             
-            val response = client.default.get(endpoint) {
-                timeout {
-                    requestTimeoutMillis = 30000 // 30 seconds
-                    connectTimeoutMillis = 10000 // 10 seconds
-                    socketTimeoutMillis = 30000 // 30 seconds
-                }
-            }
+            val response = domainHttpClient.getText(
+                url = endpoint,
+                timeoutMs = 30_000L,
+            )
             
-            if (response.status.value in 200..299) {
+            if (response.isSuccess) {
                 // Manually parse JSON using kotlinx.serialization to avoid Gson LinkedTreeMap issue
-                val responseText = response.bodyAsText()
+                val responseText = response.bodyText
                 val json = Json { 
                     ignoreUnknownKeys = true
                     isLenient = true
@@ -687,8 +681,7 @@ open class WebscrapingTranslateEngine(
                     Result.failure(Exception("No compatible models found"))
                 }
             } else {
-                val errorBody = response.bodyAsText()
-                Result.failure(Exception("API error: ${response.status.value}"))
+                Result.failure(Exception("API error: ${response.statusCode}"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -781,18 +774,16 @@ open class WebscrapingTranslateEngine(
         
         while (retryCount < maxRetries) {
             try {
-                val response = client.default.post(endpoint) {
-                    contentType(io.ktor.http.ContentType.Application.Json)
-                    setBody(requestBody)
-                    timeout {
-                        requestTimeoutMillis = 60000 // 60 seconds
-                        connectTimeoutMillis = 15000 // 15 seconds
-                        socketTimeoutMillis = 60000 // 60 seconds
-                    }
-                }
+                val encodedBody = Json.encodeToString(GeminiRequest.serializer(), requestBody)
+                val response = domainHttpClient.postText(
+                    url = endpoint,
+                    body = encodedBody,
+                    contentType = "application/json",
+                    timeoutMs = 60_000L,
+                )
                 
-                if (response.status.value in 200..299) {
-                    val responseText = response.bodyAsText()
+                if (response.isSuccess) {
+                    val responseText = response.bodyText
                     
                     val geminiResponse = try {
                         val json = Json { 
@@ -839,16 +830,15 @@ open class WebscrapingTranslateEngine(
                     
                     return textParts.joinToString("")
                 } else {
-                    val errorBody = response.bodyAsText()
+                    val errorBody = response.bodyText
                     
                     // Check for specific error codes
-                    when (response.status.value) {
+                    when (response.statusCode) {
                         400 -> throw Exception("Invalid request: $errorBody")
                         401 -> throw Exception(Res.string.gemini_api_key_not_set.toString())
                         403 -> throw Exception("API key does not have permission")
                         404 -> throw Exception("Model $modelName not found or not available")
                         429 -> {
-                            val errorBody = response.bodyAsText()
                             if (errorBody.contains("You exceeded your current quota") || errorBody.contains("quota exceeded")) {
                                 throw Exception("You exceeded your current Gemini API quota. Please check your plan and billing details.")
                             } else {
@@ -858,12 +848,12 @@ open class WebscrapingTranslateEngine(
                         500, 501, 502, 503 -> {
                             // Server errors might be temporary, so we'll retry
                             retryCount++
-                            lastException = Exception("Google AI API server error (${response.status.value})")
+                            lastException = Exception("Google AI API server error (${response.statusCode})")
                             // Add a delay before retrying
                             delay((1000 * retryCount).toLong()) // Exponential backoff
                             continue
                         }
-                        else -> throw Exception("Gemini API error (${response.status.value}): $errorBody")
+                        else -> throw Exception("Gemini API error (${response.statusCode}): $errorBody")
                     }
                 }
             } catch (e: Exception) {
@@ -977,12 +967,13 @@ class GeminiTranslateEngine(httpClients: HttpClients, readerPreferences: ReaderP
                 )
             )
             
-            val response = client.default.post(apiUrl) {
-                contentType(io.ktor.http.ContentType.Application.Json)
-                setBody(requestBody)
-            }
+            val response = domainHttpClient.postText(
+                url = apiUrl,
+                body = requestBody,
+                contentType = "application/json",
+            )
             
-            val responseBody = response.bodyAsText()
+            val responseBody = response.bodyText
             val geminiResponse = json.decodeFromString<GeminiGenerateResponse>(responseBody)
             
             val generatedText = geminiResponse.candidates

@@ -1,8 +1,5 @@
 package ireader.domain.di
 
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.serialization.kotlinx.json.json
 import ireader.domain.plugins.PluginManager
 import ireader.domain.plugins.PluginPreferences
 import ireader.domain.plugins.PluginRegistry
@@ -39,18 +36,6 @@ import org.koin.dsl.module
 
 
 val DomainServices = module {
-    
-    // HTTP Client - LAZY: not needed at startup
-    single(createdAtStart = false) {
-        HttpClient {
-            install(ContentNegotiation) {
-                json(Json {
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                })
-            }
-        }
-    }
 
     // Download state - lightweight, can be singleton
     single<DownloadStateHolder> { DownloadStateHolder() }

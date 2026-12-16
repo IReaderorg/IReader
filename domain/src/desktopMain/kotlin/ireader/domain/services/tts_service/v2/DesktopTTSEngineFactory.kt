@@ -267,7 +267,8 @@ class DesktopGradioTTSEngineV2(
     }
     
     private val _events = MutableSharedFlow<EngineEvent>(extraBufferCapacity = 10)
-    private val httpClient = io.ktor.client.HttpClient()
+    private val httpClient: ireader.domain.http.DomainHttpClient =
+        org.koin.core.context.GlobalContext.get().get()
     private val audioPlayer = DesktopGradioAudioPlayer()
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     
@@ -404,7 +405,6 @@ class DesktopGradioTTSEngineV2(
         currentUtteranceId = null
         scope.cancel()
         engine.cleanup()
-        httpClient.close()
     }
     
     /**

@@ -1,11 +1,7 @@
 package ireader.domain.services.tts_service
 
-import io.ktor.client.*
-import io.ktor.client.call.*
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
 import ireader.core.log.Log
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.services.tts_service.player.GradioAudioGenerator
 import ireader.domain.services.tts_service.player.GradioAudioPlayback
 import kotlinx.coroutines.*
@@ -21,7 +17,7 @@ import ireader.domain.utils.extensions.currentTimeToLong
  */
 class GradioTTSEngineAdapter(
     private val config: GradioTTSConfig,
-    private val httpClient: HttpClient,
+    private val httpClient: DomainHttpClient,
     private val audioPlayer: GradioAudioPlayer
 ) : GradioAudioGenerator, GradioAudioPlayback {
     
@@ -201,19 +197,20 @@ class GradioTTSEngineAdapter(
         return tryCallEndpoint("$baseUrl/call/$apiName", requestBody)
     }
     
+    private fun authHeaders(extra: Map<String, String> = emptyMap()): Map<String, String> = buildMap {
+        putAll(extra)
+        config.apiKey?.let { put("Authorization", "Bearer $it") }
+    }
+
     private suspend fun tryCallEndpoint(apiUrl: String, requestBody: String): ByteArray? {
         return try {
-            val response = httpClient.post(apiUrl) {
-                contentType(ContentType.Application.Json)
-                config.apiKey?.let { header("Authorization", "Bearer $it") }
-                setBody(requestBody)
-            }
+            val response = httpClient.postText(apiUrl, requestBody, headers = authHeaders())
             
-            if (!response.status.isSuccess()) {
+            if (!response.isSuccess) {
                 return null
             }
             
-            val responseText = response.bodyAsText()
+            val responseText = response.bodyText
             
             // Extract event_id for SSE streaming
             val eventIdRegex = """"event_id":\s*"([^"]+)"""".toRegex()
@@ -229,13 +226,13 @@ class GradioTTSEngineAdapter(
                 if (!currentCoroutineContext().isActive) return null
                 
                 try {
-                    val resultResponse = httpClient.get("$apiUrl/$eventId") {
-                        config.apiKey?.let { header("Authorization", "Bearer $it") }
-                        header("Accept", "text/event-stream")
-                    }
+                    val resultResponse = httpClient.getText(
+                        url = "$apiUrl/$eventId",
+                        headers = authHeaders(mapOf("Accept" to "text/event-stream")),
+                    )
                     
-                    if (resultResponse.status.isSuccess()) {
-                        val parsed = parseSSEResponse(resultResponse.bodyAsText())
+                    if (resultResponse.isSuccess) {
+                        val parsed = parseSSEResponse(resultResponse.bodyText)
                         if (parsed != null) {
                             return parsed
                         }
@@ -263,14 +260,10 @@ class GradioTTSEngineAdapter(
         
         for (apiUrl in listOf("$baseUrl/api/predict", "$baseUrl/gradio_api/predict")) {
             try {
-                val response = httpClient.post(apiUrl) {
-                    contentType(ContentType.Application.Json)
-                    config.apiKey?.let { header("Authorization", "Bearer $it") }
-                    setBody(legacyBody)
-                }
+                val response = httpClient.postText(apiUrl, legacyBody, headers = authHeaders())
                 
-                if (response.status.isSuccess()) {
-                    val result = parseGradioResponse(response.bodyAsText())
+                if (response.isSuccess) {
+                    val result = parseGradioResponse(response.bodyText)
                     if (result != null) return result
                 }
             } catch (e: CancellationException) {
@@ -288,14 +281,10 @@ class GradioTTSEngineAdapter(
         
         for (apiUrl in listOf("$baseUrl/run/$apiName", "$baseUrl/gradio_api/run/$apiName")) {
             try {
-                val response = httpClient.post(apiUrl) {
-                    contentType(ContentType.Application.Json)
-                    config.apiKey?.let { header("Authorization", "Bearer $it") }
-                    setBody(requestBody)
-                }
+                val response = httpClient.postText(apiUrl, requestBody, headers = authHeaders())
                 
-                if (response.status.isSuccess()) {
-                    val result = parseGradioResponse(response.bodyAsText())
+                if (response.isSuccess) {
+                    val result = parseGradioResponse(response.bodyText)
                     if (result != null) return result
                 }
             } catch (e: CancellationException) {
@@ -314,23 +303,20 @@ class GradioTTSEngineAdapter(
         
         for (queuePrefix in listOf("$baseUrl/queue", "$baseUrl/gradio_api/queue")) {
             try {
-                val response = httpClient.post("$queuePrefix/join") {
-                    contentType(ContentType.Application.Json)
-                    config.apiKey?.let { header("Authorization", "Bearer $it") }
-                    setBody(queueBody)
-                }
+                val response = httpClient.postText("$queuePrefix/join", queueBody, headers = authHeaders())
                 
-                if (!response.status.isSuccess()) continue
+                if (!response.isSuccess) continue
                 
                 // Poll for result
                 repeat(30) {
                     if (!currentCoroutineContext().isActive) return null
                     delay(1000)
-                    val dataResponse = httpClient.get("$queuePrefix/data?session_hash=$sessionHash") {
-                        config.apiKey?.let { header("Authorization", "Bearer $it") }
-                    }
-                    if (dataResponse.status.isSuccess()) {
-                        val result = parseGradioResponse(dataResponse.bodyAsText())
+                    val dataResponse = httpClient.getText(
+                        url = "$queuePrefix/data?session_hash=$sessionHash",
+                        headers = authHeaders(),
+                    )
+                    if (dataResponse.isSuccess) {
+                        val result = parseGradioResponse(dataResponse.bodyText)
                         if (result != null) return result
                     }
                 }
@@ -494,22 +480,20 @@ class GradioTTSEngineAdapter(
     
     private suspend fun downloadAudio(url: String): ByteArray? {
         return try {
-            val response = httpClient.get(url) {
-                config.apiKey?.let { header("Authorization", "Bearer $it") }
-            }
+            val response = httpClient.getBytes(url, headers = authHeaders())
             
-            if (!response.status.isSuccess()) {
+            if (!response.isSuccess) {
                 return null
             }
             
-            val contentType = response.headers["Content-Type"]
+            val contentType = response.contentType
             
             // Check if response is HTML (error page)
             if (contentType?.contains("text/html") == true) {
                 return null
             }
             
-            val data: ByteArray = response.body()
+            val data = response.bodyBytes
             
             // Verify it's not an HTML error page
             if (isHtmlResponse(data)) {

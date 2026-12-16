@@ -1,6 +1,6 @@
 package ireader.domain.services.tts_service.player
 
-import io.ktor.client.*
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.services.tts_service.GradioAudioPlayer
 import ireader.domain.services.tts_service.GradioTTSConfig
 import ireader.domain.services.tts_service.GradioTTSEngineAdapter
@@ -23,7 +23,7 @@ import ireader.domain.services.tts_service.GradioTTSEngineAdapter
  * ```
  */
 class GradioTTSPlayerFactory(
-    private val httpClient: HttpClient,
+    private val httpClient: DomainHttpClient,
     private val audioPlayer: GradioAudioPlayer
 ) {
     /**
@@ -85,7 +85,7 @@ class GradioTTSPlayerFactory(
  * Extension function to create a player directly from a config.
  */
 fun GradioTTSConfig.createPlayer(
-    httpClient: HttpClient,
+    httpClient: DomainHttpClient,
     audioPlayer: GradioAudioPlayer,
     prefetchCount: Int = 3
 ): GradioTTSPlayer {

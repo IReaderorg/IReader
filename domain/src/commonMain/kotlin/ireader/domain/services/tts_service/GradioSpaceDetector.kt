@@ -1,11 +1,7 @@
 package ireader.domain.services.tts_service
 
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.isSuccess
 import ireader.core.log.Log
+import ireader.domain.http.DomainHttpClient
 import ireader.domain.utils.extensions.currentTimeToLong
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -91,7 +87,7 @@ object GradioSpaceDetector {
      * Prioritizes official Gradio 4/5 /gradio_api/info schema to discover all named endpoints.
      */
     suspend fun detectSpace(
-        httpClient: HttpClient,
+        httpClient: DomainHttpClient,
         rawUrl: String,
         apiKey: String? = null
     ): Result<GradioTTSConfig> {
@@ -110,17 +106,19 @@ object GradioSpaceDetector {
             "$normalizedUrl/config"
         )
 
+        val headers = buildMap {
+            if (!apiKey.isNullOrBlank()) {
+                put("Authorization", "Bearer $apiKey")
+            }
+            put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) IReader")
+        }
+
         for (endpoint in endpointsToTry) {
             try {
-                val response = httpClient.get(endpoint) {
-                    if (!apiKey.isNullOrBlank()) {
-                        header("Authorization", "Bearer $apiKey")
-                    }
-                    header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) IReader")
-                }
+                val response = httpClient.getText(endpoint, headers = headers)
 
-                if (response.status.isSuccess()) {
-                    val body = response.bodyAsText().trim()
+                if (response.isSuccess) {
+                    val body = response.bodyText.trim()
                     // Must be valid JSON object (avoid HTML 200 SPA fallbacks)
                     if (body.startsWith("{")) {
                         val config = parseGradioSchema(body, normalizedUrl, apiKey, rawUrl)

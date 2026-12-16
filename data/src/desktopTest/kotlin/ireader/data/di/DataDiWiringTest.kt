@@ -61,6 +61,7 @@ class DataDiWiringTest {
 
         try {
             val koin = app.koin
+            assertNotNull(koin.get<ireader.domain.http.DomainHttpClient>())
             assertNotNull(koin.get<CommunityRepository>())
             assertNotNull(koin.get<CommunityTranslationRepository>())
             assertNotNull(koin.get<AutoShareTranslationUseCase>())

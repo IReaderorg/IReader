@@ -1,8 +1,8 @@
 package ireader.domain.services.tts_service.player
 
-import io.ktor.client.*
-import io.ktor.client.engine.mock.*
-import io.ktor.http.*
+import ireader.domain.http.DomainHttpClient
+import ireader.domain.http.DomainHttpResponse
+import ireader.domain.http.FakeDomainHttpClient
 import ireader.domain.services.tts_service.GradioAudioPlayer
 import ireader.domain.services.tts_service.GradioTTSConfig
 import kotlinx.coroutines.test.*
@@ -14,22 +14,18 @@ import kotlin.test.*
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class GradioTTSPlayerFactoryTest {
     
-    private lateinit var mockHttpClient: HttpClient
+    private lateinit var mockHttpClient: DomainHttpClient
     private lateinit var mockAudioPlayer: MockGradioAudioPlayer
     private lateinit var factory: GradioTTSPlayerFactory
     
     @BeforeTest
     fun setup() {
-        mockHttpClient = HttpClient(MockEngine) {
-            engine {
-                addHandler { request ->
-                    respond(
-                        content = """{"data": [{"url": "https://test.com/audio.wav"}]}""",
-                        status = HttpStatusCode.OK,
-                        headers = headersOf(HttpHeaders.ContentType, "application/json")
-                    )
-                }
-            }
+        mockHttpClient = FakeDomainHttpClient {
+            DomainHttpResponse(
+                statusCode = 200,
+                bodyText = """{"data": [{"url": "https://test.com/audio.wav"}]}""",
+                headers = mapOf("Content-Type" to "application/json"),
+            )
         }
         mockAudioPlayer = MockGradioAudioPlayer()
         factory = GradioTTSPlayerFactory(mockHttpClient, mockAudioPlayer)
@@ -37,7 +33,7 @@ class GradioTTSPlayerFactoryTest {
     
     @AfterTest
     fun teardown() {
-        mockHttpClient.close()
+        // FakeDomainHttpClient requires no cleanup
     }
     
     @Test
