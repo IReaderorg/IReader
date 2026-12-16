@@ -12,7 +12,9 @@ import kotlin.time.ExperimentalTime
  */
 class ReadingProgressManager(
     private val historyRepository: HistoryRepository,
-    private val coroutineScope: CoroutineScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+    private val coroutineScope: CoroutineScope = CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.Default
+    )
 ) {
     /**
      * Updates reading progress for a chapter

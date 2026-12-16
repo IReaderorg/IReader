@@ -82,6 +82,7 @@ class DataStorePreferenceStore(
         return cachedPreferences.value ?: loaded
     }
 
+    @Suppress("TooGenericExceptionCaught")
     internal fun updateAsync(description: String, transform: (MutablePreferences) -> Unit) {
         val base = currentSnapshot()
         cachedPreferences.update { current ->

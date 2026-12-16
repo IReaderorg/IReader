@@ -134,7 +134,10 @@ class DataStorePreferenceStoreTest {
 
         scope.advanceUntilIdle()
         val reopened = DataStorePreferenceStore(backing, TestScope(StandardTestDispatcher(testScheduler)))
-        assertEquals(SamplePayload("custom", 7), reopened.getJsonObject("payload", SamplePayload("default", 0), SamplePayload.serializer()).get())
+        val restoredPayload = reopened
+            .getJsonObject("payload", SamplePayload("default", 0), SamplePayload.serializer())
+            .get()
+        assertEquals(SamplePayload("custom", 7), restoredPayload)
     }
 
     @Test

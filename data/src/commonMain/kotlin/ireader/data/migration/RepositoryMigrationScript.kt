@@ -18,8 +18,7 @@ import kotlinx.coroutines.launch
  * @property scope Coroutine scope for async operations
  */
 class RepositoryMigrationScript(
-    private val handler: DatabaseHandler,
-    private val scope: CoroutineScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + ioDispatcher)
+    private val handler: DatabaseHandler
 ) {
 
     /**
