@@ -1,7 +1,5 @@
 package ireader.presentation.ui.book.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.Download
@@ -22,10 +20,10 @@ import ireader.i18n.resources.*
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.AppIconMenu
+import ireader.presentation.ui.component.components.IDropdownMenuItem
+import ireader.presentation.ui.component.components.ToolbarActions
+import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.component.components.ReaderSearchField
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -35,9 +33,10 @@ fun ChapterBar(
     vm: BookDetailViewModel,
     chapters: List<Chapter>,
     onMap: () -> Unit,
-    onSortClick: () -> Unit
+    onSortClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         ChapterActions(
             count = chapters.size,
             currentPage = vm.chapterCurrentPage,
@@ -49,9 +48,19 @@ fun ChapterBar(
             },
             onLocate = onMap,
             onSort = onSortClick,
-            onDownloadRange = { vm.showChapterRangeDownloadDialog() }
+            onDownloadRange = vm::showChapterRangeDownloadDialog
         ) { close ->
-            ChapterDownloadMenu(vm, close)
+            if (vm.isPaginated) {
+                IDropdownMenuItem(
+                    localize(Res.string.load_all_chapters), close, vm::loadAllChapters, icon = Icons.Default.SelectAll
+                )
+                HorizontalDivider()
+            }
+            IDropdownMenuItem(localize(Res.string.download_all_unread), close, vm::downloadUnreadChapters)
+            IDropdownMenuItem(localize(Res.string.download_all_un_downloaded), close, vm::downloadUndownloadedChapters)
+            IDropdownMenuItem(localize(Res.string.download_chapter_range), close, vm::showChapterRangeDownloadDialog)
+            IDropdownMenuItem(localize(Res.string.download_next_chapters), close, vm::showDownloadNextChaptersDialog)
+            IDropdownMenuItem(localize(Res.string.download_all), close, { vm.book?.let(vm::startDownloadService) })
         }
         AnimatedChapterPaginationBar(
             visible = vm.isPaginated,
@@ -76,12 +85,12 @@ fun ChapterActions(
     onLocate: () -> Unit,
     onSort: () -> Unit,
     onDownloadRange: () -> Unit,
+    modifier: Modifier = Modifier,
     downloadMenu: @Composable ColumnScope.(close: () -> Unit) -> Unit
 ) {
-    var showDownloads by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     FlowRow(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically
@@ -109,57 +118,45 @@ fun ChapterActions(
                 )
             }
         }
-        ReaderGlassSurface {
-            Row {
-                Box {
-                    ChapterAction(
-                        Icons.Default.Download, localize(Res.string.download_chapters),
-                        onClick = { showDownloads = true }, onLongClick = onDownloadRange
-                    )
-                    DropdownMenu(expanded = showDownloads, onDismissRequest = { showDownloads = false }) {
-                        downloadMenu { showDownloads = false }
-                    }
-                }
-                ChapterAction(Icons.Default.Search, localize(Res.string.search), onToggleSearch, active = searching)
-                ChapterAction(Icons.Filled.Place, localize(Res.string.find_current_chapter), onLocate)
-                ChapterAction(Icons.Default.Sort, localize(Res.string.filter_and_sort), onSort)
-            }
+        ToolbarActions {
+            AppIconMenu(
+                icon = Icons.Default.Download,
+                contentDescription = localize(Res.string.download_chapters),
+                onLongClick = onDownloadRange,
+                onLongClickLabel = localize(Res.string.download_chapter_range),
+                content = downloadMenu
+            )
+            AppIconButton(
+                imageVector = Icons.Default.Search,
+                contentDescription = localize(Res.string.search),
+                onClick = onToggleSearch,
+                active = searching
+            )
+            AppIconButton(
+                imageVector = Icons.Filled.Place,
+                contentDescription = localize(Res.string.find_current_chapter),
+                onClick = onLocate
+            )
+            AppIconButton(
+                imageVector = Icons.Default.Sort,
+                contentDescription = localize(Res.string.filter_and_sort),
+                onClick = onSort
+            )
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChapterAction(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    active: Boolean = false
+fun ChapterSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(48.dp).clip(CircleShape)
-            .combinedClickable(
-                role = Role.Button,
-                onClick = onClick,
-                onLongClick = onLongClick,
-                onLongClickLabel = if (onLongClick != null) localize(Res.string.download_chapter_range) else null
-            )
-            .padding(4.dp)
-            .then(if (active) Modifier.background(colors.primary, CircleShape) else Modifier),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, label, Modifier.size(20.dp), if (active) colors.onPrimary else colors.onSurface)
-    }
-}
-
-@Composable
-fun ChapterSearchField(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     ReaderSearchField(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         query = query,
         hint = localize(Res.string.chapter_search_hint),
         onValueChange = onQueryChange,
@@ -168,65 +165,5 @@ fun ChapterSearchField(query: String, onQueryChange: (String) -> Unit, onClose: 
             focus.clearFocus()
         },
         onClose = onClose
-    )
-}
-
-@Composable
-private fun ChapterDownloadMenu(vm: BookDetailViewModel, close: () -> Unit) {
-    // Load all chapters option (only for paginated sources)
-    if (vm.isPaginated) {
-        DropdownMenuItem(
-            text = { Text(localize(Res.string.load_all_chapters)) },
-            onClick = {
-                close()
-                vm.loadAllChapters()
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.SelectAll,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        )
-        HorizontalDivider()
-    }
-
-    DropdownMenuItem(
-        text = { Text(localize(Res.string.download_all_unread)) },
-        onClick = {
-            close()
-            vm.downloadUnreadChapters()
-        }
-    )
-    DropdownMenuItem(
-        text = { Text(localize(Res.string.download_all_un_downloaded)) },
-        onClick = {
-            close()
-            vm.downloadUndownloadedChapters()
-        }
-    )
-    DropdownMenuItem(
-        text = { Text(localize(Res.string.download_chapter_range)) },
-        onClick = {
-            close()
-            vm.showChapterRangeDownloadDialog()
-        }
-    )
-    DropdownMenuItem(
-        text = { Text(localize(Res.string.download_next_chapters)) },
-        onClick = {
-            close()
-            vm.showDownloadNextChaptersDialog()
-        }
-    )
-    DropdownMenuItem(
-        text = { Text(localize(Res.string.download_all)) },
-        onClick = {
-            close()
-            vm.book?.let { book ->
-                vm.startDownloadService(book)
-            }
-        }
     )
 }

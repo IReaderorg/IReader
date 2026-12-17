@@ -67,7 +67,9 @@ fun AppIconMenu(
     contentDescription: String,
     modifier: Modifier = Modifier,
     active: Boolean? = null,
-    content: @Composable (dismiss: () -> Unit) -> Unit
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -75,6 +77,8 @@ fun AppIconMenu(
             imageVector = icon,
             contentDescription = contentDescription,
             onClick = { expanded = true },
+            onLongClick = onLongClick,
+            onLongClickLabel = onLongClickLabel,
             active = active
         )
         IDropdownMenu(

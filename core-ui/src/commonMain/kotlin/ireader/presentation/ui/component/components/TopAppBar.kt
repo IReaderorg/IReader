@@ -43,10 +43,13 @@ import ireader.presentation.ui.core.theme.AppColors
 
 /** Toolbar callers supply actions. Both bar sizes share the same surface and spacing. */
 @Composable
-private fun ToolbarActions(actions: (@Composable RowScope.() -> Unit)?) {
+fun ToolbarActions(
+    modifier: Modifier = Modifier,
+    actions: (@Composable RowScope.() -> Unit)?
+) {
     if (actions == null) return
     ReaderGlassSurface(
-        modifier = Modifier.padding(end = 8.dp),
+        modifier = modifier,
         contentColor = LocalContentColor.current
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, content = actions)
@@ -70,7 +73,7 @@ fun Toolbar(
         title = title,
         modifier = if (applyInsets) modifier.statusBarsPadding() else modifier,
         navigationIcon = navigationIcon,
-        actions = { ToolbarActions(actions) },
+        actions = { ToolbarActions(Modifier.padding(end = 8.dp), actions) },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = backgroundColor,
             titleContentColor = contentColor,
@@ -127,7 +130,7 @@ fun MidSizeToolbar(
             modifier = if (applyInsets) Modifier.statusBarsPadding() else Modifier,
             title = title,
             navigationIcon = navigationIcon,
-            actions = { ToolbarActions(actions) },
+            actions = { ToolbarActions(Modifier.padding(end = 8.dp), actions) },
             colors = TopAppBarDefaults.mediumTopAppBarColors(
                 containerColor = backgroundColor,
                 titleContentColor = contentColor,

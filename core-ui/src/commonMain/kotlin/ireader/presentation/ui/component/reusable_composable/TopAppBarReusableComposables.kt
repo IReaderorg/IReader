@@ -178,6 +178,7 @@ fun AppIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
@@ -195,6 +196,7 @@ fun AppIconButton(
                 enabled = enabled,
                 role = Role.Button,
                 onLongClick = onLongClick,
+                onLongClickLabel = onLongClickLabel,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
@@ -217,12 +219,14 @@ fun AppIconButton(
     onLongClick: (() -> Unit)? = null,
     tint: Color = LocalContentColor.current,
     enabled: Boolean = true,
-    active: Boolean? = null
+    active: Boolean? = null,
+    onLongClickLabel: String? = null
 ) {
     val colors = MaterialTheme.colorScheme
     AppIconButton(
         onClick = onClick,
         onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
         modifier = if (active == null) modifier else modifier.semantics { selected = active },
         enabled = enabled,
         colors = IconButtonDefaults.iconButtonColors(

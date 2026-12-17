@@ -61,7 +61,7 @@ fun BookStatsCard(
 }
 
 @Composable
-private fun Stat(label: String, value: String, modifier: Modifier, interactive: Boolean = false) {
+private fun Stat(label: String, value: String, modifier: Modifier = Modifier, interactive: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {},

@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -51,6 +53,7 @@ import ireader.presentation.ui.book.components.ChapterSearchField
 import ireader.presentation.ui.book.components.ChapterListFilterBar
 import ireader.presentation.ui.book.viewmodel.ChaptersFilters
 import ireader.presentation.ui.component.components.ChapterRow
+import ireader.presentation.ui.component.components.IDropdownMenuItem
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -101,32 +104,51 @@ class ChapterListComposeTest {
     fun chapterActionsWrapAndKeepTheDownloadShortcut() = runComposeUiTest {
         val strings = LocalizeHelper()
         val invoked = mutableListOf<String>()
+        val searching = mutableStateOf(false)
         setContent {
             CompositionLocalProvider(LocalLocalizeHelper provides strings, LocalDensity provides Density(1f, 1.4f)) {
                 MaterialTheme {
                     Box(Modifier.width(320.dp)) {
                         ChapterActions(
-                            count = 1234, currentPage = 3, totalPages = 10, searching = false,
-                            onToggleSearch = { invoked += "search" },
+                            modifier = Modifier.testTag("chapter-actions"),
+                            count = 1234, currentPage = 3, totalPages = 10, searching = searching.value,
+                            onToggleSearch = {
+                                searching.value = !searching.value
+                                invoked += "search"
+                            },
                             onLocate = { invoked += "locate" },
                             onSort = { invoked += "sort" },
                             onDownloadRange = { invoked += "range" },
-                            downloadMenu = { }
+                            downloadMenu = { dismiss ->
+                                IDropdownMenuItem(
+                                    label = "Unread",
+                                    onDismiss = dismiss,
+                                    onClick = { invoked += "unread" }
+                                )
+                            }
                         )
                     }
                 }
             }
         }
+        onNodeWithTag("chapter-actions").assertIsDisplayed()
         onNodeWithText("1234").assertIsDisplayed()
         onNodeWithText("3 / 10", substring = true).assertIsDisplayed()
+        val search = onNodeWithContentDescription(strings.localize(Res.string.search))
+        search.assertIsNotSelected()
         listOf(Res.string.search, Res.string.find_current_chapter, Res.string.filter_and_sort).forEach { label ->
             onNodeWithContentDescription(strings.localize(label))
                 .assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
         }
-        onNodeWithContentDescription(strings.localize(Res.string.download_chapters))
+        search.assertIsSelected()
+        val download = onNodeWithContentDescription(strings.localize(Res.string.download_chapters))
+        download.performClick()
+        onNodeWithText("Unread").assertIsDisplayed().performClick()
+        onNodeWithText("Unread").assertDoesNotExist()
+        download
             .assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             .performSemanticsAction(SemanticsActions.OnLongClick)
-        runOnIdle { assertEquals(listOf("search", "locate", "sort", "range"), invoked) }
+        runOnIdle { assertEquals(listOf("search", "locate", "sort", "unread", "range"), invoked) }
     }
 
     @Test
@@ -174,12 +196,14 @@ class ChapterListComposeTest {
                 MaterialTheme {
                     Box(Modifier.width(320.dp)) {
                         ChapterSearchField(
+                            modifier = Modifier.testTag("chapter-search"),
                             query = query.value, onQueryChange = { query.value = it }, onClose = { closed = true }
                         )
                     }
                 }
             }
         }
+        onNodeWithTag("chapter-search").assertIsDisplayed()
         val field = onNode(hasSetTextAction())
         field.assertIsFocused().performTextInput("Harbour")
         field.performImeAction()
