@@ -1,12 +1,17 @@
 package ireader.desktop.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -16,7 +21,9 @@ import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,11 +36,13 @@ import ireader.domain.models.entities.Book
 import ireader.i18n.LocalizeHelper
 import ireader.presentation.ui.book.components.BookStatsCard
 import ireader.presentation.ui.book.components.ModernActionButtons
+import ireader.presentation.ui.book.components.ModernBookBackdrop
 import ireader.presentation.ui.book.components.ModernBookHeader
 import ireader.presentation.ui.book.components.ModernBookSummary
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class BookDetailComposeTest {
@@ -135,5 +144,24 @@ class BookDetailComposeTest {
         assertEquals(novel.description, copy)
         onNodeWithContentDescription("Collapse synopsis").performClick()
         onNodeWithText("Mystery").assertDoesNotExist()
+    }
+
+    @Test
+    fun missingCoversUseTheThemeAndHiddenBackdropsLeaveThePageUntouched() = runComposeUiTest {
+        val hidden = mutableStateOf(false)
+        setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp).height(380.dp).background(Color.White).testTag("backdrop")) {
+                    ModernBookBackdrop(book, hideBackdrop = hidden.value)
+                }
+            }
+        }
+        val page = onNodeWithTag("backdrop")
+        val tinted = page.captureToImage().toPixelMap()
+        val top = tinted[150, 14]
+        assertTrue(top.red > 0.68f && top.blue > top.red, "Use a light theme tint in place of an empty image")
+        assertEquals(Color.White, tinted[150, 379])
+        hidden.value = true
+        assertEquals(Color.White, page.captureToImage().toPixelMap()[150, 14])
     }
 }

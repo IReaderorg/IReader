@@ -422,7 +422,11 @@ data class BookDetailScreenSpec constructor(
                         topBarScrollBehavior = scrollBehavior,
                         snackbarHostState = snackbarHostState,
                         topBar = { scrollBehavior ->
+                            val showTitle by remember(scrollState, isTablet) {
+                                derivedStateOf { !isTablet && scrollState.firstVisibleItemIndex > 1 }
+                            }
                             BookDetailTopAppBar(
+                                title = state.book.title.takeIf { showTitle },
                                 scrollBehavior = scrollBehavior,
                                 onRefresh = onRefresh,
                                 onPopBackStack = navigationCallbacks.onPopBackStack,

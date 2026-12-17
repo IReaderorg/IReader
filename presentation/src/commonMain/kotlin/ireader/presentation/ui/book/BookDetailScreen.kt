@@ -301,6 +301,7 @@ fun BookDetailScreen(
             startContent = {
                 // Left panel: Book info with modern UI
                 BookInfoPanel(
+                    topPadding = appbarPadding,
                     book = book,
                     source = source,
                     isSummaryExpanded = isSummaryExpanded,
@@ -329,6 +330,7 @@ fun BookDetailScreen(
                 // Right panel: Chapters with bottom bar overlay
                 Box(modifier = Modifier.fillMaxSize()) {
                     ChapterListPanel(
+                        topPadding = appbarPadding,
                         vm = vm,
                         chapters = chapters.value,
                         scrollState = scrollState,
@@ -584,6 +586,7 @@ fun BookDetailScreen(
  */
 @Composable
 private fun BookInfoPanel(
+    topPadding: Dp,
     book: Book,
     source: Source?,
     isSummaryExpanded: Boolean,
@@ -617,12 +620,8 @@ private fun BookInfoPanel(
         
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+            contentPadding = PaddingValues(top = topPadding, bottom = 16.dp)
         ) {
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-            }
             
             item {
                 ModernBookHeader(
@@ -696,6 +695,7 @@ private fun BookInfoPanel(
  */
 @Composable
 private fun ChapterListPanel(
+    topPadding: Dp,
     vm: BookDetailViewModel,
     chapters: List<Chapter>,
     scrollState: LazyListState,
@@ -766,7 +766,7 @@ private fun ChapterListPanel(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Top,
             state = scrollState,
-            contentPadding = PaddingValues(top = 72.dp, bottom = bottomPadding + 80.dp) // Scaffold bottom padding + extra space
+            contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 80.dp) // Scaffold bottom padding + extra space
         ) {
             item(key = "chapter_bar") {
                 ChapterBar(

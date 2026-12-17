@@ -225,7 +225,7 @@ class DesktopUiPreviewTest {
                 ModernBookSummary(book, false, {}, {})
             }
             ModernRegularChapterDetailTopAppBar(
-                source = null, onDownload = {}, onRefresh = {}, onPopBackStack = {},
+                title = null, source = null, onDownload = {}, onRefresh = {}, onPopBackStack = {},
                 onCommand = {}, onInfo = {}, scrollBehavior = null
             )
         }

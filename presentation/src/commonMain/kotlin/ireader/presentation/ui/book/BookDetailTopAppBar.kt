@@ -1,27 +1,13 @@
 package ireader.presentation.ui.book
 
-import ireader.presentation.ui.component.animations.AnimatedVisibility
-import ireader.presentation.ui.component.animations.animateFloatAsState
 import ireader.presentation.ui.component.animations.tween
-import ireader.presentation.ui.component.animations.fadeIn
-import ireader.presentation.ui.component.animations.fadeOut
-import ireader.presentation.ui.component.animations.scaleIn
-import ireader.presentation.ui.component.animations.scaleOut
-import ireader.presentation.ui.component.animations.slideInVertically
-import ireader.presentation.ui.component.animations.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.text.style.TextOverflow
+import ireader.presentation.ui.component.animations.Crossfade
+import ireader.presentation.ui.component.components.ReaderGlassSurface
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import ireader.core.icons.Icons
 import ireader.core.icons.automirrored.filled.ArrowBack
 import ireader.core.icons.filled.Autorenew
@@ -37,28 +23,17 @@ import ireader.core.icons.filled.Tune
 import ireader.core.icons.outlined.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import ireader.core.source.Source
 import ireader.core.source.model.Command
@@ -68,21 +43,10 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.components.IDropdownMenu
 import ireader.presentation.ui.component.components.IDropdownMenuItem
-import ireader.presentation.ui.component.components.Toolbar
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
-import ireader.presentation.ui.component.reusable_composable.BigSizeTextComposable
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
-/**
- * Modern Book Detail TopAppBar with enhanced UI/UX features.
- * 
- * Design principles:
- * - Back button is always visible and accessible (pinned)
- * - Smooth animations for toolbar elements
- * - Gradient background that appears on scroll
- * - Modern circular icon buttons with press feedback
- * - Animated visibility for action buttons
- */
+/** The pinned toolbar has one slot for standard and multi-select actions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookDetailTopAppBar(
@@ -106,45 +70,40 @@ fun BookDetailTopAppBar(
     isArchived: Boolean = false,
     onShareBook: () -> Unit = {},
     onExportEpub: () -> Unit = {},
+    title: String? = null
 ) {
-    // Animate between regular and edit mode with crossfade
-    AnimatedVisibility(
-        visible = !hasSelection,
-        enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.95f, animationSpec = tween(200)),
-        exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.95f, animationSpec = tween(150))
-    ) {
-        ModernRegularChapterDetailTopAppBar(
-            modifier = modifier,
-            onPopBackStack = onPopBackStack,
-            scrollBehavior = scrollBehavior,
-            onCommand = onCommand,
-            onRefresh = onRefresh,
-            source = source,
-            onDownload = onDownload,
-            onInfo = onInfo,
-            onArchive = onArchive,
-            onUnarchive = onUnarchive,
-            isArchived = isArchived,
-            onExportEpub = onExportEpub,
-            onShareBook = onShareBook
-        )
-    }
-    
-    AnimatedVisibility(
-        visible = hasSelection,
-        enter = fadeIn(tween(200)) + slideInVertically(initialOffsetY = { -it / 2 }),
-        exit = fadeOut(tween(150)) + slideOutVertically(targetOffsetY = { -it / 2 })
-    ) {
-        EditModeChapterDetailTopAppBar(
-            modifier = modifier.padding(paddingValues),
-            selectionSize = selectionSize,
-            onClickCancelSelection = onClickCancelSelection,
-            onClickSelectAll = onClickSelectAll,
-            onClickInvertSelection = onClickInvertSelection,
-            onSelectBetween = onSelectBetween,
-            scrollBehavior = scrollBehavior,
-            paddingValues = paddingValues
-        )
+    Crossfade(
+        targetState = hasSelection,
+        modifier = modifier.padding(paddingValues),
+        animationSpec = tween(120),
+        label = "Chapter selection"
+    ) { selecting ->
+        if (selecting) {
+            EditModeChapterDetailTopAppBar(
+                selectionSize = selectionSize,
+                onClickCancelSelection = onClickCancelSelection,
+                onClickSelectAll = onClickSelectAll,
+                onClickInvertSelection = onClickInvertSelection,
+                onSelectBetween = onSelectBetween,
+                scrollBehavior = scrollBehavior
+            )
+        } else {
+            ModernRegularChapterDetailTopAppBar(
+                onPopBackStack = onPopBackStack,
+                scrollBehavior = scrollBehavior,
+                onCommand = onCommand,
+                onRefresh = onRefresh,
+                source = source,
+                onDownload = onDownload,
+                onInfo = onInfo,
+                onArchive = onArchive,
+                onUnarchive = onUnarchive,
+                isArchived = isArchived,
+                onExportEpub = onExportEpub,
+                onShareBook = onShareBook,
+                title = title
+            )
+        }
     }
 }
 
@@ -166,152 +125,76 @@ fun ModernRegularChapterDetailTopAppBar(
     onUnarchive: () -> Unit = {},
     isArchived: Boolean = false,
     onShareBook: () -> Unit = {},
-    onExportEpub: () -> Unit = {}
+    onExportEpub: () -> Unit = {},
+    title: String? = null
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val (dropDownState, setDropDownState) = remember { mutableStateOf(false) }
     
-    // Track scroll state for gradient background animation
-    val scrollProgress = scrollBehavior?.state?.collapsedFraction ?: 0f
-    val animatedScrollProgress by animateFloatAsState(
-        targetValue = scrollProgress,
-        animationSpec = tween(150),
-        label = "scrollProgress"
-    )
-    
-    // Calculate background alpha based on scroll
-    val backgroundAlpha = (animatedScrollProgress * 1.2f).coerceIn(0f, 1f)
-    
-    Box(modifier = modifier.statusBarsPadding()) {
-        // Animated gradient background that appears on scroll
-        if (backgroundAlpha > 0.01f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer { alpha = backgroundAlpha }
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.surface,
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                                Color.Transparent
-                            ),
-                            startY = 0f,
-                            endY = 200f
-                        )
-                    )
-                    .padding(bottom = 32.dp)
-            )
-        }
-        
-        TopAppBar(
-            modifier = Modifier.align(Alignment.TopCenter),
-            title = {},
-            navigationIcon = {
-                // Modern back button with press animation
-                PressableIconButton(
-                    onClick = onPopBackStack,
+    val colors = MaterialTheme.colorScheme
+    val background = if (title == null) Color.Transparent else colors.surface.copy(alpha = 0.96f)
+    TopAppBar(
+        modifier = modifier,
+        title = {
+            if (title != null) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        navigationIcon = {
+            ReaderGlassSurface(Modifier.padding(start = 8.dp), elevated = true) {
+                AppIconButton(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = localizeHelper.localize(Res.string.go_back),
-                    icon = Icons.AutoMirrored.Filled.ArrowBack
+                    onClick = onPopBackStack
                 )
-            },
-            actions = {
-                // Refresh button with press animation
-                PressableIconButton(
-                    onClick = onRefresh,
-                    contentDescription = localizeHelper.localize(Res.string.refresh),
-                    icon = Icons.Default.Autorenew
-                )
-                
-                Spacer(modifier = Modifier.width(4.dp))
-                
-                // More options menu
-                Box {
-                    PressableIconButton(
-                        onClick = { setDropDownState(true) },
-                        contentDescription = localize(Res.string.more_options),
-                        icon = Icons.Outlined.MoreVert
+            }
+        },
+        actions = {
+            ReaderGlassSurface(Modifier.padding(end = 8.dp), elevated = true) {
+                Row {
+                    AppIconButton(
+                        imageVector = Icons.Default.Autorenew,
+                        contentDescription = localizeHelper.localize(Res.string.refresh),
+                        onClick = onRefresh
                     )
-                    
-                    EnhancedDropdownMenu(
-                        expanded = dropDownState,
-                        onDismiss = { setDropDownState(false) },
-                        source = source,
-                        onShareBook = { onShareBook(); setDropDownState(false) },
-                        onExportEpub = { onExportEpub(); setDropDownState(false) },
-                        onInfo = { onInfo(); setDropDownState(false) },
-                        onCommand = { onCommand(); setDropDownState(false) },
-                        onDownload = { onDownload(); setDropDownState(false) },
-                        onArchive = { onArchive(); setDropDownState(false) },
-                        onUnarchive = { onUnarchive(); setDropDownState(false) },
-                        isArchived = isArchived,
-                        localizeHelper = localizeHelper
-                    )
+                    Box {
+                        AppIconButton(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = localize(Res.string.more_options),
+                            onClick = { setDropDownState(true) }
+                        )
+                        EnhancedDropdownMenu(
+                            expanded = dropDownState,
+                            onDismiss = { setDropDownState(false) },
+                            source = source,
+                            onShareBook = { setDropDownState(false); onShareBook() },
+                            onExportEpub = { setDropDownState(false); onExportEpub() },
+                            onInfo = { setDropDownState(false); onInfo() },
+                            onCommand = { setDropDownState(false); onCommand() },
+                            onDownload = { setDropDownState(false); onDownload() },
+                            onArchive = { setDropDownState(false); onArchive() },
+                            onUnarchive = { setDropDownState(false); onUnarchive() },
+                            isArchived = isArchived,
+                            localizeHelper = localizeHelper
+                        )
+                    }
                 }
-                
-                Spacer(modifier = Modifier.width(8.dp))
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-                navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
-                actionIconContentColor = MaterialTheme.colorScheme.onBackground
-            ),
-            scrollBehavior = scrollBehavior
-        )
-    }
-}
-
-/**
- * Pressable icon button with scale animation feedback.
- */
-@Composable
-private fun PressableIconButton(
-    onClick: () -> Unit,
-    contentDescription: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.85f else 1f,
-        animationSpec = tween(100),
-        label = "buttonScale"
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = background,
+            scrolledContainerColor = background
+        ),
+        scrollBehavior = scrollBehavior
     )
-    
-    Surface (
-        modifier = modifier
-            .padding(start = 8.dp)
-            .size(40.dp)
-            .graphicsLayer { 
-                scaleX = scale
-                scaleY = scale
-            },
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-        shadowElevation = 2.dp,
-        tonalElevation = 1.dp,
-
-    ) {
-        IconButton(
-            onClick = onClick,
-            modifier = Modifier.fillMaxSize(),
-            interactionSource = interactionSource
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
 }
 
-/**
- * Enhanced dropdown menu with better animations and styling.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EnhancedDropdownMenu(
@@ -433,51 +316,52 @@ private fun EditModeChapterDetailTopAppBar(
     onClickSelectAll: () -> Unit,
     onClickInvertSelection: () -> Unit,
     onSelectBetween: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior? = null,
-    paddingValues: PaddingValues
+    scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    Surface(
+    val colors = MaterialTheme.colorScheme
+    TopAppBar(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.95f),
-        tonalElevation = 2.dp
-    ) {
-        Toolbar(
-            title = { 
-                BigSizeTextComposable(
-                    text = "$selectionSize",
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                ) 
-            },
-            navigationIcon = {
-                AppIconButton(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = localize(Res.string.close),
-                    onClick = onClickCancelSelection,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            },
-            actions = {
-                AppIconButton(
-                    imageVector = Icons.Default.SelectAll,
-                    contentDescription = localize(Res.string.select_all),
-                    onClick = onClickSelectAll,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                AppIconButton(
-                    imageVector = Icons.Default.FlipToBack,
-                    contentDescription = localize(Res.string.select_inverted),
-                    onClick = onClickInvertSelection,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                AppIconButton(
-                    imageVector = Icons.Default.SyncAlt,
-                    contentDescription = localize(Res.string.select_between),
-                    onClick = onSelectBetween,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            },
-            backgroundColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        )
-    }
+        title = {
+            Text(
+                text = selectionSize.toString(),
+                maxLines = 1,
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.onPrimaryContainer
+            )
+        },
+        navigationIcon = {
+            AppIconButton(
+                imageVector = Icons.Default.Close,
+                contentDescription = localize(Res.string.close),
+                onClick = onClickCancelSelection,
+                tint = colors.onPrimaryContainer
+            )
+        },
+        actions = {
+            ReaderGlassSurface(modifier = Modifier.padding(end = 8.dp)) {
+                Row {
+                    AppIconButton(
+                        imageVector = Icons.Default.SelectAll,
+                        contentDescription = localize(Res.string.select_all),
+                        onClick = onClickSelectAll
+                    )
+                    AppIconButton(
+                        imageVector = Icons.Default.FlipToBack,
+                        contentDescription = localize(Res.string.select_inverted),
+                        onClick = onClickInvertSelection
+                    )
+                    AppIconButton(
+                        imageVector = Icons.Default.SyncAlt,
+                        contentDescription = localize(Res.string.select_between),
+                        onClick = onSelectBetween
+                    )
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.primaryContainer,
+            scrolledContainerColor = colors.primaryContainer
+        ),
+        scrollBehavior = scrollBehavior
+    )
 }
