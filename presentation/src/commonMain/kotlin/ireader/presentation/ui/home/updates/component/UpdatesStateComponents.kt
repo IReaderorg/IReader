@@ -31,9 +31,9 @@ import ireader.i18n.resources.no_new_update_available
 import ireader.i18n.resources.no_updates_hint
 import ireader.presentation.ui.component.LocalNavigationOverlayHeight
 import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.ui.EmptyScreen
-import ireader.presentation.ui.home.HomeToolbarAction
 import ireader.presentation.ui.home.updates.viewmodel.UpdateProgress
 import ireader.presentation.ui.home.updates.viewmodel.UpdatesScreenState
 
@@ -127,10 +127,22 @@ fun BoxScope.UpdateEditBar(
     ) {
         Row(Modifier.padding(4.dp)) {
             if (canDownload) {
-                HomeToolbarAction(Icons.Default.GetApp, localize(Res.string.download), onBottomBarDownload)
+                AppIconButton(
+                    imageVector = Icons.Default.GetApp,
+                    contentDescription = localize(Res.string.download),
+                    onClick = onBottomBarDownload
+                )
             }
-            HomeToolbarAction(Icons.Default.BookmarkBorder, localize(Res.string.bookmark), onBottomBookMark)
-            HomeToolbarAction(Icons.Default.Done, localize(Res.string.mark_as_read), onBottomBarMarkAsRead)
+            AppIconButton(
+                imageVector = Icons.Default.BookmarkBorder,
+                contentDescription = localize(Res.string.bookmark),
+                onClick = onBottomBookMark
+            )
+            AppIconButton(
+                imageVector = Icons.Default.Done,
+                contentDescription = localize(Res.string.mark_as_read),
+                onClick = onBottomBarMarkAsRead
+            )
         }
     }
 }

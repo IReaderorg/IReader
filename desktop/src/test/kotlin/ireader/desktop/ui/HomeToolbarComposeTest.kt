@@ -33,6 +33,7 @@ import ireader.i18n.resources.add_repository
 import ireader.i18n.resources.all_categories
 import ireader.i18n.resources.all_time
 import ireader.i18n.resources.browse_settings
+import ireader.i18n.resources.close
 import ireader.i18n.resources.delete
 import ireader.i18n.resources.delete_all_histories
 import ireader.i18n.resources.filter
@@ -40,13 +41,16 @@ import ireader.i18n.resources.filter_by_category
 import ireader.i18n.resources.global_search
 import ireader.i18n.resources.group_by_novel
 import ireader.i18n.resources.import_epub
+import ireader.i18n.resources.invert_selection
 import ireader.i18n.resources.migrate_from_source
 import ireader.i18n.resources.more_options
 import ireader.i18n.resources.more_options_1
 import ireader.i18n.resources.past_7_days
 import ireader.i18n.resources.refresh
 import ireader.i18n.resources.search
+import ireader.i18n.resources.select_all
 import ireader.i18n.resources.update_all
+import ireader.i18n.resources.update_selected
 import ireader.presentation.core.toDomainColor
 import ireader.presentation.ui.core.theme.AppColors
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
@@ -56,6 +60,7 @@ import ireader.presentation.ui.home.library.LibraryScreenTopBar
 import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
 import ireader.presentation.ui.home.sources.extension.UnifiedSourceTopAppBar
 import ireader.presentation.ui.home.updates.component.UpdatesRegularToolbar
+import ireader.presentation.ui.home.updates.component.UpdatesToolbar
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -223,5 +228,35 @@ class HomeToolbarComposeTest {
             onNodeWithText(strings.localize(label)).assertIsDisplayed().performClick()
         }
         assertEquals(listOf("search", "refresh", "global", "add", "settings", "migrate"), actions)
+    }
+
+    @Test
+    fun bulkUpdateActionsStayReachableWithALargeSelection() = runComposeUiTest {
+        val actions = mutableListOf<String>()
+        setContent {
+            ToolbarTheme {
+                CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                    Box(Modifier.width(320.dp)) {
+                        UpdatesToolbar(
+                            selectionSize = 1000, selectedCategoryId = null,
+                            onClickCancelSelection = { actions += "close" },
+                            onClickSelectAll = { actions += "all" },
+                            onClickFlipSelection = { actions += "invert" },
+                            onClickUpdateSelected = { actions += "download" },
+                            onClickRefresh = {}, onClickDelete = {}
+                        )
+                    }
+                }
+            }
+        }
+        onNodeWithText("1000").assertIsDisplayed()
+        val buttons = listOf(
+            Res.string.select_all, Res.string.invert_selection, Res.string.update_selected, Res.string.close
+        )
+        for (label in buttons) {
+            onNodeWithContentDescription(strings.localize(label))
+                .assertWidthIsAtLeast(48.dp).assertIsDisplayed().performTouchInput { click() }
+        }
+        assertEquals(listOf("all", "invert", "download", "close"), actions)
     }
 }

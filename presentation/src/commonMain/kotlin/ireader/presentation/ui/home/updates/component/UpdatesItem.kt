@@ -41,7 +41,7 @@ import ireader.i18n.resources.unread
 import ireader.i18n.resources.view_novel_details
 import ireader.presentation.ui.component.components.IBookImageComposable
 import ireader.presentation.ui.component.components.ReaderCheckbox
-import ireader.presentation.ui.home.HomeToolbarAction
+import ireader.presentation.ui.component.reusable_composable.AppIconButton
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -87,7 +87,11 @@ fun UpdatesItem(
         UpdateTitle(book, isSelected, Modifier.weight(1f).padding(start = 12.dp))
         ReaderCheckbox(isSelected, localize(Res.string.select), { onLongClickItem(book) })
         if (isDownloadable) {
-            HomeToolbarAction(Icons.Outlined.Download, localize(Res.string.download), { onClickDownload(book) })
+            AppIconButton(
+                imageVector = Icons.Outlined.Download,
+                contentDescription = localize(Res.string.download),
+                onClick = { onClickDownload(book) }
+            )
         } else {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.CheckCircleOutline, localize(Res.string.downloaded), tint = colors.primary)

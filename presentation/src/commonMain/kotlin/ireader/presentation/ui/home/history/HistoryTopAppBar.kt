@@ -1,14 +1,11 @@
 package ireader.presentation.ui.home.history
 
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.focus.FocusRequester
@@ -33,12 +30,12 @@ import ireader.i18n.resources.relative_time_today
 import ireader.i18n.resources.search
 import ireader.i18n.resources.search_history
 import ireader.i18n.resources.yesterday
+import ireader.presentation.ui.component.components.AppIconMenu
+import ireader.presentation.ui.component.components.IDropdownMenuItem
 import ireader.presentation.ui.component.components.ReaderSearchField
-import ireader.presentation.ui.home.HomeMenuItem
+import ireader.presentation.ui.component.components.Toolbar
+import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.home.HomeTitle
-import ireader.presentation.ui.home.HomeToolbarAction
-import ireader.presentation.ui.home.HomeToolbarActions
-import ireader.presentation.ui.home.HomeToolbarMenu
 import ireader.presentation.ui.home.history.viewmodel.DateFilter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,7 +58,7 @@ fun HistoryTopAppBar(
 
     if (searchMode) {
         val focusManager = LocalFocusManager.current
-        TopAppBar(
+        Toolbar(
             scrollBehavior = scrollBehavior,
             title = {
                 ReaderSearchField(
@@ -74,57 +71,59 @@ fun HistoryTopAppBar(
                 )
             },
             navigationIcon = {
-                IconButton(onClick = onSearchModeChange) {
+                AppIconButton(onClick = onSearchModeChange) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localize(Res.string.close))
                 }
             }
         )
     } else {
-        TopAppBar(
+        Toolbar(
             title = { HomeTitle(localize(Res.string.history)) },
             scrollBehavior = scrollBehavior,
             actions = {
-                HomeToolbarActions {
-                    HomeToolbarAction(Icons.Outlined.Search, localize(Res.string.search), onSearchModeChange)
-                    HomeToolbarMenu(
-                        icon = Icons.Default.FilterList,
-                        contentDescription = localize(Res.string.filter),
-                        active = dateFilter != null
-                    ) { dismiss ->
-                        @Composable
-                        fun Option(value: DateFilter?, label: String) {
-                            HomeMenuItem(label, dismiss, { onDateFilterChange(value) }, checked = dateFilter == value)
-                        }
-                        Option(null, localize(Res.string.all_time))
-                        Option(DateFilter.TODAY, localize(Res.string.relative_time_today))
-                        Option(DateFilter.YESTERDAY, localize(Res.string.yesterday))
-                        Option(DateFilter.PAST_7_DAYS, localize(Res.string.past_7_days))
+                AppIconButton(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = localize(Res.string.search),
+                    onClick = onSearchModeChange
+                )
+                AppIconMenu(
+                    icon = Icons.Default.FilterList,
+                    contentDescription = localize(Res.string.filter),
+                    active = dateFilter != null
+                ) { dismiss ->
+                    @Composable
+                    fun Option(value: DateFilter?, label: String) {
+                        IDropdownMenuItem(label, dismiss, { onDateFilterChange(value) }, checked = dateFilter == value)
                     }
-                    HomeToolbarMenu(Icons.Default.MoreVert, localize(Res.string.more_options_1)) { dismiss ->
-                        HomeMenuItem(
-                            label = localize(Res.string.group_by_novel),
-                            onDismiss = dismiss,
-                            onClick = onToggleGroupByNovel,
-                            checked = groupByNovel
+                    Option(null, localize(Res.string.all_time))
+                    Option(DateFilter.TODAY, localize(Res.string.relative_time_today))
+                    Option(DateFilter.YESTERDAY, localize(Res.string.yesterday))
+                    Option(DateFilter.PAST_7_DAYS, localize(Res.string.past_7_days))
+                }
+                AppIconMenu(Icons.Default.MoreVert, localize(Res.string.more_options_1)) { dismiss ->
+                    IDropdownMenuItem(
+                        label = localize(Res.string.group_by_novel),
+                        onDismiss = dismiss,
+                        onClick = onToggleGroupByNovel,
+                        checked = groupByNovel
+                    )
+                    if (hasHistory) {
+                        HorizontalDivider()
+                        IDropdownMenuItem(
+                            text = { Text(localize(Res.string.delete_all_histories)) },
+                            onClick = {
+                                dismiss()
+                                onClearAll()
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error)
                         )
-                        if (hasHistory) {
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(localize(Res.string.delete_all_histories)) },
-                                onClick = {
-                                    dismiss()
-                                    onClearAll()
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Delete,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                },
-                                colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error)
-                            )
-                        }
                     }
                 }
             }

@@ -10,10 +10,9 @@ import androidx.compose.foundation.shape.CircleShape
 import ireader.presentation.core.navigationFadeIn
 import ireader.presentation.core.navigationFadeOut
 import ireader.presentation.ui.component.animations.AnimatedContent
-import ireader.presentation.ui.home.HomeMenuItem
-import ireader.presentation.ui.home.HomeToolbarAction
-import ireader.presentation.ui.home.HomeToolbarActions
-import ireader.presentation.ui.home.HomeToolbarMenu
+import ireader.presentation.ui.component.components.AppIconMenu
+import ireader.presentation.ui.component.components.IDropdownMenuItem
+import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import org.jetbrains.compose.resources.StringResource
 
 import ireader.core.icons.Icons
@@ -21,7 +20,6 @@ import ireader.core.icons.filled.*
 import ireader.core.icons.outlined.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -149,16 +147,18 @@ private fun RegularTopBar(
         },
         actions = {
             if (!searching) {
-                HomeToolbarActions {
-                    HomeToolbarAction(
-                        icon = Icons.Default.Tune,
-                        contentDescription = localize(Res.string.filter),
-                        onClick = onToggleFilters,
-                        active = isModalVisible || state.activeFilters.isNotEmpty()
-                    )
-                    HomeToolbarAction(Icons.Outlined.Search, localize(Res.string.search), onSearch)
-                    menu()
-                }
+                AppIconButton(
+                    imageVector = Icons.Default.Tune,
+                    contentDescription = localize(Res.string.filter),
+                    onClick = onToggleFilters,
+                    active = isModalVisible || state.activeFilters.isNotEmpty()
+                )
+                AppIconButton(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = localize(Res.string.search),
+                    onClick = onSearch
+                )
+                menu()
             }
         },
         navigationIcon = { if (searching) TopAppBarBackButton { onClearSearch() } },
@@ -180,10 +180,10 @@ private fun LibraryMenu(
     onOpenRandom: () -> Unit,
     onSyncRemote: () -> Unit
 ) {
-    HomeToolbarMenu(Icons.Outlined.MoreVert, localize(Res.string.more_options)) { dismiss ->
+    AppIconMenu(Icons.Outlined.MoreVert, localize(Res.string.more_options)) { dismiss ->
         @Composable
         fun Action(label: StringResource, icon: ImageVector, onSelect: () -> Unit) {
-            HomeMenuItem(localize(label), dismiss, onSelect, icon = icon)
+            IDropdownMenuItem(localize(label), dismiss, onSelect, icon = icon)
         }
 
         Action(Res.string.update_library, Icons.Outlined.Update, onUpdateLibrary)
@@ -232,7 +232,7 @@ private fun EditModeTopAppBar(
             }
         },
         navigationIcon = {
-            IconButton(onClick = onClickCancelSelection) {
+            AppIconButton(onClick = onClickCancelSelection) {
                 Icon(
                     Icons.Default.Close,
                     contentDescription = localize(Res.string.close),
@@ -242,14 +242,14 @@ private fun EditModeTopAppBar(
         },
         elevation = DEFAULT_ELEVATION,
         actions = {
-            IconButton(onClick = onClickSelectAll) {
+            AppIconButton(onClick = onClickSelectAll) {
                 Icon(
                     Icons.Default.SelectAll,
                     contentDescription = localize(Res.string.select_all),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onClickInvertSelection) {
+            AppIconButton(onClick = onClickInvertSelection) {
                 Icon(
                     Icons.Default.FlipToBack,
                     contentDescription = localize(Res.string.invert_selection),
