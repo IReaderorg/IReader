@@ -60,6 +60,7 @@ class LibraryToolbarComposeTest {
         }
         onNodeWithContentDescription(helper.localize(Res.string.search)).performClick()
         onNode(hasSetTextAction()).assertIsFocused().performTextInput("forest")
+        waitForIdle()
         assertEquals("forest", state.value.searchQuery)
         onNodeWithContentDescription(helper.localize(Res.string.clear_search)).performClick()
         onNode(hasSetTextAction()).assertIsDisplayed()

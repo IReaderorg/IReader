@@ -41,7 +41,6 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.components.Toolbar
-import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.home.HomeSearchField
 import ireader.presentation.ui.home.HomeTitle
 import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
@@ -131,6 +130,7 @@ private fun RegularTopBar(
                 if (showSearch) {
                     HomeSearchField(
                         query = query,
+                        onClose = onClearSearch,
                         onValueChange = {
                             query = it
                             onQueryChange(it)
@@ -146,20 +146,7 @@ private fun RegularTopBar(
             }
         },
         actions = {
-            if (searching) {
-                AppIconButton(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = localize(if (query.isEmpty()) Res.string.close else Res.string.clear_search),
-                    onClick = {
-                        if (query.isEmpty()) {
-                            onClearSearch()
-                        } else {
-                            query = ""
-                            onQueryChange("")
-                        }
-                    }
-                )
-            } else {
+            if (!searching) {
                 TopBarActionButton(
                     icon = Icons.Default.Tune,
                     contentDescription = localize(Res.string.filter),

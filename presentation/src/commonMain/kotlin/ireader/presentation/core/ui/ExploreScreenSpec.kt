@@ -120,7 +120,6 @@ data class ExploreScreenSpec(
                     
                     BrowseTopAppBar(
                         scrollBehavior = scrollBehavior,
-                        state = vm,
                         source = source,
                         searchQuery = state.searchQuery ?: "",
                         isSearchMode = state.isSearchModeEnabled,

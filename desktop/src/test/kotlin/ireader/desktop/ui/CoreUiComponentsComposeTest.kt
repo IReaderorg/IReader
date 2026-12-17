@@ -107,6 +107,7 @@ class CoreUiComponentsComposeTest {
         }
 
         onNode(hasSetTextAction()).assertIsFocused().assertHeightIsAtLeast(48.dp).performTextInput("Lake")
+        waitForIdle()
         assertEquals("Lake", query.value)
     }
 

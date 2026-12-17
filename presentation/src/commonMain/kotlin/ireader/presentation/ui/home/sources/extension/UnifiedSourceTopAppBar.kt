@@ -3,7 +3,6 @@ package ireader.presentation.ui.home.sources.extension
 import ireader.core.icons.Icons
 import ireader.core.icons.automirrored.filled.ArrowBack
 import ireader.core.icons.filled.Add
-import ireader.core.icons.filled.Close
 import ireader.core.icons.filled.MoreVert
 import ireader.core.icons.filled.Refresh
 import ireader.core.icons.filled.Search
@@ -25,7 +24,6 @@ import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.add_repository
 import ireader.i18n.resources.browse_settings
-import ireader.i18n.resources.close
 import ireader.i18n.resources.migrate_from_source
 import ireader.i18n.resources.refresh
 import ireader.i18n.resources.search
@@ -67,19 +65,14 @@ fun UnifiedSourceTopAppBar(
             } else {
                 HomeSearchField(
                     query = query,
+                    onClose = onSearchDisable,
                     onValueChange = onValueChange,
                     onConfirm = onConfirm,
                 )
             }
         },
         actions = {
-            if (searchMode) {
-                AppIconButton(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = localize(if (query.isEmpty()) Res.string.close else Res.string.clear_search),
-                    onClick = { if (query.isEmpty()) onSearchDisable() else onValueChange("") },
-                )
-            } else {
+            if (!searchMode) {
                 // Search - primary action
                 AppIconButton(
                     imageVector = Icons.Default.Search,
@@ -180,7 +173,7 @@ fun UnifiedSourceTopAppBar(
                     contentDescription = localize(Res.string.toggle_search_mode_off),
                     onClick = onSearchDisable
                 )
-            } else null
+            }
         },
     )
 }

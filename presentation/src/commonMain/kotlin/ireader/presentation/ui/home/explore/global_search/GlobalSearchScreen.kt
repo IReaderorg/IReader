@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import ireader.core.icons.Icons
 import ireader.core.icons.automirrored.filled.ArrowBack
-import ireader.core.icons.filled.Clear
 import ireader.core.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,8 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import ireader.presentation.ui.home.HomeSearchField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -44,7 +42,6 @@ import ireader.domain.models.entities.toBookItem
 import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.back
-import ireader.i18n.resources.clear_1
 import ireader.i18n.resources.enter_query_and_tap_search
 import ireader.i18n.resources.error
 import ireader.i18n.resources.more
@@ -71,25 +68,11 @@ fun GlobalSearchScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    TextField(
-                        value = state.searchQuery,
+                    HomeSearchField(
+                        query = state.searchQuery,
                         onValueChange = vm::onSearchQueryChange,
-                        placeholder = { Text(localize(Res.string.search_across_all_sources)) },
-                        singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                        ),
-                        trailingIcon = {
-                            if (state.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { vm.onSearchQueryChange("") }) {
-                                    Icon(Icons.Default.Clear, contentDescription = localizeHelper.localize(Res.string.clear_1))
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
+                        hint = localize(Res.string.search_across_all_sources),
+                        onConfirm = { if (!state.isSearching) vm.search() }
                     )
                 },
                 navigationIcon = {

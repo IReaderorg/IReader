@@ -6,24 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.text.style.TextAlign
-import ireader.i18n.resources.use_coqui_tts
-import ireader.presentation.ui.tts.components.TTSSettingsDrawer
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
@@ -33,27 +27,49 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import ireader.i18n.LocalizeHelper
-import ireader.i18n.resources.Res
+import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.CatalogBundled
 import ireader.domain.models.entities.Category
 import ireader.domain.models.entities.CategoryWithCount
+import ireader.domain.models.entities.LibraryBook
+import ireader.domain.models.theme.ExtraColors
+import ireader.i18n.LocalizeHelper
 import ireader.i18n.localize
+import ireader.i18n.resources.Res
 import ireader.i18n.resources.available
 import ireader.i18n.resources.browse_sources
+import ireader.i18n.resources.clear_search
 import ireader.i18n.resources.installed
 import ireader.i18n.resources.settings
+import ireader.i18n.resources.use_coqui_tts
+import ireader.presentation.core.toDomainColor
+import ireader.presentation.core.ui.AppTab
 import ireader.presentation.ui.component.components.IrisSegmentedTabs
 import ireader.presentation.ui.component.components.SegmentOption
+import ireader.presentation.ui.component.navigation.Material3NavigationRail
+import ireader.presentation.ui.component.navigation.ModernBottomNavigationBar
+import ireader.presentation.ui.component.navigation.ModernNavigationItem
+import ireader.presentation.ui.component.navigation.ModernNavigationRailItem
+import ireader.presentation.ui.core.theme.AppColors
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.home.explore.BrowseTopAppBar
 import ireader.presentation.ui.home.library.LibraryScreenTopBar
 import ireader.presentation.ui.home.library.ui.LibraryContent
 import ireader.presentation.ui.home.library.ui.LibraryDisplayOptions
@@ -61,18 +77,8 @@ import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
 import ireader.presentation.ui.home.sources.extension.UnifiedSourceTopAppBar
 import ireader.presentation.ui.home.sources.extension.composables.CleanCatalogCard
 import ireader.presentation.ui.home.sources.extension.composables.UserSourcesCreatorCard
-import kotlinx.collections.immutable.persistentListOf
-import ireader.presentation.core.ui.AppTab
-import ireader.presentation.ui.component.navigation.Material3NavigationRail
-import ireader.presentation.ui.component.navigation.ModernNavigationRailItem
-import ireader.presentation.ui.component.navigation.ModernBottomNavigationBar
-import ireader.presentation.ui.component.navigation.ModernNavigationItem
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.presentation.ui.core.theme.AppColors
-import ireader.domain.models.theme.ExtraColors
-import ireader.presentation.core.toDomainColor
 import ireader.presentation.ui.settings.MoreScreen
-import org.jetbrains.skia.Image
+import ireader.presentation.ui.tts.components.TTSSettingsDrawer
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
@@ -83,6 +89,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import org.jetbrains.skia.Image
 
 /** Run :desktop:test --tests "*DesktopUiPreviewTest" --rerun for offscreen PNGs. */
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
@@ -146,6 +155,14 @@ class DesktopUiPreviewTest {
     }
 
     @Test
+    fun librarySearchWithResults() = runComposeUiTest {
+        showPage(AppTab.Library) { LibraryPreview(empty = false, query = "The") }
+        onNode(hasSetTextAction()).assertIsFocused()
+        onNodeWithContentDescription(strings.localize(Res.string.clear_search)).assertIsDisplayed()
+        snapshot("library-search")
+    }
+
+    @Test
     fun playbackControls() = runComposeUiTest {
         showPage(selected = null) { PlaybackPreview() }
         onNodeWithText(strings.localize(Res.string.use_coqui_tts)).assertIsDisplayed().assertIsOff()
@@ -179,6 +196,41 @@ class DesktopUiPreviewTest {
             onImmersiveModeChange = {}, onContentFilterEnabledChange = {}, onContentFilterPatternsChange = {},
             onOpenEngineSettings = {}, onSelectVoice = {}, onNavigateToTextReplacement = {}, onClose = {}
         ) {}
+    }
+
+    @Test
+    fun browsingSearchFadesInPlaceAndKeepsTheSourceResetAction() = runComposeUiTest {
+        val query = mutableStateOf("Winter")
+        val searching = mutableStateOf(false)
+        var resets = 0
+        showPage(AppTab.Extensions) {
+            BrowseTopAppBar(
+                source = null,
+                onValueChange = { query.value = it },
+                onSearch = {},
+                onSearchDisable = { searching.value = false },
+                onSearchEnable = { searching.value = true },
+                onWebView = {}, onPop = {}, onLayoutTypeSelect = {},
+                currentLayout = DisplayMode.List, scrollBehavior = null,
+                searchQuery = query.value, isSearchMode = searching.value,
+                onClearSearch = { resets++ }
+            )
+        }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        searching.value = true
+        mainClock.advanceTimeBy(64)
+        val search = onNode(hasSetTextAction())
+        val openingX = search.getUnclippedBoundsInRoot().left
+        mainClock.advanceTimeBy(128)
+        assertEquals(openingX, search.getUnclippedBoundsInRoot().left)
+        mainClock.autoAdvance = true
+        onNodeWithContentDescription(strings.localize(Res.string.clear_search)).performClick()
+        search.assertIsFocused()
+        assertEquals("", query.value)
+        assertEquals(1, resets)
+        onNodeWithTag("close_search").performClick()
+        search.assertDoesNotExist()
     }
 
     @Test
@@ -217,7 +269,7 @@ class DesktopUiPreviewTest {
     }
 
     @Composable
-    private fun LibraryPreview(empty: Boolean) {
+    private fun LibraryPreview(empty: Boolean, query: String? = null) {
         val books = remember {
             val titles = if (empty) emptyList() else listOf(
                 "Winter Atlas", "Night Train", "The Blue Hour", "On the Coast", "A Map of Quiet Places", "Still Life",
@@ -229,6 +281,11 @@ class DesktopUiPreviewTest {
         }
         val state = LibraryScreenState(
             isLoading = false,
+            inSearchMode = query != null,
+            searchQuery = query,
+            books = books.value.filter { query != null && it.title.contains(query, ignoreCase = true) }
+                .map { LibraryBook(it.id, it.sourceId, it.id.toString(), it.title, status = 0, cover = "") }
+                .toImmutableList(),
             categories = persistentListOf(
                 CategoryWithCount(Category(id = 4, name = "All"), books.value.size),
                 CategoryWithCount(Category(id = 5, name = "Favourites"), 0)

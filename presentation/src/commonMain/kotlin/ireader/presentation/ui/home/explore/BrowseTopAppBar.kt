@@ -2,34 +2,20 @@ package ireader.presentation.ui.home.explore
 
 import ireader.presentation.ui.component.animations.AnimatedContent
 import ireader.presentation.ui.component.animations.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import ireader.presentation.ui.component.animations.animateFloatAsState
-import ireader.presentation.ui.component.animations.spring
-import ireader.presentation.ui.component.animations.tween
-import ireader.presentation.ui.component.animations.fadeIn
-import ireader.presentation.ui.component.animations.fadeOut
-import ireader.presentation.ui.component.animations.scaleIn
-import ireader.presentation.ui.component.animations.scaleOut
-import ireader.presentation.ui.component.animations.slideInHorizontally
-import ireader.presentation.ui.component.animations.slideOutHorizontally
+import ireader.presentation.core.navigationFadeIn
+import ireader.presentation.core.navigationFadeOut
+import ireader.presentation.ui.home.HomeSearchField
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import ireader.core.icons.Icons
 import ireader.core.icons.automirrored.filled.ArrowBack
-import ireader.core.icons.filled.Close
 import ireader.core.icons.filled.FolderOpen
 import ireader.core.icons.filled.GridView
 import ireader.core.icons.filled.Public
@@ -39,18 +25,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import ireader.core.source.HttpSource
 import ireader.core.source.LocalSource
@@ -66,12 +46,10 @@ import ireader.presentation.ui.component.reusable_composable.BigSizeTextComposab
 import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
 import ireader.presentation.ui.component.text_related.RadioButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.presentation.ui.home.explore.viewmodel.ExploreViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowseTopAppBar(
-        state: ExploreViewModel,
         source: ireader.core.source.CatalogSource?,
         onValueChange: (String) -> Unit,
         onSearch: () -> Unit,
@@ -82,9 +60,9 @@ fun BrowseTopAppBar(
         onLayoutTypeSelect: (DisplayMode) -> Unit,
         currentLayout: DisplayMode,
         scrollBehavior: TopAppBarScrollBehavior?,
+        searchQuery: String,
+        isSearchMode: Boolean,
         onOpenLocalFolder: (() -> Unit)? = null,
-        searchQuery: String = state.searchQuery ?: "",
-        isSearchMode: Boolean = state.isSearchModeEnable,
         onFilterClick: (() -> Unit)? = null,
         activeFilterCount: Int = 0,
         onClearSearch: (() -> Unit)? = null
@@ -97,50 +75,9 @@ fun BrowseTopAppBar(
     }
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     
-    // Animated content transition between normal and search mode
     AnimatedContent(
         targetState = isSearchMode,
-        transitionSpec = {
-            if (targetState) {
-                // Entering search mode - slide in from right with fade
-                (slideInHorizontally(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                ) { fullWidth -> fullWidth / 3 } + fadeIn(
-                    animationSpec = tween(200)
-                )).togetherWith(
-                    slideOutHorizontally(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    ) { fullWidth -> -fullWidth / 3 } + fadeOut(
-                        animationSpec = tween(150)
-                    )
-                )
-            } else {
-                // Exiting search mode - slide out to right with fade
-                (slideInHorizontally(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                ) { fullWidth -> -fullWidth / 3 } + fadeIn(
-                    animationSpec = tween(200)
-                )).togetherWith(
-                    slideOutHorizontally(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    ) { fullWidth -> fullWidth / 3 } + fadeOut(
-                        animationSpec = tween(150)
-                    )
-                )
-            }
-        },
+        transitionSpec = { (navigationFadeIn() togetherWith navigationFadeOut()) using null },
         label = localizeHelper.localize(Res.string.searchmodetransition)
     ) { inSearchMode ->
         if (inSearchMode) {
@@ -151,9 +88,7 @@ fun BrowseTopAppBar(
                 onValueChange = onValueChange,
                 onSearch = onSearch,
                 onClose = onSearchDisable,
-                onClearSearch = onClearSearch,
-                onFilterClick = onFilterClick,
-                activeFilterCount = activeFilterCount
+                onClearSearch = onClearSearch
             )
         } else {
             // Normal toolbar
@@ -188,73 +123,27 @@ private fun FullWidthSearchToolbar(
     onValueChange: (String) -> Unit,
     onSearch: () -> Unit,
     onClose: () -> Unit,
-    onClearSearch: (() -> Unit)? = null,
-    onFilterClick: (() -> Unit)? = null,
-    activeFilterCount: Int = 0
+    onClearSearch: (() -> Unit)?
 ) {
     Toolbar(
         scrollBehavior = scrollBehavior,
         title = {
-            ExpandingSearchField(
+            HomeSearchField(
                 query = searchQuery,
                 onValueChange = onValueChange,
-                onSearch = onSearch,
-                placeholder = localize(Res.string.search_hint)
+                onConfirm = onSearch,
+                onClear = {
+                    onValueChange("")
+                    onClearSearch?.invoke()
+                }
             )
         },
         navigationIcon = {
-            // Animated close/back button
-            Surface(
-                modifier = Modifier.padding(start = 4.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                shape = CircleShape
+            IconButton(
+                modifier = Modifier.size(48.dp).testTag("close_search"),
+                onClick = onClose
             ) {
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .testTag("close_search")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = localize(Res.string.close),
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        },
-        actions = {
-            // Clear text button when there's text
-            AnimatedVisibility(
-                visible = searchQuery.isNotEmpty(),
-                enter = scaleIn(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessHigh
-                    )
-                ) + fadeIn(),
-                exit = scaleOut() + fadeOut()
-            ) {
-                Surface(
-                    modifier = Modifier.padding(end = 4.dp),
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
-                    shape = CircleShape
-                ) {
-                    IconButton(
-                        onClick = {
-                            onValueChange("")
-                            onClearSearch?.invoke()
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = localize(Res.string.clear),
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localize(Res.string.close))
             }
         }
     )
@@ -281,7 +170,6 @@ private fun NormalBrowseToolbar(
     onFilterClick: (() -> Unit)? = null,
     activeFilterCount: Int = 0
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Toolbar(
         scrollBehavior = scrollBehavior,
         title = {
@@ -295,13 +183,8 @@ private fun NormalBrowseToolbar(
                 // Search button
                 AnimatedVisibility(
                     visible = source?.getFilters()?.find { it is Filter.Title } != null,
-                    enter = fadeIn() + scaleIn(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        )
-                    ),
-                    exit = fadeOut() + scaleOut()
+                    enter = navigationFadeIn(),
+                    exit = navigationFadeOut()
                 ) {
                     Surface(
                         modifier = Modifier
@@ -416,94 +299,4 @@ private fun NormalBrowseToolbar(
             TopAppBarBackButton { onPop() }
         }
     )
-}
-
-/**
- * Expanding search field with beautiful animations that takes the full toolbar width
- */
-@Composable
-private fun ExpandingSearchField(
-    query: String,
-    onValueChange: (String) -> Unit,
-    onSearch: () -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier
-) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    val focusRequester = remember { FocusRequester() }
-    
-    // Animate the search field expansion
-    var isExpanded by remember { mutableStateOf(false) }
-    val animatedAlpha by animateFloatAsState(
-        targetValue = if (isExpanded) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = localizeHelper.localize(Res.string.searchfieldalpha)
-    )
-    
-    // Auto-focus and trigger expansion animation
-    LaunchedEffect(Unit) {
-        isExpanded = true
-        focusRequester.requestFocus()
-    }
-    
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .graphicsLayer { alpha = animatedAlpha },
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-        shape = RoundedCornerShape(22.dp),
-        tonalElevation = 2.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Animated search icon
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-            )
-            
-            Spacer(modifier = Modifier.width(12.dp))
-            
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                // Placeholder text
-                if (query.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    )
-                }
-                
-                BasicTextField(
-                    value = query,
-                    onValueChange = onValueChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(
-                        onSearch = { onSearch() }
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)
-                )
-            }
-        }
-    }
 }

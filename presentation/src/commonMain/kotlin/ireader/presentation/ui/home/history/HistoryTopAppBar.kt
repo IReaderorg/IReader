@@ -1,13 +1,8 @@
 package ireader.presentation.ui.home.history
 
-import ireader.presentation.ui.component.animations.AnimatedVisibility
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import ireader.core.icons.Icons
 import ireader.core.icons.automirrored.filled.ArrowBack
 import ireader.core.icons.filled.Check
-import ireader.core.icons.filled.Clear
 import ireader.core.icons.filled.Delete
 import ireader.core.icons.filled.FilterList
 import ireader.core.icons.filled.MoreVert
@@ -21,8 +16,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -30,16 +23,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import ireader.presentation.ui.home.HomeTitle
+import ireader.presentation.ui.home.HomeSearchField
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.all_time
-import ireader.i18n.resources.clear
 import ireader.i18n.resources.close
 import ireader.i18n.resources.delete_all_histories
 import ireader.i18n.resources.filter
@@ -72,46 +62,28 @@ fun HistoryTopAppBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    val interactionSource = remember { MutableInteractionSource() }
     var showFilterMenu by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
 
     if (searchMode) {
-        TextField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .focusRequester(focusRequester),
-            placeholder = { Text(localize(Res.string.search_history)) },
-            leadingIcon = { 
+        val focusManager = LocalFocusManager.current
+        TopAppBar(
+            scrollBehavior = scrollBehavior,
+            title = {
+                HomeSearchField(
+                    query = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    onConfirm = { focusManager.clearFocus() },
+                    hint = localize(Res.string.search_history),
+                    onClear = onClearClick,
+                    focusRequester = focusRequester
+                )
+            },
+            navigationIcon = {
                 IconButton(onClick = onSearchModeChange) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = localize(Res.string.close)
-                    )
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localize(Res.string.close))
                 }
-            },
-            trailingIcon = {
-                AnimatedVisibility(
-                    visible = searchQuery.isNotEmpty(),
-                ) {
-                    IconButton(onClick = onClearClick) {
-                        Icon(
-                            imageVector = Icons.Default.Clear,
-                            contentDescription = localize(Res.string.clear)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent
-            )
+            }
         )
     } else {
         TopAppBar(
