@@ -151,23 +151,7 @@ class DesktopUiPreviewTest {
 
     @Test
     fun desktopSettingsHaveAReadableWidthBesideTheRail() = runComposeUiTest {
-        setContent {
-            CompositionLocalProvider(LocalLocalizeHelper provides strings, LocalDensity provides Density(1f)) {
-                MaterialTheme {
-                    Row(
-                        modifier = Modifier.size(960.dp, 600.dp).testTag("preview")
-                            .background(MaterialTheme.colorScheme.surface)
-                    ) {
-                        Material3NavigationRail {
-                            AppTab.entries.forEach { tab ->
-                                ModernNavigationRailItem(tab == AppTab.More, {}, tab.icon, tab.title)
-                            }
-                        }
-                        MorePreview(statusBarHeight = 0)
-                    }
-                }
-            }
-        }
+        showPage(AppTab.More, desktop = true) { MorePreview(statusBarHeight = 0) }
         snapshot("more-desktop", 960, 600)
         val row = onNodeWithText(strings.localize(Res.string.settings)).getUnclippedBoundsInRoot()
         val width = row.right - row.left
@@ -185,13 +169,26 @@ class DesktopUiPreviewTest {
     @Test
     fun libraryWithoutCoverImages() = runComposeUiTest {
         showPage(AppTab.Library, dark = true) { LibraryPreview(empty = false) }
-        onNodeWithText("Winter Atlas").assertIsDisplayed()
+        val first = onNodeWithText("Winter Atlas").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertEquals(first.top, onNodeWithText("Night Train").getUnclippedBoundsInRoot().top)
+        assertTrue(onNodeWithText("The Blue Hour").getUnclippedBoundsInRoot().top > first.top,
+            "The phone shelf should wrap after two books")
         snapshot("library-dark")
         val grid = onAllNodes(hasScrollToIndexAction()).onLast()
         assertEquals(760.dp, grid.getUnclippedBoundsInRoot().bottom)
         grid.performScrollToIndex(11)
         val last = onNodeWithText("After Rain").assertIsDisplayed()
         assertTrue(last.getUnclippedBoundsInRoot().bottom <= 684.dp, "The last book must clear the navigation bar")
+    }
+
+    @Test
+    fun desktopLibraryFitsThreeBooksBesideTheRail() = runComposeUiTest {
+        showPage(AppTab.Library, desktop = true) { LibraryPreview(empty = false, largeScreen = true) }
+        val first = onNodeWithText("Winter Atlas").getUnclippedBoundsInRoot()
+        assertTrue(first.left >= 88.dp)
+        assertEquals(first.top, onNodeWithText("The Blue Hour").getUnclippedBoundsInRoot().top)
+        assertTrue(onNodeWithText("On the Coast").getUnclippedBoundsInRoot().top > first.top)
+        snapshot("library-desktop", 960, 600)
     }
 
     @Test
@@ -637,6 +634,7 @@ class DesktopUiPreviewTest {
         dark: Boolean = false,
         rtl: Boolean = false,
         fontScale: Float = 1f,
+        desktop: Boolean = false,
         content: @Composable () -> Unit
     ) {
         setContent {
@@ -652,20 +650,29 @@ class DesktopUiPreviewTest {
                     typography = MaterialTheme.typography,
                     shape = MaterialTheme.shapes
                 ) {
-                    Scaffold(
-                        modifier = Modifier.size(360.dp, 760.dp).testTag("preview"),
-                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                        bottomBar = {
-                            if (selected != null) {
-                                ModernBottomNavigationBar {
-                                    AppTab.entries.forEach { tab ->
-                                        ModernNavigationItem(tab == selected, {}, tab.icon, tab.title)
-                                    }
+                    val size = if (desktop) Modifier.size(960.dp, 600.dp) else Modifier.size(360.dp, 760.dp)
+                    Row(size.testTag("preview").background(colors.surface)) {
+                        if (desktop && selected != null) {
+                            Material3NavigationRail {
+                                AppTab.entries.forEach { tab ->
+                                    ModernNavigationRailItem(tab == selected, {}, tab.icon, tab.title)
                                 }
                             }
                         }
-                    ) { insets ->
-                        HomeTabViewport(insets, content = content)
+                        Scaffold(
+                            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                            bottomBar = {
+                                if (!desktop && selected != null) {
+                                    ModernBottomNavigationBar {
+                                        AppTab.entries.forEach { tab ->
+                                            ModernNavigationItem(tab == selected, {}, tab.icon, tab.title)
+                                        }
+                                    }
+                                }
+                            }
+                        ) { insets ->
+                            HomeTabViewport(insets, content = content)
+                        }
                     }
                 }
             }

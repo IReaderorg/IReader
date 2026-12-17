@@ -15,6 +15,7 @@ import ireader.domain.models.entities.CatalogBundled
 import ireader.domain.models.entities.Category
 import ireader.domain.models.entities.CategoryWithCount
 import ireader.domain.models.entities.LibraryBook
+import ireader.domain.preferences.prefs.LibraryPreferences
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.available
@@ -104,7 +105,8 @@ internal fun SourcesPreview() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LibraryPreview(empty: Boolean, query: String? = null) {
+internal fun LibraryPreview(empty: Boolean, query: String? = null, largeScreen: Boolean = false) {
+    val columns = LibraryPreferences.resolveColumns(LibraryPreferences.AUTO_COLUMNS, largeScreen)
     val books = remember {
         val titles = if (empty) emptyList() else listOf(
             "Winter Atlas", "Night Train", "The Blue Hour", "On the Coast", "A Map of Quiet Places", "Still Life",
@@ -125,8 +127,8 @@ internal fun LibraryPreview(empty: Boolean, query: String? = null) {
             CategoryWithCount(Category(id = 4, name = "All"), books.value.size),
             CategoryWithCount(Category(id = 5, name = "Favourites"), 0)
         ),
-        columnsInPortrait = 3,
-        columnsInLandscape = 3
+        columnsInPortrait = columns,
+        columnsInLandscape = columns
     )
     Column {
         LibraryScreenTopBar(
