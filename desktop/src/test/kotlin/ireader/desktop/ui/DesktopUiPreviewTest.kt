@@ -1,5 +1,11 @@
 package ireader.desktop.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import ireader.domain.models.reading.ReaderTextDefaults
+import ireader.presentation.ui.reader.MainText
+import ireader.presentation.ui.reader.components.ReaderBarVisibility
+import ireader.presentation.ui.reader.viewmodel.ReaderState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -303,8 +309,33 @@ class DesktopUiPreviewTest {
     }
 
     @Test
-    fun readingToolsOverText() = runComposeUiTest {
+    fun readerOpensOnThePageWithRoomAroundTheText() = runComposeUiTest {
         showPage(null) { ReadingPreview(expanded = false) }
+        onNodeWithText("The Last Crossing").assertDoesNotExist()
+        onNodeWithText("7 / 28").assertDoesNotExist()
+        val first = onNodeWithText("Through the steamed windows", substring = true).getUnclippedBoundsInRoot()
+        assertEquals(20.dp, first.left)
+        assertEquals(340.dp, first.right)
+        assertEquals(16.dp, first.top)
+        val second = onNodeWithText("Last crossing was an hour ago", substring = true).getUnclippedBoundsInRoot()
+        assertEquals(10.dp, second.top - first.bottom)
+        snapshot("reader-entry")
+    }
+
+    @Test
+    fun largerReaderTextHasProportionalMarginsAndParagraphs() = runComposeUiTest {
+        showPage(null, dark = true) { ReadingPreview(expanded = false, size = 26) }
+        val first = onNodeWithText("Through the steamed windows", substring = true).getUnclippedBoundsInRoot()
+        assertEquals(26.dp, first.left)
+        assertEquals(21.dp, first.top)
+        val second = onNodeWithText("Last crossing was an hour ago", substring = true).getUnclippedBoundsInRoot()
+        assertEquals(13.dp, second.top - first.bottom)
+        snapshot("reader-large")
+    }
+
+    @Test
+    fun readingToolsOverText() = runComposeUiTest {
+        showPage(null) { ReadingPreview(expanded = false, tools = true) }
         onNodeWithText("The Last Crossing").assertIsDisplayed()
         onNodeWithText("7 / 28").assertIsDisplayed()
         val frame = snapshot("reader").toPixelMap()
@@ -329,7 +360,7 @@ class DesktopUiPreviewTest {
         "Nell took her coat from the hook, put the coin in her pocket and opened the door."
     ).joinToString("\n\n")
 
-    private val readingText = listOf(
+    private val readingParagraphs = listOf(
         "Through the steamed windows of the ferry office, the sea looked green as bottle glass. " +
             "Nell put a coin on the counter and waited for the ferryman to look up.",
         "“Last crossing was an hour ago,” he said.",
@@ -340,7 +371,7 @@ class DesktopUiPreviewTest {
         "Outside, the bell rang once. The tide was already high enough to wet the planks. A boat " +
             "that had been empty a moment earlier was pulling at its ropes.",
         "Nell took her coat from the hook, put the coin in her pocket and opened the door."
-    ).joinToString("\n\n")
+    ).map { ireader.core.source.model.Text(it) }
 
     @Test
     fun chapterSearchAndHighlightedResult() = runComposeUiTest {
@@ -404,45 +435,64 @@ class DesktopUiPreviewTest {
     }
 
     @Composable
-    private fun ReadingPreview(expanded: Boolean, settings: Boolean = false) {
+    private fun ReadingPreview(
+        expanded: Boolean,
+        settings: Boolean = false,
+        tools: Boolean = expanded,
+        size: Int = ReaderTextDefaults.FONT_SIZE
+    ) {
         val chapters = remember {
             (1L..28L).map { Chapter(it, 1, "part-$it", if (it == 7L) "The Last Crossing" else "Chapter $it") }
         }
-        Box(Modifier.fillMaxSize()) {
-            Text(
-                text = readingText,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 22.dp),
-                fontFamily = FontFamily.Serif,
-                fontSize = 19.sp,
-                lineHeight = 30.sp
-            )
-            if (settings) {
-                SettingsPreview()
-                return@Box
-            }
-            ReaderToolbar(
-                title = "The Glass Harbour",
-                expanded = expanded,
-                bookmarked = true,
-                translating = false,
-                onExpand = {}, onBack = {}, onRefresh = {}, onRefreshFromRemote = {},
-                onBookmark = {}, onFind = {}, onTranslate = {}, onReport = {}, onArt = {},
-                onPlugins = {}, onWebView = {}
-            )
-            MainBottomSettingComposable(
-                modifier = Modifier.align(Alignment.BottomCenter),
-                scope = rememberCoroutineScope(),
-                drawerState = rememberDrawerState(DrawerValue.Closed),
-                chapter = chapters[6],
+        val state = remember(tools, settings) {
+            ReaderState.Success(
+                book = Book(id = 1, sourceId = 1, key = "harbour", title = "The Glass Harbour"),
+                currentChapter = chapters[6],
                 chapters = chapters,
-                currentChapterIndex = 6,
-                onSetting = {}, onNext = {}, onPrev = {}, onPlay = {}, onSelectChapter = {},
-                onAutoScrollToggle = if (expanded) null else ({}),
-                onReviews = {},
-                currentPage = if (expanded) 4 else 0,
-                totalPages = if (expanded) 16 else 0
+                catalog = null,
+                content = readingParagraphs,
+                isReaderModeEnabled = !tools,
+                showSettingsBottomSheet = settings
             )
+        }
+        val preferences = previewReaderText(size, MaterialTheme.colorScheme.onSurface)
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.fillMaxSize().padding(
+                    horizontal = ReaderTextDefaults.sideMargin(size).dp,
+                    vertical = ReaderTextDefaults.verticalMargin(size).dp
+                ).verticalScroll(rememberScrollState())
+            ) {
+                readingParagraphs.forEachIndexed { index, page ->
+                    MainText(index, page, preferences, isLastIndex = index == readingParagraphs.lastIndex)
+                }
+            }
+            ReaderBarVisibility(state) {
+                ReaderToolbar(
+                    title = "The Glass Harbour",
+                    expanded = expanded,
+                    bookmarked = true,
+                    translating = false,
+                    onExpand = {}, onBack = {}, onRefresh = {}, onRefreshFromRemote = {},
+                    onBookmark = {}, onFind = {}, onTranslate = {}, onReport = {}, onArt = {},
+                    onPlugins = {}, onWebView = {}
+                )
+            }
+            ReaderBarVisibility(state, Modifier.align(Alignment.BottomCenter)) {
+                MainBottomSettingComposable(
+                    scope = rememberCoroutineScope(),
+                    drawerState = rememberDrawerState(DrawerValue.Closed),
+                    chapter = chapters[6],
+                    chapters = chapters,
+                    currentChapterIndex = 6,
+                    onSetting = {}, onNext = {}, onPrev = {}, onPlay = {}, onSelectChapter = {},
+                    onAutoScrollToggle = if (expanded) null else ({}),
+                    onReviews = {},
+                    currentPage = if (expanded) 4 else 0,
+                    totalPages = if (expanded) 16 else 0
+                )
+            }
+            if (settings) SettingsPreview()
         }
     }
 
@@ -468,12 +518,12 @@ class DesktopUiPreviewTest {
                     presets = presets, isActive = { it.id == "default" }, onPreset = {},
                     fontName = font.value,
                     fontPicker = { close -> TestFontPicker(font.value, { font.value = it }, close) },
-                    fontSize = 18,
+                    fontSize = ReaderTextDefaults.FONT_SIZE,
                     onDecrease = {}, onIncrease = {},
                     alignment = PreferenceValues.PreferenceTextAlignment.Left, onAlignment = {}
                 ) {
                     SliderPreference(
-                        mutablePreferences = remember { mutableFloatStateOf(18f) }, title = "Font Size",
+                        mutablePreferences = remember { mutableFloatStateOf(ReaderTextDefaults.FONT_SIZE.toFloat()) }, title = "Font Size",
                         trailingFormatter = { "${it.toInt()} sp" }, valueRange = 8f..180f
                     )
                 }
@@ -499,7 +549,7 @@ class DesktopUiPreviewTest {
             currentParagraphColor = colors.primary,
             currentParagraphHighlightColor = colors.primaryContainer,
             otherTextColor = colors.onSurfaceVariant,
-            fontSize = 18, textAlignment = TextAlign.Start,
+            fontSize = ReaderTextDefaults.FONT_SIZE, textAlignment = TextAlign.Start,
             sleepModeEnabled = false, sleepTimeMinutes = 30,
             speechSpeed = 1.3f, speechPitch = 1f,
             autoNextChapter = true, pauseOnExit = false, pageMode = false, immersiveMode = false,

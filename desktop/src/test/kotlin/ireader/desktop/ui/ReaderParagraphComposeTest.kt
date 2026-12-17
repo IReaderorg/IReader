@@ -11,7 +11,10 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import ireader.core.source.model.Text
 import ireader.domain.models.prefs.PreferenceValues
+import ireader.domain.preferences.models.getDefaultFont
+import ireader.domain.models.reading.ReaderTextDefaults
 import ireader.i18n.LocalizeHelper
+import ireader.presentation.core.toComposeFontFamily
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.reader.MainText
 import ireader.presentation.ui.reader.ReaderTextPreferencesState
@@ -23,24 +26,7 @@ class ReaderParagraphComposeTest {
     @Test
     fun scrollingAddsOneMeasuredGapAndDoesNotInsertBlankLinesIntoCopiedText() = runComposeUiTest {
         val paragraphs = listOf("Rain", "Fog", "Snow")
-        val preferences = ReaderTextPreferencesState(
-            fontSize = 20,
-            lineHeight = 31,
-            letterSpacing = 0,
-            fontWeight = 400,
-            paragraphIndent = 0,
-            textAlignment = PreferenceValues.PreferenceTextAlignment.Left,
-            textColor = Color.Black,
-            fontFamily = null,
-            topContentPadding = 0,
-            distanceBetweenParagraphs = 10,
-            bottomContentPadding = 0,
-            selectable = false,
-            bionicReadingMode = false,
-            bilingualModeEnabled = false,
-            bilingualModeLayout = 0,
-            paragraphTranslationEnabled = false,
-        )
+        val preferences = previewReaderText()
         val strings = LocalizeHelper()
         setContent {
             CompositionLocalProvider(LocalLocalizeHelper provides strings) {
@@ -58,3 +44,25 @@ class ReaderParagraphComposeTest {
         assertEquals(10.dp, bounds[2].top - bounds[1].bottom)
     }
 }
+
+internal fun previewReaderText(
+    size: Int = ReaderTextDefaults.FONT_SIZE,
+    color: Color = Color.Black
+) = ReaderTextPreferencesState(
+    fontSize = size,
+    lineHeight = ReaderTextDefaults.lineHeight(size),
+    letterSpacing = 0,
+    fontWeight = 400,
+    paragraphIndent = 0,
+    textAlignment = PreferenceValues.PreferenceTextAlignment.Left,
+    textColor = color,
+    fontFamily = getDefaultFont().fontFamily.toComposeFontFamily(),
+    topContentPadding = 0,
+    distanceBetweenParagraphs = ReaderTextDefaults.paragraphDistance(size),
+    bottomContentPadding = 0,
+    selectable = false,
+    bionicReadingMode = false,
+    bilingualModeEnabled = false,
+    bilingualModeLayout = 0,
+    paragraphTranslationEnabled = false,
+)

@@ -4,7 +4,7 @@ import ireader.core.prefs.Preference
 import ireader.core.prefs.PreferenceStore
 import ireader.core.prefs.getEnum
 import ireader.domain.models.prefs.PreferenceValues
-import kotlin.math.roundToInt
+import ireader.domain.models.reading.ReaderTextDefaults
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -75,7 +75,7 @@ Visit.*for more chapters"""
     }
 
     fun fontSize(): Preference<Int> {
-        return preferenceStore.getInt(SAVED_FONT_SIZE_PREFERENCES, 20)
+        return preferenceStore.getInt(SAVED_FONT_SIZE_PREFERENCES, ReaderTextDefaults.FONT_SIZE)
     }
 
     // Keep the stored keys and distinguish an absent override from an intentional zero.
@@ -128,7 +128,7 @@ Visit.*for more chapters"""
         return preferenceStore.getEnum("tts_icons_alignments", PreferenceValues.PreferenceAlignment.TopLeft)
     }
 
-    fun lineHeight() = relativeToFontSize(SAVED_FONT_HEIGHT) { (it * 1.55f).roundToInt() }
+    fun lineHeight() = relativeToFontSize(SAVED_FONT_HEIGHT, ReaderTextDefaults::lineHeight)
 
     fun readingMode(): Preference<ReadingMode> {
         return preferenceStore.getEnum(READING_MODE, ReadingMode.Continues)
@@ -144,7 +144,7 @@ Visit.*for more chapters"""
         defaultReadingMode().set(mode)
     }
 
-    fun paragraphDistance() = relativeToFontSize(SAVED_PARAGRAPH_DISTANCE) { (it / 2).coerceIn(4, 24) }
+    fun paragraphDistance() = relativeToFontSize(SAVED_PARAGRAPH_DISTANCE, ReaderTextDefaults::paragraphDistance)
 
 
     fun sleepTime(): Preference<Long> {
@@ -170,13 +170,13 @@ Visit.*for more chapters"""
         return preferenceStore.getInt(SAVED_PARAGRAPH_INDENT, 0)
     }
 
-    fun topMargin() = relativeToFontSize("reader_top_margin") { (it * 0.8f).roundToInt().coerceIn(8, 24) }
+    fun topMargin() = relativeToFontSize("reader_top_margin", ReaderTextDefaults::verticalMargin)
 
-    fun leftMargin() = relativeToFontSize("reader_left_margin") { it.coerceIn(12, 32) }
+    fun leftMargin() = relativeToFontSize("reader_left_margin", ReaderTextDefaults::sideMargin)
 
-    fun rightMargin() = relativeToFontSize("reader_right_margin") { it.coerceIn(12, 32) }
+    fun rightMargin() = relativeToFontSize("reader_right_margin", ReaderTextDefaults::sideMargin)
 
-    fun bottomMargin() = relativeToFontSize("reader_bottom_margin") { (it * 0.8f).roundToInt().coerceIn(8, 24) }
+    fun bottomMargin() = relativeToFontSize("reader_bottom_margin", ReaderTextDefaults::verticalMargin)
 
     fun topContentPadding(): Preference<Int> {
         return preferenceStore.getInt("reader_top_padding", 0)
