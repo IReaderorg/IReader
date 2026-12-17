@@ -1,13 +1,14 @@
 package ireader.presentation.core
 
 import ireader.presentation.ui.component.animations.AnimatedVisibility
-import ireader.presentation.ui.component.animations.expandVertically
-import ireader.presentation.ui.component.animations.fadeIn
-import ireader.presentation.ui.component.animations.fadeOut
-import ireader.presentation.ui.component.animations.shrinkVertically
-import ireader.presentation.ui.component.animations.slideInVertically
-import ireader.presentation.ui.component.animations.slideOutVertically
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import ireader.presentation.ui.component.AnimationPolicy
+import ireader.presentation.ui.component.animations.animateFloatAsState
+import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -200,17 +201,17 @@ object MainStarterScreen {
             }
         }
         
+        val bottomNavVisible by produceState(initialValue = true) {
+            showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
+        }
         CompositionLocalProvider(LocalNavigator provides navController) {
             IScaffold(
                 startBar = {
                     if (isTableUi()) {
-                        val bottomNavVisible by produceState(initialValue = true) {
-                            showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
-                        }
                         AnimatedVisibility(
                             visible = bottomNavVisible,
-                            enter = expandVertically(),
-                            exit = shrinkVertically(),
+                            enter = navigationFadeIn(),
+                            exit = navigationFadeOut(),
                         ) {
                             Material3NavigationRail(
                                 containerColor = MaterialTheme.colorScheme.surface,
@@ -253,14 +254,11 @@ object MainStarterScreen {
                     }
                 },
                 bottomBar = {
-                    val bottomNavVisible by produceState(initialValue = true) {
-                        showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
-                    }
                     if (!isTableUi()) {
                         AnimatedVisibility(
                             visible = bottomNavVisible,
-                            enter = expandVertically(),
-                            exit = shrinkVertically(),
+                            enter = navigationFadeIn(),
+                            exit = navigationFadeOut(),
                         ) {
                             ModernBottomNavigationBar(
                                 containerColor = MaterialTheme.colorScheme.surface,
@@ -331,8 +329,8 @@ object MainStarterScreen {
             
             AnimatedVisibility(
                 visible = appUpdateState.shouldShowDialog,
-                enter = fadeIn() + slideInVertically { it },
-                exit = fadeOut() + slideOutVertically { it }
+                enter = navigationFadeIn(),
+                exit = navigationFadeOut()
             ) {
                 AppUpdateFullScreen(
                     state = appUpdateState,
@@ -380,7 +378,7 @@ private fun PersistentTabContainer(
     
     // Library tab (index 0) - always initialized
     key("tab_library") {
-        TabSlot(
+        RetainedTab(
             isVisible = currentTabIndex == 0,
             isInitialized = 0 in visitedTabs,
         ) {
@@ -391,7 +389,7 @@ private fun PersistentTabContainer(
     // Updates tab (index 1)
     if (showUpdates) {
         key("tab_updates") {
-            TabSlot(
+            RetainedTab(
                 isVisible = currentTabIndex == 1,
                 isInitialized = 1 in visitedTabs,
             ) {
@@ -403,7 +401,7 @@ private fun PersistentTabContainer(
     // History tab (index 2)
     if (showUpdates) {
         key("tab_history") {
-            TabSlot(
+            RetainedTab(
                 isVisible = currentTabIndex == 2,
                 isInitialized = 2 in visitedTabs,
             ) {
@@ -414,7 +412,7 @@ private fun PersistentTabContainer(
     
     // Extensions tab (index 3)
     key("tab_extensions") {
-        TabSlot(
+        RetainedTab(
             isVisible = currentTabIndex == 3,
             isInitialized = 3 in visitedTabs,
         ) {
@@ -424,7 +422,7 @@ private fun PersistentTabContainer(
     
     // More tab (index 4)
     key("tab_more") {
-        TabSlot(
+        RetainedTab(
             isVisible = currentTabIndex == 4,
             isInitialized = 4 in visitedTabs,
         ) {
@@ -433,19 +431,35 @@ private fun PersistentTabContainer(
     }
 }
 
-/** Keep visited pages in composition without laying out, drawing or exposing hidden pages. */
+/** Fade a new tab in place. After the fade, inactive tabs retain state without layout or drawing. */
 @Composable
-private fun TabSlot(
+fun RetainedTab(
     isVisible: Boolean,
     isInitialized: Boolean,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    if (!isVisible && !isInitialized) return
-    val visibility = if (isVisible) Modifier else Modifier
-        .clearAndSetSemantics {}
-        .layout { _, constraints -> layout(constraints.minWidth, constraints.minHeight) {} }
+    // Observe the selection before the first visit, without composing the page itself.
+    val opacity = animateFloatAsState(
+        targetValue = if (isVisible) 1f else 0f,
+        animationSpec = tween(NAVIGATION_FADE_MILLIS, easing = LinearEasing),
+        label = "Home tab"
+    )
+    val transparent by remember(opacity) { derivedStateOf { opacity.value == 0f } }
+    val animate by AnimationPolicy.animationsEnabledState
+    val hidden = !isVisible && (!animate || transparent)
+    if (hidden && !isInitialized) return
 
-    Box(modifier = visibility.fillMaxSize()) {
+    val visibility = when {
+        hidden -> Modifier.clearAndSetSemantics {}
+            .layout { _, constraints -> layout(constraints.minWidth, constraints.minHeight) {} }
+        isVisible -> Modifier.zIndex(1f)
+        else -> Modifier.clearAndSetSemantics {}
+    }
+    Box(
+        modifier = modifier.then(visibility).fillMaxSize()
+            .graphicsLayer { alpha = if (animate) opacity.value else 1f }
+    ) {
         content()
     }
 }

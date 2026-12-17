@@ -1,23 +1,22 @@
 package ireader.presentation.ui.home.library
 
 import ireader.presentation.ui.component.animations.AnimatedContent
-import androidx.compose.animation.ExperimentalAnimationApi
-import ireader.presentation.ui.component.animations.tween
-import ireader.presentation.ui.component.animations.fadeIn
-import ireader.presentation.ui.component.animations.fadeOut
-import ireader.presentation.ui.component.animations.slideInHorizontally
-import ireader.presentation.ui.component.animations.slideOutHorizontally
+import ireader.presentation.core.navigationFadeIn
+import ireader.presentation.core.navigationFadeOut
+import ireader.presentation.ui.component.components.IDropdownMenu
+import ireader.presentation.ui.component.components.IDropdownMenuItem
+import org.jetbrains.compose.resources.StringResource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.*
 import ireader.core.icons.outlined.*
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,17 +26,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -52,26 +46,23 @@ import ireader.presentation.ui.home.HomeSearchField
 import ireader.presentation.ui.home.HomeTitle
 import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
 import ireader.presentation.ui.core.ui.DEFAULT_ELEVATION
-import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
-import kotlinx.coroutines.launch
+import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
 
-@OptIn(
-
-    ExperimentalMaterial3Api::class,
-    ExperimentalAnimationApi::class
-)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreenTopBar(
-    state: LibraryViewModel,
-    onSearch: (() -> Unit)? = null,
-    refreshUpdate: () -> Unit,
+    state: LibraryScreenState,
+    onSearch: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onClearSearch: () -> Unit,
     onClickSelectAll: () -> Unit,
     onClickInvertSelection: () -> Unit,
     onClearSelection: () -> Unit,
+    onToggleFilters: () -> Unit,
+    isModalVisible: Boolean,
+    refreshUpdate: () -> Unit,
+    modifier: Modifier = Modifier,
     scrollBehavior: TopAppBarScrollBehavior? = null,
-    showModalSheet:() -> Unit,
-    hideModalSheet:() -> Unit,
-    isModalVisible:Boolean,
     onUpdateLibrary: () -> Unit = {},
     onUpdateAllBooks: () -> Unit = {},
     onUpdateCategory: () -> Unit = {},
@@ -79,289 +70,152 @@ fun LibraryScreenTopBar(
     onImportPdf: () -> Unit = {},
     onBrowseOpds: () -> Unit = {},
     onOpenRandom: () -> Unit = {},
-    onSyncRemote: () -> Unit = {},
-    onSearchLibrary: () -> Unit = {},
-    onShowOnboarding: () -> Unit = {}
+    onSyncRemote: () -> Unit = {}
 ) {
-    // Collect state reactively
-    val screenState by state.state.collectAsState()
-    val selectionMode = screenState.selectionMode
-    val selectedBooksSize = screenState.selectedBookIds.size
-    
     AnimatedContent(
-        targetState = selectionMode,
-        transitionSpec = {
-            slideInHorizontally(
-                initialOffsetX = { if (targetState) it else -it },
-                animationSpec = tween(300)
-            ) + fadeIn(animationSpec = tween(150)) togetherWith
-            slideOutHorizontally(
-                targetOffsetX = { if (!targetState) it else -it },
-                animationSpec = tween(300)
-            ) + fadeOut(animationSpec = tween(150))
-        }
-    ) { inSelectionMode ->
-        if (inSelectionMode) {
-            EditModeTopAppBar(
-                selectionSize = selectedBooksSize,
-                onClickCancelSelection = onClearSelection,
-                onClickSelectAll = onClickSelectAll,
-                onClickInvertSelection = onClickInvertSelection,
-                scrollBehavior = scrollBehavior
-            )
+        targetState = state.selectedCount,
+        contentKey = { it > 0 },
+        modifier = modifier,
+        transitionSpec = { (navigationFadeIn() togetherWith navigationFadeOut()) using null }
+    ) { count ->
+        if (count > 0) {
+            EditModeTopAppBar(count, onClearSelection, onClickSelectAll, onClickInvertSelection, scrollBehavior)
         } else {
             RegularTopBar(
-                state,
-                refreshUpdate = refreshUpdate,
-                onSearch = {
-                    onSearch?.invoke()
-                },
-                scrollBehavior = scrollBehavior,
-                hideModalSheet = hideModalSheet,
+                state = state,
+                onSearch = onSearch,
+                onQueryChange = onQueryChange,
+                onClearSearch = onClearSearch,
+                onToggleFilters = onToggleFilters,
                 isModalVisible = isModalVisible,
-                showModalSheet = showModalSheet,
-                onUpdateLibrary = onUpdateLibrary,
-                onUpdateAllBooks = onUpdateAllBooks,
-                onUpdateCategory = onUpdateCategory,
-                onImportEpub = onImportEpub,
-                onImportPdf = onImportPdf,
-                onBrowseOpds = onBrowseOpds,
-                onOpenRandom = onOpenRandom,
-                onSyncRemote = onSyncRemote,
-                onSearchLibrary = onSearchLibrary
-            )
+                scrollBehavior = scrollBehavior
+            ) {
+                LibraryMenu(
+                    refreshUpdate = refreshUpdate,
+                    onUpdateLibrary = onUpdateLibrary,
+                    onUpdateAllBooks = onUpdateAllBooks,
+                    onUpdateCategory = onUpdateCategory,
+                    onImportEpub = onImportEpub,
+                    onImportPdf = onImportPdf,
+                    onBrowseOpds = onBrowseOpds,
+                    onOpenRandom = onOpenRandom,
+                    onSyncRemote = onSyncRemote
+                )
+            }
         }
     }
 }
 
-@OptIn(
-
-    ExperimentalComposeUiApi::class,
-    ExperimentalMaterial3Api::class
-)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RegularTopBar(
-    vm: LibraryViewModel,
+    state: LibraryScreenState,
     onSearch: () -> Unit,
-    refreshUpdate: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior? = null,
-    showModalSheet:() -> Unit,
-    hideModalSheet:() -> Unit,
-    isModalVisible:Boolean,
-    onUpdateLibrary: () -> Unit = {},
-    onUpdateAllBooks: () -> Unit = {},
-    onUpdateCategory: () -> Unit = {},
-    onImportEpub: () -> Unit = {},
-    onImportPdf: () -> Unit = {},
-    onBrowseOpds: () -> Unit = {},
-    onOpenRandom: () -> Unit = {},
-    onSyncRemote: () -> Unit = {},
-    onSearchLibrary: () -> Unit = {}
+    onQueryChange: (String) -> Unit,
+    onClearSearch: () -> Unit,
+    onToggleFilters: () -> Unit,
+    isModalVisible: Boolean,
+    scrollBehavior: TopAppBarScrollBehavior?,
+    menu: @Composable () -> Unit
 ) {
-    // Collect state reactively
-    val screenState by vm.state.collectAsState()
-    val inSearchMode = screenState.inSearchMode
-    
-    // Use local state for immediate text field updates
-    var localSearchQuery by remember { mutableStateOf(screenState.searchQuery.orEmpty()) }
-    
-    // Sync local state when search mode changes (e.g., when cleared)
-    LaunchedEffect(inSearchMode) {
-        if (!inSearchMode) {
-            localSearchQuery = ""
-        }
-    }
-    
-    val scope = rememberCoroutineScope()
+    val searching = state.inSearchMode
+    var query by remember(searching) { mutableStateOf(state.searchQuery.orEmpty()) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val (showMoreMenu, setShowMoreMenu) = remember { mutableStateOf(false) }
-    
     Toolbar(
         title = {
             AnimatedContent(
-                targetState = inSearchMode,
-                transitionSpec = {
-                    fadeIn(animationSpec = tween(150)) togetherWith fadeOut(animationSpec = tween(100))
-                }
-            ) { isSearchMode ->
-                if (!isSearchMode) {
-                    HomeTitle(localize(Res.string.library_screen_label))
-                } else {
+                targetState = searching,
+                transitionSpec = { (navigationFadeIn() togetherWith navigationFadeOut()) using null }
+            ) { showSearch ->
+                if (showSearch) {
                     HomeSearchField(
-                        query = localSearchQuery,
-                        onValueChange = { query ->
-                            localSearchQuery = query
-                            vm.searchInLibrary(query)
+                        query = query,
+                        onValueChange = {
+                            query = it
+                            onQueryChange(it)
                         },
                         onConfirm = {
-                            // Just hide keyboard, keep search active with results
                             keyboardController?.hide()
                             focusManager.clearFocus()
-                        },
+                        }
                     )
+                } else {
+                    HomeTitle(localize(Res.string.library_screen_label))
                 }
             }
         },
         actions = {
-            if (inSearchMode) {
+            if (searching) {
                 AppIconButton(
                     imageVector = Icons.Default.Close,
-                    contentDescription = localize(
-                        if (localSearchQuery.isEmpty()) Res.string.close else Res.string.clear_search
-                    ),
+                    contentDescription = localize(if (query.isEmpty()) Res.string.close else Res.string.clear_search),
                     onClick = {
-                        if (localSearchQuery.isEmpty()) {
-                            vm.clearSearch()
+                        if (query.isEmpty()) {
+                            onClearSearch()
                         } else {
-                            localSearchQuery = ""
-                            vm.searchInLibrary("")
+                            query = ""
+                            onQueryChange("")
                         }
-                    },
+                    }
                 )
             } else {
-                // Sort/Filter button
                 TopBarActionButton(
                     icon = Icons.Default.Tune,
                     contentDescription = localize(Res.string.filter),
-                    onClick = {
-                        scope.launch {
-                            if (isModalVisible) {
-                                hideModalSheet()
-                            } else {
-                                showModalSheet()
-                            }
-                        }
-                    },
-                    isActive = isModalVisible || screenState.activeFilters.isNotEmpty()
+                    onClick = onToggleFilters,
+                    isActive = isModalVisible || state.activeFilters.isNotEmpty()
                 )
-                
-                // Search button
-                TopBarActionButton(
-                    icon = Icons.Outlined.Search,
-                    contentDescription = localize(Res.string.search),
-                    onClick = {
-                        vm.setSearchMode(true)
-                    }
-                )
-                
-                // More options menu
-                Box {
-                    IconButton(onClick = { setShowMoreMenu(true) }) {
-                        Icon(
-                            imageVector = Icons.Outlined.MoreVert,
-                            contentDescription = localize(Res.string.more_options),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    
-                    ireader.presentation.ui.component.components.IDropdownMenu(
-                        expanded = showMoreMenu,
-                        onDismissRequest = { setShowMoreMenu(false) }
-                    ) {
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                            text = { Text(localize(Res.string.update_library)) },
-                            onClick = {
-                                onUpdateLibrary()
-                                setShowMoreMenu(false)
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Update, contentDescription = null)
-                            }
-                        )
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                            text = { Text(localize(Res.string.update_all_books)) },
-                            onClick = {
-                                onUpdateAllBooks()
-                                setShowMoreMenu(false)
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.CloudDownload, contentDescription = null)
-                            }
-                        )
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                            text = { Text(localize(Res.string.update_category)) },
-                            onClick = {
-                                onUpdateCategory()
-                                setShowMoreMenu(false)
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Category, contentDescription = null)
-                            }
-                        )
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                            text = { Text(localize(Res.string.opds_catalog)) },
-                            onClick = {
-                                setShowMoreMenu(false)
-                                onBrowseOpds()
-                            },
-                            leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) }
-                        )
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                            text = { Text(localize(Res.string.import_epub)) },
-                            onClick = {
-                                onImportEpub()
-                                setShowMoreMenu(false)
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.FileUpload, contentDescription = null)
-                            }
-                        )
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                            text = { Text(localize(Res.string.import_pdf)) },
-                            onClick = {
-                                onImportPdf()
-                                setShowMoreMenu(false)
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.PictureAsPdf, contentDescription = null)
-                            }
-                        )
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                            text = { Text(localize(Res.string.open_random)) },
-                            onClick = {
-                                onOpenRandom()
-                                setShowMoreMenu(false)
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Shuffle, contentDescription = null)
-                            }
-                        )
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                            text = { Text(localize(Res.string.sync_remote)) },
-                            onClick = {
-                                onSyncRemote()
-                                setShowMoreMenu(false)
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.CloudSync, contentDescription = null)
-                            }
-                        )
-                        ireader.presentation.ui.component.components.IDropdownMenuItem(
-                            text = { Text(localize(Res.string.refresh)) },
-                            onClick = {
-                                refreshUpdate()
-                                setShowMoreMenu(false)
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Refresh, contentDescription = null)
-                            }
-                        )
-                    }
-                }
+                TopBarActionButton(Icons.Outlined.Search, localize(Res.string.search), onSearch)
+                menu()
             }
         },
-        navigationIcon = {
-            if (inSearchMode) {
-                TopAppBarBackButton {
-                    vm.clearSearch()
-                }
-            } else null
-        },
+        navigationIcon = { if (searching) TopAppBarBackButton { onClearSearch() } },
         scrollBehavior = scrollBehavior ?: TopAppBarDefaults.pinnedScrollBehavior(),
         backgroundColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface
     )
+}
+
+@Composable
+private fun LibraryMenu(
+    refreshUpdate: () -> Unit,
+    onUpdateLibrary: () -> Unit,
+    onUpdateAllBooks: () -> Unit,
+    onUpdateCategory: () -> Unit,
+    onImportEpub: () -> Unit,
+    onImportPdf: () -> Unit,
+    onBrowseOpds: () -> Unit,
+    onOpenRandom: () -> Unit,
+    onSyncRemote: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TopBarActionButton(Icons.Outlined.MoreVert, localize(Res.string.more_options), { expanded = true })
+        IDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            @Composable
+            fun Action(label: StringResource, icon: ImageVector, onSelect: () -> Unit) {
+                IDropdownMenuItem(
+                    text = { Text(localize(label)) },
+                    onClick = {
+                        expanded = false
+                        onSelect()
+                    },
+                    leadingIcon = { Icon(icon, contentDescription = null) }
+                )
+            }
+
+            Action(Res.string.update_library, Icons.Outlined.Update, onUpdateLibrary)
+            Action(Res.string.update_all_books, Icons.Outlined.CloudDownload, onUpdateAllBooks)
+            Action(Res.string.update_category, Icons.Outlined.Category, onUpdateCategory)
+            Action(Res.string.opds_catalog, Icons.Outlined.Language, onBrowseOpds)
+            Action(Res.string.import_epub, Icons.Outlined.FileUpload, onImportEpub)
+            Action(Res.string.import_pdf, Icons.Outlined.PictureAsPdf, onImportPdf)
+            Action(Res.string.open_random, Icons.Outlined.Shuffle, onOpenRandom)
+            Action(Res.string.sync_remote, Icons.Outlined.CloudSync, onSyncRemote)
+            Action(Res.string.refresh, Icons.Outlined.Refresh, refreshUpdate)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -371,43 +225,36 @@ private fun EditModeTopAppBar(
     onClickCancelSelection: () -> Unit,
     onClickSelectAll: () -> Unit,
     onClickInvertSelection: () -> Unit,
-    onClickBatchOperations: () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     Toolbar(
         title = {
-            BadgedBox(
-                badge = {
-                    Surface(
-                        modifier = Modifier
-                            .padding(12.dp)
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            ,
-                        color = MaterialTheme.colorScheme.primary
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "$selectionSize",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(2.dp)
-                            )
-                        }
-                    }
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = localize(Res.string.selected),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                    Box(
+                        modifier = Modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
+                            .padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "$selectionSize", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
         },
         navigationIcon = {
             IconButton(onClick = onClickCancelSelection) {
                 Icon(
-                    Icons.Default.Close, 
+                    Icons.Default.Close,
                     contentDescription = localize(Res.string.close),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
@@ -417,14 +264,14 @@ private fun EditModeTopAppBar(
         actions = {
             IconButton(onClick = onClickSelectAll) {
                 Icon(
-                    Icons.Default.SelectAll, 
+                    Icons.Default.SelectAll,
                     contentDescription = localize(Res.string.select_all),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             IconButton(onClick = onClickInvertSelection) {
                 Icon(
-                    Icons.Default.FlipToBack, 
+                    Icons.Default.FlipToBack,
                     contentDescription = localize(Res.string.invert_selection),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import ireader.presentation.core.NAVIGATION_FADE_MILLIS
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,7 +110,7 @@ private fun DestinationItem(
     var lastTap by remember { mutableStateOf<TimeMark?>(null) }
     val indicator by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(if (selected) 200 else 120),
+        animationSpec = tween(NAVIGATION_FADE_MILLIS),
         label = "Destination indicator"
     )
 
@@ -134,13 +135,10 @@ private fun DestinationItem(
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            // Only the highlight changes size. Neither the hit area nor the label moves.
+            // Fade the highlight without moving the label or changing the touch target.
             Box(
                 Modifier.size(width = 60.dp, height = 32.dp)
-                    .graphicsLayer {
-                        alpha = indicator
-                        scaleX = 0.58f + 0.42f * indicator
-                    }
+                    .graphicsLayer { alpha = indicator }
                     .background(colors.primaryContainer, CircleShape)
             )
             Icon(

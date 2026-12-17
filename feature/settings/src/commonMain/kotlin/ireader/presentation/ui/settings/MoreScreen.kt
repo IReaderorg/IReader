@@ -2,7 +2,9 @@ package ireader.presentation.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ireader.core.icons.Icons
 import ireader.core.icons.automirrored.outlined.Help
@@ -16,10 +18,6 @@ import ireader.core.icons.outlined.Favorite
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +46,9 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun MoreScreen(
-    vm: MainSettingScreenViewModel,
+    incognitoEnabled: Boolean,
+    cloudEnabled: Boolean,
+    onIncognitoChange: (Boolean) -> Unit,
     onDownloadScreen: () -> Unit,
     onBackupScreen: () -> Unit,
     onCategory: () -> Unit,
@@ -56,46 +56,36 @@ fun MoreScreen(
     onAbout: () -> Unit,
     onHelp: () -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    windowInsets: WindowInsets = WindowInsets.safeDrawing,
     onDonation: () -> Unit = {},
     onWeb3Profile: () -> Unit = {},
     onCommunityHub: () -> Unit = {},
     onReadingBuddy: () -> Unit = {},
     onSpiritStoneShop: () -> Unit = {},
 ) {
-    val initialPosition = remember(vm) { vm.savedScrollIndex to vm.savedScrollOffset }
-    val listState = rememberLazyListState(initialPosition.first, initialPosition.second)
-    val cloudEnabled = vm.supabaseEnabled.value
-
-    fun savePosition() {
-        vm.saveScrollPosition(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
-    }
-
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
-            if (!scrolling) savePosition()
-        }
-    }
-    DisposableEffect(listState) {
-        onDispose { savePosition() }
-    }
-
-    LazyColumn(
-        modifier = modifier.fillMaxWidth(),
-        state = listState,
-        contentPadding = PaddingValues(bottom = 24.dp)
+    Box(
+        modifier = modifier.fillMaxSize().windowInsetsPadding(windowInsets),
+        contentAlignment = Alignment.TopCenter
     ) {
-        item(key = "header") { MoreHeader() }
-        item(key = "preferences") {
-            MorePreferences(vm.incognitoMode.value, { vm.incognitoMode.value = it }, onSettings)
-        }
-        item(key = "library") {
-            LibraryTools(onDownloadScreen, onCategory, onBackupScreen)
-        }
-        item(key = "profile") {
-            AccountTools(cloudEnabled, onWeb3Profile, onReadingBuddy, onCommunityHub, onSpiritStoneShop)
-        }
-        item(key = "support") {
-            SupportTools(onAbout, onHelp, onDonation)
+        LazyColumn(
+            modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
+            item(key = "header") { MoreHeader() }
+            item(key = "preferences") {
+                MorePreferences(incognitoEnabled, onIncognitoChange, onSettings)
+            }
+            item(key = "library") {
+                LibraryTools(onDownloadScreen, onCategory, onBackupScreen)
+            }
+            item(key = "profile") {
+                AccountTools(cloudEnabled, onWeb3Profile, onReadingBuddy, onCommunityHub, onSpiritStoneShop)
+            }
+            item(key = "support") {
+                SupportTools(onAbout, onHelp, onDonation)
+            }
         }
     }
 }
@@ -103,30 +93,34 @@ fun MoreScreen(
 @Composable
 private fun MorePreferences(
     incognitoEnabled: Boolean,
-    onIncognitoChanged: (Boolean) -> Unit,
+    onIncognitoChange: (Boolean) -> Unit,
     onSettings: () -> Unit
 ) {
     MoreGroup {
-        val colors = MaterialTheme.colorScheme
-        val incognitoColor by animateColorAsState(
-            targetValue = if (incognitoEnabled) colors.primaryContainer else colors.surfaceContainerLow,
-            animationSpec = tween(160),
-            label = "Incognito mode"
-        )
-        SettingsSwitchItem(
-            title = localize(Res.string.pref_incognito_mode),
-            description = localize(Res.string.pref_incognito_mode_summary),
-            icon = incognito(),
-            checked = incognitoEnabled,
-            onCheckedChange = onIncognitoChanged,
-            modifier = Modifier.background(incognitoColor)
-        )
-        SettingsItem(
-            title = localize(Res.string.settings),
-            description = localize(Res.string.settings_description),
-            icon = Icons.Outlined.Settings,
-            onClick = onSettings
-        )
+        item {
+            val colors = MaterialTheme.colorScheme
+            val incognitoColor by animateColorAsState(
+                targetValue = if (incognitoEnabled) colors.primaryContainer else colors.surfaceContainerLow,
+                animationSpec = tween(160),
+                label = "Incognito mode"
+            )
+            SettingsSwitchItem(
+                title = localize(Res.string.pref_incognito_mode),
+                description = localize(Res.string.pref_incognito_mode_summary),
+                icon = incognito(),
+                checked = incognitoEnabled,
+                onCheckedChange = onIncognitoChange,
+                modifier = Modifier.background(incognitoColor)
+            )
+        }
+        item {
+            SettingsItem(
+                title = localize(Res.string.settings),
+                description = localize(Res.string.settings_description),
+                icon = Icons.Outlined.Settings,
+                onClick = onSettings
+            )
+        }
     }
 }
 
@@ -138,24 +132,30 @@ private fun LibraryTools(
 ) {
     SettingsSectionHeader(title = localize(Res.string.library_management))
     MoreGroup {
-        SettingsItem(
-            title = localize(Res.string.downloads),
-            description = localize(Res.string.download_description),
-            icon = Icons.Outlined.Download,
-            onClick = onDownloadScreen
-        )
-        SettingsItem(
-            title = localize(Res.string.category),
-            description = localize(Res.string.category_description),
-            icon = Icons.AutoMirrored.Outlined.Label,
-            onClick = onCategory
-        )
-        SettingsItem(
-            title = localize(Res.string.backup_and_restore),
-            description = localize(Res.string.backup_and_restore_description),
-            icon = Icons.Outlined.SettingsBackupRestore,
-            onClick = onBackupScreen
-        )
+        item {
+            SettingsItem(
+                title = localize(Res.string.downloads),
+                description = localize(Res.string.download_description),
+                icon = Icons.Outlined.Download,
+                onClick = onDownloadScreen
+            )
+        }
+        item {
+            SettingsItem(
+                title = localize(Res.string.category),
+                description = localize(Res.string.category_description),
+                icon = Icons.AutoMirrored.Outlined.Label,
+                onClick = onCategory
+            )
+        }
+        item {
+            SettingsItem(
+                title = localize(Res.string.backup_and_restore),
+                description = localize(Res.string.backup_and_restore_description),
+                icon = Icons.Outlined.SettingsBackupRestore,
+                onClick = onBackupScreen
+            )
+        }
     }
 }
 
@@ -169,31 +169,39 @@ private fun AccountTools(
 ) {
     SettingsSectionHeader(title = localize(Res.string.account))
     MoreGroup {
-        SettingsItem(
-            title = localize(Res.string.profile_sync),
-            description = localize(Res.string.profile_sync_description),
-            icon = Icons.Outlined.AccountCircle,
-            onClick = onWeb3Profile
-        )
-        SettingsItem(
-            title = localize(Res.string.reading_hub),
-            description = localize(Res.string.reading_hub_description),
-            icon = Icons.Filled.Pets,
-            onClick = onReadingBuddy
-        )
+        item {
+            SettingsItem(
+                title = localize(Res.string.profile_sync),
+                description = localize(Res.string.profile_sync_description),
+                icon = Icons.Outlined.AccountCircle,
+                onClick = onWeb3Profile
+            )
+        }
+        item {
+            SettingsItem(
+                title = localize(Res.string.reading_hub),
+                description = localize(Res.string.reading_hub_description),
+                icon = Icons.Filled.Pets,
+                onClick = onReadingBuddy
+            )
+        }
         if (cloudEnabled) {
-            SettingsItem(
-                title = localize(Res.string.community),
-                description = localize(Res.string.community_description),
-                icon = Icons.Filled.People,
-                onClick = onCommunityHub
-            )
-            SettingsItem(
-                title = localize(Res.string.spirit_stone_shop),
-                description = localize(Res.string.spirit_stone_shop_description),
-                icon = Icons.Filled.Star,
-                onClick = onSpiritStoneShop
-            )
+            item {
+                SettingsItem(
+                    title = localize(Res.string.community),
+                    description = localize(Res.string.community_description),
+                    icon = Icons.Filled.People,
+                    onClick = onCommunityHub
+                )
+            }
+            item {
+                SettingsItem(
+                    title = localize(Res.string.spirit_stone_shop),
+                    description = localize(Res.string.spirit_stone_shop_description),
+                    icon = Icons.Filled.Star,
+                    onClick = onSpiritStoneShop
+                )
+            }
         }
     }
 }
@@ -206,24 +214,30 @@ private fun SupportTools(
 ) {
     SettingsSectionHeader(title = localize(Res.string.information_support))
     MoreGroup {
-        SettingsItem(
-            title = localize(Res.string.about),
-            description = localize(Res.string.about_description),
-            icon = Icons.Outlined.Info,
-            onClick = onAbout
-        )
-        SettingsItem(
-            title = localize(Res.string.help),
-            description = localize(Res.string.help_description),
-            icon = Icons.AutoMirrored.Outlined.Help,
-            onClick = onHelp
-        )
-        SettingsItem(
-            title = localize(Res.string.support_development),
-            description = localize(Res.string.support_development_description),
-            icon = Icons.Outlined.Favorite,
-            onClick = onDonation
-        )
+        item {
+            SettingsItem(
+                title = localize(Res.string.about),
+                description = localize(Res.string.about_description),
+                icon = Icons.Outlined.Info,
+                onClick = onAbout
+            )
+        }
+        item {
+            SettingsItem(
+                title = localize(Res.string.help),
+                description = localize(Res.string.help_description),
+                icon = Icons.AutoMirrored.Outlined.Help,
+                onClick = onHelp
+            )
+        }
+        item {
+            SettingsItem(
+                title = localize(Res.string.support_development),
+                description = localize(Res.string.support_development_description),
+                icon = Icons.Outlined.Favorite,
+                onClick = onDonation
+            )
+        }
     }
 }
 
@@ -257,14 +271,34 @@ private fun MoreHeader() {
     }
 }
 
+// Adapted from IrisGroupedList in Iris UI Kit (Copyright 2026 Markus-Q, Apache-2.0).
+// The divider starts at IReader's text column and mirrors with the layout direction.
+private class MoreGroupScope {
+    val rows = mutableListOf<@Composable () -> Unit>()
+
+    fun item(content: @Composable () -> Unit) {
+        rows += content
+    }
+}
+
 @Composable
-private fun MoreGroup(content: @Composable ColumnScope.() -> Unit) {
+private fun MoreGroup(content: MoreGroupScope.() -> Unit) {
+    val rows = MoreGroupScope().apply(content).rows
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
-        content = content
-    )
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 64.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                )
+            }
+            row()
+        }
+    }
 }
 
 data class SettingsSection(
@@ -282,7 +316,7 @@ fun SetupLayout(
     LazyColumn(
         modifier = if (padding != null) modifier.padding(padding) else modifier,
     ) {
-        items.map {
+        items.forEach {
             item {
                 PreferenceRow(
                     title = localize(it.titleRes),

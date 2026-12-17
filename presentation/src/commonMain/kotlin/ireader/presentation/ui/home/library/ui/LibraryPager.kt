@@ -22,13 +22,11 @@ import androidx.compose.ui.unit.dp
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.CategoryWithCount
-import ireader.domain.usecases.prefetch.BookPrefetchService
 import ireader.presentation.ui.component.isLandscape
 import ireader.presentation.ui.component.list.LayoutComposable
 import ireader.presentation.ui.component.list.scrollbars.ILazyColumnScrollbar
 import ireader.presentation.ui.home.library.viewmodel.PaginationState
 import kotlinx.coroutines.flow.first
-import org.koin.compose.koinInject
 
 private const val LOAD_AHEAD = 24
 
@@ -44,23 +42,19 @@ internal fun LibraryPager(
     layout: DisplayMode,
     selection: List<Long> = emptyList<Long>(),
     currentPage: Int,
-    onPageChange: @Composable (page: Int) -> State<List<BookItem>>,
-    showGoToLastChapterBadge: Boolean = false,
-    showUnreadBadge: Boolean = false,
-    showReadBadge: Boolean = false,
-    showDownloadedChaptersBadge: Boolean = false,
-    showUnreadChaptersBadge: Boolean = false,
-    showLocalMangaBadge: Boolean = false,
-    showLanguageBadge: Boolean = false,
+    booksForPage: @Composable (page: Int) -> State<List<BookItem>>,
+    display: LibraryDisplayOptions,
     columnsInPortrait: Int = 3,
     columnsInLandscape: Int = 5,
     onSaveScrollPosition: (categoryId: Long, index: Int, offset: Int) -> Unit = { _, _, _ -> },
     getScrollPosition: (categoryId: Long) -> Pair<Int, Int> = { 0 to 0 },
-    // Pagination callbacks
+    onPrefetch: (List<Long>) -> Unit,
     onLoadMore: (categoryId: Long) -> Unit = {},
     getPaginationState: (categoryId: Long) -> PaginationState = { PaginationState() },
 ) {
-    val prefetch = koinInject<BookPrefetchService>()
+    val savePosition by rememberUpdatedState(onSaveScrollPosition)
+    val prefetch by rememberUpdatedState(onPrefetch)
+    val loadMore by rememberUpdatedState(onLoadMore)
     val isList = layout == DisplayMode.List
     val columns = if (isLandscape()) columnsInLandscape else columnsInPortrait
 
@@ -69,7 +63,7 @@ internal fun LibraryPager(
         beyondViewportPageCount = 0,
         key = { page -> categories[page].id },
     ) { page ->
-        val books by onPageChange(page)
+        val books by booksForPage(page)
         val categoryId = categories[page].id
         val pagination = getPaginationState(categoryId)
         if (books.isEmpty()) {
@@ -100,9 +94,9 @@ internal fun LibraryPager(
                 }.collect { position ->
                     if (position != null) {
                         val (index, offset) = position
-                        onSaveScrollPosition(categoryId, index, offset)
+                        savePosition(categoryId, index, offset)
                         val range = index until minOf(index + 3, currentBooks.size)
-                        prefetch.prefetchMultiple(range.map { currentBooks[it].id })
+                        prefetch(range.map { currentBooks[it].id })
                     }
                 }
             }
@@ -113,7 +107,7 @@ internal fun LibraryPager(
                         if (isList) listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
                         else gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
                     }.first { it != null && it >= books.size - LOAD_AHEAD }
-                    onLoadMore(categoryId)
+                    loadMore(categoryId)
                 }
             }
 
@@ -128,13 +122,13 @@ internal fun LibraryPager(
                     goToLatestChapter = goToLatestChapter,
                     onClick = onClick,
                     onLongClick = onLongClick,
-                    showGoToLastChapterBadge = showGoToLastChapterBadge,
-                    showReadBadge = showReadBadge,
-                    showUnreadBadge = showUnreadBadge,
-                    showDownloadedChaptersBadge = showDownloadedChaptersBadge,
-                    showUnreadChaptersBadge = showUnreadChaptersBadge,
-                    showLocalMangaBadge = showLocalMangaBadge,
-                    showLanguageBadge = showLanguageBadge,
+                    showGoToLastChapterBadge = display.showGoToLastChapterBadge,
+                    showReadBadge = display.showReadBadge,
+                    showUnreadBadge = display.showUnreadBadge,
+                    showDownloadedChaptersBadge = display.showDownloadedChaptersBadge,
+                    showUnreadChaptersBadge = display.showUnreadChaptersBadge,
+                    showLocalMangaBadge = display.showLocalMangaBadge,
+                    showLanguageBadge = display.showLanguageBadge,
                     columns = columns,
                     footer = if (pagination.isLoadingMore) { { PaginationFooter() } } else null
                 )

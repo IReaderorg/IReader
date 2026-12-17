@@ -1,0 +1,287 @@
+package ireader.desktop.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import ireader.i18n.LocalizeHelper
+import ireader.i18n.resources.Res
+import ireader.domain.models.entities.BookItem
+import ireader.domain.models.entities.CatalogBundled
+import ireader.domain.models.entities.Category
+import ireader.domain.models.entities.CategoryWithCount
+import ireader.i18n.localize
+import ireader.i18n.resources.available
+import ireader.i18n.resources.browse_sources
+import ireader.i18n.resources.installed
+import ireader.i18n.resources.settings
+import ireader.presentation.ui.component.components.IrisSegmentedTabs
+import ireader.presentation.ui.component.components.SegmentOption
+import ireader.presentation.ui.home.library.LibraryScreenTopBar
+import ireader.presentation.ui.home.library.ui.LibraryContent
+import ireader.presentation.ui.home.library.ui.LibraryDisplayOptions
+import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
+import ireader.presentation.ui.home.sources.extension.UnifiedSourceTopAppBar
+import ireader.presentation.ui.home.sources.extension.composables.CleanCatalogCard
+import ireader.presentation.ui.home.sources.extension.composables.UserSourcesCreatorCard
+import kotlinx.collections.immutable.persistentListOf
+import ireader.presentation.core.ui.AppTab
+import ireader.presentation.ui.component.navigation.Material3NavigationRail
+import ireader.presentation.ui.component.navigation.ModernNavigationRailItem
+import ireader.presentation.ui.component.navigation.ModernBottomNavigationBar
+import ireader.presentation.ui.component.navigation.ModernNavigationItem
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.core.theme.AppColors
+import ireader.domain.models.theme.ExtraColors
+import ireader.presentation.core.toDomainColor
+import ireader.presentation.ui.settings.MoreScreen
+import org.jetbrains.skia.Image
+import kotlin.io.path.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.exists
+import kotlin.io.path.readBytes
+import kotlin.io.path.writeBytes
+import kotlin.math.roundToInt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+/** Run :desktop:test --tests "*DesktopUiPreviewTest" --rerun for offscreen PNGs. */
+@OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
+class DesktopUiPreviewTest {
+    private val strings = LocalizeHelper()
+
+    @Test
+    fun moreWithStatusBar() = runComposeUiTest {
+        showPage(AppTab.More) { MorePreview() }
+        val frame = snapshot("more").toPixelMap()
+        val settings = onNodeWithText(strings.localize(Res.string.settings))
+        val top = settings.getUnclippedBoundsInRoot().top.value.roundToInt()
+        assertNotEquals(frame[40, top - 1], frame[180, top - 1], "Expected the inset rule above Settings")
+        assertEquals(frame[40, top - 1], frame[40, top - 2], "The rule must clear the icon")
+    }
+
+    @Test
+    fun moreWithLargeTextAndRtl() = runComposeUiTest {
+        showPage(AppTab.More, dark = true, rtl = true, fontScale = 1.3f) { MorePreview() }
+        snapshot("more-dark-rtl")
+    }
+
+    @Test
+    fun desktopSettingsHaveAReadableWidthBesideTheRail() = runComposeUiTest {
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings, LocalDensity provides Density(1f)) {
+                MaterialTheme {
+                    Row(
+                        modifier = Modifier.size(960.dp, 600.dp).testTag("preview")
+                            .background(MaterialTheme.colorScheme.surface)
+                    ) {
+                        Material3NavigationRail {
+                            AppTab.entries.forEach { tab ->
+                                ModernNavigationRailItem(tab == AppTab.More, {}, tab.icon, tab.title)
+                            }
+                        }
+                        MorePreview(statusBarHeight = 0)
+                    }
+                }
+            }
+        }
+        snapshot("more-desktop", 960, 600)
+        val row = onNodeWithText(strings.localize(Res.string.settings)).getUnclippedBoundsInRoot()
+        val width = row.right - row.left
+        assertTrue(width <= 720.dp, "Desktop preferences span $width")
+        assertEquals(520.dp, (row.left + row.right) / 2)
+    }
+
+    @Test
+    fun startingLibrary() = runComposeUiTest {
+        showPage(AppTab.Library) { LibraryPreview(empty = true) }
+        onNodeWithText(strings.localize(Res.string.browse_sources)).assertIsDisplayed()
+        snapshot("library-empty")
+    }
+
+    @Test
+    fun libraryWithoutCoverImages() = runComposeUiTest {
+        showPage(AppTab.Library, dark = true) { LibraryPreview(empty = false) }
+        onNodeWithText("Winter Atlas").assertIsDisplayed()
+        snapshot("library-dark")
+    }
+
+    @Test
+    fun sourceControls() = runComposeUiTest {
+        showPage(AppTab.Extensions) { SourcesPreview() }
+        onNodeWithText(strings.localize(Res.string.installed)).assertIsSelected()
+        onNodeWithText("125").assertIsDisplayed()
+        snapshot("sources")
+    }
+
+    @Composable
+    private fun SourcesPreview() {
+        Column {
+            UnifiedSourceTopAppBar(
+                searchMode = false,
+                query = "",
+                onValueChange = {},
+                onConfirm = {},
+                onSearchDisable = {},
+                onSearchEnable = {},
+                onRefresh = {},
+                onSearchNavigate = {}
+            )
+            IrisSegmentedTabs(
+                options = persistentListOf(
+                    SegmentOption(localize(Res.string.installed), 1),
+                    SegmentOption(localize(Res.string.available), 125)
+                ),
+                selectedIndex = 0,
+                onSelectedChange = {},
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            UserSourcesCreatorCard(onClick = {})
+            CleanCatalogCard(catalog = CatalogBundled(null, name = "Local source"), onClick = {}, onPinToggle = {})
+        }
+    }
+
+    @Composable
+    private fun LibraryPreview(empty: Boolean) {
+        val books = remember {
+            val titles = if (empty) emptyList() else listOf(
+                "Winter Atlas", "Night Train", "The Blue Hour", "On the Coast", "A Map of Quiet Places", "Still Life",
+                "Wanderer", "Pine Valley", "The Far Shore"
+            )
+            mutableStateOf(titles.mapIndexed { index, title ->
+                BookItem(id = index.toLong(), sourceId = 1, title = title, unread = index * 3)
+            })
+        }
+        val state = LibraryScreenState(
+            isLoading = false,
+            categories = persistentListOf(
+                CategoryWithCount(Category(id = 4, name = "All"), books.value.size),
+                CategoryWithCount(Category(id = 5, name = "Favourites"), 0)
+            ),
+            columnsInPortrait = 3,
+            columnsInLandscape = 3
+        )
+        Column {
+            LibraryScreenTopBar(
+                state = state,
+                onSearch = {}, onQueryChange = {}, onClearSearch = {},
+                onClickSelectAll = {}, onClickInvertSelection = {}, onClearSelection = {},
+                onToggleFilters = {}, isModalVisible = false, refreshUpdate = {}
+            )
+            LibraryContent(
+                state = state,
+                display = LibraryDisplayOptions(
+                    showCategoryTabs = !empty,
+                    showCountInCategory = true,
+                    showUnreadBadge = true,
+                    showGoToLastChapterBadge = true
+                ),
+                booksForPage = { books },
+                onBook = {}, onLongBook = {}, goToLatestChapter = {}, onPageChange = {},
+                onNavigateToSources = {}, onShowFilterSheet = {}, onImportEpub = {}, onImportPdf = {},
+                onSaveScrollPosition = { _, _, _ -> }, getScrollPosition = { 0 to 0 },
+                onLoadMore = {}, onPrefetch = {}
+            )
+        }
+    }
+
+    @Composable
+    private fun MorePreview(statusBarHeight: Int = 32) {
+        MoreScreen(
+            incognitoEnabled = false,
+            cloudEnabled = true,
+            onIncognitoChange = {},
+            onDownloadScreen = {},
+            onBackupScreen = {},
+            onCategory = {},
+            onSettings = {},
+            onAbout = {},
+            onHelp = {},
+            windowInsets = WindowInsets(top = statusBarHeight.dp)
+        )
+    }
+
+    private fun ComposeUiTest.showPage(
+        selected: AppTab,
+        dark: Boolean = false,
+        rtl: Boolean = false,
+        fontScale: Float = 1f,
+        content: @Composable () -> Unit
+    ) {
+        setContent {
+            CompositionLocalProvider(
+                LocalLocalizeHelper provides strings,
+                LocalDensity provides Density(1f, fontScale),
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+                val colors = if (dark) darkColorScheme() else lightColorScheme()
+                AppColors(
+                    materialColors = colors,
+                    extraColors = ExtraColors(colors.surface.toDomainColor(), colors.onSurface.toDomainColor()),
+                    typography = MaterialTheme.typography,
+                    shape = MaterialTheme.shapes
+                ) {
+                    Column(
+                        Modifier.size(360.dp, 760.dp).testTag("preview")
+                            .background(MaterialTheme.colorScheme.background)
+                    ) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                        ModernBottomNavigationBar {
+                            AppTab.entries.forEach { tab ->
+                                ModernNavigationItem(tab == selected, {}, tab.icon, tab.title)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun ComposeUiTest.snapshot(name: String, width: Int = 360, height: Int = 760): ImageBitmap {
+        val bitmap = onNodeWithTag("preview").captureToImage()
+        assertEquals(width, bitmap.width)
+        assertEquals(height, bitmap.height)
+        val output = Path("build/reports/compose-ui", "$name.png")
+        output.parent.createDirectories()
+        Image.makeFromBitmap(bitmap.asSkiaBitmap()).use { image ->
+            requireNotNull(image.encodeToData()).use { data ->
+                val bytes = data.bytes
+                if (!output.exists() || !bytes.contentEquals(output.readBytes())) output.writeBytes(bytes)
+            }
+        }
+        return bitmap
+    }
+}

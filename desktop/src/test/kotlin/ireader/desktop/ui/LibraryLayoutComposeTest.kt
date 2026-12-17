@@ -50,6 +50,8 @@ class LibraryLayoutComposeTest {
             }
         }
 
+        // Even in cover-only mode a missing cover must identify the book visually.
+        onNodeWithText(book.title).assertIsDisplayed()
         onNodeWithContentDescription(book.title).assertIsSelected().performClick()
         onNodeWithContentDescription(helper.localize(Res.string.an_image)).assertDoesNotExist()
         assertEquals(1, opened)

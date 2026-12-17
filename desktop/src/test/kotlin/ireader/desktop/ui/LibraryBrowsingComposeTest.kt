@@ -1,0 +1,88 @@
+package ireader.desktop.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import ireader.domain.models.DisplayMode
+import ireader.domain.models.entities.BookItem
+import ireader.domain.models.entities.Category
+import ireader.domain.models.entities.CategoryWithCount
+import ireader.i18n.LocalizeHelper
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.no_results_found
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.home.library.ui.LibraryContent
+import ireader.presentation.ui.home.library.ui.LibraryDisplayOptions
+import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
+import kotlinx.collections.immutable.persistentListOf
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class LibraryBrowsingComposeTest {
+    @Test
+    fun listPositionSurvivesSearch() = verifySearchReturn(DisplayMode.List)
+
+    @Test
+    fun gridPositionSurvivesSearch() = verifySearchReturn(DisplayMode.CompactGrid)
+
+    private fun verifySearchReturn(layout: DisplayMode) = runComposeUiTest {
+        val helper = LocalizeHelper()
+        val books = mutableStateOf(List(60) { BookItem(id = it.toLong(), sourceId = 1, title = "Book $it") })
+        val library = LibraryScreenState(
+            categories = persistentListOf(CategoryWithCount(Category(id = 5, name = "All"), 60)),
+            isLoading = false,
+            layout = layout,
+            columnsInPortrait = 3,
+            columnsInLandscape = 3
+        )
+        val page = mutableStateOf(library)
+        val positions = mutableMapOf<Long, Pair<Int, Int>>()
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides helper) {
+                MaterialTheme {
+                    Box(Modifier.size(360.dp, 540.dp)) {
+                        LibraryContent(
+                            state = page.value,
+                            display = LibraryDisplayOptions(showCategoryTabs = false),
+                            booksForPage = { books },
+                            onBook = {},
+                            onLongBook = {},
+                            goToLatestChapter = {},
+                            onPageChange = {},
+                            onNavigateToSources = {},
+                            onShowFilterSheet = {},
+                            onImportEpub = {},
+                            onImportPdf = {},
+                            onSaveScrollPosition = { id, index, offset -> positions[id] = index to offset },
+                            getScrollPosition = { positions[it] ?: (0 to 0) },
+                            onLoadMore = {},
+                            onPrefetch = {}
+                        )
+                    }
+                }
+            }
+        }
+        onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(24)
+        onNodeWithText("Book 24").assertIsDisplayed()
+        val saved = positions.getValue(5L)
+        assertTrue(saved.first > 0)
+        page.value = library.copy(inSearchMode = true, searchQuery = "Missing")
+        onNodeWithText(helper.localize(Res.string.no_results_found)).assertIsDisplayed()
+        page.value = library.copy(inSearchMode = true, searchQuery = "")
+        onNodeWithText("Book 24").assertIsDisplayed()
+        assertEquals(saved, positions[5L])
+    }
+}

@@ -1,8 +1,8 @@
 package ireader.presentation.ui.home.library.ui
 
 import ireader.presentation.ui.component.animations.AnimatedVisibility
-import ireader.presentation.ui.component.animations.expandVertically
-import ireader.presentation.ui.component.animations.shrinkVertically
+import ireader.presentation.core.navigationFadeIn
+import ireader.presentation.core.navigationFadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,8 +43,8 @@ internal fun LibrarySelectionBar(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = expandVertically(),
-        exit = shrinkVertically()
+        enter = navigationFadeIn(),
+        exit = navigationFadeOut()
     ) {
         Surface(
             modifier = Modifier

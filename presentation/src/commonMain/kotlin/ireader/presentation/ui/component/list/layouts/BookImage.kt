@@ -74,7 +74,10 @@ fun BookImage(
                 image = cover,
                 modifier = Modifier.matchParentSize(),
                 headers = header,
-                crossfadeDurationMs = performanceConfig.crossfadeDurationMs
+                crossfadeDurationMs = performanceConfig.crossfadeDurationMs,
+                missingCoverLabel = if (onlyCover && !comfortableMode) {
+                    { CompactBookTitle(book.title, Modifier.align(Alignment.BottomStart)) }
+                } else null
             )
             if (!onlyCover && !comfortableMode) {
                 CompactBookTitle(book.title, Modifier.align(Alignment.BottomStart))

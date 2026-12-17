@@ -26,9 +26,7 @@ internal fun LibrarySearchResults(
     onClick: (BookItem) -> Unit,
     onLongClick: (BookItem) -> Unit,
     goToLatestChapter: (BookItem) -> Unit,
-    showUnreadBadge: Boolean,
-    showReadBadge: Boolean,
-    showGoToLastChapterBadge: Boolean,
+    display: LibraryDisplayOptions,
     columnsInPortrait: Int,
     columnsInLandscape: Int
 ) {
@@ -50,9 +48,13 @@ internal fun LibrarySearchResults(
         onLongClick = onLongClick,
         isLocal = true,
         goToLatestChapter = goToLatestChapter,
-        showUnreadBadge = showUnreadBadge,
-        showReadBadge = showReadBadge,
-        showGoToLastChapterBadge = showGoToLastChapterBadge,
+        showUnreadBadge = display.showUnreadBadge,
+        showReadBadge = display.showReadBadge,
+        showGoToLastChapterBadge = display.showGoToLastChapterBadge,
+        showDownloadedChaptersBadge = display.showDownloadedChaptersBadge,
+        showUnreadChaptersBadge = display.showUnreadChaptersBadge,
+        showLocalMangaBadge = display.showLocalMangaBadge,
+        showLanguageBadge = display.showLanguageBadge,
         columns = if (isLandscape()) columnsInLandscape else columnsInPortrait
     )
 }

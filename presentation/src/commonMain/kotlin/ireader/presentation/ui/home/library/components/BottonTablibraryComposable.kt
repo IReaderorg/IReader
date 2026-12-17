@@ -59,7 +59,9 @@ import ireader.i18n.resources.*
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.component.text_related.TextSection
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.presentation.ui.core.ui.Colour.contentColor
+import ireader.presentation.ui.component.components.IrisSegmentedTabs
+import ireader.presentation.ui.component.components.SegmentOption
+import kotlinx.collections.immutable.toImmutableList
 import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import kotlinx.coroutines.launch
 
@@ -68,21 +70,12 @@ import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
 @Composable
 fun Tabs(libraryTabs: List<TabItem>, pagerState: androidx.compose.foundation.pager.PagerState) {
     val scope = rememberCoroutineScope()
-    androidx.compose.material3.PrimaryTabRow(
-        selectedTabIndex = pagerState.currentPage,
-        containerColor = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.contentColor,
-    ) {
-        libraryTabs.forEachIndexed { index, tab ->
-            Tab(
-                text = { MidSizeTextComposable(text = tab.title) },
-                selected = pagerState.currentPage == index,
-                unselectedContentColor = MaterialTheme.colorScheme.onBackground,
-                selectedContentColor = MaterialTheme.colorScheme.primary,
-                onClick = { scope.launch { pagerState.scrollToPageRespectingPolicy(index) } },
-            )
-        }
-    }
+    IrisSegmentedTabs(
+        options = libraryTabs.map { SegmentOption(it.title) }.toImmutableList(),
+        selectedIndex = pagerState.currentPage,
+        onSelectedChange = { index -> scope.launch { pagerState.scrollToPageRespectingPolicy(index) } },
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)

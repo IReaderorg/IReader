@@ -1,7 +1,6 @@
 package ireader.presentation.ui.home.sources.extension.composables
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -10,10 +9,11 @@ import ireader.core.icons.Icons
 import ireader.core.icons.filled.*
 import ireader.core.icons.outlined.PushPin
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,7 +51,7 @@ fun CleanCatalogCard(
     onMigrate: (() -> Unit)? = null,
     onDeleteUserSource: (() -> Unit)? = null,
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val open = onClick ?: onShowDetails
     val lang = when (catalog) {
         is CatalogBundled -> null
         is CatalogInstalled -> catalog.source?.lang
@@ -64,14 +64,12 @@ fun CleanCatalogCard(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (onClick != null || onShowDetails != null) {
-                    Modifier.combinedClickable(
-                        onClick = { onClick?.invoke() },
-                        onLongClick = { onShowDetails?.invoke() }
-                    )
+                if (open != null) {
+                    Modifier.combinedClickable(onClick = open, onLongClick = onShowDetails)
                 } else Modifier
             )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -94,11 +92,11 @@ fun CleanCatalogCard(
                     text = catalog.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                
+
                 if (sourceStatus != null && catalog is CatalogInstalled) {
                     SourceStatusIndicator(
                         status = sourceStatus,
@@ -134,7 +132,7 @@ fun CleanCatalogCard(
                 }
 
                 val typeBadge = when {
-                    catalog.description.contains("Tsundoku", ignoreCase = true) || 
+                    catalog.description.contains("Tsundoku", ignoreCase = true) ||
                         (catalog as? CatalogRemote)?.repositoryType.equals("TSUNDOKU", ignoreCase = true) -> "Tsundoku"
                     catalog is JSPluginCatalog -> "JS"
                     catalog is UserSourceCatalog -> "Custom"
@@ -177,46 +175,38 @@ private fun CleanSourceIcon(
     catalog: Catalog,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
     Box(
-        modifier = modifier.clip(RoundedCornerShape(8.dp)),
+        modifier = modifier.clip(RoundedCornerShape(12.dp))
+            .background(colors.secondaryContainer)
+            .clearAndSetSemantics {},
         contentAlignment = Alignment.Center
     ) {
-        when (catalog) {
-            is CatalogBundled -> {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(8.dp))
-                ) {
+        if (catalog is CatalogBundled) {
+            Icon(
+                imageVector = Icons.Default.FolderOpen,
+                contentDescription = null,
+                tint = colors.onSecondaryContainer
+            )
+        } else {
+            IImageLoader(
+                model = catalog,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                onError = {
+                    val initials = remember(catalog.name) {
+                        catalog.name.split(' ').filter { it.isNotBlank() }.take(2)
+                            .joinToString("") { it.take(1) }.uppercase()
+                    }
                     Text(
-                        text = catalog.name.take(2).uppercase(),
+                        text = initials,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSecondaryContainer,
+                        maxLines = 1
                     )
                 }
-            }
-            else -> {
-                IImageLoader(
-                    model = catalog,
-                    contentDescription = catalog.name,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
-                    onError = {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            Text(
-                                text = catalog.name.take(2).uppercase(),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                )
-            }
+            )
         }
     }
 }
@@ -253,7 +243,8 @@ private fun CleanActions(
                 )
                 IconButton(
                     onClick = { onCancelInstaller?.invoke() },
-                    modifier = Modifier.size(28.dp)
+                    enabled = onCancelInstaller != null,
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -268,9 +259,9 @@ private fun CleanActions(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = if (catalog is CatalogLocal) 
-                        localize(Res.string.update) 
-                    else 
+                    text = if (catalog is CatalogLocal)
+                        localize(Res.string.update)
+                    else
                         localize(Res.string.install),
                     style = MaterialTheme.typography.labelMedium
                 )
@@ -303,23 +294,23 @@ private fun CleanActions(
                 )
             }
         }
-        
+
         if (onPinToggle != null && catalog is CatalogLocal && onUninstall == null && onDeleteUserSource == null) {
             IconButton(
                 onClick = onPinToggle,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
-                    imageVector = if (catalog.isPinned) 
-                        Icons.Filled.PushPin 
-                    else 
+                    imageVector = if (catalog.isPinned)
+                        Icons.Filled.PushPin
+                    else
                         Icons.Outlined.PushPin,
-                    contentDescription = if (catalog.isPinned) "Unpin" else "Pin",
-                    tint = if (catalog.isPinned) 
-                        MaterialTheme.colorScheme.primary 
-                    else 
+                    contentDescription = localize(if (catalog.isPinned) Res.string.unpin else Res.string.pin),
+                    tint = if (catalog.isPinned)
+                        MaterialTheme.colorScheme.primary
+                    else
                         MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }

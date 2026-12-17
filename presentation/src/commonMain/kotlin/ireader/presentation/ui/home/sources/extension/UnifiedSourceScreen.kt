@@ -1,26 +1,18 @@
 package ireader.presentation.ui.home.sources.extension
 
-import ireader.presentation.ui.component.animations.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import ireader.presentation.ui.component.animations.animateFloatAsState
 import ireader.presentation.ui.component.animations.spring
 import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.Add
 import ireader.core.icons.filled.Check
-import ireader.core.icons.filled.Download
 import ireader.core.icons.filled.Explore
 import ireader.core.icons.filled.Extension
 import androidx.compose.material3.Button
@@ -47,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.mutableStateOf
@@ -57,8 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,10 +68,14 @@ import ireader.presentation.ui.home.sources.extension.composables.CleanCatalogCa
 import ireader.presentation.ui.home.sources.extension.composables.CleanSourceHeader
 import ireader.presentation.ui.home.sources.extension.composables.SourceLoginDialog
 import ireader.presentation.ui.home.sources.extension.composables.UserSourcesCreatorCard
+import ireader.presentation.ui.component.components.IrisSegmentedTabs
+import ireader.presentation.ui.component.components.SegmentOption
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
+
 private val ItemPlacementSpec = spring<IntOffset>(
     stiffness = Spring.StiffnessMedium,
     dampingRatio = Spring.DampingRatioNoBouncy
@@ -139,40 +131,25 @@ fun UnifiedSourceScreen(
         vm.setCurrentPagerPage(pagerState.currentPage)
     }
     
-    // Count badges
-    val installedCount by remember(state.pinnedCatalogs, state.unpinnedCatalogs) {
-        derivedStateOf { state.pinnedCatalogs.size + state.unpinnedCatalogs.size }
-    }
-    val availableCount by remember(state.remoteCatalogs) {
-        derivedStateOf { state.remoteCatalogs.size }
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(scaffoldPadding)
     ) {
-        // Modern Segmented Control with swipe sync
-        ModernSegmentedControl(
-            selectedIndex = pagerState.currentPage,
-            onSegmentSelected = { index ->
-                scope.launch {
-                    pagerState.scrollToPageRespectingPolicy(index)
-                }
-            },
-            segments = listOf(
-                SegmentData(
+        IrisSegmentedTabs(
+            options = persistentListOf(
+                SegmentOption(
                     label = localizeHelper.localize(Res.string.installed),
-                    icon = Icons.Default.Check,
-                    badge = installedCount
+                    count = state.pinnedCatalogs.size + state.unpinnedCatalogs.size
                 ),
-                SegmentData(
+                SegmentOption(
                     label = localizeHelper.localize(Res.string.available),
-                    icon = Icons.Default.Download,
-                    badge = availableCount
+                    count = state.remoteCatalogs.size
                 )
             ),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            selectedIndex = pagerState.currentPage,
+            onSelectedChange = { index -> scope.launch { pagerState.scrollToPageRespectingPolicy(index) } },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
 
         // Swipeable content pager
@@ -198,139 +175,6 @@ fun UnifiedSourceScreen(
                     onDeleteUserSource = { sourceUrl -> vm.deleteUserSourceByUrl(sourceUrl) },
                     onShowDetails = onShowDetails,
                 )
-            }
-        }
-    }
-}
-
-data class SegmentData(
-    val label: String,
-    val icon: ImageVector,
-    val badge: Int = 0
-)
-
-
-@Composable
-private fun ModernSegmentedControl(
-    selectedIndex: Int,
-    onSegmentSelected: (Int) -> Unit,
-    segments: List<SegmentData>,
-    modifier: Modifier = Modifier
-) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
-    val onPrimary = MaterialTheme.colorScheme.onPrimary
-    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = surfaceVariant.copy(alpha = 0.5f),
-        tonalElevation = 0.dp
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .padding(4.dp)
-        ) {
-            val containerWidth = maxWidth
-            val segmentWidth = containerWidth / segments.size
-            
-            // Animated background indicator
-            val indicatorOffset by animateFloatAsState(
-                targetValue = selectedIndex.toFloat(),
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                ),
-                label = localizeHelper.localize(Res.string.indicator_offset)
-            )
-
-            Box(
-                modifier = Modifier
-                    .width(segmentWidth)
-                    .height(48.dp)
-                    .offset { IntOffset((segmentWidth * indicatorOffset).roundToPx(), 0) }
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(primaryColor)
-            )
-
-            // Segment buttons
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                segments.forEachIndexed { index, segment ->
-                    val isSelected = selectedIndex == index
-                    
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) onPrimary else onSurfaceVariant,
-                        animationSpec = tween(200),
-                        label = "content_color_$index"
-                    )
-                    
-                    val scale by animateFloatAsState(
-                        targetValue = if (isSelected) 1f else 0.95f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "scale_$index"
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                            .graphicsLayer { scaleX = scale; scaleY = scale }
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { onSegmentSelected(index) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = segment.icon,
-                                contentDescription = null,
-                                tint = contentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = segment.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = contentColor
-                            )
-                            
-                            // Badge
-                            if (segment.badge > 0) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (isSelected) 
-                                        onPrimary.copy(alpha = 0.2f) 
-                                    else 
-                                        primaryColor.copy(alpha = 0.15f),
-                                    modifier = Modifier.size(22.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = if (segment.badge > 99) "99+" else segment.badge.toString(),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) onPrimary else primaryColor
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }

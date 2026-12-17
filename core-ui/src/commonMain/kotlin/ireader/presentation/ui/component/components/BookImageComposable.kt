@@ -3,8 +3,12 @@ package ireader.presentation.ui.component.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,8 +23,6 @@ import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.AutoStories
 import ireader.domain.models.BookCover
 import ireader.presentation.imageloader.IImageLoader
 
@@ -31,7 +33,8 @@ fun IBookImageComposable(
     alignment: Alignment = Alignment.Center,
     contentScale: ContentScale = ContentScale.Crop,
     headers: ((url: String) -> Map<String, String>?)? = null,
-    crossfadeDurationMs: Int = 200
+    crossfadeDurationMs: Int = 200,
+    missingCoverLabel: (@Composable BoxScope.() -> Unit)? = null
 ) {
     // The row or grid cell announces the title and owns the book actions.
     IImageLoader(
@@ -41,25 +44,52 @@ fun IBookImageComposable(
         contentDescription = null,
         alignment = alignment,
         crossfadeDurationMs = crossfadeDurationMs,
-        onError = { MissingBookCover(image.bookId) },
+        onError = { MissingBookCover(image.bookId, missingCoverLabel) },
     )
 }
 
 @Composable
-private fun MissingBookCover(bookId: Long) {
+private fun MissingBookCover(bookId: Long, label: (@Composable BoxScope.() -> Unit)?) {
     val colors = MaterialTheme.colorScheme
-    val (paper, ink) = when (bookId.mod(3)) {
-        0 -> colors.primaryContainer to colors.onPrimaryContainer
-        1 -> colors.secondaryContainer to colors.onSecondaryContainer
-        else -> colors.tertiaryContainer to colors.onTertiaryContainer
+    val sky = when (bookId.mod(5)) {
+        0 -> colors.primaryContainer
+        1 -> colors.tertiaryContainer
+        2 -> colors.secondaryContainer
+        3 -> lerp(colors.primary, colors.tertiaryContainer, 0.55f)
+        else -> lerp(colors.secondary, colors.primaryContainer, 0.65f)
     }
-    Box(Modifier.fillMaxSize().background(paper), contentAlignment = Alignment.Center) {
-        Icon(
-            imageVector = Icons.Default.AutoStories,
-            contentDescription = null,
-            tint = ink,
-            modifier = Modifier.size(30.dp)
-        )
+    // Static, theme-aware artwork for missing covers. Keep the horizon clear of the title.
+    Box(
+        Modifier.fillMaxSize().background(sky).drawWithCache {
+            val w = size.width
+            val h = size.height
+            val variant = bookId.mod(7) / 6f
+            val glow = Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.34f)))
+            val sun = Offset(w * (0.24f + 0.52f * variant), h * (0.34f + 0.1f * bookId.mod(2)))
+            val distance = Path().apply {
+                moveTo(0f, h * 0.52f)
+                cubicTo(w * 0.33f, h * (0.54f - 0.4f * variant), w * 0.64f, h * 0.68f, w, h * 0.4f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            val ridge = Path().apply {
+                moveTo(0f, h * (0.41f + 0.22f * variant))
+                cubicTo(w * 0.26f, h * 0.62f, w * 0.54f, h * 0.44f, w, h * (0.72f - 0.24f * variant))
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            onDrawBehind {
+                drawRect(glow)
+                drawCircle(Color.White, radius = size.minDimension * 0.13f, center = sun, alpha = 0.8f)
+                drawPath(distance, sky)
+                drawPath(distance, Color.Black, alpha = 0.17f)
+                drawPath(ridge, lerp(sky, Color.Black, 0.52f))
+            }
+        }
+    ) {
+        label?.invoke(this)
     }
 }
 

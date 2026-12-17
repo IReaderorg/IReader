@@ -99,13 +99,17 @@ fun HistoryScreen(
                 icon = Icons.Default.SearchOff
             ) {
                 if (searchQuery.isNotEmpty()) {
-                    EmptyScreenButton(localize(Res.string.clear_search), Icons.Default.Clear) {
-                        vm.onSearchQueryChange("")
-                    }
+                    EmptyScreenButton(
+                        label = localize(Res.string.clear_search),
+                        icon = Icons.Default.Clear,
+                        onClick = { vm.onSearchQueryChange("") }
+                    )
                 } else {
-                    EmptyScreenButton(localize(Res.string.clear_filters), Icons.Default.Clear) {
-                        vm.setDateFilterHistory(null)
-                    }
+                    EmptyScreenButton(
+                        label = localize(Res.string.clear_filters),
+                        icon = Icons.Default.Clear,
+                        onClick = { vm.setDateFilterHistory(null) }
+                    )
                 }
             }
             HistoryScreenState.Empty -> EmptyScreen(

@@ -118,17 +118,26 @@ private fun SettingsRow(
     val colors = MaterialTheme.colorScheme
     val disabled = colors.onSurface.copy(alpha = 0.38f)
     Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (enabled) colors.onSurfaceVariant else disabled,
-                modifier = Modifier.size(24.dp)
-            )
+            // IrisIconTile adapted for Material themes (Iris UI Kit, Copyright 2026 Markus-Q, Apache-2.0).
+            Box(
+                modifier = Modifier.size(36.dp).background(
+                    if (enabled) colors.primaryContainer else colors.surfaceContainerHigh,
+                    RoundedCornerShape(11.dp)
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (enabled) colors.onPrimaryContainer else disabled,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(

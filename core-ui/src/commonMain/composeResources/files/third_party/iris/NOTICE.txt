@@ -1,0 +1,11 @@
+Iris UI Kit
+Copyright 2026 Markus-Q
+
+Licensed under the Apache License, Version 2.0, see LICENSE.
+
+ColorOS and OnePlus are trademarks of their owners. This project is not affiliated with or endorsed by them.
+
+IReader adapts IrisSegmentedTabs, IrisGroupedList and IrisIconTile for Compose
+Multiplatform. Changes include Material colors, accessible selection, right-to-left
+layouts, count badges, row dimensions and the IReader animation setting.
+Source https://github.com/Markus-Q/ColorOS-17-Jetpack-Compose/tree/6eecaf8bdd7280ece47381d2567bba535feff734

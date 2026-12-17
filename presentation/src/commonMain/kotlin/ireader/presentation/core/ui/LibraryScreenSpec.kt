@@ -152,14 +152,20 @@ object LibraryScreenSpec {
             IScaffold(
                 topBar = { scrollBehavior ->
                     LibraryScreenTopBar(
-                        state = vm,
+                        state = state,
+                        onSearch = { vm.setSearchMode(true) },
+                        onQueryChange = vm::searchInLibrary,
+                        onClearSearch = vm::clearSearch,
                         refreshUpdate = { vm.refreshUpdate() },
                         onClearSelection = { vm.unselectAll() },
                         onClickInvertSelection = { vm.flipAllInCurrentCategory() },
                         onClickSelectAll = { vm.selectAllInCurrentCategory() },
                         scrollBehavior = scrollBehavior,
-                        hideModalSheet = { scope.launch { sheetState.hide() } },
-                        showModalSheet = { scope.launch { sheetState.partialExpand() } },
+                        onToggleFilters = {
+                            scope.launch {
+                                if (sheetState.isVisible) sheetState.hide() else sheetState.partialExpand()
+                            }
+                        },
                         isModalVisible = sheetState.isVisible,
                         onUpdateLibrary = { vm.updateLibrary() },
                         onUpdateAllBooks = { vm.updateAllBooks() },
@@ -173,7 +179,6 @@ object LibraryScreenSpec {
                             }
                         },
                         onSyncRemote = { vm.syncWithRemote() },
-                        onSearchLibrary = { }
                     )
                 }
             ) { scaffoldPadding ->
@@ -183,8 +188,8 @@ object LibraryScreenSpec {
                     state = pullToRefreshState
                 ) {
                     LibraryController(
-                        modifier = Modifier,
                         vm = vm,
+                        state = state,
                         goToReader = { book ->
                             navController.navigateTo(
                                 ReaderScreenSpec(bookId = book.id, chapterId = LAST_CHAPTER)
@@ -198,13 +203,10 @@ object LibraryScreenSpec {
                             ScreenProfiler.mark("Navigation_LibraryToDetail", "navigate_called")
                         },
                         scaffoldPadding = scaffoldPadding,
-                        sheetState = sheetState,
-                        requestHideNavigator = {
-                            scope.launch { MainStarterScreen.showBottomNav(!state.selectionMode) }
+                        requestHideNavigator = { hide ->
+                            scope.launch { MainStarterScreen.showBottomNav(!hide) }
                         },
-                        showFilterSheet = sheetState.isVisible,
                         onShowFilterSheet = { scope.launch { sheetState.partialExpand() } },
-                        onHideFilterSheet = { scope.launch { sheetState.hide() } },
                         onNavigateToSources = {
                             scope.launch {
                                 MainStarterScreen.switchToTab(3) // 3 = Extensions tab
