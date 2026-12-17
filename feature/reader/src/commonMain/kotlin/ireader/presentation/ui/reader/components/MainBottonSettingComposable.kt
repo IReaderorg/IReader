@@ -39,8 +39,7 @@ fun MainBottomSettingComposable(
         onNext: () -> Unit,
         onPrev: () -> Unit,
         onPlay: () -> Unit,
-        onSliderFinished: () -> Unit,
-        onSliderChange: (index: Float) -> Unit,
+        onChapterSelected: (Chapter) -> Unit,
         onAutoScrollToggle: (() -> Unit)? = null,
         onReviews: (() -> Unit)? = null,
         currentPage: Int = 0,
@@ -48,18 +47,9 @@ fun MainBottomSettingComposable(
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     ChaptersSliderComposable(
-        onNext = {
-            onNext()
-        },
-        onPrev = {
-            onPrev()
-        },
-        onSliderDragFinished = {
-            onSliderFinished()
-        },
-        onSliderChange = {
-            onSliderChange(it)
-        },
+        onNext = onNext,
+        onPrev = onPrev,
+        onChapterSelected = onChapterSelected,
         chapters = chapters,
         currentChapter = chapter,
         currentChapterIndex = currentChapterIndex

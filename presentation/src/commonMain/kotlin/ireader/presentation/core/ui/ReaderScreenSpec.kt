@@ -572,30 +572,15 @@ data class ReaderScreenSpec(
 
                         snackBarHostState = host,
                         swipeState = swipeState,
-                        onSliderFinished = {
+                        onChapterSelected = { selected ->
                             scope.launch {
-                                if (currentIndex in chapters.indices) {
-                                    vm.showSnackBar(
-                                        UiText.DynamicString(
-                                            chapters[currentIndex].name
-                                        )
-                                    )
+                                vm.clearChapterShell(scrollState)
+                                if (vm.readingMode.value == ReadingMode.InfiniteScroll) {
+                                    lazyListState.scrollToItem(0)
                                 }
+                                vm.navigateToChapter(selected.id)
+                                vm.showSnackBar(UiText.DynamicString(selected.name))
                             }
-                            scope.launch {
-                                if (currentIndex in chapters.indices) {
-                                    vm.getLocalChapter(
-                                        chapters[currentIndex].id,
-                                    )
-                                }
-                            }
-
-                            scope.launch {
-                                scrollState.animateScrollTo(0)
-                            }
-                        },
-                        onSliderChange = {
-                            // Slider change is now handled via state
                         },
                         onReaderPlay = {
                             successState?.book?.let { book ->
