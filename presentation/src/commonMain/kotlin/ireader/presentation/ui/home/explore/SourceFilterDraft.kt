@@ -20,8 +20,8 @@ import ireader.presentation.ui.component.reusable_composable.DropDownMenu
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.component.reusable_composable.TextField
 
-// Only visited rows need an editor. Apply values to the original extension types, including
-// custom filter subclasses. Closing the sheet discards drafts without altering active requests.
+// Allocate editors only for visited rows. Apply changes to the original extension objects
+// so a source can keep using its own filter subclasses.
 internal class SourceFilterDraft {
     private class Field<V>(val original: Filter<V>, val editor: Filter<V>) {
         init {
@@ -70,9 +70,7 @@ internal fun SourceFilterItem(
         is Filter.Select -> ChoiceFilter(filter.name, filter.options, filter.value) {
             filter.value = it
         }
-        is Filter.Text -> TextField(filter) {
-            filter.value = it
-        }
+        is Filter.Text -> TextField(filter, onUpdate = { filter.value = it })
         is Filter.Group -> ReaderSettingsRow(
             title = filter.name,
             description = null,

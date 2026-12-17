@@ -259,7 +259,7 @@ internal fun LibraryOptionsPreview() {
         LibraryFilter(LibraryFilter.Type.Downloaded, LibraryFilter.Value.Missing),
         LibraryFilter(LibraryFilter.Type.InProgress, LibraryFilter.Value.Missing),
     )
-    SheetPreview(height = 394.dp, background = { LibraryPreview(empty = false) }) {
+    SheetPreview(height = 394.dp, behindSheet = { LibraryPreview(empty = false) }) {
         LibraryOptionsSheet(
             filters = filters,
             sorting = LibrarySort(LibrarySort.Type.LastRead, isAscending = false),
@@ -288,7 +288,7 @@ internal fun SourceFilterPreview() {
             )
         )
     }
-    SheetPreview(height = 650.dp, background = { BrowsePreview(DisplayMode.CompactGrid) }) {
+    SheetPreview(height = 650.dp, behindSheet = { BrowsePreview(DisplayMode.CompactGrid) }) {
         FilterBottomSheet(modifier = Modifier, filters = filters, onApply = {}, onReset = {})
     }
 }
@@ -298,11 +298,11 @@ internal fun SourceFilterPreview() {
 @Composable
 private fun SheetPreview(
     height: Dp,
-    background: @Composable () -> Unit,
+    behindSheet: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.clearAndSetSemantics {}) { background() }
+        Box(Modifier.clearAndSetSemantics {}) { behindSheet() }
         Box(Modifier.matchParentSize().background(BottomSheetDefaults.ScrimColor))
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height),

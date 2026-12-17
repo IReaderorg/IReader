@@ -16,12 +16,16 @@ import ireader.core.source.model.Command
 import ireader.core.source.model.Filter
 
 @Composable
-fun TextField(filter: Filter.Text, onUpdate: (String) -> Unit) {
+fun TextField(
+    filter: Filter.Text,
+    onUpdate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     SourceTextInput(
         label = filter.name,
         value = filter.value,
         onUpdate = onUpdate,
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+        modifier = modifier.padding(horizontal = 12.dp, vertical = 4.dp)
     )
 }
 

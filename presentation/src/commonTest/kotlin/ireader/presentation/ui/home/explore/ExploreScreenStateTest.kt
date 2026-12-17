@@ -110,8 +110,9 @@ class ExploreScreenStateTest {
         val existing = broken.copy(books = listOf(Book(sourceId = 1, key = "one", title = "First")))
         assertFalse(existing.isBrokenSourceError)
         assertFalse(existing.isErrorWithNoContent)
-        assertFalse(offline.enterSearch().submitSearch("new").copy(isSourceBroken = true).restoreCatalog().isBrokenSourceError)
-        assertEquals(offline, offline.enterSearch().submitSearch("new").copy(error = null).restoreCatalog())
+        val searching = offline.enterSearch().submitSearch("new")
+        assertFalse(searching.copy(isSourceBroken = true).restoreCatalog().isBrokenSourceError)
+        assertEquals(offline, searching.copy(error = null).restoreCatalog())
     }
 
     @Test
