@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -47,167 +48,43 @@ fun Divider(
     )
 
 }
-//@OptIn(ExperimentalFoundationApi::class)
-//@Composable
-//fun PreferenceRow(
-//    modifier: Modifier = Modifier,
-//    title: String,
-//    icon: ImageVector? = null,
-//    onClick: () -> Unit = {},
-//    onLongClick: () -> Unit = {},
-//    subtitle: String? = null,
-//    action: @Composable (() -> Unit)? = null,
-//    actionAlignment: Alignment = Alignment.CenterEnd,
-//    enableNoIndicator: Boolean = false,
-//) {
-//    val height = if (subtitle != null) 72.dp else 56.dp
-//
-//    Row(
-//        modifier = modifier
-//            .fillMaxWidth()
-//            .requiredHeight(height)
-//            .combinedClickable(
-//                onLongClick = onLongClick,
-//                onClick = onClick
-//            ),
-//        verticalAlignment = Alignment.CenterVertically,
-//    ) {
-//        if (icon != null) {
-//            Icon(
-//                modifier = Modifier
-//                    .padding(horizontal = 16.dp)
-//                    .size(24.dp),
-//                contentDescription = null,
-//                imageVector = icon,
-//                tint = MaterialTheme.colorScheme.primary,
-//
-//                )
-//        }
-//        Column(
-//            Modifier
-//                .padding(horizontal = 16.dp)
-//                .weight(1f)
-//        ) {
-//            Text(
-//                text = title,
-//                overflow = Ellipsis,
-//                maxLines = 1,
-//                style = MaterialTheme.typography.labelMedium,
-//            )
-//            if (subtitle != null) {
-//                Text(
-//                    text = subtitle,
-//                    overflow = Ellipsis,
-//                    maxLines = 1,
-//                    color = LocalContentColor.current.copy(alpha = ContentAlpha.medium),
-//                    style = MaterialTheme.typography.labelMedium
-//                )
-//            }
-//        }
-//        if (action != null) {
-//            Box(Modifier.widthIn(min = 56.dp, max = 250.dp), contentAlignment = actionAlignment) {
-//                action()
-//            }
-//        }
-//    }
-//}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PreferenceRow(
-        modifier: Modifier = Modifier,
-        title: String,
-        painter: Painter? = null,
-        icon: ImageVector? = null,
-        onClick: () -> Unit = {},
-        onLongClick: () -> Unit = {},
-        subtitle: String? = null,
-        clickable: Boolean = true,
-        actionAlignment: Alignment = Alignment.CenterEnd,
-        enable: Boolean = true,
-        action: @Composable (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    title: String,
+    painter: Painter? = null,
+    icon: ImageVector? = null,
+    onClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
+    subtitle: String? = null,
+    clickable: Boolean = true,
+    actionAlignment: Alignment = Alignment.CenterEnd,
+    enable: Boolean = true,
+    action: @Composable (() -> Unit)? = null,
 ) {
-    if (enable) {
-        // Ensure minimum touch target height of 48dp for accessibility
-        val height = if (subtitle != null) 72.dp else 56.dp
-
-        val titleTextStyle = androidx.compose.material3.MaterialTheme.typography.bodyLarge
-        val subtitleTextStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium.copy(
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+    if (!enable) return
+    val row = if (clickable) {
+        modifier.combinedClickable(
+            role = Role.Button,
+            onClick = onClick,
+            onLongClick = onLongClick
         )
-
-        // Build content description for accessibility
-        val contentDesc = buildString {
-            append(title)
-            if (subtitle != null) {
-                append(". ")
-                append(subtitle)
-            }
-        }
-
-        Row(
-                modifier = modifier
-                        .fillMaxWidth()
-                        .heightIn(min = height)
-                        .semantics {
-                            contentDescription = contentDesc
-                            role = androidx.compose.ui.semantics.Role.Button
-                        }
-                        .combinedClickable(
-                                onLongClick = onLongClick,
-                                onClick = onClick,
-                        ),
-                verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (painter != null) {
-                Icon(
-                        painter = painter,
-                        modifier = Modifier
-                                .padding(horizontal = horizontalPadding)
-                                .size(24.dp),
-                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        contentDescription = null,
-                )
-            }
-            if (icon != null) {
-                Icon(
-                        imageVector = icon,
-                        modifier = Modifier
-                                .padding(horizontal = horizontalPadding)
-                                .size(24.dp),
-                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        contentDescription = null,
-                )
-            }
-            Column(
-                    Modifier
-                            .padding(horizontal = horizontalPadding)
-                            .weight(1f)
-            ) {
-                Text(
-                        text = title,
-                        overflow = Ellipsis,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                if (subtitle != null) {
-                    Text(
-                            text = subtitle,
-                            overflow = Ellipsis,
-                            maxLines = 1,
-                            color = LocalContentColor.current.copy(alpha = ContentAlpha.medium()),
-                            style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            }
-            if (action != null) {
-                Box(
-                        Modifier.widthIn(min = 56.dp, max = 250.dp),
-                        contentAlignment = actionAlignment
-                ) {
-                    action()
-                }
+    } else {
+        modifier
+    }
+    ReaderSettingsRow(
+        modifier = row,
+        title = title,
+        description = subtitle,
+        icon = icon,
+        painter = painter,
+        enabled = true
+    ) {
+        if (action != null) {
+            Box(Modifier.widthIn(min = 48.dp, max = 250.dp), contentAlignment = actionAlignment) {
+                action()
             }
         }
     }
