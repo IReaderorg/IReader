@@ -654,7 +654,7 @@ private fun ReadingScreenContent(
                                     drawerState = drawerState,
                                     chapter = chapter,
                                     chapters = state?.chapters.orEmpty(),
-                                    currentChapterIndex = state?.currentChapterIndex ?: -1,
+                                    currentChapterIndex = vm.currentChapterIndex,
                                     onSetting = { vm.showSettingsBottomSheet = true },
                                     onNext = onNextWithReset,
                                     onPrev = onPrevWithReset,

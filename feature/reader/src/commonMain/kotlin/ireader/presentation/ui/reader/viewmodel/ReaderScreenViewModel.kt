@@ -702,8 +702,11 @@ class ReaderScreenViewModel(
         updateSuccessState { it.copy(findQuery = query, findMatches = emptyList(), currentFindMatchIndex = 0) }
         if (query.isEmpty()) return
 
+        val section = contentVM.displayedSection()
         findJob = scope.launch {
-            val matches = withContext(Dispatchers.Default) { findInPages(chapter.currentContent, query) }
+            val matches = withContext(Dispatchers.Default) {
+                findInPages(section?.pages ?: chapter.currentContent, query, section?.start ?: 0)
+            }
             updateSuccessState { state ->
                 if (state.currentChapter.id == chapter.currentChapter.id && state.findQuery == query && state.showFindInChapter) {
                     state.copy(findMatches = matches)
@@ -889,12 +892,17 @@ class ReaderScreenViewModel(
     // ==================== Bookmark ====================
 
     fun bookmarkChapter() {
+        val section = contentVM.displayedSection()
+        val chapter = section?.chapter ?: stateChapter ?: return
         scope.launch(ioDispatcher) {
-            val currentState = _state.value
-            if (currentState !is ReaderState.Success) return@launch
-
-            bookMarkChapterUseCase.bookMarkChapter(currentState.currentChapter)?.let { updated ->
-                updateSuccessState { it.copy(currentChapter = updated) }
+            // A prefetched section may only carry metadata or display a translation.
+            val source = getChapterUseCase.findChapterById(chapter.id) ?: return@launch
+            val updated = bookMarkChapterUseCase.bookMarkChapter(source) ?: return@launch
+            section?.updateBookmark(updated)
+            updateSuccessState { state ->
+                if (state.currentChapter.id == updated.id) {
+                    state.copy(currentChapter = state.currentChapter.copy(bookmark = updated.bookmark))
+                } else state
             }
         }
     }
@@ -987,15 +995,8 @@ class ReaderScreenViewModel(
     
     // These properties are required by platform-specific code (ReaderPrefFunctions.kt)
     val stateChapter: Chapter?
-        get() {
-            val infiniteScrollChapter = contentVM.infiniteScrollVisibleChapter.value
-            return if (readingMode.value == ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
-                infiniteScrollChapter
-            } else {
-                (_state.value as? ReaderState.Success)?.currentChapter
-            }
-        }
-    
+        get() = contentVM.displayedSection()?.chapter ?: (_state.value as? ReaderState.Success)?.currentChapter
+
     val stateChapters: List<Chapter>
         get() = (_state.value as? ReaderState.Success)?.chapters ?: emptyList()
     
@@ -1019,16 +1020,8 @@ class ReaderScreenViewModel(
         get() = (_state.value as? ReaderState.Success)?.chapterShell ?: emptyList()
     
     val currentChapterIndex: Int
-        get() {
-            val infiniteScrollChapter = contentVM.infiniteScrollVisibleChapter.value
-            return if (readingMode.value == ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
-                val chapters = (_state.value as? ReaderState.Success)?.chapters ?: emptyList()
-                chapters.indexOfFirst { it.id == infiniteScrollChapter.id }.coerceAtLeast(0)
-            } else {
-                (_state.value as? ReaderState.Success)?.currentChapterIndex ?: 0
-            }
-        }
-    
+        get() = contentVM.displayedSection()?.chapterIndex ?: (_state.value as? ReaderState.Success)?.currentChapterIndex ?: 0
+
     val book: Book?
         get() = (_state.value as? ReaderState.Success)?.book
     

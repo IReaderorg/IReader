@@ -10,10 +10,10 @@ import androidx.compose.ui.text.SpanStyle
 
 /** Result navigation does not animate through every intervening paragraph. */
 @Composable
-fun ReaderMatchEffect(list: LazyListState, match: ChapterMatch?, firstParagraph: Int = 0) {
-    LaunchedEffect(list, match, firstParagraph) {
+fun ReaderMatchEffect(list: LazyListState, match: ChapterMatch?) {
+    LaunchedEffect(list, match) {
         if (match == null) return@LaunchedEffect
-        val target = match.paragraph + firstParagraph
+        val target = match.paragraph
         val layout = list.layoutInfo
         val visible = layout.visibleItemsInfo.firstOrNull { it.index == target }
         if (visible == null || visible.offset < layout.viewportStartOffset ||

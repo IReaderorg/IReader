@@ -187,17 +187,13 @@ data class ReaderScreenSpec(
 
         // Extract values from state
         val successState = readerState as? ReaderState.Success
-        val currentIndex = successState?.currentChapterIndex ?: 0
+        val mode = vm.readingMode.value
+        val section by vm.contentVM.visibleSection.collectAsState()
+        val visible = section.takeIf { mode == ReadingMode.InfiniteScroll }
         val chapters = successState?.chapters ?: emptyList()
-        // Use infiniteScrollVisibleChapter for infinite scroll mode
-        val infiniteScrollChapter by vm.contentVM.infiniteScrollVisibleChapter.collectAsState()
-        val chapter = if (vm.readingMode.value == ireader.domain.preferences.prefs.ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
-            infiniteScrollChapter
-        } else {
-            successState?.currentChapter
-        }
+        val currentIndex = visible?.chapterIndex ?: successState?.currentChapterIndex ?: 0
+        val chapter = visible?.chapter ?: successState?.currentChapter
 
-        // Keep activeChapterId updated as user reads through chapters
         LaunchedEffect(chapter?.id) {
             chapter?.id?.let { id ->
                 if (id > 0 && id != activeChapterId) {
@@ -221,7 +217,6 @@ data class ReaderScreenSpec(
 
         val swipeState = rememberSwipeRefreshState(isRefreshing = false)
 
-        val mode = vm.readingMode.value
         var firstChapter by remember(bookId) { mutableStateOf(true) }
         if (successState != null && successState.isChapterLoaded) {
             val anchor = successState.currentChapter
@@ -264,7 +259,8 @@ data class ReaderScreenSpec(
                         },
                         onSave = { id, index, offset ->
                             if (continuous) vm.scrollVM.saveChapterPosition(id, index.toLong())
-                            savePosition(if (continuous) id else chapter?.id ?: id, index, offset)
+                            val sectionIndex = visible?.relativePosition(index) ?: index
+                            savePosition(visible?.chapter?.id ?: id, sectionIndex, offset)
                         }
                     )
                 }

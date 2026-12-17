@@ -456,7 +456,7 @@ class ReaderContentViewModel(
         val chapter = if (readingMode() == ReadingMode.Continues) {
             currentState.chapterShell.lastOrNull()
         } else {
-            currentState.currentChapter
+            displayedSection()?.chapter ?: currentState.currentChapter
         }
 
         val index = currentState.chapters.indexOfFirst { it.id == chapter?.id }
@@ -473,7 +473,7 @@ class ReaderContentViewModel(
         val chapter = if (readingMode() == ReadingMode.Continues) {
             currentState.chapterShell.firstOrNull()
         } else {
-            currentState.currentChapter
+            displayedSection()?.chapter ?: currentState.currentChapter
         }
 
         val index = currentState.chapters.indexOfFirst { it.id == chapter?.id }
@@ -488,7 +488,7 @@ class ReaderContentViewModel(
         if (currentState !is ReaderState.Success || currentState.isNavigating) return
 
         val chaptersList = currentState.chapters
-        val currentChapterIndex = currentState.currentChapterIndex
+        val currentChapterIndex = displayedSection()?.chapterIndex ?: currentState.currentChapterIndex
 
         if (currentChapterIndex < chaptersList.lastIndex) {
             val nextChapter = chaptersList.getOrNull(currentChapterIndex + 1)
@@ -506,7 +506,7 @@ class ReaderContentViewModel(
         if (currentState !is ReaderState.Success || currentState.isNavigating) return
 
         val chaptersList = currentState.chapters
-        val currentChapterIndex = currentState.currentChapterIndex
+        val currentChapterIndex = displayedSection()?.chapterIndex ?: currentState.currentChapterIndex
         val current = currentState.currentChapter
 
         Log.debug { "dispatchPrevChapter: currentChapter=${current.name}, currentIndex=$currentChapterIndex, totalChapters=${chaptersList.size}" }
@@ -919,22 +919,16 @@ class ReaderContentViewModel(
         return result.await()
     }
 
-    /**
-     * Track the currently visible chapter in infinite scroll mode WITHOUT
-     * triggering scroll restoration. Updates only the display-level state.
-     * 
-     * IMPORTANT: Must NOT call updateSuccessState — that triggers the scroll
-     * restoration logic in ReaderText.kt which would scroll away from the
-     * user's current position.
-     */
-    fun updateCurrentChapterForInfiniteScroll(chapter: Chapter) {
-        // Update the chapter index for display (chapter name in top bar, progress etc.)
-        // but DON'T touch currentChapter — that would trigger scroll restoration
-        _infiniteScrollVisibleChapter.value = chapter
+    // Separate from the anchor chapter so crossing a boundary never resets the list.
+    private val _visibleSection = MutableStateFlow<ReaderChapterSection?>(null)
+    val visibleSection: kotlinx.coroutines.flow.StateFlow<ReaderChapterSection?> = _visibleSection
+
+    internal fun updateVisibleSection(section: ReaderChapterSection?) {
+        _visibleSection.value = section
     }
 
-    private val _infiniteScrollVisibleChapter = MutableStateFlow<Chapter?>(null)
-    val infiniteScrollVisibleChapter: kotlinx.coroutines.flow.StateFlow<Chapter?> = _infiniteScrollVisibleChapter
+    fun displayedSection(): ReaderChapterSection? =
+        if (readingMode() == ReadingMode.InfiniteScroll) _visibleSection.value else null
 
     fun cleanup() {
         preloadJob?.cancel()

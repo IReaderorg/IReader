@@ -15,7 +15,7 @@ data class ChapterMatch(val paragraph: Int, val range: IntRange) {
     }
 }
 
-suspend fun findInPages(pages: List<Page>, query: String): List<ChapterMatch> {
+suspend fun findInPages(pages: List<Page>, query: String, firstParagraph: Int = 0): List<ChapterMatch> {
     if (query.isEmpty()) return emptyList()
     val matches = mutableListOf<ChapterMatch>()
     pages.forEachIndexed { index, page ->
@@ -26,7 +26,7 @@ suspend fun findInPages(pages: List<Page>, query: String): List<ChapterMatch> {
                 val start = page.text.indexOf(query, from, ignoreCase = true)
                 if (start < 0) break
                 from = start + query.length
-                matches += ChapterMatch(index, start until from)
+                matches += ChapterMatch(firstParagraph + index, start until from)
             }
         }
     }
