@@ -122,7 +122,7 @@ class DesktopUiPreviewTest {
         val row = onNodeWithText(strings.localize(Res.string.settings)).getUnclippedBoundsInRoot()
         val width = row.right - row.left
         assertTrue(width <= 720.dp, "Desktop preferences span $width")
-        assertEquals(520.dp, (row.left + row.right) / 2)
+        assertEquals(524.dp, (row.left + row.right) / 2)
     }
 
     @Test

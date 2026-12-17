@@ -1,6 +1,5 @@
 package ireader.presentation.ui.component.navigation
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import ireader.presentation.ui.component.components.ReaderGlassSurface
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import ireader.presentation.core.NAVIGATION_FADE_MILLIS
 import androidx.compose.runtime.Composable
@@ -25,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
@@ -46,16 +46,24 @@ fun ModernBottomNavigationBar(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     content: @Composable RowScope.() -> Unit
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = containerColor,
-        contentColor = contentColor,
+    // Adapted from IrisBottomNavPill (Iris UI Kit, Copyright 2026 Markus-Q, Apache-2.0).
+    // Keep selectable children so shortcuts, keyboard activation and screen readers work.
+    Box(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content
-        )
+        ReaderGlassSurface(
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+            containerColor = containerColor,
+            contentColor = contentColor,
+            elevated = true
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content
+            )
+        }
     }
 }
 
@@ -108,7 +116,7 @@ private fun DestinationItem(
     val showLabel = alwaysShowLabel || selected
     val timeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var lastTap by remember { mutableStateOf<TimeMark?>(null) }
-    val indicator by animateFloatAsState(
+    val indicator = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = tween(NAVIGATION_FADE_MILLIS),
         label = "Destination indicator"
@@ -116,7 +124,16 @@ private fun DestinationItem(
 
     Column(
         modifier = modifier
-            .clip(MaterialTheme.shapes.large)
+            .drawBehind {
+                val alpha = indicator.value
+                if (alpha > 0f) {
+                    drawRoundRect(
+                        color = colors.primaryContainer,
+                        alpha = alpha,
+                        cornerRadius = CornerRadius(size.minDimension / 2)
+                    )
+                }
+            }
             .selectable(selected = selected, enabled = enabled, role = Role.Tab) {
                 // The first tap navigates immediately. A second tap opens the tab's shortcut.
                 val elapsed = lastTap?.elapsedNow()?.inWholeMilliseconds
@@ -128,30 +145,22 @@ private fun DestinationItem(
                     onClick()
                 }
             }
-            .heightIn(min = 72.dp)
-            .padding(vertical = 8.dp)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.38f },
+            .heightIn(min = 56.dp)
+            .padding(vertical = 5.dp)
+            .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.38f }),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            // Fade the highlight without moving the label or changing the touch target.
-            Box(
-                Modifier.size(width = 60.dp, height = 32.dp)
-                    .graphicsLayer { alpha = indicator }
-                    .background(colors.primaryContainer, CircleShape)
-            )
-            Icon(
-                painter = icon,
-                contentDescription = if (showLabel) null else label,
-                modifier = Modifier.size(24.dp),
-                tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
-            )
-        }
+        Icon(
+            painter = icon,
+            contentDescription = if (showLabel) null else label,
+            modifier = Modifier.size(24.dp),
+            tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+        )
         if (showLabel) {
             Text(
                 text = label,
-                color = if (selected) colors.primary else colors.onSurfaceVariant,
+                color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,

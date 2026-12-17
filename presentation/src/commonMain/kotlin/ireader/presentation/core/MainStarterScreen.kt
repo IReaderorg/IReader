@@ -206,6 +206,7 @@ object MainStarterScreen {
         }
         CompositionLocalProvider(LocalNavigator provides navController) {
             IScaffold(
+                floatingBottomBar = true,
                 startBar = {
                     if (isTableUi()) {
                         AnimatedVisibility(

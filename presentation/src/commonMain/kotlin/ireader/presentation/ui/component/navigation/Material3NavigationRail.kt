@@ -2,6 +2,7 @@ package ireader.presentation.ui.component.navigation
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import ireader.presentation.ui.component.components.ReaderGlassSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -50,23 +51,28 @@ fun Material3NavigationRail(
     header: @Composable (ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
-        modifier = modifier.fillMaxHeight().width(80.dp),
-        color = containerColor,
-        contentColor = contentColor,
-        tonalElevation = 2.dp
+    Box(
+        modifier = modifier.fillMaxHeight()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
+            .width(88.dp).padding(horizontal = 6.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .selectableGroup()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ReaderGlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            containerColor = containerColor,
+            contentColor = contentColor,
+            shape = RoundedCornerShape(36.dp),
+            elevated = true
         ) {
-            header?.invoke(this)
-            content()
+            Column(
+                modifier = Modifier.fillMaxWidth().selectableGroup()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                header?.invoke(this)
+                content()
+            }
         }
     }
 }
