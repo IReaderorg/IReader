@@ -79,6 +79,8 @@ interface LibraryRepository {
      */
     suspend fun findAllFast(sort: LibrarySort, includeArchived: Boolean = false): List<LibraryBook>
 
+    fun subscribeDownloadedChapterCounts(): Flow<Map<Long, Int>>
+
     suspend fun findDownloadedBooks(): List<Book>
 
     suspend fun findFavorites(): List<Book>

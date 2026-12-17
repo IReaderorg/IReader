@@ -3,19 +3,21 @@ package ireader.presentation.ui.home.library
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.toBookCategory
-import ireader.domain.utils.extensions.ioDispatcher
-import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import ireader.domain.usecases.prefetch.BookPrefetchService
+import ireader.domain.utils.extensions.ioDispatcher
 import ireader.presentation.ui.home.library.ui.LibraryContent
 import ireader.presentation.ui.home.library.ui.LibraryDisplayOptions
 import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
-import org.koin.compose.koinInject
+import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @Composable
 fun LibraryController(
@@ -82,7 +84,11 @@ fun LibraryController(
     }
 }
 
+@Composable
 private fun LibraryViewModel.displayOptions() = LibraryDisplayOptions(
+    downloadCounts = if (showDownloadedChaptersBadge.value) {
+        downloadedChapterCounts.collectAsState(persistentMapOf()).value
+    } else persistentMapOf(),
     showCountInCategory = this.showCountInCategory.value,
     showCategoryTabs = this.showCategoryTabs.value,
     showUnreadBadge = this.unreadBadge.value,

@@ -8,7 +8,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.state.ToggleableState
 import ireader.core.log.Log
+import ireader.domain.utils.extensions.ioDispatcher
+import ireader.core.util.synchronized
+import ireader.domain.di.getPlatformType
 import ireader.domain.models.DisplayMode
+import ireader.domain.models.common.Uri
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.Category
 import ireader.domain.models.entities.LibraryBook
@@ -20,10 +24,8 @@ import ireader.domain.services.library.LibraryCommand
 import ireader.domain.services.library.LibraryController
 import ireader.domain.services.library.LibraryEvent
 import ireader.domain.services.platform.PlatformServices
-import ireader.domain.usecases.library.LibraryUseCases
-import ireader.domain.di.getPlatformType
 import ireader.domain.services.platform.PlatformType
-import ireader.domain.models.common.Uri
+import ireader.domain.usecases.library.LibraryUseCases
 import ireader.domain.usecases.opds.OpdsAction
 import ireader.domain.usecases.opds.OpdsEntry
 import ireader.domain.usecases.opds.OpdsLibrary
@@ -31,7 +33,9 @@ import ireader.domain.usecases.preferences.reader_preferences.screens.LibraryScr
 import ireader.domain.usecases.services.ServiceUseCases
 import ireader.i18n.LocalizeHelper
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,17 +43,19 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import ireader.core.util.synchronized
 
 private const val TAG = "LibraryViewModel"
 
@@ -125,6 +131,16 @@ class LibraryViewModel(
     val readBadge = libraryPreferences.downloadBadges().asState()
     val unreadBadge = libraryPreferences.unreadBadges().asState()
     val goToLastChapterBadge = libraryPreferences.goToLastChapterBadges().asState()
+    val downloadedChapterCounts by lazy {
+        libraryUseCases.getLibraryCategory.subscribeDownloadedChapterCounts()
+            .map { it.toImmutableMap() }
+            .flowOn(ioDispatcher)
+            .catch { error ->
+                Log.error(error, "Library download counts unavailable")
+                emit(persistentMapOf())
+            }
+    }
+
     val showDownloadedChaptersBadge = libraryPreferences.showDownloadedChaptersBadge().asState()
     val showUnreadChaptersBadge = libraryPreferences.showUnreadChaptersBadge().asState()
     val showLocalMangaBadge = libraryPreferences.showLocalMangaBadge().asState()

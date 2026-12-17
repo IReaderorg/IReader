@@ -73,7 +73,9 @@ private fun LibraryBookBadges(book: BookItem, display: LibraryDisplayOptions, in
     LibraryBadges(
         unread = if (display.showUnreadBadge || display.showUnreadChaptersBadge) book.unread else null,
         read = if (display.showReadBadge) book.totalChapters - (book.unread ?: 0) else null,
-        downloaded = if (display.showDownloadedChaptersBadge) book.downloaded else null,
+        downloaded = if (display.showDownloadedChaptersBadge) {
+            display.downloadCounts[book.id] ?: book.downloaded
+        } else null,
         isLocal = display.showLocalMangaBadge && book.sourceId == LocalSource.SOURCE_ID,
         sourceId = book.sourceId,
         showLanguage = display.showLanguageBadge,
