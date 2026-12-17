@@ -1,6 +1,6 @@
 package ireader.desktop.ui
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,19 +9,60 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import ireader.core.source.model.Filter
 import ireader.i18n.LocalizeHelper
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.apply
+import ireader.i18n.resources.reset
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.presentation.ui.home.explore.FilterGroupItem
+import ireader.presentation.ui.home.explore.FilterBottomSheet
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class SourceFiltersComposeTest {
+    @Test
+    fun largeSourceSheetsRenderImmediatelyAndKeepActionsWhileScrolling() = runComposeUiTest {
+        val strings = LocalizeHelper()
+        val options = List(250) { Filter.Check("Genre $it", allowsExclusion = true) }
+        var applies = 0
+        var resets = 0
+        mainClock.autoAdvance = false
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    FilterBottomSheet(
+                        modifier = Modifier.width(320.dp).height(480.dp),
+                        filters = options,
+                        onApply = { applies++ },
+                        onReset = { resets++ },
+                        onUpdate = {}
+                    )
+                }
+            }
+        }
+        mainClock.advanceTimeByFrame()
+        onNodeWithText("Genre 0").assertIsDisplayed()
+        val rows = onAllNodes(isToggleable()).fetchSemanticsNodes()
+        assertTrue(rows.size in 1..15, "Only visible options should compose, found " + rows.size)
+        mainClock.autoAdvance = true
+        onNode(hasScrollToIndexAction()).performScrollToIndex(249)
+        onNodeWithText("Genre 249").assertIsDisplayed().performClick()
+        onNodeWithText(strings.localize(Res.string.apply)).assertIsDisplayed().performClick()
+        onNodeWithText(strings.localize(Res.string.reset)).assertIsDisplayed().performClick()
+        assertEquals(true, options.last().value)
+        assertEquals(1, applies)
+        assertEquals(1, resets)
+    }
+
     @Test
     fun emptyOptionsAreDisabledAndAnInvalidIndexCanBeRecoveredFromTheRowLabel() = runComposeUiTest {
         val source = listOf(
@@ -33,9 +74,13 @@ class SourceFiltersComposeTest {
         setContent {
             CompositionLocalProvider(LocalLocalizeHelper provides LocalizeHelper()) {
                 MaterialTheme {
-                    Column(Modifier.width(300.dp)) {
-                        FilterGroupItem(name = "", filters = source, onUpdate = { changes++ })
-                    }
+                    FilterBottomSheet(
+                        modifier = Modifier.width(300.dp),
+                        filters = source,
+                        onUpdate = { changes++ },
+                        onApply = {},
+                        onReset = {}
+                    )
                 }
             }
         }
