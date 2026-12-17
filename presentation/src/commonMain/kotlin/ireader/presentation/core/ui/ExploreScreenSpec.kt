@@ -8,8 +8,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -135,26 +138,19 @@ data class ExploreScreenSpec(
                 topBar = { scrollBehavior ->
                     val focusManager = LocalFocusManager.current
 
+                    var queryText by rememberSaveable(sourceId, state.isSearchModeEnabled, state.searchQuery) {
+                        mutableStateOf(state.searchQuery.orEmpty())
+                    }
                     BrowseTopAppBar(
                         scrollBehavior = scrollBehavior,
                         title = source?.name.orEmpty(),
                         canSearch = state.modifiedFilters.any { it is Filter.Title },
-                        searchQuery = state.searchQuery ?: "",
+                        searchQuery = queryText,
                         isSearchMode = state.isSearchModeEnabled,
-                        onValueChange = { vm.searchQuery = it },
-                        onClearSearch = {
-                            if (!state.searchQuery.isNullOrBlank()) {
-                                vm.searchQuery = null
-                                vm.stateListing = state.listings.firstOrNull()
-                                vm.loadItems(reset = true)
-                            }
-                        },
+                        onValueChange = { queryText = it },
+                        onClearSearch = { vm.clearSearch() },
                         onSearch = {
-                            if (state.searchQuery.isNullOrBlank()) {
-                                vm.searchQuery = null
-                                vm.stateListing = state.listings.firstOrNull()
-                            }
-                            vm.loadItems(reset = true)
+                            vm.submitSearch(queryText)
                             focusManager.clearFocus()
                         },
                         onSearchDisable = {

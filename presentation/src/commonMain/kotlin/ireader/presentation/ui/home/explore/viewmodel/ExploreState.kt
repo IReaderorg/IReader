@@ -61,9 +61,13 @@ data class ExploreScreenState(
         return copy(books = visible, preSearchState = saved)
     }
 
-    internal fun enterSearch(): ExploreScreenState = if (isSearchModeEnabled) this else copy(
+    internal fun enterSearch(): ExploreScreenState = copy(isSearchModeEnabled = true)
+
+    // Until submission, a list can still gain pages, favorites and a new scroll position.
+    internal fun submitSearch(query: String): ExploreScreenState = copy(
         isSearchModeEnabled = true,
-        preSearchState = PreSearchState(
+        searchQuery = query,
+        preSearchState = if (searchQuery != null) preSearchState else PreSearchState(
             books = books,
             currentListing = currentListing,
             appliedFilters = appliedFilters,
@@ -76,24 +80,30 @@ data class ExploreScreenState(
         )
     )
 
-    internal fun restoreCatalog(): ExploreScreenState {
-        val saved = preSearchState ?: return copy(isSearchModeEnabled = false, searchQuery = null)
+    internal fun restoreCatalog(keepEditing: Boolean = false): ExploreScreenState {
+        if (searchQuery == null) return copy(isSearchModeEnabled = keepEditing)
+
+        // An external search has no previous catalog. Start from its first listing.
+        val saved = preSearchState
         return copy(
-            isSearchModeEnabled = false,
+            isSearchModeEnabled = keepEditing,
             searchQuery = null,
-            books = saved.books,
-            currentListing = saved.currentListing,
-            appliedFilters = saved.appliedFilters,
-            page = saved.page,
-            endReached = saved.endReached,
-            savedScrollIndex = saved.savedScrollIndex,
-            savedScrollOffset = saved.savedScrollOffset,
+            books = saved?.books.orEmpty(),
+            currentListing = saved?.currentListing ?: listings.firstOrNull(),
+            appliedFilters = saved?.appliedFilters,
+            page = saved?.page ?: 1,
+            endReached = saved?.endReached ?: false,
+            savedScrollIndex = saved?.savedScrollIndex ?: 0,
+            savedScrollOffset = saved?.savedScrollOffset ?: 0,
             isLoading = false,
-            error = saved.error,
-            isSourceBroken = saved.isSourceBroken,
+            error = saved?.error,
+            isSourceBroken = saved?.isSourceBroken ?: false,
             preSearchState = null,
         )
     }
+
+    internal val needsFirstPage: Boolean
+        get() = !hasContent && !endReached && error == null
 
     /**
      * Derived property for the source from catalog
@@ -130,6 +140,8 @@ data class ExploreScreenState(
     internal fun applySourceFilters(): ExploreScreenState = copy(
         appliedFilters = modifiedFilters.filter { it.activeSelections() > 0 },
         searchQuery = null,
+        preSearchState = null,
+        isSearchModeEnabled = false,
     )
 
     val activeFilterCount: Int

@@ -177,7 +177,7 @@ fun ExploreBooks(
     bottomInset: Dp = 0.dp,
 ) {
     val books = state.books
-    key(state.layout, state.isSearchModeEnabled) {
+    key(state.layout, state.searchQuery) {
         val list = rememberLazyListState(state.savedScrollIndex, state.savedScrollOffset)
         val grid = rememberLazyGridState(state.savedScrollIndex, state.savedScrollOffset)
         BookViewportEffects(

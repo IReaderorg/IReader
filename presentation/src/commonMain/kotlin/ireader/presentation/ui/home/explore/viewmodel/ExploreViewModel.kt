@@ -84,9 +84,6 @@ class ExploreViewModel(
     val error: UiText? get() = _state.value.error
     val layout: DisplayMode get() = _state.value.layout
     val isSearchModeEnable: Boolean get() = _state.value.isSearchModeEnabled
-    var searchQuery: String?
-        get() = _state.value.searchQuery
-        set(value) { _state.update { it.copy(searchQuery = value) } }
     val source: ireader.core.source.CatalogSource? get() = _state.value.source
     val catalog: ireader.domain.models.entities.CatalogLocal? get() = _state.value.catalog
     val isFilterEnable: Boolean get() = _state.value.isFilterEnabled
@@ -100,10 +97,6 @@ class ExploreViewModel(
     var stateFilters: List<Filter<*>>?
         get() = _state.value.appliedFilters
         set(value) { _state.update { it.copy(appliedFilters = value) } }
-    var stateListing: Listing?
-        get() = _state.value.currentListing
-        set(value) { _state.update { it.copy(currentListing = value) } }
-
     fun saveScrollPosition(index: Int, offset: Int) {
         _state.update { state ->
             if (index in state.books.indices) state.copy(savedScrollIndex = index, savedScrollOffset = offset)
@@ -207,11 +200,10 @@ class ExploreViewModel(
         }
 
         val hasNoCatalog = currentState.catalog == null || currentState.source == null
-        val hasNoBooks = currentState.books.isEmpty() && !currentState.endReached && currentState.error == null
 
         if (hasNoCatalog) {
             initializeSource()
-        } else if (hasNoBooks) {
+        } else if (currentState.needsFirstPage) {
             if (currentState.currentListing != null || !currentState.searchQuery.isNullOrBlank()) {
                 loadItems(reset = true)
             } else {
@@ -620,23 +612,27 @@ class ExploreViewModel(
     }
 
     fun toggleSearchMode(enabled: Boolean) {
-        if (enabled) {
-            _state.update { it.enterSearch() }
-            return
-        }
+        if (enabled) _state.update { it.enterSearch() } else clearSearch(keepEditing = false)
+    }
 
-        loadJob?.cancel()
-        val saved = _state.value.preSearchState
-        if (saved != null) {
-            seenBooks.clear()
-            saved.books.mapTo(seenBooks) { it.key }
-            _state.update { it.restoreCatalog() }
+    fun submitSearch(query: String) {
+        if (query.isBlank()) return clearSearch()
+        _state.update { it.submitSearch(query) }
+        loadItems(reset = true)
+    }
+
+    fun clearSearch(keepEditing: Boolean = true) {
+        val submitted = _state.value.searchQuery != null
+        if (submitted) loadJob?.cancel()
+        _state.update { it.restoreCatalog(keepEditing) }
+        if (!submitted) return
+
+        val restored = _state.value
+        if (restored.needsFirstPage && restored.source != null) {
+            loadItems(reset = true)
         } else {
-            // A search opened directly from another screen has no catalog to restore.
-            _state.update {
-                it.restoreCatalog().copy(appliedFilters = null, currentListing = it.listings.firstOrNull())
-            }
-            if (source != null) loadItems(reset = true)
+            seenBooks.clear()
+            restored.books.mapTo(seenBooks) { it.key }
         }
     }
 
