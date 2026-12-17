@@ -12,6 +12,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import ireader.core.source.HttpSource
+import ireader.core.source.LocalSource
+import ireader.core.source.model.Filter
 import ireader.domain.models.entities.Book
 import ireader.domain.utils.extensions.launchIO
 import ireader.i18n.UiText
@@ -114,14 +116,11 @@ data class ExploreScreenSpec(
                     
                     BrowseTopAppBar(
                         scrollBehavior = scrollBehavior,
-                        source = source,
+                        title = source?.name.orEmpty(),
+                        canSearch = state.modifiedFilters.any { it is Filter.Title },
                         searchQuery = state.searchQuery ?: "",
                         isSearchMode = state.isSearchModeEnabled,
                         onValueChange = { vm.searchQuery = it },
-                        onFilterClick = {
-                            scope.launchIO { sheetState.partialExpand() }
-                        },
-                        activeFilterCount = state.activeFilterCount,
                         onClearSearch = {
                             if (!state.searchQuery.isNullOrBlank()) {
                                 vm.searchQuery = null
@@ -145,8 +144,8 @@ data class ExploreScreenSpec(
                         onSearchEnable = {
                             vm.toggleSearchMode(true)
                         },
-                        onWebView = {
-                            if (source is HttpSource) {
+                        onWebView = if (source is HttpSource) {
+                            {
                                 val absoluteUrl = ensureAbsoluteUrlForWebView(source.baseUrl, source)
                                 navController.navigateTo(
                                     WebViewScreenSpec(
@@ -160,20 +159,22 @@ data class ExploreScreenSpec(
                                     )
                                 )
                             }
-                        },
+                        } else null,
                         onPop = { navController.safePopBackStack() },
                         onLayoutTypeSelect = { layout -> vm.saveLayoutType(layout) },
                         currentLayout = state.layout,
-                        onOpenLocalFolder = {
-                            val success = vm.openLocalFolderAction()
-                            scope.launch {
-                                if (success) {
-                                    vm.showSnackBar(UiText.DynamicString("Opening local folder..."))
-                                } else {
-                                    vm.showSnackBar(UiText.DynamicString("Could not open folder: ${vm.getLocalFolderPath()}"))
+                        onOpenLocalFolder = if (source?.id == LocalSource.SOURCE_ID) {
+                            {
+                                val success = vm.openLocalFolderAction()
+                                scope.launch {
+                                    if (success) {
+                                        vm.showSnackBar(UiText.DynamicString("Opening local folder..."))
+                                    } else {
+                                        vm.showSnackBar(UiText.DynamicString("Could not open folder: ${vm.getLocalFolderPath()}"))
+                                    }
                                 }
                             }
-                        }
+                        } else null
                     )
                 }
             ) { scaffoldPadding ->

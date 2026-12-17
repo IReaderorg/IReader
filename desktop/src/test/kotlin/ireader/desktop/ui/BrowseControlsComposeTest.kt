@@ -2,6 +2,7 @@ package ireader.desktop.ui
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
@@ -13,26 +14,66 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ireader.core.source.model.Listing
+import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Category
 import ireader.domain.models.entities.CategoryWithCount
+import ireader.domain.models.getLayoutName
 import ireader.i18n.LocalizeHelper
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.layout
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.home.explore.BrowseTopAppBar
 import ireader.presentation.ui.home.explore.FilterOption
 import ireader.presentation.ui.home.explore.UnifiedFilterChips
 import ireader.presentation.ui.home.library.components.ScrollableTabs
-import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.collections.immutable.persistentListOf
 
 @OptIn(ExperimentalTestApi::class)
 class BrowseControlsComposeTest {
     private fun listing(name: String) = FilterOption.FromListing(object : Listing(name) {})
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    fun layoutPickerAnnouncesTheChoiceAndSelectingTheLabelClosesTheMenu() = runComposeUiTest {
+        val strings = LocalizeHelper()
+        val layout = mutableStateOf(DisplayMode.CompactGrid)
+        val changes = mutableListOf<DisplayMode>()
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                ToolbarTheme {
+                    BrowseTopAppBar(
+                        title = "Bookshop", canSearch = true,
+                        onValueChange = {}, onSearch = {}, onSearchDisable = {}, onSearchEnable = {},
+                        onWebView = {}, onPop = {},
+                        onLayoutTypeSelect = {
+                            changes += it
+                            layout.value = it
+                        },
+                        currentLayout = layout.value, scrollBehavior = null,
+                        searchQuery = "", isSearchMode = false,
+                    )
+                }
+            }
+        }
+        val button = onNodeWithContentDescription(strings.localize(Res.string.layout))
+        button.assertHeightIsAtLeast(48.dp).performClick()
+        onNodeWithText(DisplayMode.CompactGrid.getLayoutName(strings)).assertIsSelected()
+        val cover = onNodeWithText(DisplayMode.OnlyCover.getLayoutName(strings))
+        cover.assertIsNotSelected().assertHeightIsAtLeast(48.dp).performClick()
+        cover.assertDoesNotExist()
+        assertEquals(listOf(DisplayMode.OnlyCover), changes)
+        button.performClick()
+        cover.assertIsSelected()
+    }
 
     @Test
     fun tappingTheSelectedListingDoesNotRestartTheRequest() = runComposeUiTest {

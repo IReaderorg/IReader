@@ -527,7 +527,7 @@ class DesktopUiPreviewTest {
         var resets = 0
         showPage(AppTab.Extensions) {
             BrowseTopAppBar(
-                source = null,
+                title = "Bookshop", canSearch = true,
                 onValueChange = { query.value = it },
                 onSearch = {},
                 onSearchDisable = { searching.value = false },

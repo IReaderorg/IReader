@@ -1,10 +1,8 @@
 package ireader.presentation.ui.home.library.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,11 +18,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +46,8 @@ import ireader.presentation.ui.component.components.SegmentOption
 import ireader.presentation.ui.component.components.SliderPreference
 import ireader.presentation.ui.component.components.SwitchPreference
 import ireader.presentation.ui.component.isLandscape
+import ireader.presentation.ui.component.list.BookLayoutPicker
 import ireader.presentation.ui.component.list.bookGridColumns
-import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.component.text_related.TextSection
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
@@ -105,14 +101,6 @@ fun TabsContent(
     scaffoldPadding: PaddingValues
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    val layouts = remember {
-        listOf(
-            DisplayMode.CompactGrid,
-            DisplayMode.ComfortableGrid,
-            DisplayMode.List,
-            DisplayMode.OnlyCover
-        )
-    }
     HorizontalPager(
         modifier = Modifier.fillMaxSize(),
         state = pagerState,
@@ -140,7 +128,6 @@ fun TabsContent(
                     )
 
                     2 -> DisplayPage(
-                        layouts = layouts,
                         onLayoutSelected = onLayoutSelected,
                         vm = vm
                     )
@@ -227,7 +214,6 @@ private fun LazyListScope.SortPage(
 
 
 private fun LazyListScope.DisplayPage(
-        layouts: List<DisplayMode>,
         vm: LibraryViewModel,
         onLayoutSelected: (DisplayMode) -> Unit
 ) {
@@ -239,40 +225,9 @@ private fun LazyListScope.DisplayPage(
             toUpper = false
         )
     }
-    items(layouts, key = { it.name }) { layout ->
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        // Read layout from layouts preference to ensure recomposition
-        val currentLayout = vm.layouts.value.let { flags ->
-            DisplayMode.getFlag(flags) ?: DisplayMode.CompactGrid
-        }
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            ClickableRow(onClick = { onLayoutSelected(layout) }) {
-                RadioButton(
-                    selected = currentLayout == layout,
-                    onClick = { onLayoutSelected(layout) },
-                    modifier = Modifier.padding(horizontal = 15.dp)
-                )
-
-                when (layout) {
-                    DisplayMode.CompactGrid -> {
-                        MidSizeTextComposable(text = localizeHelper.localize(Res.string.compact_layout))
-                    }
-                    DisplayMode.ComfortableGrid -> {
-                        MidSizeTextComposable(text = localizeHelper.localize(Res.string.comfortable_layout))
-                    }
-                    DisplayMode.List -> {
-                        MidSizeTextComposable(text = localizeHelper.localize(Res.string.list_layout))
-                    }
-                    DisplayMode.OnlyCover -> {
-                        MidSizeTextComposable(text = localizeHelper.localize(Res.string.cover_only_layout))
-                    }
-                }
-            }
-        }
+    item {
+        val selected = DisplayMode.getFlag(vm.layouts.value) ?: DisplayMode.CompactGrid
+        BookLayoutPicker(selected, onLayoutSelected)
     }
     item {
         val automatic = localize(Res.string.auto)
