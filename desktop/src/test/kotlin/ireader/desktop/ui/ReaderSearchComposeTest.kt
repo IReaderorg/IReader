@@ -29,7 +29,7 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.clear_search
 import ireader.i18n.resources.close
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.presentation.ui.home.HomeSearchField
+import ireader.presentation.ui.component.components.ReaderSearchField
 import ireader.presentation.ui.home.history.HistoryTopAppBar
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,7 +45,7 @@ class ReaderSearchComposeTest {
             CompositionLocalProvider(LocalLocalizeHelper provides strings) {
                 MaterialTheme {
                     Box(Modifier.width(216.dp)) {
-                        HomeSearchField(
+                        ReaderSearchField(
                             query = query.value,
                             onValueChange = {
                                 changes.add(it)
@@ -77,7 +77,7 @@ class ReaderSearchComposeTest {
         val submissions = mutableListOf<String>()
         setContent {
             MaterialTheme {
-                HomeSearchField(
+                ReaderSearchField(
                     query = query.value,
                     onValueChange = { query.value = it },
                     onConfirm = { submissions.add(query.value) },

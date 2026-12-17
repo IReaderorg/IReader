@@ -31,7 +31,7 @@ import ireader.i18n.resources.toggle_search_mode_off
 import ireader.presentation.ui.component.components.Toolbar
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.home.HomeTitle
-import ireader.presentation.ui.home.HomeSearchField
+import ireader.presentation.ui.component.components.ReaderSearchField
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
@@ -63,7 +63,7 @@ fun UnifiedSourceTopAppBar(
             if (!searchMode) {
                 HomeTitle(localize(Res.string.explore_screen_label))
             } else {
-                HomeSearchField(
+                ReaderSearchField(
                     query = query,
                     onClose = onSearchDisable,
                     onValueChange = onValueChange,

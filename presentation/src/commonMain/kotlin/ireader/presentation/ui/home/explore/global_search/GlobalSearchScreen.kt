@@ -29,7 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import ireader.presentation.ui.home.HomeSearchField
+import ireader.presentation.ui.component.components.ReaderSearchField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -68,7 +68,7 @@ fun GlobalSearchScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    HomeSearchField(
+                    ReaderSearchField(
                         query = state.searchQuery,
                         onValueChange = vm::onSearchQueryChange,
                         hint = localize(Res.string.search_across_all_sources),

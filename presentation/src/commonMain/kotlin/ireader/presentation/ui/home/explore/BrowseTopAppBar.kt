@@ -4,7 +4,7 @@ import ireader.presentation.ui.component.animations.AnimatedContent
 import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.core.navigationFadeIn
 import ireader.presentation.core.navigationFadeOut
-import ireader.presentation.ui.home.HomeSearchField
+import ireader.presentation.ui.component.components.ReaderSearchField
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -128,7 +128,7 @@ private fun FullWidthSearchToolbar(
     Toolbar(
         scrollBehavior = scrollBehavior,
         title = {
-            HomeSearchField(
+            ReaderSearchField(
                 query = searchQuery,
                 onValueChange = onValueChange,
                 onConfirm = onSearch,

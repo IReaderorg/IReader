@@ -41,7 +41,7 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.components.Toolbar
-import ireader.presentation.ui.home.HomeSearchField
+import ireader.presentation.ui.component.components.ReaderSearchField
 import ireader.presentation.ui.home.HomeTitle
 import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
 import ireader.presentation.ui.core.ui.DEFAULT_ELEVATION
@@ -128,7 +128,7 @@ private fun RegularTopBar(
                 transitionSpec = { (navigationFadeIn() togetherWith navigationFadeOut()) using null }
             ) { showSearch ->
                 if (showSearch) {
-                    HomeSearchField(
+                    ReaderSearchField(
                         query = query,
                         onClose = onClearSearch,
                         onValueChange = {

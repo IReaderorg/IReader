@@ -37,7 +37,7 @@ import ireader.i18n.LocalizeHelper
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.hide
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.presentation.ui.home.HomeSearchField
+import ireader.presentation.ui.component.components.ReaderSearchField
 import ireader.presentation.ui.settings.components.SettingsSwitchItem
 import ireader.presentation.ui.home.library.components.ResumeReadingCard
 import ireader.presentation.ui.home.library.components.ScrollableTabs
@@ -102,7 +102,7 @@ class CoreUiComponentsComposeTest {
         val query = mutableStateOf("")
         setContent {
             MaterialTheme {
-                HomeSearchField(query = query.value, onValueChange = { query.value = it }, onConfirm = {})
+                ReaderSearchField(query = query.value, onValueChange = { query.value = it }, onConfirm = {})
             }
         }
 

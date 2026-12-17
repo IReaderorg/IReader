@@ -452,6 +452,7 @@ private fun ReadingScreenContent(
 
                             // Find in chapter bar
                             if (state?.showFindInChapter == true) {
+                                ireader.presentation.ui.component.IBackHandler(enabled = true) { vm.toggleFindInChapter() }
                                 FindInChapterBar(
                                     state = FindInChapterState(
                                         query = vm.findQuery,
@@ -462,9 +463,8 @@ private fun ReadingScreenContent(
                                     onNext = { vm.findNext() },
                                     onPrevious = { vm.findPrevious() },
                                     onClose = { vm.toggleFindInChapter() },
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = 56.dp)
+                                    pageColor = backgroundColor,
+                                    modifier = Modifier.align(Alignment.TopCenter)
                                 )
                             }
 

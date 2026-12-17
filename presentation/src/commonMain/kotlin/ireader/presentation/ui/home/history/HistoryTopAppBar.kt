@@ -24,7 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import ireader.presentation.ui.home.HomeTitle
-import ireader.presentation.ui.home.HomeSearchField
+import ireader.presentation.ui.component.components.ReaderSearchField
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.FocusRequester
 import ireader.i18n.localize
@@ -70,7 +70,7 @@ fun HistoryTopAppBar(
         TopAppBar(
             scrollBehavior = scrollBehavior,
             title = {
-                HomeSearchField(
+                ReaderSearchField(
                     query = searchQuery,
                     onValueChange = onSearchQueryChange,
                     onConfirm = { focusManager.clearFocus() },
