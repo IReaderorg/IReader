@@ -9,13 +9,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -33,6 +38,7 @@ import ireader.domain.models.entities.CategoryWithCount
 import ireader.domain.models.getLayoutName
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.resources.Res
+import ireader.i18n.resources.excluded
 import ireader.i18n.resources.layout
 import ireader.i18n.resources.open_in_webView
 import ireader.i18n.resources.retry
@@ -41,6 +47,7 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
 import ireader.presentation.ui.home.explore.ExploreListings
 import ireader.presentation.ui.home.explore.ExploreScreenError
+import ireader.presentation.ui.home.explore.FilterCheckItem
 import ireader.presentation.ui.home.explore.FilterOption
 import ireader.presentation.ui.home.explore.UnifiedFilterChips
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
@@ -52,6 +59,51 @@ import kotlinx.collections.immutable.persistentListOf
 @OptIn(ExperimentalTestApi::class)
 class BrowseControlsComposeTest {
     private fun listing(name: String) = FilterOption.FromListing(object : Listing(name) {})
+
+    @Test
+    fun binaryCheckUsesTheSourceDefaultWithoutExposingAnExcludeStep() = runComposeUiTest {
+        val values = mutableListOf<Boolean?>()
+        val filter = mutableStateOf(Filter.Check("Finished"))
+        setContent {
+            MaterialTheme { FilterCheckItem(filter.value, onCheck = { values.add(it) }) }
+        }
+        val control = onNodeWithText("Finished")
+        control.performClick().performClick()
+        runOnIdle { filter.value = Filter.Check("Finished", value = false) }
+        control.performClick().performClick()
+        assertEquals(listOf(true, null, true, false), values)
+    }
+
+    @Test
+    fun sourceFilterIsOneLabeledControlThatCyclesThroughAllThreeStates() = runComposeUiTest {
+        val filter = Filter.Check("Translated", allowsExclusion = true)
+        val strings = LocalizeHelper()
+        val values = mutableListOf<Boolean?>()
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme { FilterCheckItem(filter, onCheck = { values.add(it) }) }
+            }
+        }
+        onAllNodes(isToggleable(), useUnmergedTree = true).assertCountEquals(1)
+        val row = onNodeWithText("Translated").assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        fun expectState(state: ToggleableState) {
+            row.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, state))
+        }
+        expectState(ToggleableState.Off)
+        row.performClick()
+        expectState(ToggleableState.On)
+        row.performClick()
+        expectState(ToggleableState.Indeterminate)
+        row.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                strings.localize(Res.string.excluded).trim()
+            )
+        )
+        row.performClick()
+        expectState(ToggleableState.Off)
+        assertEquals(listOf(true, false, null), values)
+    }
 
     @Test
     fun appliedSortSurvivesRebuildingBrowseWithoutDuplicatingSourceListings() = runComposeUiTest {
