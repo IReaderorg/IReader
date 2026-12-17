@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ireader.core.source.Source
-import ireader.domain.models.BookCover
+import ireader.presentation.ui.core.coil.rememberBookCover
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
 import ireader.domain.models.entities.Recommendation
@@ -117,10 +117,7 @@ fun BookDetailScreen(
     // AppThemeViewModel; the root AppTheme applies the resulting scheme globally.
     val appThemeViewModel: AppThemeViewModel = koinInject()
     val coverOwner = remember { Any() }  // composition-scoped claim token
-    val rawCoverUrl = BookCover.from(book).cover
-    val effectiveCoverUrl = remember(book.id, rawCoverUrl) {
-        rawCoverUrl?.takeIf { it.isNotBlank() }
-    }
+    val effectiveCoverUrl = rememberBookCover(book).cover?.takeIf { it.isNotBlank() }
     val isSystemDark = isSystemInDarkTheme()
     DisposableEffect(effectiveCoverUrl, isSystemDark) {
         // Re-runs on every resume of this back-stack entry, so returning from the

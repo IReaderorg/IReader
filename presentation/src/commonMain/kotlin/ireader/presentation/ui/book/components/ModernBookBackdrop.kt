@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -16,7 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import ireader.domain.models.BookCover
+import ireader.presentation.ui.core.coil.rememberBookCover
 import ireader.domain.models.entities.Book
 import ireader.presentation.core.theme.LocalEInkMode
 import ireader.presentation.imageloader.IImageLoader
@@ -31,7 +30,7 @@ fun ModernBookBackdrop(
     if (hideBackdrop || LocalEInkMode.current) return
     val colors = MaterialTheme.colorScheme
     val config = LocalPerformanceConfig.current
-    val cover = remember(book) { BookCover.from(book) }
+    val cover = rememberBookCover(book)
     // Keep the cover color behind the header. The lower edge fades to the page at any density.
     Box(
         modifier.fillMaxWidth().height(320.dp).drawWithCache {
