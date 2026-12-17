@@ -30,7 +30,7 @@ Kotlin Multiplatform reader app for light/web novels and ebooks. Targets Android
 domain/    — Entities (Book, Chapter, History), use cases, repository interfaces
 data/      — SQLDelight DB, Ktor/Supabase API, repository implementations
 presentation/ — Compose Multiplatform screens, ViewModels, navigation
-presentation-core/ — Shared theme (IReaderTheme), scaffold, components
+core-ui/   — Shared Compose theme, scaffolds, controls and interaction behavior
 core/      — IO, HTTP, config, preferences, DB utilities, logging
 source-api/ — Published extension API (Source, CatalogSource, HttpSource)
 plugin-api/ — Plugin interface definitions
@@ -60,6 +60,17 @@ iosApp/    — iOS Xcode project
 5. **Skills first** — check `.opencode/skills/` before writing code. The `ask-matt` skill helps route.
 6. **Ponytail philosophy** — minimal code, YAGNI, stdlib first. The `ponytail` skill enforces this.
 7. **No completion without verification** — run the command, read the output, then claim. Use `get-shit-done`.
+8. **Reuse first** — follow [Shared components and replaceable libraries](#shared-components-and-replaceable-libraries) for every change in every module.
+
+### Shared components and replaceable libraries
+
+Keep each shared behavior in one IReader-owned implementation. Changing a control or replacing a library should require editing its implementation and wiring in one place, with existing callers continuing to work.
+
+- **Look for the existing owner first.** Trace representative callers before writing code. For UI, check `core-ui`, including `ui/component/components`, `ui/component/reusable_composable`, `Components.Build()`, and the theme. Check shared presentation components and feature-local controls too.
+- **Reuse or extend that owner.** Keep existing entry points working. If multiple callers need a control that is missing, add it to their nearest shared module. Route variants through the same implementation. Avoid parallel screen-specific copies and wrappers that only rename another wrapper.
+- **Let screens supply content.** Pass state, events, modifiers and composable slots for icons, labels, actions and custom content. Keep default styling, spacing, motion, input feedback, accessibility, RTL and E-Ink behavior in the component or theme. Change those defaults centrally. Keep feature decisions and navigation at the caller.
+- **Isolate library choices.** Put replaceable behavior behind a small IReader API in the owning layer. Keep vendor-specific calls, types and conversions inside its implementation or platform adapter. Reuse existing interfaces, Koin bindings and the Gradle version catalog. Use a shared composable or function when that suffices.
+- **Verify reuse.** Test the shared behavior and representative callers, including two different screens when available. Check that a future style or provider swap can be made at that same boundary. When touching duplicated code, migrate the affected callers and remove their superseded copies.
 
 ### Available Skills (`.opencode/skills/`)
 
