@@ -5,14 +5,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import ireader.i18n.LocalizeHelper
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.translate_action
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.reader.ChapterMatch
 import ireader.presentation.ui.reader.ReaderMatchEffect
 import ireader.presentation.ui.reader.components.SelectableTranslatableText
@@ -22,6 +30,45 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ReaderMatchComposeTest {
+    @Test
+    fun scrollingCancelsTranslationButHoldingTheParagraphOpensItsMenu() = runComposeUiTest {
+        val strings = LocalizeHelper()
+        val paragraph = "The last ferry"
+        var translated: String? = null
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    LazyColumn(Modifier.height(160.dp)) {
+                        items(30) { index ->
+                            SelectableTranslatableText(
+                                text = if (index == 0) paragraph else "Another ferry $index",
+                                modifier = Modifier.height(48.dp),
+                                selectable = false,
+                                paragraphTranslationEnabled = true,
+                                onTranslateRequest = { translated = it }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val text = onNodeWithText(paragraph)
+        val action = onNodeWithText(strings.localize(Res.string.translate_action))
+        text.performTouchInput {
+            down(Offset(16f, 8f))
+            moveBy(Offset(0f, 40f))
+            up()
+        }
+        action.assertDoesNotExist()
+        mainClock.advanceTimeBy(1000)
+        text.performTouchInput { down(Offset(16f, 8f)) }
+        mainClock.advanceTimeBy(1000)
+        text.performTouchInput { up() }
+        action.assertIsDisplayed().performClick()
+        runOnIdle { assertEquals(paragraph, translated) }
+        action.assertDoesNotExist()
+    }
+
     @Test
     fun nextMatchMovesOffscreenTextIntoViewAndOnlyHighlightsTheActiveOccurrence() = runComposeUiTest {
         val active = mutableStateOf<ChapterMatch?>(null)

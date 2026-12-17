@@ -2,7 +2,7 @@ package ireader.presentation.ui.reader.components
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun SelectableTranslatableText(
@@ -40,8 +39,7 @@ fun SelectableTranslatableText(
     onTranslateRequest: (String) -> Unit = {}
 ) {
     val copyToClipboard = rememberClipboardCopy()
-    var showContextMenu by remember { mutableStateOf(false) }
-    var selectedText by remember { mutableStateOf("") }
+    var selectedText by remember(text, paragraphTranslationEnabled) { mutableStateOf<String?>(null) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
     val target = if (highlight == null) null else remember { BringIntoViewRequester() }
@@ -64,48 +62,31 @@ fun SelectableTranslatableText(
                 lineHeight = lineHeight,
                 letterSpacing = letterSpacing,
                 fontWeight = fontWeight,
-                onTextLayout = { textLayoutResult = it },
+                onTextLayout = { if (paragraphTranslationEnabled || target != null) textLayoutResult = it },
                 modifier = (if (target != null) Modifier.bringIntoViewRequester(target) else Modifier)
                     .then(if (!paragraphTranslationEnabled) Modifier else Modifier.pointerInput(text) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            val longPressTimeout = withTimeoutOrNull(500L) {
-                                waitForUpOrCancellation()
+                            val press = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                            val layout = textLayoutResult ?: return@awaitEachGesture
+                            val position = layout.getOffsetForPosition(press.position)
+                            val selection = extractParagraphAtPosition(text, position)
+                            if (selection.isNotBlank()) {
+                                press.consume()
+                                selectedText = selection
                             }
-
-                            if (longPressTimeout == null) {
-                                // Long press detected - consume the event
-                                down.consume()
-                                val offset = down.position
-                                textLayoutResult?.let { layout ->
-                                    val position = layout.getOffsetForPosition(offset)
-                                    val paragraphText = extractParagraphAtPosition(text, position)
-                                    if (paragraphText.isNotBlank()) {
-                                        selectedText = paragraphText
-                                        showContextMenu = true
-                                    }
-                                }
-                            }
-                            // If it's a tap (released before timeout), do nothing - let it pass through
                         }
                     })
             )
         }
         if (selectable) SelectionContainer(content = paragraph) else paragraph()
 
-        if (paragraphTranslationEnabled && showContextMenu && selectedText.isNotBlank()) {
+        selectedText?.let { selection ->
             ParagraphTranslationMenu(
-                selectedText = selectedText,
-                onTranslate = {
-                    onTranslateRequest(selectedText)
-                },
-                onCopy = {
-                    copyToClipboard(selectedText)
-                },
-                onDismiss = {
-                    showContextMenu = false
-                    selectedText = ""
-                }
+                selectedText = selection,
+                onTranslate = { onTranslateRequest(selection) },
+                onCopy = { copyToClipboard(selection) },
+                onDismiss = { selectedText = null }
             )
         }
     }
