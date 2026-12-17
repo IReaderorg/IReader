@@ -2,76 +2,66 @@ package ireader.presentation.ui.book
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import ireader.presentation.ui.component.animations.spring
-import ireader.presentation.ui.component.animations.tween
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ireader.core.source.Source
+import ireader.domain.models.BookCover
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
-import ireader.domain.models.BookCover
 import ireader.domain.models.entities.Recommendation
-import ireader.presentation.core.theme.AppThemeViewModel
-import ireader.domain.preferences.prefs.ChapterDisplayMode
 import ireader.domain.preferences.prefs.UiPreferences
-import ireader.presentation.core.ui.TwoPanelBoxStandalone
-import ireader.presentation.ui.book.components.BookReviewsIntegration
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.no_results_found
-import ireader.presentation.ui.book.components.ChapterSearchField
+import ireader.presentation.core.theme.AppThemeViewModel
+import ireader.presentation.core.ui.TwoPanelBoxStandalone
+import ireader.presentation.ui.book.components.BookReviewsIntegration
 import ireader.presentation.ui.book.components.ChapterBar
-import ireader.presentation.ui.book.components.ChapterDetailBottomBar
 import ireader.presentation.ui.book.components.ChapterListFilterBar
-import ireader.presentation.ui.book.components.EditInfoAlertDialog
-import ireader.presentation.ui.book.components.EpubExportDialog
-import ireader.presentation.ui.book.components.EpubExportProgressDialog
-import ireader.presentation.ui.book.components.MigrationSourceDialog
+import ireader.presentation.ui.book.components.ChapterSearchField
+import ireader.presentation.ui.book.components.CharacterArtSection
 import ireader.presentation.ui.book.components.ModernActionButtons
 import ireader.presentation.ui.book.components.ModernBookBackdrop
 import ireader.presentation.ui.book.components.ModernBookHeader
 import ireader.presentation.ui.book.components.ModernBookSummary
-import ireader.presentation.ui.book.components.RecommendationsSection
 import ireader.presentation.ui.book.components.NovelInfoFab
-import ireader.presentation.ui.book.components.TranslationWarningDialog
-import ireader.presentation.ui.book.components.ChapterRangeDownloadDialog
-import ireader.presentation.ui.book.components.DownloadNextChaptersDialog
-import ireader.presentation.ui.book.components.CharacterArtSection
+import ireader.presentation.ui.book.components.RecommendationsSection
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
+import ireader.presentation.ui.component.animations.spring
+import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.component.components.ChapterRow
 import ireader.presentation.ui.component.isTableUi
 import ireader.presentation.ui.component.list.scrollbars.IVerticalFastScroller
-import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 private val ChapterItemPlacementSpec = spring<IntOffset>(
@@ -86,25 +76,24 @@ private val ChapterItemFadeOutSpec = tween<Float>(durationMillis = 180, easing =
 )
 @Composable
 fun BookDetailScreen(
-    vm: BookDetailViewModel,
     onSummaryExpand: () -> Unit,
     book: Book,
     onTitle: (String) -> Unit,
     source: Source?,
     isSummaryExpanded: Boolean,
     appbarPadding: Dp,
-    bottomPadding: Dp = 0.dp,
-    onItemClick: (Chapter) -> Unit,
-    onLongItemClick: (Chapter) -> Unit,
-    onSortClick: () -> Unit,
-    chapters: State<List<Chapter>>,
+    chapterContent: LazyListScope.() -> Unit,
+    selectionBar: @Composable BoxScope.() -> Unit,
+    hasSelection: Boolean,
     chapterCount: Int,
     readCount: Int,
     scrollState: LazyListState,
-    onMap: () -> Unit,
+    onMigrate: () -> Unit,
     onFavorite: () -> Unit,
     onWebView: () -> Unit,
     onCopyTitle: (bookTitle: String) -> Unit,
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp,
     onEditInfo: () -> Unit = {},
     onPickLocalCover: () -> Unit = {},
     onShowCoverPreview: () -> Unit = {},
@@ -145,114 +134,9 @@ fun BookDetailScreen(
     // Cache tablet check - computed once per composition
     val isTablet = isTableUi()
     
-    val selectedIds by remember(vm) { derivedStateOf { vm.selection.toSet() } }
-    val lastRead = vm.lastRead
-    val showNumber = vm.layout == ChapterDisplayMode.ChapterNumber || vm.layout == ChapterDisplayMode.Default
-    val chapterContent: LazyListScope.() -> Unit = {
-        bookChapterItems(
-            vm = vm,
-            chapters = chapters.value,
-            selectedIds = selectedIds,
-            lastReadId = lastRead,
-            showNumber = showNumber,
-            onItemClick = onItemClick,
-            onLongItemClick = onLongItemClick,
-            onMap = onMap,
-            onSortClick = onSortClick
-        )
-    }
-
-    // All dialogs
-    if (vm.showDialog) {
-        EditInfoAlertDialog(
-            onStateChange = { vm.showDialog = it },
-            book = book,
-            onConfirm = {
-                vm.scope.launch {
-                    vm.insertUseCases.insertBook(it)
-                }
-            }
-        )
-    }
-    
-    if (vm.showMigrationDialog) {
-        MigrationSourceDialog(
-            sources = vm.availableMigrationSources,
-            onSourceSelected = { targetSource, flags ->
-                vm.showMigrationDialog = false
-                vm.startMigration(targetSource.sourceId, flags)
-            },
-            onDismiss = { vm.showMigrationDialog = false }
-        )
-    }
-    
-    if (vm.sourceSwitchingState.showMigrationDialog) {
-        vm.sourceSwitchingState.migrationProgress?.let { progress ->
-            ireader.presentation.ui.component.MigrationProgressDialog(
-                currentStep = progress.currentStep,
-                progress = progress.progress,
-                onDismiss = {
-                    vm.sourceSwitchingState.showMigrationDialog = false
-                },
-                error = progress.error,
-                errorType = progress.errorType,
-                canRetry = progress.canRetry,
-                onRetry = if (progress.canRetry) {
-                    { vm.retryMigration() }
-                } else null,
-                detailedInfo = progress.detailedInfo
-            )
-        }
-    }
-    
-    if (vm.showEpubExportDialog) {
-        EpubExportDialog(
-            book = book,
-            chapters = chapters.value,
-            hasTranslations = vm.hasTranslationsForExport,
-            translationTargetLanguage = vm.translationExportTargetLanguage,
-            onExport = { options ->
-                vm.showEpubExportDialog = false
-                vm.exportAsEpub(options)
-            },
-            onDismiss = { vm.showEpubExportDialog = false }
-        )
-    }
-    
-    // EPUB Export Progress Dialog
-    val epubExportProgress by vm.epubExportProgress.collectAsState()
-    EpubExportProgressDialog(
-        progress = epubExportProgress,
-        onDismiss = { vm.dismissEpubExportProgress() }
-    )
-    
-    // Translation rate limit warning dialog
-    if (vm.showTranslationWarningDialog) {
-        TranslationWarningDialog(
-            chapterCount = vm.translationWarningChapterCount,
-            estimatedMinutes = vm.translationWarningEstimatedTime,
-            onConfirm = { vm.confirmMassTranslation() },
-            onDismiss = { vm.showTranslationWarningDialog = false }
-        )
-    }
-    
-    // Chapter range download dialog
-    ChapterRangeDownloadDialog(
-        vm = vm,
-        totalChapters = chapters.value.size
-    )
-    
-    // Download next chapters dialog
-    DownloadNextChaptersDialog(
-        vm = vm,
-        totalChapters = chapters.value.size,
-        currentChapterIndex = vm.currentChapterIndex
-    )
-
-    // Responsive layout: tablet uses two-panel, phone uses single column
     if (isTablet) {
         TwoPanelBoxStandalone(
-            modifier = Modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize(),
             isExpandedWidth = true,
             startContent = {
                 // Left panel: Book info with modern UI
@@ -265,7 +149,7 @@ fun BookDetailScreen(
                     onFavorite = onFavorite,
                     onWebView = onWebView,
                     onCopyTitle = onCopyTitle,
-                    onMigrate = { vm.loadMigrationSources() },
+                    onMigrate = onMigrate,
                     onShowCoverPreview = onShowCoverPreview,
                     hideBackdrop = hideBackdrop,
                     chapterCount = chapterCount,
@@ -283,36 +167,18 @@ fun BookDetailScreen(
                 )
             },
             endContent = {
-                // Right panel: Chapters with bottom bar overlay
-                Box(modifier = Modifier.fillMaxSize()) {
-                    ChapterListPanel(
-                        topPadding = appbarPadding,
-                        bottomPadding = bottomPadding,
-                        scrollState = scrollState,
-                        content = chapterContent
-                    )
-
-                    // Bottom bar for chapter selection actions (desktop/tablet)
-                    ChapterDetailBottomBar(
-                        vm,
-                        onDownload = {},
-                        onBookmark = {},
-                        onMarkAsRead = {},
-                        onTranslate = { 
-                            vm.quickTranslateSelectedChapters()
-                        },
-                        onTranslateLongPress = {
-                            vm.showMassTranslationDialog()
-                        },
-                        visible = vm.hasSelection,
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
-                }
+                ChapterListPanel(
+                    topPadding = appbarPadding,
+                    bottomPadding = bottomPadding,
+                    scrollState = scrollState,
+                    selectionBar = selectionBar,
+                    content = chapterContent
+                )
             }
         )
     } else {
         // Phone layout: single scrollable column with modern UI
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = modifier.fillMaxSize()) {
             // Backdrop behind everything
             ModernBookBackdrop(
                 book = book,
@@ -353,7 +219,7 @@ fun BookDetailScreen(
                                 source = source,
                                 onFavorite = onFavorite,
                                 onWebView = onWebView,
-                                onMigrate = { vm.loadMigrationSources() }
+                                onMigrate = onMigrate
                             )
                         } else {
                             Spacer(modifier = Modifier.height(8.dp))
@@ -400,25 +266,10 @@ fun BookDetailScreen(
             
             // Bottom bar and FAB overlay
             Box(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-                ChapterDetailBottomBar(
-                    vm,
-                    onDownload = {},
-                    onBookmark = {},
-                    onMarkAsRead = {},
-                    onTranslate = { 
-                        // Quick translate with default settings
-                        vm.quickTranslateSelectedChapters()
-                    },
-                    onTranslateLongPress = {
-                        // Open translation options dialog
-                        vm.showMassTranslationDialog()
-                    },
-                    visible = vm.hasSelection,
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
-                
+                selectionBar()
+
                 // Show FAB when enabled and no selection is active
-                if (useFab && !vm.hasSelection) {
+                if (useFab && !hasSelection) {
                     NovelInfoFab(
                         favorite = book.favorite,
                         source = source,
@@ -548,19 +399,23 @@ private fun ChapterListPanel(
     topPadding: Dp,
     bottomPadding: Dp,
     scrollState: LazyListState,
+    selectionBar: @Composable BoxScope.() -> Unit,
     content: LazyListScope.() -> Unit
 ) {
-    IVerticalFastScroller(listState = scrollState, endContentPadding = 16.dp) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = scrollState,
-            contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 80.dp),
-            content = content
-        )
+    Box(modifier = Modifier.fillMaxSize()) {
+        IVerticalFastScroller(listState = scrollState, endContentPadding = 16.dp) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = scrollState,
+                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 80.dp),
+                content = content
+            )
+        }
+        selectionBar()
     }
 }
 
-private fun LazyListScope.bookChapterItems(
+internal fun LazyListScope.bookChapterItems(
     vm: BookDetailViewModel,
     chapters: List<Chapter>,
     selectedIds: Set<Long>,

@@ -8,9 +8,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
-import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
-import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
+import ireader.i18n.resources.Res
+import ireader.presentation.ui.book.viewmodel.BookDetailChapterActionsDelegate
+import ireader.presentation.ui.component.components.IAlertDialog
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
@@ -23,15 +24,17 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
  */
 @Composable
 fun DownloadNextChaptersDialog(
-    vm: BookDetailViewModel,
+    actions: BookDetailChapterActionsDelegate,
     totalChapters: Int,
+    modifier: Modifier = Modifier,
     currentChapterIndex: Int = 0
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     
-    if (vm.showDownloadNextChaptersDialog) {
-        AlertDialog(
-            onDismissRequest = { vm.hideDownloadNextChaptersDialog() },
+    if (actions.showDownloadNextChaptersDialog) {
+        IAlertDialog(
+            modifier = modifier,
+            onDismissRequest = { actions.hideDownloadNextChaptersDialog() },
             title = {
                 Text(text = localize(Res.string.download_next_chapters))
             },
@@ -49,8 +52,8 @@ fun DownloadNextChaptersDialog(
                     
                     // Start chapter input
                     OutlinedTextField(
-                        value = vm.downloadNextStartChapter,
-                        onValueChange = { vm.updateDownloadNextStartChapter(it) },
+                        value = actions.downloadNextStartChapter,
+                        onValueChange = { actions.updateDownloadNextStartChapter(it) },
                         label = { Text(localize(Res.string.start_from_chapter)) },
                         placeholder = { Text((currentChapterIndex + 1).toString()) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -63,8 +66,8 @@ fun DownloadNextChaptersDialog(
                     
                     // Number of chapters input
                     OutlinedTextField(
-                        value = vm.downloadNextChapterCount,
-                        onValueChange = { vm.updateDownloadNextChapterCount(it) },
+                        value = actions.downloadNextChapterCount,
+                        onValueChange = { actions.updateDownloadNextChapterCount(it) },
                         label = { Text(localize(Res.string.number_of_chapters)) },
                         placeholder = { Text("10") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -83,8 +86,8 @@ fun DownloadNextChaptersDialog(
                         // Download next 5 chapters
                         OutlinedButton(
                             onClick = {
-                                vm.updateDownloadNextStartChapter((currentChapterIndex + 1).toString())
-                                vm.updateDownloadNextChapterCount("5")
+                                actions.updateDownloadNextStartChapter((currentChapterIndex + 1).toString())
+                                actions.updateDownloadNextChapterCount("5")
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -94,8 +97,8 @@ fun DownloadNextChaptersDialog(
                         // Download next 10 chapters
                         OutlinedButton(
                             onClick = {
-                                vm.updateDownloadNextStartChapter((currentChapterIndex + 1).toString())
-                                vm.updateDownloadNextChapterCount("10")
+                                actions.updateDownloadNextStartChapter((currentChapterIndex + 1).toString())
+                                actions.updateDownloadNextChapterCount("10")
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -105,8 +108,8 @@ fun DownloadNextChaptersDialog(
                         // Download next 20 chapters
                         OutlinedButton(
                             onClick = {
-                                vm.updateDownloadNextStartChapter((currentChapterIndex + 1).toString())
-                                vm.updateDownloadNextChapterCount("20")
+                                actions.updateDownloadNextStartChapter((currentChapterIndex + 1).toString())
+                                actions.updateDownloadNextChapterCount("20")
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -117,8 +120,8 @@ fun DownloadNextChaptersDialog(
                     // All remaining option
                     OutlinedButton(
                         onClick = {
-                            vm.updateDownloadNextStartChapter((currentChapterIndex + 1).toString())
-                            vm.updateDownloadNextChapterCount("")
+                            actions.updateDownloadNextStartChapter((currentChapterIndex + 1).toString())
+                            actions.updateDownloadNextChapterCount("")
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -128,14 +131,14 @@ fun DownloadNextChaptersDialog(
             },
             confirmButton = {
                 TextButton(
-                    onClick = { vm.downloadNextChapters() }
+                    onClick = { actions.downloadNextChapters() }
                 ) {
                     Text(localizeHelper.localize(Res.string.download))
                 }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { vm.hideDownloadNextChaptersDialog() }
+                    onClick = { actions.hideDownloadNextChaptersDialog() }
                 ) {
                     Text(localizeHelper.localize(Res.string.cancel))
                 }

@@ -185,6 +185,7 @@ class BookDetailViewModel(
         bookProvider = { book },
         chaptersProvider = { chapters },
         dispatchChapterCommand = { chapterController.dispatch(it) },
+        updateChaptersAction = { insertUseCases.insertChapters(it) },
         deleteChaptersAction = { chapterUseCases.deleteChapters(it) },
         clearChapterContentAction = { chapterRepository.clearChapterContent(it) },
         queueChaptersDownload = { downloadService.queueChapters(it) },

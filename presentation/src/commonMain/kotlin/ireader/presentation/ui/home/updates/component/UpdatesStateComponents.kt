@@ -2,7 +2,6 @@ package ireader.presentation.ui.home.updates.component
 
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,7 +29,7 @@ import ireader.i18n.resources.mark_as_read
 import ireader.i18n.resources.no_new_update_available
 import ireader.i18n.resources.no_updates_hint
 import ireader.presentation.ui.component.LocalNavigationOverlayHeight
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.SelectionActions
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.ui.EmptyScreen
@@ -119,30 +118,27 @@ fun BoxScope.UpdateEditBar(
             chapters.any { !it.downloaded && it.chapterId in selected }
         }
     }
-    ReaderGlassSurface(
+    SelectionActions(
         modifier = modifier
             .align(Alignment.BottomCenter)
-            .padding(bottom = LocalNavigationOverlayHeight.current + 12.dp),
-        elevated = true
+            .padding(bottom = LocalNavigationOverlayHeight.current + 12.dp)
     ) {
-        Row(Modifier.padding(4.dp)) {
-            if (canDownload) {
-                AppIconButton(
-                    imageVector = Icons.Default.GetApp,
-                    contentDescription = localize(Res.string.download),
-                    onClick = onBottomBarDownload
-                )
-            }
+        if (canDownload) {
             AppIconButton(
-                imageVector = Icons.Default.BookmarkBorder,
-                contentDescription = localize(Res.string.bookmark),
-                onClick = onBottomBookMark
-            )
-            AppIconButton(
-                imageVector = Icons.Default.Done,
-                contentDescription = localize(Res.string.mark_as_read),
-                onClick = onBottomBarMarkAsRead
+                imageVector = Icons.Default.GetApp,
+                contentDescription = localize(Res.string.download),
+                onClick = onBottomBarDownload
             )
         }
+        AppIconButton(
+            imageVector = Icons.Default.BookmarkBorder,
+            contentDescription = localize(Res.string.bookmark),
+            onClick = onBottomBookMark
+        )
+        AppIconButton(
+            imageVector = Icons.Default.Done,
+            contentDescription = localize(Res.string.mark_as_read),
+            onClick = onBottomBarMarkAsRead
+        )
     }
 }

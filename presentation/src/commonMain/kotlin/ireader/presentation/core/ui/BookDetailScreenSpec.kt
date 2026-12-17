@@ -8,12 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import ireader.presentation.core.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -31,14 +28,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.PlayArrow
 import ireader.core.source.CatalogSource
 import ireader.core.source.HttpSource
 import ireader.core.startup.ScreenProfiler
 import ireader.domain.models.entities.Chapter
+import ireader.domain.preferences.prefs.ChapterDisplayMode
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.services.processstate.BookDetailProcessState
 import ireader.domain.services.processstate.ProcessStateManager
@@ -55,15 +56,22 @@ import ireader.i18n.resources.source_not_available
 import ireader.i18n.resources.start
 import ireader.presentation.core.IModalSheets
 import ireader.presentation.core.LocalNavigator
+import ireader.presentation.core.ModalBottomSheet
 import ireader.presentation.core.NavigationRoutes
 import ireader.presentation.core.ensureAbsoluteUrlForWebView
 import ireader.presentation.core.hasExploreInBackStack
 import ireader.presentation.core.navigateTo
 import ireader.presentation.core.safePopBackStack
+import ireader.presentation.core.util.shouldExpandFAB
 import ireader.presentation.ui.book.BookDetailScreen
 import ireader.presentation.ui.book.BookDetailTopAppBar
+import ireader.presentation.ui.book.bookChapterItems
 import ireader.presentation.ui.book.components.ChapterCommandBottomSheet
+import ireader.presentation.ui.book.components.ChapterDetailBottomBar
+import ireader.presentation.ui.book.components.ChapterRangeDownloadDialog
 import ireader.presentation.ui.book.components.ChapterScreenBottomTabComposable
+import ireader.presentation.ui.book.components.DownloadNextChaptersDialog
+import ireader.presentation.ui.book.components.TranslationWarningDialog
 import ireader.presentation.ui.book.viewmodel.BookDetailEvent
 import ireader.presentation.ui.book.viewmodel.BookDetailState
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
@@ -71,7 +79,6 @@ import ireader.presentation.ui.book.viewmodel.matchingChapters
 import ireader.presentation.ui.book.viewmodel.prepareChapters
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.isTableUi
-import ireader.presentation.core.util.shouldExpandFAB
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.theme.TransparentStatusBar
 
@@ -514,51 +521,83 @@ data class BookDetailScreenSpec constructor(
                             vm.openRecommendation(recommendation)
                         }
                         
+                        val chapterActions = vm.chapterActionsDelegate
+                        val selectedIds by remember(vm) { derivedStateOf { vm.selection.toSet() } }
+                        val selectedChapters by remember(state.chapters, vm) {
+                            derivedStateOf {
+                                if (selectedIds.isEmpty()) emptyList()
+                                else state.chapters.filter { it.id in selectedIds }
+                            }
+                        }
                         BookDetailScreen(
-                            onSummaryExpand = { vm.toggleSummaryExpansion() },
+                            onSummaryExpand = vm::toggleSummaryExpansion,
                             book = state.book,
-                            vm = vm,
-                            onTitle = { title -> navigationCallbacks.onNavigateToGlobalSearch(title) },
+                            onTitle = navigationCallbacks.onNavigateToGlobalSearch,
                             isSummaryExpanded = state.isSummaryExpanded,
                             source = state.source,
                             appbarPadding = appbarPadding,
                             bottomPadding = bottomPadding,
-                            onItemClick = { chapter ->
-                                if (vm.selection.isEmpty()) {
-                                    navigationCallbacks.onNavigateToReader(state.book.id, chapter.id)
-                                } else {
-                                    if (chapter.id in vm.selection) {
-                                        vm.selection.remove(chapter.id)
-                                    } else {
-                                        vm.selection.add(chapter.id)
-                                    }
-                                }
-                            },
-                            onLongItemClick = { chapter ->
-                                if (chapter.id in vm.selection) {
-                                    vm.selection.remove(chapter.id)
-                                } else {
-                                    vm.selection.add(chapter.id)
-                                }
-                            },
-                            onSortClick = {
-                                chapterMode.value = true
-                                scope.launch { sheetState.partialExpand() }
-                            },
-                            chapters = chaptersState,
                             chapterCount = state.chapters.size,
                             readCount = readCount,
                             scrollState = scrollState,
-                            onMap = {
-                                scope.launch {
-                                    val layout = scrollState.layoutInfo
-                                    val index = vm.getLastChapterIndex(chaptersState.value, layout.totalItemsCount)
-                                    if (index >= 0) {
-                                        scrollState.scrollToItem(index, -layout.viewportSize.height / 2)
-                                    } else {
-                                        vm.showSnackBar(UiText.MStringResource(Res.string.current_chapter_not_in_list))
+                            hasSelection = vm.hasSelection,
+                            onMigrate = { vm.loadMigrationSources() },
+                            chapterContent = {
+                                bookChapterItems(
+                                    vm = vm,
+                                    chapters = chaptersState.value,
+                                    selectedIds = selectedIds,
+                                    lastReadId = vm.lastRead,
+                                    showNumber = vm.layout == ChapterDisplayMode.ChapterNumber ||
+                                        vm.layout == ChapterDisplayMode.Default,
+                                    onItemClick = { chapter ->
+                                        if (vm.hasSelection) vm.toggleChapterSelection(chapter.id)
+                                        else navigationCallbacks.onNavigateToReader(state.book.id, chapter.id)
+                                    },
+                                    onLongItemClick = { vm.toggleChapterSelection(it.id) },
+                                    onSortClick = {
+                                        chapterMode.value = true
+                                        scope.launch { sheetState.partialExpand() }
+                                    },
+                                    onMap = {
+                                        scope.launch {
+                                            val layout = scrollState.layoutInfo
+                                            val index = vm.getLastChapterIndex(
+                                                chaptersState.value, layout.totalItemsCount
+                                            )
+                                            if (index >= 0) {
+                                                scrollState.scrollToItem(index, -layout.viewportSize.height / 2)
+                                            } else {
+                                                vm.showSnackBar(
+                                                    UiText.MStringResource(Res.string.current_chapter_not_in_list)
+                                                )
+                                            }
+                                        }
                                     }
-                                }
+                                )
+                            },
+                            selectionBar = {
+                                ChapterDetailBottomBar(
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                    visible = vm.hasSelection,
+                                    allRead = selectedChapters.isNotEmpty() && selectedChapters.all { it.read },
+                                    onDownload = vm::downloadChapters,
+                                    onBookmark = {
+                                        chapterActions.updateSelectedChapters { copy(bookmark = !bookmark) }
+                                    },
+                                    onMarkAsRead = {
+                                        chapterActions.updateSelectedChapters { copy(read = !read) }
+                                    },
+                                    onMarkPrevious = {
+                                        chapterActions.updateSelectedChapters(includePrevious = true) {
+                                            copy(read = true)
+                                        }
+                                    },
+                                    onDeleteContent = { vm.deleteChapterContent(selectedChapters) },
+                                    onDeleteChapters = { vm.deleteChapters(selectedChapters) },
+                                    onTranslate = vm::quickTranslateSelectedChapters,
+                                    onTranslateLongPress = vm::showMassTranslationDialog
+                                )
                             },
                             onWebView = {
                                 val source = state.source
@@ -589,7 +628,21 @@ data class BookDetailScreenSpec constructor(
                 }
             }
         
-        // Dialogs
+        // Dialogs are owned by the route, independent of the phone or tablet layout.
+        if (vm.showTranslationWarningDialog) {
+            TranslationWarningDialog(
+                chapterCount = vm.translationWarningChapterCount,
+                estimatedMinutes = vm.translationWarningEstimatedTime,
+                onConfirm = { vm.confirmMassTranslation() },
+                onDismiss = { vm.showTranslationWarningDialog = false }
+            )
+        }
+        ChapterRangeDownloadDialog(actions = vm.chapterActionsDelegate, totalChapters = state.chapters.size)
+        DownloadNextChaptersDialog(
+            actions = vm.chapterActionsDelegate,
+            totalChapters = state.chapters.size,
+            currentChapterIndex = vm.currentChapterIndex
+        )
         if (vm.showMigrationDialog) {
             ireader.presentation.ui.book.components.MigrationSourceDialog(
                 sources = vm.availableMigrationSources,

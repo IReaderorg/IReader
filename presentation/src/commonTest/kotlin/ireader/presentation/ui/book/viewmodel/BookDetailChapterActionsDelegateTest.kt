@@ -36,6 +36,7 @@ class BookDetailChapterActionsDelegateTest {
             bookProvider = { book },
             chaptersProvider = { chapters },
             dispatchChapterCommand = { commands += it },
+            updateChaptersAction = {},
             deleteChaptersAction = {},
             clearChapterContentAction = {},
             queueChaptersDownload = { ids ->
@@ -66,6 +67,7 @@ class BookDetailChapterActionsDelegateTest {
         assertFalse(delegate.showChapterRangeDownloadDialog)
         assertEquals(listOf(listOf(2L, 3L, 4L)), queued)
         assertTrue(selection.isEmpty(), "Selection should clear after successful queue")
+        assertEquals(ChapterCommand.ClearSelection, commands.last())
         assertTrue(commands.any { it is ChapterCommand.SelectChapter && it.chapterId == 3L })
     }
 
@@ -81,6 +83,7 @@ class BookDetailChapterActionsDelegateTest {
             bookProvider = { book },
             chaptersProvider = { chapters },
             dispatchChapterCommand = {},
+            updateChaptersAction = {},
             deleteChaptersAction = {},
             clearChapterContentAction = {},
             queueChaptersDownload = { ids ->
@@ -115,6 +118,7 @@ class BookDetailChapterActionsDelegateTest {
             bookProvider = { book },
             chaptersProvider = { chapters },
             dispatchChapterCommand = { commands += it },
+            updateChaptersAction = {},
             deleteChaptersAction = {},
             clearChapterContentAction = {},
             queueChaptersDownload = { ServiceResult.Success(Unit) },
@@ -132,5 +136,85 @@ class BookDetailChapterActionsDelegateTest {
             .map { it.chapterId }
             .toSet()
         assertEquals(setOf(2L, 4L), selectedAfterInvert)
+    }
+
+    @Test
+    fun `batch edits use a snapshot and previous means source order rather than database id`() = runTest {
+        val selection = mutableStateListOf(4L, 2L)
+        val saved = mutableListOf<List<Chapter>>()
+        val commands = mutableListOf<ChapterCommand>()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val contents = chapters.map { it.copy(sourceOrder = 5 - it.id) }
+        val delegate = BookDetailChapterActionsDelegate(
+            scope = this,
+            selection = selection,
+            bookProvider = { book },
+            chaptersProvider = { contents },
+            updateChaptersAction = { saved += it },
+            dispatchChapterCommand = { commands += it },
+            deleteChaptersAction = {},
+            clearChapterContentAction = {},
+            queueChaptersDownload = { ServiceResult.Success(Unit) },
+            queueBooksDownload = { ServiceResult.Success(Unit) },
+            findHistoriesByBookId = { emptyList() },
+            onMessage = {},
+            onSnackBar = {},
+            ioDispatcher = dispatcher,
+        )
+
+        delegate.updateSelectedChapters { copy(bookmark = !bookmark) }
+        advanceUntilIdle()
+        assertEquals(setOf(2L, 4L), saved.single().map { it.id }.toSet())
+        assertTrue(saved.single().all { it.bookmark })
+        assertEquals(ChapterCommand.ClearSelection, commands.last())
+        assertTrue(selection.isEmpty())
+
+        selection += 3L
+        delegate.updateSelectedChapters(includePrevious = true) { copy(read = true) }
+        advanceUntilIdle()
+        assertEquals(listOf(5L, 4L, 3L), saved.last().map { it.id })
+        assertTrue(saved.last().all { it.read })
+
+        selection += 5L
+        delegate.updateSelectedChapters { copy(read = true) }
+        selection.clear()
+        selection += 1L
+        advanceUntilIdle()
+        assertEquals(listOf(5L), saved.last().map { it.id })
+        assertEquals(listOf(1L), selection.toList())
+    }
+
+    @Test
+    fun `deleting an earlier selection leaves newly selected chapters intact`() = runTest {
+        val selection = mutableStateListOf(1L)
+        val commands = mutableListOf<ChapterCommand>()
+        val delegate = BookDetailChapterActionsDelegate(
+            scope = this,
+            selection = selection,
+            bookProvider = { book },
+            chaptersProvider = { chapters },
+            dispatchChapterCommand = { commands += it },
+            updateChaptersAction = {},
+            deleteChaptersAction = {},
+            clearChapterContentAction = {},
+            queueChaptersDownload = { ServiceResult.Success(Unit) },
+            queueBooksDownload = { ServiceResult.Success(Unit) },
+            findHistoriesByBookId = { emptyList() },
+            onMessage = {},
+            onSnackBar = {},
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        delegate.deleteChapters(chapters.take(1))
+        delegate.deleteChapterContent(chapters.take(1))
+        selection[0] = 2L
+        advanceUntilIdle()
+        assertEquals(listOf(2L), selection.toList())
+        assertTrue(commands.isEmpty())
+
+        delegate.deleteChapterContent(listOf(chapters[1]))
+        advanceUntilIdle()
+        assertTrue(selection.isEmpty())
+        assertEquals(listOf<ChapterCommand>(ChapterCommand.ClearSelection), commands)
     }
 }

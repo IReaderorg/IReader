@@ -87,7 +87,7 @@ object UpdateScreenSpec {
                 onCheckForMore = vm::checkAndLoadMore,
                 onUpdate = { update ->
                     if (hasSelection) {
-                        vm.addUpdate(update)
+                        vm.toggleSelection(update.chapterId)
                     } else {
                         navController.navigateTo(
                             ReaderScreenSpec(
@@ -98,7 +98,7 @@ object UpdateScreenSpec {
                     }
                 },
                 onLongUpdate = {
-                    vm.addUpdate(it)
+                    vm.toggleSelection(it.chapterId)
                 },
                 onCoverUpdate = { update ->
                     navController.navigateTo(
@@ -108,7 +108,7 @@ object UpdateScreenSpec {
                     )
                 },
                 onDownloadUpdate = {
-                    vm.addUpdate(it)
+                    vm.toggleSelection(it.chapterId)
                     vm.downloadChapters()
                 },
                 onBottomBarDownload = {

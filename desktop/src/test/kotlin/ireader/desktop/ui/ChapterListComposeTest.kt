@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -39,18 +41,23 @@ import ireader.i18n.resources.chapter_filter_locked
 import ireader.i18n.resources.chapter_filter_remove
 import ireader.i18n.resources.clear_search
 import ireader.i18n.resources.close
+import ireader.i18n.resources.delete_chapter
+import ireader.i18n.resources.delete_content
 import ireader.i18n.resources.download_chapters
 import ireader.i18n.resources.downloaded
 import ireader.i18n.resources.filter_and_sort
 import ireader.i18n.resources.find_current_chapter
 import ireader.i18n.resources.more_filters
+import ireader.i18n.resources.more_options
 import ireader.i18n.resources.read
 import ireader.i18n.resources.search
+import ireader.i18n.resources.translate_action
 import ireader.i18n.resources.translated
 import ireader.i18n.resources.unread
 import ireader.presentation.ui.book.components.ChapterActions
-import ireader.presentation.ui.book.components.ChapterSearchField
+import ireader.presentation.ui.book.components.ChapterDetailBottomBar
 import ireader.presentation.ui.book.components.ChapterListFilterBar
+import ireader.presentation.ui.book.components.ChapterSearchField
 import ireader.presentation.ui.book.viewmodel.ChaptersFilters
 import ireader.presentation.ui.component.components.ChapterRow
 import ireader.presentation.ui.component.components.IDropdownMenuItem
@@ -149,6 +156,46 @@ class ChapterListComposeTest {
             .assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             .performSemanticsAction(SemanticsActions.OnLongClick)
         runOnIdle { assertEquals(listOf("search", "locate", "sort", "unread", "range"), invoked) }
+    }
+
+    @Test
+    fun selectionKeepsTranslationAndBothDeleteActionsAcrossWidths() = runComposeUiTest {
+        val strings = LocalizeHelper()
+        val invoked = mutableListOf<String>()
+        val narrow = mutableStateOf(true)
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    Box(Modifier.width(if (narrow.value) 320.dp else 540.dp)) {
+                        ChapterDetailBottomBar(
+                            visible = true,
+                            allRead = false,
+                            onDownload = {},
+                            onTranslate = { invoked += "translate" },
+                            onTranslateLongPress = { invoked += "options" },
+                            onBookmark = {},
+                            onMarkAsRead = {},
+                            onMarkPrevious = {},
+                            onDeleteContent = { invoked += "content" },
+                            onDeleteChapters = { invoked += "chapters" }
+                        )
+                    }
+                }
+            }
+        }
+        val translate = onNodeWithContentDescription(strings.localize(Res.string.translate_action))
+        translate.assertHeightIsAtLeast(48.dp).performTouchInput { longClick() }
+        translate.performClick()
+        val more = onNodeWithContentDescription(strings.localize(Res.string.more_options))
+        more.assertWidthIsAtLeast(48.dp).performClick()
+        onNodeWithText(strings.localize(Res.string.delete_chapter)).assertIsDisplayed()
+        onNodeWithText(strings.localize(Res.string.delete_content)).performClick()
+        narrow.value = false
+        more.assertDoesNotExist()
+        onNodeWithContentDescription(strings.localize(Res.string.delete_content)).assertIsDisplayed()
+        onNodeWithContentDescription(strings.localize(Res.string.delete_chapter))
+            .assertWidthIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("options", "translate", "content", "chapters"), invoked)
     }
 
     @Test

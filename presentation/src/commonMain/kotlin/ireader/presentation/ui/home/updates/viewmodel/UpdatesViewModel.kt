@@ -2,7 +2,6 @@ package ireader.presentation.ui.home.updates.viewmodel
 
 import androidx.compose.runtime.Stable
 import ireader.domain.models.entities.Chapter
-import ireader.domain.models.entities.UpdatesWithRelations
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.usecases.services.ServiceUseCases
 import ireader.domain.usecases.updates.UpdateUseCases
@@ -145,10 +144,6 @@ class UpdatesViewModel(
             }
             current.copy(selectedChapterIds = newSelection.toImmutableSet())
         }
-    }
-    
-    fun addUpdate(update: UpdatesWithRelations) {
-        toggleSelection(update.chapterId)
     }
     
     fun clearSelection() {

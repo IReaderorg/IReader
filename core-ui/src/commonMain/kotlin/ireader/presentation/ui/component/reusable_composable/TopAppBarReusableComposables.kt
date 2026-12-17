@@ -172,6 +172,8 @@ fun AppIcon(
         tint = tint ?: LocalContentColor.current
     )
 }
+internal val AppIconButtonSize = 48.dp
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppIconButton(
@@ -188,7 +190,7 @@ fun AppIconButton(
     val foreground = if (enabled) colors.contentColor else colors.disabledContentColor
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(AppIconButtonSize)
             .clip(CircleShape)
             .combinedClickable(
                 interactionSource = interactionSource,

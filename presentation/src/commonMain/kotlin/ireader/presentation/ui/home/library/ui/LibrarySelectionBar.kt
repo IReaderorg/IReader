@@ -1,13 +1,9 @@
 package ireader.presentation.ui.home.library.ui
 
-import ireader.presentation.ui.component.animations.AnimatedVisibility
-import ireader.presentation.core.navigationFadeIn
-import ireader.presentation.core.navigationFadeOut
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import ireader.core.icons.Icons
 import ireader.core.icons.outlined.Delete
 import ireader.core.icons.outlined.Done
@@ -15,17 +11,14 @@ import ireader.core.icons.outlined.DoneOutline
 import ireader.core.icons.outlined.Download
 import ireader.core.icons.outlined.DownloadForOffline
 import ireader.core.icons.outlined.Label
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
-import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.Res
+import ireader.presentation.core.navigationFadeIn
+import ireader.presentation.core.navigationFadeOut
+import ireader.presentation.ui.component.animations.AnimatedVisibility
+import ireader.presentation.ui.component.components.SelectionActions
+import ireader.presentation.ui.component.reusable_composable.AppIconButton
 
 
 @Composable
@@ -39,70 +32,43 @@ internal fun LibrarySelectionBar(
     onClickDeleteDownload: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
         enter = navigationFadeIn(),
         exit = navigationFadeOut()
     ) {
-        Surface(
-            modifier = Modifier
-                .padding(horizontal = 8.dp, vertical = 6.dp)
-                .fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ) {
-            Row(
-                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                IconButton(onClick = onClickChangeCategory) {
-                    Icon(
-                        imageVector = Icons.Outlined.Label,
-                        contentDescription = localizeHelper.localize(Res.string.change_category),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                IconButton(onClick = onClickDownload) {
-                    Icon(
-                        imageVector = Icons.Outlined.Download,
-                        contentDescription = localize(Res.string.download),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                IconButton(onClick = onClickDownloadUnread) {
-                    Icon(
-                        imageVector = Icons.Outlined.DownloadForOffline,
-                        contentDescription = localizeHelper.localize(Res.string.download_unread),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                IconButton(onClick = onClickMarkAsRead) {
-                    Icon(
-                        imageVector = Icons.Outlined.Done,
-                        contentDescription = localizeHelper.localize(Res.string.mark_as_read),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                IconButton(onClick = onClickMarkAsUnread) {
-                    Icon(
-                        imageVector = Icons.Outlined.DoneOutline,
-                        contentDescription = localizeHelper.localize(Res.string.mark_as_unread),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                IconButton(onClick = onClickDeleteDownload) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = localize(Res.string.delete),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
+        SelectionActions(Modifier.padding(vertical = 6.dp)) {
+            AppIconButton(
+                imageVector = Icons.Outlined.Label,
+                contentDescription = localize(Res.string.change_category),
+                onClick = onClickChangeCategory
+            )
+            AppIconButton(
+                imageVector = Icons.Outlined.Download,
+                contentDescription = localize(Res.string.download),
+                onClick = onClickDownload
+            )
+            AppIconButton(
+                imageVector = Icons.Outlined.DownloadForOffline,
+                contentDescription = localize(Res.string.download_unread),
+                onClick = onClickDownloadUnread
+            )
+            AppIconButton(
+                imageVector = Icons.Outlined.Done,
+                contentDescription = localize(Res.string.mark_as_read),
+                onClick = onClickMarkAsRead
+            )
+            AppIconButton(
+                imageVector = Icons.Outlined.DoneOutline,
+                contentDescription = localize(Res.string.mark_as_unread),
+                onClick = onClickMarkAsUnread
+            )
+            AppIconButton(
+                imageVector = Icons.Outlined.Delete,
+                contentDescription = localize(Res.string.delete),
+                onClick = onClickDeleteDownload
+            )
         }
     }
 }
-
-
