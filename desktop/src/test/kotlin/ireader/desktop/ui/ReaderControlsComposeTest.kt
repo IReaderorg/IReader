@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -20,12 +22,43 @@ import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.components.IrisSegmentedTabs
 import ireader.presentation.ui.component.components.SegmentOption
 import ireader.presentation.ui.component.withAnimationsEnabled
-import kotlinx.collections.immutable.persistentListOf
+import ireader.presentation.ui.reader.components.ReadingTimeIndicator
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.collections.immutable.persistentListOf
 
 @OptIn(ExperimentalTestApi::class)
 class ReaderControlsComposeTest {
+    @Test
+    fun readingClockOnlyTicksWhenVisibleWithAnActiveSession() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        val visible = mutableStateOf(false)
+        val start = mutableStateOf<Long?>(null)
+        var reads = 0
+        setContent {
+            ReadingTimeIndicator(
+                sessionStartTime = start.value,
+                isVisible = visible.value,
+                textColor = Color.Black,
+                nowMillis = { (++reads) * 1000L }
+            )
+        }
+        mainClock.advanceTimeBy(2100)
+        assertEquals(0, reads)
+        visible.value = true
+        mainClock.advanceTimeBy(2100)
+        assertEquals(0, reads)
+        start.value = 0L
+        mainClock.advanceTimeBy(2200)
+        assertTrue(reads >= 3)
+        visible.value = false
+        mainClock.advanceTimeByFrame()
+        val stopped = reads
+        mainClock.advanceTimeBy(3100)
+        assertEquals(stopped, reads)
+    }
+
     @Test
     fun compactRtlTabsKeepTheirCountsAndSelectionWhenMotionIsDisabled() = withAnimationsEnabled(false) {
         runComposeUiTest {

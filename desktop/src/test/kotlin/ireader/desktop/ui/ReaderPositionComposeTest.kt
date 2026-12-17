@@ -25,10 +25,31 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalTestApi::class)
 class ReaderPositionComposeTest {
     @Test
-    fun waitsForContentThenRestoresPromptlyAndSavesOnlySettledScrolls() = runComposeUiTest {
+    fun deferredRestoreUsesTheLatestCallbackOnce() = runComposeUiTest {
         val count = mutableIntStateOf(0)
         val restores = mutableListOf<String>()
         val restore = mutableStateOf<() -> Unit>({ restores += "old" })
+        setContent {
+            val list = rememberLazyListState()
+            ReaderListPositionEffect(
+                list = list, chapterId = 9, initialIndex = 3, initialOffset = 7,
+                onRestore = restore.value,
+                onSave = { _, _, _ -> }
+            )
+            LazyColumn(Modifier.height(160.dp), state = list) {
+                items(count.intValue) { Box(Modifier.height(40.dp)) }
+            }
+        }
+        restore.value = { restores += "current" }
+        waitForIdle()
+        count.intValue = 20
+        mainClock.advanceTimeBy(64)
+        runOnIdle { assertEquals(listOf("current"), restores) }
+    }
+
+    @Test
+    fun waitsForContentThenRestoresPromptlyAndSavesOnlySettledScrolls() = runComposeUiTest {
+        val count = mutableIntStateOf(0)
         val visible = mutableStateOf(true)
         val saves = mutableListOf<Triple<Long, Int, Int>>()
         lateinit var list: LazyListState
@@ -40,7 +61,6 @@ class ReaderPositionComposeTest {
                 list = rememberLazyListState()
                 ReaderListPositionEffect(
                     list = list, chapterId = 9, initialIndex = 3, initialOffset = 7,
-                    onRestore = restore.value,
                     onSave = { id, index, offset -> saves += Triple(id, index, offset) }
                 )
                 SideEffect { renders++ }
@@ -50,12 +70,9 @@ class ReaderPositionComposeTest {
             }
         }
         runOnIdle { assertTrue(saves.isEmpty()) }
-        restore.value = { restores += "current" }
-        waitForIdle()
         count.intValue = 1000
         mainClock.advanceTimeBy(64)
         runOnIdle {
-            assertEquals(listOf("current"), restores)
             assertEquals(3, list.firstVisibleItemIndex)
             assertEquals(7, list.firstVisibleItemScrollOffset)
             saves.clear()
