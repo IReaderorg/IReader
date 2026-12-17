@@ -11,15 +11,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.Add
 import ireader.core.icons.filled.FilterList
-import ireader.core.icons.filled.Public
-import ireader.core.icons.filled.Refresh
 import ireader.core.source.HttpSource
 import ireader.core.source.model.Filter
 import ireader.core.source.model.Listing
@@ -73,38 +70,17 @@ fun ExploreScreen(
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     
-    // Snackbar state for errors
-    val (showSnackBar, setShowSnackBar) = remember { mutableStateOf(false) }
-    val (snackBarText, setSnackBarText) = remember { mutableStateOf("") }
-    
-    // Show snackbar for errors on subsequent pages
-    if (showSnackBar) {
-        LaunchedEffect(snackBarHostState.currentSnackbarData) {
-            val result = snackBarHostState.showSnackbar(
-                message = snackBarText,
-                actionLabel = "Reload",
-                duration = SnackbarDuration.Indefinite
-            )
-            when (result) {
-                SnackbarResult.ActionPerformed -> {
-                    setShowSnackBar(false)
-                    vm.endReached = false
-                    loadItems(false)
-                }
-                else -> {}
-            }
-        }
+    val pageError = state.error?.takeIf { state.hasContent && state.page > 1 }
+    LaunchedEffect(pageError, state.page, snackBarHostState) {
+        val message = pageError?.asString(localizeHelper)?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val result = snackBarHostState.showSnackbar(
+            message = message,
+            actionLabel = localizeHelper.localize(Res.string.retry),
+            duration = SnackbarDuration.Indefinite,
+        )
+        if (result == SnackbarResult.ActionPerformed) loadItems(false)
     }
-    
-    // Handle errors for pages > 1
-    LaunchedEffect(state.error, state.page) {
-        val error = state.error
-        if (error != null && error.asString(localizeHelper).isNotBlank() && state.page > 1) {
-            setShowSnackBar(true)
-            setSnackBarText(error.asString(localizeHelper))
-        }
-    }
-    
+
     val columns = if (state.layout == DisplayMode.List) {
         0
     } else {
@@ -259,7 +235,7 @@ fun ExploreScreen(
                         BrokenSourceScreen(
                             sourceName = source.name,
                             source = source,
-                            onRetry = { getBooks(null, null, emptyList()) },
+                            onRetry = { loadItems(true) },
                             onWebView = { src -> 
                                 (src as? HttpSource)?.let { onAppbarWebView(it.baseUrl) }
                             },
@@ -267,26 +243,12 @@ fun ExploreScreen(
                             onNavigateToDonation = onNavigateToDonation
                         )
                     }
-                    // Error with no content (network error)
-                    state.isErrorWithNoContent -> {
+                    !state.hasContent && !state.isLoading -> {
                         ExploreScreenError(
-                            error = state.error?.asString(localizeHelper) ?: localize(Res.string.no_results_found),
-                            source = source,
-                            onRefresh = { getBooks(null, null, emptyList()) },
-                            onWebView = { src -> 
-                                (src as? HttpSource)?.let { onAppbarWebView(it.baseUrl) }
-                            }
-                        )
-                    }
-                    // Empty state in search mode (no results for search query - this is normal)
-                    !state.hasContent && !state.isLoading && state.isSearchModeEnabled -> {
-                        ExploreScreenError(
-                            error = localize(Res.string.no_results_found),
-                            source = source,
-                            onRefresh = { getBooks(null, null, emptyList()) },
-                            onWebView = { src -> 
-                                (src as? HttpSource)?.let { onAppbarWebView(it.baseUrl) }
-                            }
+                            error = state.error?.asString(localizeHelper),
+                            onRefresh = { loadItems(true) },
+                            onWebView = if (source is HttpSource) ({ onAppbarWebView(source.baseUrl) }) else null,
+                            modifier = Modifier.padding(bottom = 76.dp)
                         )
                     }
                     // Content state
@@ -475,72 +437,4 @@ fun UnifiedFilterChips(
         selectedIndex = selectedIndex,
         onSelectedChange = { onOptionSelected(options[it]) },
     ) { index -> SegmentOption(options[index].displayName) }
-}
-
-/**
- * Error screen for the Explore screen with retry and webview options
- */
-@Composable
-fun ExploreScreenError(
-    error: String,
-    source: ireader.core.source.CatalogSource,
-    onRefresh: () -> Unit,
-    onWebView: (ireader.core.source.CatalogSource) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Random kaomoji for visual interest
-        val kaomoji = remember { ireader.presentation.ui.core.ui.kaomojis.random() }
-        
-        Text(
-            text = kaomoji,
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        Text(
-            text = error,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Refresh button
-            OutlinedButton(onClick = onRefresh) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = localize(Res.string.retry))
-            }
-            
-            // WebView button (only for HTTP sources)
-            if (source is HttpSource) {
-                OutlinedButton(onClick = { onWebView(source) }) {
-                    Icon(
-                        imageVector = Icons.Default.Public,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = localize(Res.string.open_in_webView))
-                }
-            }
-        }
-    }
 }

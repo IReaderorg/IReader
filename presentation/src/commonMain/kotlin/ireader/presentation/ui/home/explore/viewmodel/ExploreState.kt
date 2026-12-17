@@ -70,6 +70,8 @@ data class ExploreScreenState(
             endReached = endReached,
             savedScrollIndex = savedScrollIndex,
             savedScrollOffset = savedScrollOffset,
+            error = error,
+            isSourceBroken = isSourceBroken,
         )
     )
 
@@ -86,7 +88,8 @@ data class ExploreScreenState(
             savedScrollIndex = saved.savedScrollIndex,
             savedScrollOffset = saved.savedScrollOffset,
             isLoading = false,
-            error = null,
+            error = saved.error,
+            isSourceBroken = saved.isSourceBroken,
             preSearchState = null,
         )
     }
@@ -112,47 +115,17 @@ data class ExploreScreenState(
     val hasContent: Boolean
         get() = books.isNotEmpty()
     
-    /**
-     * Check if we're in error state with no content (network error, not broken source)
-     */
     val isErrorWithNoContent: Boolean
-        get() = error != null && books.isEmpty() && !isLoading && !isSourceBroken && !isLikelyBrokenSource
-    
-    /**
-     * Check if the source is likely broken.
-     * This is true when:
-     * - An error occurred (or explicitly marked broken)
-     * - No books were loaded on first page
-     * - Not in search mode (browsing default listing)
-     * - Not currently loading
-     * - NOT a built-in source (Community Source, Local Source)
-     */
+        get() = error != null && !hasContent && !isLoading && !isBrokenSourceError
+
+    // The fetcher distinguishes parsing failures from transport failures. A bad second
+    // page must never replace a shelf that the reader can still browse.
     val isLikelyBrokenSource: Boolean
-        get() {
-            // Built-in sources should never be marked as broken
-            val sourceId = catalog?.sourceId ?: 0L
-            if (sourceId < 0) return false
-            
-            // If explicitly marked as broken
-            if (isSourceBroken) return true
-            
-            // If we're loading or have content, not broken
-            if (isLoading || books.isNotEmpty()) return false
-            
-            // If in search mode, empty results are normal
-            if (isSearchModeEnabled && !searchQuery.isNullOrBlank()) return false
-            
-            // Only considered broken if an error occurred or explicitly broken while browsing
-            return (error != null || isSourceBroken) && !isLoading && books.isEmpty() && !isSearchModeEnabled
-        }
-    
-    /**
-     * Check if the source is broken (parsing error, not network error).
-     * Uses isLikelyBrokenSource for detection.
-     */
+        get() = isSourceBroken && (catalog?.sourceId ?: 0L) >= 0 && !hasContent
+
     val isBrokenSourceError: Boolean
         get() = isLikelyBrokenSource && !isLoading
-        
+
     /**
      * Number of filters actively applied (non-default value).
      */
@@ -178,6 +151,8 @@ data class PreSearchState(
     val endReached: Boolean,
     val savedScrollIndex: Int,
     val savedScrollOffset: Int,
+    val error: UiText?,
+    val isSourceBroken: Boolean,
 )
 
 /**

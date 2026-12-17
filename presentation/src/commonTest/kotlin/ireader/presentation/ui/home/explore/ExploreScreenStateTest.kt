@@ -3,12 +3,45 @@ package ireader.presentation.ui.home.explore
 import ireader.domain.models.entities.Book
 import ireader.i18n.UiText
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
+import ireader.presentation.ui.home.explore.viewmodel.catalogLoadError
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 
 class ExploreScreenStateTest {
+
+    @Test
+    fun aTimedOutRequestOffersRetryButNavigatingAwayDoesNot() = runTest {
+        val timeout = assertFailsWith<TimeoutCancellationException> {
+            withTimeout(10) { delay(11) }
+        }
+        assertIs<UiText.MStringResource>(timeout.catalogLoadError())
+        assertNull(CancellationException("Left the screen").catalogLoadError())
+    }
+
+    @Test
+    fun aNetworkErrorOffersRetryAndOnlyParsingFailuresShowBrokenSource() {
+        val offline = ExploreScreenState(error = UiText.DynamicString("Network failed"))
+        assertTrue(offline.isErrorWithNoContent)
+        assertFalse(offline.isBrokenSourceError)
+        val broken = offline.copy(isSourceBroken = true)
+        assertTrue(broken.isBrokenSourceError)
+        assertFalse(broken.isErrorWithNoContent)
+        val existing = broken.copy(books = listOf(Book(sourceId = 1, key = "one", title = "First")))
+        assertFalse(existing.isBrokenSourceError)
+        assertFalse(existing.isErrorWithNoContent)
+        assertFalse(offline.enterSearch().copy(isSourceBroken = true).restoreCatalog().isBrokenSourceError)
+        assertEquals(offline, offline.enterSearch().copy(error = null).restoreCatalog())
+    }
 
     @Test
     fun addingASearchResultUpdatesTheRestoredBadgeWithoutReplacingTheCatalogEntry() {

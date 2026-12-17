@@ -274,11 +274,12 @@ class ExploreViewModel(
                     savedScrollOffset = 0,
                     endReached = false,
                     error = null,
+                    isSourceBroken = false,
                     isLoading = true
                 )
             }
         } else {
-            _state.update { it.copy(isLoading = true, error = null) }
+            _state.update { it.copy(isLoading = true, error = null, isSourceBroken = false) }
         }
 
         loadJob = scope.launch {
@@ -314,7 +315,7 @@ class ExploreViewModel(
                     }
                 )
             } catch (e: TimeoutCancellationException) {
-                processErrorResult(e)
+                if (isActive) processErrorResult(e)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -427,15 +428,9 @@ class ExploreViewModel(
      * Process error result
      */
     private fun processErrorResult(error: Throwable) {
-        // Silently ignore cancellation exceptions - these are expected during navigation
-        if (error is CancellationException) {
-            return
-        }
-        
+        val errorText = error.catalogLoadError() ?: return
         Log.error { "[ExploreViewModel] Error loading books: ${error.message}" }
-        
-        val errorText = exceptionHandler(error)
-        
+
         // Detect if this is a broken source (parsing error vs network error)
         val isBrokenSource = isParsingError(error)
         
@@ -743,4 +738,11 @@ class ExploreViewModel(
         seenBooks.clear()
         super.onDestroy()
     }
+}
+
+// The general error mapper suppresses cancellations, including the source request deadline.
+internal fun Throwable.catalogLoadError(): UiText? = when (this) {
+    is TimeoutCancellationException -> UiText.MStringResource(Res.string.time_out_exception)
+    is CancellationException -> null
+    else -> exceptionHandler(this)
 }

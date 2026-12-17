@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -28,8 +29,11 @@ import ireader.domain.models.getLayoutName
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.layout
+import ireader.i18n.resources.open_in_webView
+import ireader.i18n.resources.retry
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
+import ireader.presentation.ui.home.explore.ExploreScreenError
 import ireader.presentation.ui.home.explore.FilterOption
 import ireader.presentation.ui.home.explore.UnifiedFilterChips
 import ireader.presentation.ui.home.library.components.ScrollableTabs
@@ -40,6 +44,35 @@ import kotlinx.collections.immutable.persistentListOf
 @OptIn(ExperimentalTestApi::class)
 class BrowseControlsComposeTest {
     private fun listing(name: String) = FilterOption.FromListing(object : Listing(name) {})
+
+    @Test
+    fun browseRetryAndWebViewStayReachableInANarrowWindow() = runComposeUiTest {
+        val strings = LocalizeHelper()
+        var retries = 0
+        var webViews = 0
+        val web = mutableStateOf(true)
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    ExploreScreenError(
+                        error = "Network unavailable",
+                        onRefresh = { retries++ },
+                        onWebView = if (web.value) ({ webViews++ }) else null,
+                        modifier = Modifier.width(260.dp)
+                    )
+                }
+            }
+        }
+        onNodeWithText("Network unavailable").assertIsDisplayed()
+        onNodeWithText(strings.localize(Res.string.retry))
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        val browser = onNodeWithText(strings.localize(Res.string.open_in_webView))
+        browser.assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, retries)
+        assertEquals(1, webViews)
+        runOnIdle { web.value = false }
+        browser.assertDoesNotExist()
+    }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
