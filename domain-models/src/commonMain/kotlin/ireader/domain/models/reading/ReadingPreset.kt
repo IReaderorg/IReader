@@ -19,28 +19,29 @@ data class ReadingPreset(
     val fontName: String,
     val fontFamily: FontFamilyModel
 ) {
+    val usesAutomaticSpacing: Boolean get() = id == "default"
+
     companion object {
         /**
          * Default presets for different reading scenarios.
-         * Font defaults are based on device type (phone vs tablet).
+         * The default follows the fresh reader. Other presets can vary by device.
          */
         fun getDefaultPresets(isTablet: Boolean): List<ReadingPreset> {
-            val defaultFontName = "Lora"
-            val defaultFontFamily = FontFamilyModel.Custom(defaultFontName)
+            val defaultSize = ReaderTextDefaults.FONT_SIZE
             
             return listOf(
                 ReadingPreset(
                     id = "default",
                     name = "Default",
                     description = "Balanced settings for everyday reading",
-                    fontSize = if (isTablet) 20 else 18,
-                    lineHeight = if (isTablet) 30 else 28,
-                    paragraphDistance = 4,
-                    paragraphIndent = 8,
-                    textWeight = 400,
-                    letterSpacing = 0,
-                    fontName = defaultFontName,
-                    fontFamily = defaultFontFamily
+                    fontSize = defaultSize,
+                    lineHeight = ReaderTextDefaults.lineHeight(defaultSize),
+                    paragraphDistance = ReaderTextDefaults.paragraphDistance(defaultSize),
+                    paragraphIndent = ReaderTextDefaults.PARAGRAPH_INDENT,
+                    textWeight = ReaderTextDefaults.TEXT_WEIGHT,
+                    letterSpacing = ReaderTextDefaults.LETTER_SPACING,
+                    fontName = ReaderTextDefaults.FONT_NAME,
+                    fontFamily = FontFamilyModel.Custom(ReaderTextDefaults.FONT_NAME)
                 ),
                 ReadingPreset(
                     id = "comfortable",

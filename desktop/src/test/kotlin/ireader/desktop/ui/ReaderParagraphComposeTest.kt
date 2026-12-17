@@ -11,8 +11,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import ireader.core.source.model.Text
 import ireader.domain.models.prefs.PreferenceValues
-import ireader.domain.preferences.models.getDefaultFont
 import ireader.domain.models.reading.ReaderTextDefaults
+import ireader.domain.preferences.models.getDefaultFont
 import ireader.i18n.LocalizeHelper
 import ireader.presentation.core.toComposeFontFamily
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
@@ -51,9 +51,9 @@ internal fun previewReaderText(
 ) = ReaderTextPreferencesState(
     fontSize = size,
     lineHeight = ReaderTextDefaults.lineHeight(size),
-    letterSpacing = 0,
-    fontWeight = 400,
-    paragraphIndent = 0,
+    letterSpacing = ReaderTextDefaults.LETTER_SPACING,
+    fontWeight = ReaderTextDefaults.TEXT_WEIGHT,
+    paragraphIndent = ReaderTextDefaults.PARAGRAPH_INDENT,
     textAlignment = PreferenceValues.PreferenceTextAlignment.Left,
     textColor = color,
     fontFamily = getDefaultFont().fontFamily.toComposeFontFamily(),

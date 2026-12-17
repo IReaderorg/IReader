@@ -1,11 +1,5 @@
 package ireader.desktop.ui
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import ireader.domain.models.reading.ReaderTextDefaults
-import ireader.presentation.ui.reader.MainText
-import ireader.presentation.ui.reader.components.ReaderBarVisibility
-import ireader.presentation.ui.reader.viewmodel.ReaderState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +67,7 @@ import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
 import ireader.domain.models.prefs.PreferenceValues
+import ireader.domain.models.reading.ReaderTextDefaults
 import ireader.domain.models.reading.ReadingPreset
 import ireader.domain.models.theme.ExtraColors
 import ireader.i18n.LocalizeHelper
@@ -105,15 +102,18 @@ import ireader.presentation.ui.component.navigation.ModernNavigationRailItem
 import ireader.presentation.ui.core.theme.AppColors
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
+import ireader.presentation.ui.reader.MainText
 import ireader.presentation.ui.reader.ReaderToolbar
 import ireader.presentation.ui.reader.components.FindInChapterBar
 import ireader.presentation.ui.reader.components.FindInChapterState
 import ireader.presentation.ui.reader.components.MainBottomSettingComposable
+import ireader.presentation.ui.reader.components.ReaderBarVisibility
 import ireader.presentation.ui.reader.components.ReaderSettingsPanel
 import ireader.presentation.ui.reader.components.ReaderTypographyControls
-import ireader.presentation.ui.reader.components.TranslationProgressIndicator
 import ireader.presentation.ui.reader.components.SelectableTranslatableText
+import ireader.presentation.ui.reader.components.TranslationProgressIndicator
 import ireader.presentation.ui.reader.components.readerOverlayColor
+import ireader.presentation.ui.reader.viewmodel.ReaderState
 import ireader.presentation.ui.tts.components.TTSSettingsDrawer
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories

@@ -167,7 +167,7 @@ Visit.*for more chapters"""
     }
 
     fun paragraphIndent(): Preference<Int> {
-        return preferenceStore.getInt(SAVED_PARAGRAPH_INDENT, 0)
+        return preferenceStore.getInt(SAVED_PARAGRAPH_INDENT, ReaderTextDefaults.PARAGRAPH_INDENT)
     }
 
     fun topMargin() = relativeToFontSize("reader_top_margin", ReaderTextDefaults::verticalMargin)
@@ -187,11 +187,11 @@ Visit.*for more chapters"""
     }
 
     fun betweenLetterSpaces(): Preference<Int> {
-        return preferenceStore.getInt("reader_text_space", 0)
+        return preferenceStore.getInt("reader_text_space", ReaderTextDefaults.LETTER_SPACING)
     }
 
     fun textWeight(): Preference<Int> {
-        return preferenceStore.getInt("reader_text_weight", 400)
+        return preferenceStore.getInt("reader_text_weight", ReaderTextDefaults.TEXT_WEIGHT)
     }
 
     fun screenAlwaysOn(): Preference<Boolean> {

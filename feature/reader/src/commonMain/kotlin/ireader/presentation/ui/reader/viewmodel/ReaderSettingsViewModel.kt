@@ -264,42 +264,20 @@ class ReaderSettingsViewModel(
     // Available reading presets based on device type
     val presets = ReadingPreset.getDefaultPresets(systemInteractionService.isTablet()).toImmutableList()
     
-    // Currently selected preset (null if custom settings)
-    var selectedPreset by mutableStateOf<ReadingPreset?>(null)
-        private set
-    
-    /**
-     * Apply a reading preset to all reader settings.
-     * This updates font, font size, line height, paragraph settings, etc.
-     */
     fun applyPreset(preset: ReadingPreset) {
-        selectedPreset = preset
-        
-        // Apply all preset values
-        preferencesController.dispatch(PreferenceCommand.SetFontSize(preset.fontSize))
-        preferencesController.dispatch(PreferenceCommand.SetLineHeight(preset.lineHeight))
-        preferencesController.dispatch(PreferenceCommand.SetParagraphSpacing(preset.paragraphDistance))
-        preferencesController.dispatch(PreferenceCommand.SetParagraphIndent(preset.paragraphIndent))
-        
-        // Set text weight and letter spacing directly via preferences
-        readerPreferences.textWeight().set(preset.textWeight)
-        readerPreferences.betweenLetterSpaces().set(preset.letterSpacing)
-        
-        // Set font
-        font.value = ireader.domain.preferences.models.FontType(
-            name = preset.fontName,
-            fontFamily = preset.fontFamily
-        )
+        preferencesController.dispatch(PreferenceCommand.ApplyPreset(preset))
+        font.value = ireader.domain.preferences.models.FontType(preset.fontName, preset.fontFamily)
+    }
 
-    }
-    
-    /**
-     * Check if a preset matches current settings
-     */
-    fun isPresetActive(preset: ReadingPreset): Boolean {
-        return selectedPreset?.id == preset.id
-    }
-    
+    fun isPresetActive(preset: ReadingPreset): Boolean =
+        font.value.name == preset.fontName &&
+            fontSize.lazyValue == preset.fontSize &&
+            lineHeight.lazyValue == preset.lineHeight &&
+            distanceBetweenParagraphs.lazyValue == preset.paragraphDistance &&
+            paragraphsIndent.lazyValue == preset.paragraphIndent &&
+            textWeight.lazyValue == preset.textWeight &&
+            betweenLetterSpaces.lazyValue == preset.letterSpacing
+
     // ==================== Color Settings ====================
     
     /**

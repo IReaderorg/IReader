@@ -2,6 +2,8 @@ package ireader.domain.services.preferences
 
 import androidx.compose.runtime.Immutable
 import ireader.domain.models.prefs.PreferenceValues
+import ireader.domain.models.reading.ReaderTextDefaults
+import ireader.domain.models.reading.ReadingPreset
 import ireader.domain.preferences.models.FontType
 import ireader.domain.preferences.prefs.ReadingMode
 
@@ -20,6 +22,7 @@ import ireader.domain.preferences.prefs.ReadingMode
  */
 sealed class PreferenceCommand {
     // Display Preferences
+    data class ApplyPreset(val preset: ReadingPreset) : PreferenceCommand()
     data class SetFontSize(val size: Int) : PreferenceCommand()
     data class SetLineHeight(val height: Int) : PreferenceCommand()
     data class SetTextAlignment(val alignment: PreferenceValues.PreferenceTextAlignment) : PreferenceCommand()
@@ -62,8 +65,8 @@ sealed class PreferenceCommand {
 @Immutable
 data class PreferenceState(
     // Display Preferences
-    val fontSize: Int = 18,
-    val lineHeight: Int = 25,
+    val fontSize: Int = ReaderTextDefaults.FONT_SIZE,
+    val lineHeight: Int = ReaderTextDefaults.lineHeight(fontSize),
     val textAlignment: PreferenceValues.PreferenceTextAlignment = PreferenceValues.PreferenceTextAlignment.Left,
     val font: FontType? = null,
     val selectedFontId: String = "",
@@ -74,12 +77,12 @@ data class PreferenceState(
     val readerTheme: Int = 1,
     
     // Layout Preferences
-    val topMargin: Int = 0,
-    val bottomMargin: Int = 0,
-    val leftMargin: Int = 0,
-    val rightMargin: Int = 0,
-    val paragraphSpacing: Int = 2,
-    val paragraphIndent: Int = 8,
+    val topMargin: Int = ReaderTextDefaults.verticalMargin(fontSize),
+    val bottomMargin: Int = ReaderTextDefaults.verticalMargin(fontSize),
+    val leftMargin: Int = ReaderTextDefaults.sideMargin(fontSize),
+    val rightMargin: Int = ReaderTextDefaults.sideMargin(fontSize),
+    val paragraphSpacing: Int = ReaderTextDefaults.paragraphDistance(fontSize),
+    val paragraphIndent: Int = ReaderTextDefaults.PARAGRAPH_INDENT,
     
     // Screen Preferences
     val brightness: Float = 0.5f,
