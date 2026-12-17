@@ -41,6 +41,25 @@ data class ExploreScreenState(
     // Plugin incompatibility state - indicates plugin compiled with different Kotlin version
     val isPluginIncompatible: Boolean = false
 ) {
+    /** Search can return different metadata for a title. Share only its local library status. */
+    internal fun withBookStatus(book: Book): ExploreScreenState {
+        fun List<Book>.updated(): List<Book> {
+            val index = indexOfFirst { it.sourceId == book.sourceId && it.key == book.key }
+            if (index < 0) return this
+            val old = this[index]
+            if (old.id == book.id && old.favorite == book.favorite) return this
+            return toMutableList().apply { set(index, old.copy(id = book.id, favorite = book.favorite)) }
+        }
+
+        val visible = books.updated()
+        val saved = preSearchState?.let {
+            val booksWithStatus = if (it.books === books) visible else it.books.updated()
+            if (booksWithStatus === it.books) it else it.copy(books = booksWithStatus)
+        }
+        if (visible === books && saved === preSearchState) return this
+        return copy(books = visible, preSearchState = saved)
+    }
+
     internal fun enterSearch(): ExploreScreenState = if (isSearchModeEnabled) this else copy(
         isSearchModeEnabled = true,
         preSearchState = PreSearchState(

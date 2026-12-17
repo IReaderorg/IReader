@@ -638,18 +638,10 @@ class ExploreViewModel(
         }
     }
     
-    /**
-     * Update a book in the current state
-     */
     fun updateBookInState(book: Book) {
-        _state.update { currentState ->
-            val updatedBooks = currentState.books.map { existingBook ->
-                if (existingBook.key == book.key) book else existingBook
-            }
-            currentState.copy(books = updatedBooks)
-        }
+        _state.update { it.withBookStatus(book) }
     }
-    
+
     fun toggleSearchMode(enabled: Boolean) {
         if (enabled) {
             _state.update { it.enterSearch() }

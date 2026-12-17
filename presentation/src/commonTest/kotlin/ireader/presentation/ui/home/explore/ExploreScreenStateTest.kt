@@ -11,6 +11,25 @@ import kotlin.test.assertTrue
 class ExploreScreenStateTest {
 
     @Test
+    fun addingASearchResultUpdatesTheRestoredBadgeWithoutReplacingTheCatalogEntry() {
+        val original = Book(sourceId = 7, key = "/harbour", title = "Harbour", author = "R. Bell")
+        val before = ExploreScreenState(books = listOf(original), savedScrollOffset = 16)
+        val result = original.copy(author = "", title = "The Harbour")
+        val search = before.enterSearch().copy(books = listOf(result))
+        val added = result.copy(id = 42, favorite = true)
+        val changed = search.withBookStatus(added)
+        assertEquals(added, changed.books.single())
+        assertEquals(
+            before.copy(books = listOf(original.copy(id = 42, favorite = true))),
+            changed.restoreCatalog()
+        )
+        assertTrue(changed === changed.withBookStatus(added))
+        assertTrue(changed === changed.withBookStatus(result.copy(sourceId = 9)))
+        val removed = changed.withBookStatus(added.copy(favorite = false))
+        assertFalse(removed.restoreCatalog().books.single().favorite)
+    }
+
+    @Test
     fun closingSearchRestoresTheCatalogAndItsScrollPosition() {
         val before = ExploreScreenState(
             books = List(32) { Book(sourceId = 1, key = "$it", title = "Before $it") },
