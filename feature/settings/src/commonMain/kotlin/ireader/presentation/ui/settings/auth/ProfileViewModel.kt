@@ -48,8 +48,6 @@ class ProfileViewModel(
     init {
         val userLoad = loadCurrentUser()
         observeConnectionStatus()
-        loadFeaturedBadges()
-        loadAchievementBadges()
         loadGamification(userLoad)
         loadDiscordPresence()
         loadFavoriteBooks()
@@ -79,6 +77,7 @@ class ProfileViewModel(
         remoteUseCases?.getCurrentUser?.invoke()?.fold(
             onSuccess = { user ->
                 updateState { it.copy(currentUser = user, isLoading = false) }
+                loadPersonalBadges()
             },
             onFailure = { error ->
                 updateState { it.copy(error = error.message, isLoading = false) }
@@ -339,7 +338,10 @@ class ProfileViewModel(
         }
     }
     
-    fun retryLoadBadges() {
+    fun retryLoadBadges() = loadPersonalBadges()
+
+    private fun loadPersonalBadges() {
+        if (currentState.currentUser == null) return
         loadFeaturedBadges()
         loadAchievementBadges()
     }

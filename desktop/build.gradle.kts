@@ -1,3 +1,4 @@
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -150,6 +151,36 @@ compose.desktop {
                 iconFile.set(layout.projectDirectory.file("src/main/resources/icon.png"))
             }
         }
+    }
+}
+
+// A running JVM keeps an index of each open JAR. Rebuilding a module in place can
+// make classes first used later (for example a profile cover) appear to be missing.
+// Only a new desktop launch refreshes these copies. Packaging and hot reload are untouched.
+val projectJars = files(tasks.jar, configurations.runtimeClasspath.map { runtime ->
+    runtime.incoming.artifactView {
+        componentFilter { it is ProjectComponentIdentifier }
+    }.files
+})
+val runLibs = layout.buildDirectory.dir("desktopRun/lib")
+val stageDesktopRunJars = tasks.register<Sync>("stageDesktopRunJars") {
+    from(projectJars)
+    into(runLibs)
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
+// Compose registers its JavaExec after the application DSL has been evaluated.
+afterEvaluate {
+    val original = files(tasks.jar, configurations.runtimeClasspath)
+    val destination = runLibs.get()
+    val runJars = original.elements.zip(projectJars.elements) { jars, local ->
+        jars.filter { it.asFile.extension == "jar" }.map { jar ->
+            if (jar in local) destination.file(jar.asFile.name).asFile else jar.asFile
+        }
+    }
+    val staged = files(runJars).builtBy(stageDesktopRunJars)
+    tasks.named<JavaExec>("run") {
+        classpath = staged
     }
 }
 
