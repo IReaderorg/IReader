@@ -1,6 +1,7 @@
 package ireader.presentation.core.ui
 
 import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -9,14 +10,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.FilterList
 import ireader.core.source.HttpSource
 import ireader.core.source.LocalSource
 import ireader.core.source.model.Filter
 import ireader.domain.models.entities.Book
 import ireader.domain.utils.extensions.launchIO
 import ireader.i18n.UiText
+import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.source_not_available
 import ireader.presentation.core.IModalSheets
@@ -111,6 +117,18 @@ data class ExploreScreenSpec(
             bottomSheetState = sheetState
         ) {
             IScaffold(
+                snackbarHostState = snackBarHostState,
+                floatingActionButton = {
+                    if (state.modifiedFilters.isNotEmpty()) {
+                        ReaderFloatingActionButton(
+                            title = localize(Res.string.filter),
+                            icon = Icons.Default.FilterList,
+                            count = state.activeFilterCount,
+                            modifier = Modifier.testTag("filter_button"),
+                            onClick = { scope.launch { sheetState.show() } }
+                        )
+                    }
+                },
                 topBar = { scrollBehavior ->
                     val focusManager = LocalFocusManager.current
                     
@@ -182,8 +200,7 @@ data class ExploreScreenSpec(
                     ExploreScreen(
                         vm = vm,
                         state = state,
-                        onFilterClick = { vm.toggleFilterMode() },
-                        prevPaddingValues = scaffoldPadding,
+                        modifier = Modifier.padding(scaffoldPadding),
                         source = source,
                         getBooks = { searchQuery, listing, filters ->
                             vm.searchQuery = searchQuery
@@ -191,7 +208,7 @@ data class ExploreScreenSpec(
                             vm.stateFilters = filters
                             vm.loadItems(reset = true)
                         },
-                                        loadItems = { reset -> vm.loadItems(reset) },
+                        loadItems = vm::loadItems,
                         onBook = { book ->
                             scope.launch {
                                 handleBookClick(vm, book, navController)
@@ -211,17 +228,10 @@ data class ExploreScreenSpec(
                                 )
                             )
                         },
-                        onPopBackStack = { navController.safePopBackStack() },
                         snackBarHostState = snackBarHostState,
-                        showmodalSheet = {
-                            scope.launchIO { sheetState.partialExpand() }
-                        },
                         onLongClick = { book -> scope.launchIO { vm.addToFavorite(book) } },
                     getColumnsForOrientation = { isLandscape ->
                             vm.getColumnsForOrientation(isLandscape, this)
-                        },
-                        onListingSelected = { listing ->
-                            vm.stateListing = listing
                         },
                         onNavigateToBadgeStore = {
                             navController.navigate(NavigationRoutes.spiritStones)

@@ -1,7 +1,10 @@
 package ireader.presentation.core.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
@@ -14,7 +17,37 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import ireader.presentation.ui.component.components.ReaderCountBadge
+import ireader.presentation.ui.component.components.ReaderGlassSurface
+
+@Composable
+fun ReaderFloatingActionButton(
+    title: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    count: Int = 0
+) {
+    val colors = MaterialTheme.colorScheme
+    ReaderGlassSurface(
+        modifier = modifier,
+        containerColor = if (count > 0) colors.primaryContainer else colors.secondaryContainer,
+        contentColor = if (count > 0) colors.onPrimaryContainer else colors.onSecondaryContainer,
+        elevated = true,
+    ) {
+        ActionButtonContent(
+            title = title,
+            icon = icon,
+            count = count,
+            modifier = Modifier.clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 18.dp, vertical = 10.dp)
+        )
+    }
+}
 
 /** Use prominent for the main action on a screen. */
 @Composable
@@ -76,12 +109,26 @@ fun TextActionButton(
 }
 
 @Composable
-private fun ActionButtonContent(title: String, icon: ImageVector? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun ActionButtonContent(
+    title: String,
+    icon: ImageVector? = null,
+    modifier: Modifier = Modifier,
+    count: Int = 0
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         }
-        Text(text = title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        if (count > 0) {
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            ReaderCountBadge(count)
+        }
     }
 }

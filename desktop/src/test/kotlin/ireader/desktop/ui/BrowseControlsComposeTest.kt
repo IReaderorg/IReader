@@ -10,17 +10,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.FilterList
 import ireader.core.source.model.Listing
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Category
@@ -31,6 +35,7 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.layout
 import ireader.i18n.resources.open_in_webView
 import ireader.i18n.resources.retry
+import ireader.presentation.core.ui.ReaderFloatingActionButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
 import ireader.presentation.ui.home.explore.ExploreScreenError
@@ -44,6 +49,26 @@ import kotlinx.collections.immutable.persistentListOf
 @OptIn(ExperimentalTestApi::class)
 class BrowseControlsComposeTest {
     private fun listing(name: String) = FilterOption.FromListing(object : Listing(name) {})
+
+    @Test
+    fun floatingActionHasOneAccessibleLabelAndOneCountOnlyWhenActive() = runComposeUiTest {
+        val count = mutableIntStateOf(0)
+        var taps = 0
+        setContent {
+            MaterialTheme {
+                ReaderFloatingActionButton(
+                    title = "Filter", icon = Icons.Default.FilterList,
+                    onClick = { taps++ }, count = count.intValue
+                )
+            }
+        }
+        onNodeWithText("0").assertDoesNotExist()
+        onNodeWithText("Filter").assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        runOnIdle { count.intValue = 3 }
+        onAllNodesWithText("3", useUnmergedTree = true).assertCountEquals(1)
+        onNodeWithText("3").assertHasClickAction().performClick()
+        assertEquals(2, taps)
+    }
 
     @Test
     fun browseRetryAndWebViewStayReachableInANarrowWindow() = runComposeUiTest {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -168,17 +170,20 @@ private fun SegmentLabel(option: SegmentOption, selected: Boolean, modifier: Mod
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        if (option.count != null) {
-            Text(
-                text = option.count.toString(),
-                modifier = Modifier.background(content.copy(alpha = 0.1f), CircleShape)
-                    .padding(horizontal = 6.dp, vertical = 1.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = content,
-                maxLines = 1
-            )
-        }
+        option.count?.let { ReaderCountBadge(it, color = content) }
     }
+}
+
+@Composable
+internal fun ReaderCountBadge(count: Int, modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
+    Text(
+        text = count.toString(),
+        modifier = modifier.background(color.copy(alpha = 0.1f), CircleShape)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        maxLines = 1
+    )
 }
 
 private fun edgeSpring(response: Float) = spring<Float>(

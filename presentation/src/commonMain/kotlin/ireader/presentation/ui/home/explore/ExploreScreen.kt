@@ -4,19 +4,15 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ireader.core.icons.Icons
 import ireader.core.icons.filled.Add
-import ireader.core.icons.filled.FilterList
 import ireader.core.source.HttpSource
 import ireader.core.source.model.Filter
 import ireader.core.source.model.Listing
@@ -48,22 +44,17 @@ import kotlinx.coroutines.flow.StateFlow
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExploreScreen(
-    modifier: Modifier = Modifier,
     vm: ExploreViewModel,
     state: ExploreScreenState,
     source: ireader.core.source.CatalogSource,
-    onFilterClick: () -> Unit,
     getBooks: (query: String?, listing: Listing?, filters: List<Filter<*>>) -> Unit,
     loadItems: (Boolean) -> Unit,
     onBook: (Book) -> Unit,
     onAppbarWebView: (url: String) -> Unit,
-    onPopBackStack: () -> Unit,
     snackBarHostState: SnackbarHostState,
-    showmodalSheet: () -> Unit,
-    onLongClick: (Book) -> Unit = {},
     getColumnsForOrientation: CoroutineScope.(Boolean) -> StateFlow<Int>,
-    prevPaddingValues: PaddingValues,
-    onListingSelected: ((Listing) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    onLongClick: (Book) -> Unit = {},
     onNavigateToBadgeStore: () -> Unit = {},
     onNavigateToDonation: () -> Unit = {},
     onNavigateToCategoryManagement: () -> Unit = {}
@@ -93,181 +84,112 @@ fun ExploreScreen(
         }
     }
 
-    Scaffold(
-        modifier = modifier,
-        floatingActionButtonPosition = FabPosition.End,
-        floatingActionButton = {
-            val activeFilterCount = state.activeFilterCount
-            val hasActiveFilters = state.hasActiveFilters
-            
-            ExtendedFloatingActionButton(
-                modifier = Modifier.testTag("filter_button"),
-                text = {
-                    Text(
-                        text = if (hasActiveFilters) {
-                            "${localize(Res.string.filter)} ($activeFilterCount)"
-                        } else {
-                            localize(Res.string.filter)
-                        },
-                        color = if (hasActiveFilters) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        },
-                        fontWeight = if (hasActiveFilters) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
-                    )
-                },
-                onClick = showmodalSheet,
-                icon = {
-                    BadgedBox(
-                        badge = {
-                            if (hasActiveFilters) {
-                                Badge(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ) {
-                                    Text("$activeFilterCount")
-                                }
-                            }
-                        }
-                    ) {
-                        Icon(
-                            Icons.Default.FilterList,
-                            contentDescription = localize(Res.string.filter),
-                            tint = if (hasActiveFilters) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            }
-                        )
-                    }
-                },
-                containerColor = if (hasActiveFilters) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.secondaryContainer
-                },
-                contentColor = if (hasActiveFilters) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                },
-                shape = CircleShape
-            )
-        },
-        snackbarHost = { SnackbarHost(hostState = snackBarHostState) }
-    ) { paddingValue ->
-        // Get listings from source
-        val listings = remember(source) { source.getListings() }
-        
-        // Get sort filter options from source filters
-        val sortFilter = remember(state.modifiedFilters) {
-            state.modifiedFilters.filterIsInstance<Filter.Sort>().firstOrNull()
-        }
-        
-        // Build unified filter options - merge listings with sort filter options
-        val filterOptions = remember(listings, sortFilter) {
-            buildList {
-                // Add listings first
-                listings.forEach { listing ->
-                    add(FilterOption.FromListing(listing))
-                }
-                // Add sort filter options (avoid duplicates by name)
-                val listingNames = listings.map { it.name.lowercase() }.toSet()
-                sortFilter?.options?.forEachIndexed { index, option ->
-                    if (option.lowercase() !in listingNames) {
-                        add(FilterOption.FromSort(index, option, sortFilter))
-                    }
-                }
+    // Get listings from source
+    val listings = remember(source) { source.getListings() }
+
+    // Get sort filter options from source filters
+    val sortFilter = remember(state.modifiedFilters) {
+        state.modifiedFilters.filterIsInstance<Filter.Sort>().firstOrNull()
+    }
+
+    // Build unified filter options - merge listings with sort filter options
+    val filterOptions = remember(listings, sortFilter) {
+        buildList {
+            // Add listings first
+            listings.forEach { listing ->
+                add(FilterOption.FromListing(listing))
             }
-        }
-        
-        // Track selected filter option
-        var selectedOption by remember(state.currentListing) {
-            mutableStateOf<FilterOption?>(
-                state.currentListing?.let { FilterOption.FromListing(it) }
-                    ?: filterOptions.firstOrNull()
-            )
-        }
-        
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(prevPaddingValues)
-        ) {
-            // Show unified filter chips row if there are multiple options and not in search mode
-            if (filterOptions.size > 1 && !state.isSearchModeEnabled) {
-                UnifiedFilterChips(
-                    options = filterOptions,
-                    selectedOption = selectedOption,
-                    onOptionSelected = { option ->
-                        selectedOption = option
-                        when (option) {
-                            is FilterOption.FromListing -> {
-                                onListingSelected?.invoke(option.listing)
-                                getBooks(null, option.listing, emptyList())
-                            }
-                            is FilterOption.FromSort -> {
-                                val updatedSortFilter = Filter.Sort(
-                                    option.sortFilter.name,
-                                    option.sortFilter.options,
-                                    Filter.Sort.Selection(option.index, false)
-                                )
-                                getBooks(null, null, listOf(updatedSortFilter))
-                            }
-                        }
-                    }
-                )
-            }
-            
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-            ) {
-                when {
-                    // Initial loading state
-                    state.isInitialLoading -> {
-                        BookShimmerLoading(columns = columns)
-                    }
-                    // Broken source state (parsing error, not network error)
-                    state.isBrokenSourceError -> {
-                        BrokenSourceScreen(
-                            sourceName = source.name,
-                            source = source,
-                            onRetry = { loadItems(true) },
-                            onWebView = { src -> 
-                                (src as? HttpSource)?.let { onAppbarWebView(it.baseUrl) }
-                            },
-                            onNavigateToBadgeStore = onNavigateToBadgeStore,
-                            onNavigateToDonation = onNavigateToDonation
-                        )
-                    }
-                    !state.hasContent && !state.isLoading -> {
-                        ExploreScreenError(
-                            error = state.error?.asString(localizeHelper),
-                            onRefresh = { loadItems(true) },
-                            onWebView = if (source is HttpSource) ({ onAppbarWebView(source.baseUrl) }) else null,
-                            modifier = Modifier.padding(bottom = 76.dp)
-                        )
-                    }
-                    // Content state
-                    else -> {
-                        ExploreBooks(
-                            state = state,
-                            columns = columns,
-                            onBook = onBook,
-                            onLongClick = onLongClick,
-                            bottomInset = 76.dp,
-                            onPosition = vm::saveScrollPosition,
-                            onLoadMore = { loadItems(false) },
-                        )
-                    }
+            // Add sort filter options (avoid duplicates by name)
+            val listingNames = listings.map { it.name.lowercase() }.toSet()
+            sortFilter?.options?.forEachIndexed { index, option ->
+                if (option.lowercase() !in listingNames) {
+                    add(FilterOption.FromSort(index, option, sortFilter))
                 }
             }
         }
     }
-    
+
+    // Track selected filter option
+    var selectedOption by remember(state.currentListing) {
+        mutableStateOf<FilterOption?>(
+            state.currentListing?.let { FilterOption.FromListing(it) }
+                ?: filterOptions.firstOrNull()
+        )
+    }
+
+    val bottomInset = if (state.modifiedFilters.isEmpty()) 0.dp else 76.dp
+    Column(modifier = modifier.fillMaxSize()) {
+        // Show unified filter chips row if there are multiple options and not in search mode
+        if (filterOptions.size > 1 && !state.isSearchModeEnabled) {
+            UnifiedFilterChips(
+                options = filterOptions,
+                selectedOption = selectedOption,
+                onOptionSelected = { option ->
+                    selectedOption = option
+                    when (option) {
+                        is FilterOption.FromListing -> {
+                            getBooks(null, option.listing, emptyList())
+                        }
+                        is FilterOption.FromSort -> {
+                            val updatedSortFilter = Filter.Sort(
+                                option.sortFilter.name,
+                                option.sortFilter.options,
+                                Filter.Sort.Selection(option.index, false)
+                            )
+                            getBooks(null, null, listOf(updatedSortFilter))
+                        }
+                    }
+                }
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .weight(1f)
+        ) {
+            when {
+                // Initial loading state
+                state.isInitialLoading -> {
+                    BookShimmerLoading(columns = columns)
+                }
+                // Broken source state (parsing error, not network error)
+                state.isBrokenSourceError -> {
+                    BrokenSourceScreen(
+                        sourceName = source.name,
+                        source = source,
+                        onRetry = { loadItems(true) },
+                        onWebView = { src ->
+                            (src as? HttpSource)?.let { onAppbarWebView(it.baseUrl) }
+                        },
+                        onNavigateToBadgeStore = onNavigateToBadgeStore,
+                        onNavigateToDonation = onNavigateToDonation
+                    )
+                }
+                !state.hasContent && !state.isLoading -> {
+                    ExploreScreenError(
+                        error = state.error?.asString(localizeHelper),
+                        onRefresh = { loadItems(true) },
+                        onWebView = if (source is HttpSource) ({ onAppbarWebView(source.baseUrl) }) else null,
+                        modifier = Modifier.padding(bottom = bottomInset)
+                    )
+                }
+                // Content state
+                else -> {
+                    ExploreBooks(
+                        state = state,
+                        columns = columns,
+                        onBook = onBook,
+                        onLongClick = onLongClick,
+                        bottomInset = bottomInset,
+                        onPosition = vm::saveScrollPosition,
+                        onLoadMore = { loadItems(false) },
+                    )
+                }
+            }
+        }
+    }
+
     // Handle dialogs
     when (val dialog = state.dialog) {
         is ExploreDialog.ChangeMangaCategory -> {

@@ -1,20 +1,13 @@
 package ireader.presentation.ui.home.updates
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +19,7 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.check_for_updates
 import ireader.i18n.resources.refresh
+import ireader.presentation.core.ui.ReaderFloatingActionButton
 import ireader.presentation.ui.component.LocalNavigationOverlayHeight
 import ireader.presentation.ui.home.updates.component.UpdateEditBar
 import ireader.presentation.ui.home.updates.component.UpdateProgressIndicator
@@ -108,22 +102,14 @@ fun UpdateScreen(
 
         // FAB for refresh action
         if (isEmpty && !isLoading && !isRefreshing) {
-            ExtendedFloatingActionButton(
+            ReaderFloatingActionButton(
+                title = localize(Res.string.check_for_updates),
+                icon = Icons.Default.Refresh,
                 onClick = onRefresh,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = LocalNavigationOverlayHeight.current).padding(16.dp),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = localize(Res.string.refresh)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = localize(Res.string.check_for_updates))
-            }
+                    .padding(bottom = LocalNavigationOverlayHeight.current).padding(16.dp)
+            )
         }
     }
 }
