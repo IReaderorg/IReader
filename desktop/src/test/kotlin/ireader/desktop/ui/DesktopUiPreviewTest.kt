@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,10 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,27 +25,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -60,29 +47,19 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
 import ireader.domain.models.prefs.PreferenceValues
 import ireader.domain.models.reading.ReaderTextDefaults
 import ireader.domain.models.reading.ReadingPreset
-import ireader.domain.models.theme.ExtraColors
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.browse_sources
-import ireader.i18n.resources.clear_search
 import ireader.i18n.resources.fonts
-import ireader.i18n.resources.installed
-import ireader.i18n.resources.mark_as_read
 import ireader.i18n.resources.settings
-import ireader.i18n.resources.support_development
 import ireader.i18n.resources.use_coqui_tts
-import ireader.presentation.core.toDomainColor
-import ireader.presentation.core.ui.AppTab
 import ireader.presentation.ui.book.ModernRegularChapterDetailTopAppBar
 import ireader.presentation.ui.book.components.ChapterActions
 import ireader.presentation.ui.book.components.ChapterListFilterBar
@@ -92,16 +69,9 @@ import ireader.presentation.ui.book.components.ModernBookBackdrop
 import ireader.presentation.ui.book.components.ModernBookHeader
 import ireader.presentation.ui.book.components.ModernBookSummary
 import ireader.presentation.ui.book.viewmodel.ChaptersFilters
-import ireader.presentation.ui.component.HomeTabViewport
 import ireader.presentation.ui.component.components.ChapterRow
 import ireader.presentation.ui.component.components.SliderPreference
-import ireader.presentation.ui.component.navigation.Material3NavigationRail
-import ireader.presentation.ui.component.navigation.ModernBottomNavigationBar
-import ireader.presentation.ui.component.navigation.ModernNavigationItem
-import ireader.presentation.ui.component.navigation.ModernNavigationRailItem
-import ireader.presentation.ui.core.theme.AppColors
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.presentation.ui.home.explore.BrowseTopAppBar
 import ireader.presentation.ui.reader.MainText
 import ireader.presentation.ui.reader.ReaderToolbar
 import ireader.presentation.ui.reader.components.FindInChapterBar
@@ -115,95 +85,16 @@ import ireader.presentation.ui.reader.components.TranslationProgressIndicator
 import ireader.presentation.ui.reader.components.readerOverlayColor
 import ireader.presentation.ui.reader.viewmodel.ReaderState
 import ireader.presentation.ui.tts.components.TTSSettingsDrawer
-import kotlin.io.path.Path
-import kotlin.io.path.createDirectories
-import kotlin.io.path.exists
-import kotlin.io.path.readBytes
-import kotlin.io.path.writeBytes
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.collections.immutable.toImmutableList
-import org.jetbrains.skia.Image
 
-/** Run :desktop:test --tests "*DesktopUiPreviewTest" --rerun for offscreen PNGs. */
+/** Run :desktop:uiPreviews for offscreen PNGs and the local gallery. */
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class DesktopUiPreviewTest {
     private val strings = LocalizeHelper()
-
-    @Test
-    fun moreWithStatusBar() = runComposeUiTest {
-        showPage(AppTab.More) { MorePreview() }
-        val frame = snapshot("more").toPixelMap()
-        val settings = onNodeWithText(strings.localize(Res.string.settings))
-        val top = settings.getUnclippedBoundsInRoot().top.value.roundToInt()
-        assertNotEquals(frame[40, top - 1], frame[180, top - 1], "Expected the inset rule above Settings")
-        assertEquals(frame[40, top - 1], frame[40, top - 2], "The rule must clear the icon")
-        val preferences = onAllNodes(hasScrollToIndexAction()).onFirst()
-        assertEquals(760.dp, preferences.getUnclippedBoundsInRoot().bottom, "Scroll behind the navigation bar")
-        preferences.performScrollToIndex(4)
-        val last = onNodeWithText(strings.localize(Res.string.support_development))
-        val bottom = last.getUnclippedBoundsInRoot().bottom
-        assertTrue(bottom < 684.dp, "The end of More should clear the bar")
-    }
-
-    @Test
-    fun moreWithLargeTextAndRtl() = runComposeUiTest {
-        showPage(AppTab.More, dark = true, rtl = true, fontScale = 1.3f) { MorePreview() }
-        snapshot("more-dark-rtl")
-    }
-
-    @Test
-    fun desktopSettingsHaveAReadableWidthBesideTheRail() = runComposeUiTest {
-        showPage(AppTab.More, desktop = true) { MorePreview(statusBarHeight = 0) }
-        snapshot("more-desktop", 960, 600)
-        val row = onNodeWithText(strings.localize(Res.string.settings)).getUnclippedBoundsInRoot()
-        val width = row.right - row.left
-        assertTrue(width <= 720.dp, "Desktop preferences span $width")
-        assertEquals(524.dp, (row.left + row.right) / 2)
-    }
-
-    @Test
-    fun startingLibrary() = runComposeUiTest {
-        showPage(AppTab.Library) { LibraryPreview(empty = true) }
-        onNodeWithText(strings.localize(Res.string.browse_sources)).assertIsDisplayed()
-        snapshot("library-empty")
-    }
-
-    @Test
-    fun libraryWithoutCoverImages() = runComposeUiTest {
-        showPage(AppTab.Library, dark = true) { LibraryPreview(empty = false) }
-        val first = onNodeWithText("Winter Atlas").assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertEquals(first.top, onNodeWithText("Night Train").getUnclippedBoundsInRoot().top)
-        assertTrue(onNodeWithText("The Blue Hour").getUnclippedBoundsInRoot().top > first.top,
-            "The phone shelf should wrap after two books")
-        snapshot("library-dark")
-        val grid = onAllNodes(hasScrollToIndexAction()).onLast()
-        assertEquals(760.dp, grid.getUnclippedBoundsInRoot().bottom)
-        grid.performScrollToIndex(11)
-        val last = onNodeWithText("After Rain").assertIsDisplayed()
-        assertTrue(last.getUnclippedBoundsInRoot().bottom <= 684.dp, "The last book must clear the navigation bar")
-    }
-
-    @Test
-    fun desktopLibraryFitsThreeBooksBesideTheRail() = runComposeUiTest {
-        showPage(AppTab.Library, desktop = true) { LibraryPreview(empty = false, largeScreen = true) }
-        val first = onNodeWithText("Winter Atlas").getUnclippedBoundsInRoot()
-        assertTrue(first.left >= 88.dp)
-        assertEquals(first.top, onNodeWithText("The Blue Hour").getUnclippedBoundsInRoot().top)
-        assertTrue(onNodeWithText("On the Coast").getUnclippedBoundsInRoot().top > first.top)
-        snapshot("library-desktop", 960, 600)
-    }
-
-    @Test
-    fun librarySearchWithResults() = runComposeUiTest {
-        showPage(AppTab.Library) { LibraryPreview(empty = false, query = "The") }
-        onNode(hasSetTextAction()).assertIsFocused()
-        onNodeWithContentDescription(strings.localize(Res.string.clear_search)).assertIsDisplayed()
-        snapshot("library-search")
-    }
 
     @Test
     fun bookDetailsWithReadingProgress() = runComposeUiTest {
@@ -569,41 +460,6 @@ class DesktopUiPreviewTest {
     }
 
     @Test
-    fun browsingSearchFadesInPlaceAndKeepsTheSourceResetAction() = runComposeUiTest {
-        val query = mutableStateOf("Winter")
-        val searching = mutableStateOf(false)
-        var resets = 0
-        showPage(AppTab.Extensions) {
-            BrowseTopAppBar(
-                title = "Bookshop", canSearch = true,
-                onValueChange = { query.value = it },
-                onSearch = {},
-                onSearchDisable = { searching.value = false },
-                onSearchEnable = { searching.value = true },
-                onWebView = {}, onPop = {}, onLayoutTypeSelect = {},
-                currentLayout = DisplayMode.List, scrollBehavior = null,
-                searchQuery = query.value, isSearchMode = searching.value,
-                onClearSearch = { resets++ }
-            )
-        }
-        waitForIdle()
-        mainClock.autoAdvance = false
-        searching.value = true
-        mainClock.advanceTimeBy(64)
-        val search = onNode(hasSetTextAction())
-        val openingX = search.getUnclippedBoundsInRoot().left
-        mainClock.advanceTimeBy(128)
-        assertEquals(openingX, search.getUnclippedBoundsInRoot().left)
-        mainClock.autoAdvance = true
-        onNodeWithContentDescription(strings.localize(Res.string.clear_search)).performClick()
-        search.assertIsFocused()
-        assertEquals("", query.value)
-        assertEquals(1, resets)
-        onNodeWithTag("close_search").performClick()
-        search.assertDoesNotExist()
-    }
-
-    @Test
     fun profileKeepsAReadableColumnOnDesktop() = runComposeUiTest {
         setContent {
             CompositionLocalProvider(LocalLocalizeHelper provides strings, LocalDensity provides Density(1f)) {
@@ -653,95 +509,5 @@ class DesktopUiPreviewTest {
         val frame = snapshot("reader-translation").toPixelMap()
         val brightest = (70..280).maxOf { x -> (322..331).maxOf { y -> frame[x, y].red } }
         assertTrue(brightest < 0.22f, "Chapter text shows through the translation panel ($brightest)")
-    }
-
-    @Test
-    fun newChaptersInUpdates() = runComposeUiTest {
-        showPage(AppTab.Updates) { UpdatesPreview(selecting = false) }
-        val first = onNodeWithText("The Glass Harbour").assertIsDisplayed()
-        assertTrue(first.getUnclippedBoundsInRoot().top < 150.dp, "Show chapters below one date heading")
-        onNodeWithText("4", useUnmergedTree = true).assertIsDisplayed()
-        snapshot("updates")
-    }
-
-    @Test
-    fun selectingUpdatesInDarkMode() = runComposeUiTest {
-        showPage(AppTab.Updates, dark = true) { UpdatesPreview(selecting = true) }
-        val read = onNodeWithContentDescription(strings.localize(Res.string.mark_as_read)).assertIsDisplayed()
-        assertTrue(read.getUnclippedBoundsInRoot().bottom <= 684.dp)
-        snapshot("updates-selection")
-    }
-
-    @Test
-    fun sourceControls() = runComposeUiTest {
-        showPage(AppTab.Extensions) { SourcesPreview() }
-        onNodeWithText(strings.localize(Res.string.installed)).assertIsSelected()
-        onNodeWithText("125").assertIsDisplayed()
-        snapshot("sources")
-    }
-
-    private fun ComposeUiTest.showPage(
-        selected: AppTab?,
-        dark: Boolean = false,
-        rtl: Boolean = false,
-        fontScale: Float = 1f,
-        desktop: Boolean = false,
-        content: @Composable () -> Unit
-    ) {
-        setContent {
-            CompositionLocalProvider(
-                LocalLocalizeHelper provides strings,
-                LocalDensity provides Density(1f, fontScale),
-                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-            ) {
-                val colors = if (dark) darkColorScheme() else lightColorScheme()
-                AppColors(
-                    materialColors = colors,
-                    extraColors = ExtraColors(colors.surface.toDomainColor(), colors.onSurface.toDomainColor()),
-                    typography = MaterialTheme.typography,
-                    shape = MaterialTheme.shapes
-                ) {
-                    val size = if (desktop) Modifier.size(960.dp, 600.dp) else Modifier.size(360.dp, 760.dp)
-                    Row(size.testTag("preview").background(colors.surface)) {
-                        if (desktop && selected != null) {
-                            Material3NavigationRail {
-                                AppTab.entries.forEach { tab ->
-                                    ModernNavigationRailItem(tab == selected, {}, tab.icon, tab.title)
-                                }
-                            }
-                        }
-                        Scaffold(
-                            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                            bottomBar = {
-                                if (!desktop && selected != null) {
-                                    ModernBottomNavigationBar {
-                                        AppTab.entries.forEach { tab ->
-                                            ModernNavigationItem(tab == selected, {}, tab.icon, tab.title)
-                                        }
-                                    }
-                                }
-                            }
-                        ) { insets ->
-                            HomeTabViewport(insets, content = content)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun ComposeUiTest.snapshot(name: String, width: Int = 360, height: Int = 760): ImageBitmap {
-        val bitmap = onNodeWithTag("preview").captureToImage()
-        assertEquals(width, bitmap.width)
-        assertEquals(height, bitmap.height)
-        val output = Path("build/reports/compose-ui", "$name.png")
-        output.parent.createDirectories()
-        Image.makeFromBitmap(bitmap.asSkiaBitmap()).use { image ->
-            requireNotNull(image.encodeToData()).use { data ->
-                val bytes = data.bytes
-                if (!output.exists() || !bytes.contentEquals(output.readBytes())) output.writeBytes(bytes)
-            }
-        }
-        return bitmap
     }
 }

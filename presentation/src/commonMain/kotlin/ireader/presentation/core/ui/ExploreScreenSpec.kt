@@ -8,21 +8,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.testTag
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.FilterList
 import ireader.core.source.HttpSource
 import ireader.core.source.LocalSource
 import ireader.core.source.model.Filter
+import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Book
 import ireader.domain.utils.extensions.launchIO
 import ireader.i18n.UiText
-import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.source_not_available
 import ireader.presentation.core.IModalSheets
@@ -32,12 +31,17 @@ import ireader.presentation.core.ensureAbsoluteUrlForWebView
 import ireader.presentation.core.navigateTo
 import ireader.presentation.core.safePopBackStack
 import ireader.presentation.ui.component.IScaffold
+import ireader.presentation.ui.component.SimpleCategoryDialog
 import ireader.presentation.ui.component.components.EmptyScreenComposable
 import ireader.presentation.ui.component.hideKeyboard
+import ireader.presentation.ui.component.isLandscape
+import ireader.presentation.ui.component.list.bookGridColumns
 import ireader.presentation.ui.core.ui.SnackBarListener
+import ireader.presentation.ui.home.explore.BrowseFilterButton
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
 import ireader.presentation.ui.home.explore.ExploreScreen
 import ireader.presentation.ui.home.explore.FilterBottomSheet
+import ireader.presentation.ui.home.explore.viewmodel.ExploreDialog
 import ireader.presentation.ui.home.explore.viewmodel.ExploreViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
@@ -64,27 +68,43 @@ data class ExploreScreenSpec(
             key = "explore_${sourceId}_${query ?: ""}",
             parameters = { parametersOf(ExploreViewModel.Param(sourceId, query)) }
         )
-        
+
         // Ensure data is loaded/fresh when screen is revisited (e.g. NavBackStackEntry reused or popped & reentered)
         LaunchedEffect(sourceId, query) {
             vm.onScreenResumed()
         }
-        
+
         // Collect state as Compose state for efficient recomposition
         val state by vm.state.collectAsState()
-        
+
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
         val source = state.source
         val scope = rememberCoroutineScope()
-        
+
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
         val snackBarHostState = SnackBarListener(vm)
-        
+        val onWebView: (() -> Unit)? = if (source is HttpSource) {
+            {
+                val absoluteUrl = ensureAbsoluteUrlForWebView(source.baseUrl, source)
+                navController.navigateTo(
+                    WebViewScreenSpec(
+                        url = absoluteUrl,
+                        sourceId = source.id,
+                        chapterId = null,
+                        bookId = null,
+                        enableChaptersFetch = true,
+                        enableBookFetch = true,
+                        enableChapterFetch = false
+                    )
+                )
+            }
+        } else null
+
         IModalSheets(
             sheetContent = { modifier ->
                 val focusManager = LocalFocusManager.current
                 val keyboardController = LocalSoftwareKeyboardController.current
-                
+
                 FilterBottomSheet(
                     modifier = modifier,
                     onApply = {
@@ -119,19 +139,11 @@ data class ExploreScreenSpec(
             IScaffold(
                 snackbarHostState = snackBarHostState,
                 floatingActionButton = {
-                    if (state.modifiedFilters.isNotEmpty()) {
-                        ReaderFloatingActionButton(
-                            title = localize(Res.string.filter),
-                            icon = Icons.Default.FilterList,
-                            count = state.activeFilterCount,
-                            modifier = Modifier.testTag("filter_button"),
-                            onClick = { scope.launch { sheetState.show() } }
-                        )
-                    }
+                    BrowseFilterButton(state, onClick = { scope.launch { sheetState.show() } })
                 },
                 topBar = { scrollBehavior ->
                     val focusManager = LocalFocusManager.current
-                    
+
                     BrowseTopAppBar(
                         scrollBehavior = scrollBehavior,
                         title = source?.name.orEmpty(),
@@ -160,22 +172,7 @@ data class ExploreScreenSpec(
                         onSearchEnable = {
                             vm.toggleSearchMode(true)
                         },
-                        onWebView = if (source is HttpSource) {
-                            {
-                                val absoluteUrl = ensureAbsoluteUrlForWebView(source.baseUrl, source)
-                                navController.navigateTo(
-                                    WebViewScreenSpec(
-                                        url = absoluteUrl,
-                                        sourceId = source.id,
-                                        chapterId = null,
-                                        bookId = null,
-                                        enableChaptersFetch = true,
-                                        enableBookFetch = true,
-                                        enableChapterFetch = false
-                                    )
-                                )
-                            }
-                        } else null,
+                        onWebView = onWebView,
                         onPop = { navController.safePopBackStack() },
                         onLayoutTypeSelect = { layout -> vm.saveLayoutType(layout) },
                         currentLayout = state.layout,
@@ -195,46 +192,40 @@ data class ExploreScreenSpec(
                 }
             ) { scaffoldPadding ->
                 if (source != null) {
+                    val columns = if (state.layout == DisplayMode.List) {
+                        0
+                    } else {
+                        val landscape = isLandscape()
+                        key(state.layout, landscape) {
+                            // Leave the old preference subscription behind when rotating or changing the layout.
+                            val columnScope = rememberCoroutineScope()
+                            val preferred by remember(vm) {
+                                vm.getColumnsForOrientation(landscape, columnScope)
+                            }.collectAsState()
+                            bookGridColumns(preferred)
+                        }
+                    }
                     ExploreScreen(
-                        vm = vm,
                         state = state,
                         modifier = Modifier.padding(scaffoldPadding),
-                        source = source,
-                        onListingSelected = vm::selectListing,
+                        columns = columns,
+                        onPosition = vm::saveScrollPosition,
+                        onSelectListing = vm::selectListing,
                         loadItems = vm::loadItems,
                         onBook = { book ->
                             scope.launch {
                                 handleBookClick(vm, book, navController)
                             }
                         },
-                        onAppbarWebView = { url ->
-                            val absoluteUrl = ensureAbsoluteUrlForWebView(url, source)
-                            navController.navigateTo(
-                                WebViewScreenSpec(
-                                    url = absoluteUrl,
-                                    sourceId = source.id,
-                                    enableBookFetch = true,
-                                    enableChaptersFetch = true,
-                                    bookId = null,
-                                    chapterId = null,
-                                    enableChapterFetch = false
-                                )
-                            )
-                        },
+                        onWebView = onWebView,
                         snackBarHostState = snackBarHostState,
                         onLongClick = { book -> scope.launchIO { vm.addToFavorite(book) } },
-                    getColumnsForOrientation = { isLandscape ->
-                            vm.getColumnsForOrientation(isLandscape, this)
-                        },
                         onNavigateToBadgeStore = {
                             navController.navigate(NavigationRoutes.spiritStones)
                         },
                         onNavigateToDonation = {
                             navController.navigate(NavigationRoutes.donation)
                         },
-                        onNavigateToCategoryManagement = {
-                            navController.navigate(NavigationRoutes.category)
-                        }
                     )
                 } else {
                     EmptyScreenComposable(
@@ -244,8 +235,27 @@ data class ExploreScreenSpec(
                 }
             }
         }
+
+        val dialog = state.dialog
+        if (dialog is ExploreDialog.ChangeMangaCategory) {
+            SimpleCategoryDialog(
+                categories = dialog.categories,
+                preselectedIds = dialog.preselectedIds,
+                onDismissRequest = vm::dismissDialog,
+                onEditCategories = {
+                    vm.dismissDialog()
+                    navController.navigate(NavigationRoutes.category)
+                },
+                onConfirm = { selectedIds ->
+                    vm.addBookToLibraryWithCategories(
+                        book = dialog.book,
+                        categoryIds = selectedIds,
+                    )
+                }
+            )
+        }
     }
-    
+
     /**
      * Handle book click with proper error handling and navigation.
      * Uses the new explore book architecture - promotes book to library only when clicked.
@@ -258,14 +268,14 @@ data class ExploreScreenSpec(
     ) {
         try {
             val result = vm.exploreBookUseCases.promoteToLibrary.fromBookWithStatus(book)
-            
+
             if (result != null) {
                 val (bookId, isFavorite) = result
-                
+
                 // Update local state with the correct ID and favorite status
                 val updatedBook = book.copy(id = bookId, favorite = isFavorite)
                 vm.updateBookInState(updatedBook)
-                
+
                 // Navigate to book detail
                 navController.navigate(NavigationRoutes.bookDetail(bookId))
             } else {

@@ -5,11 +5,16 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ireader.core.source.model.Filter
+import ireader.core.source.model.Listing
+import ireader.domain.models.DisplayMode
+import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.CatalogBundled
 import ireader.domain.models.entities.Category
@@ -20,8 +25,13 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.available
 import ireader.i18n.resources.installed
+import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.IrisSegmentedTabs
 import ireader.presentation.ui.component.components.SegmentOption
+import ireader.presentation.ui.home.explore.BrowseFilterButton
+import ireader.presentation.ui.home.explore.BrowseTopAppBar
+import ireader.presentation.ui.home.explore.ExploreScreen
+import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
 import ireader.presentation.ui.home.library.LibraryScreenTopBar
 import ireader.presentation.ui.home.library.ui.LibraryContent
 import ireader.presentation.ui.home.library.ui.LibraryDisplayOptions
@@ -100,6 +110,61 @@ internal fun SourcesPreview() {
         )
         UserSourcesCreatorCard(onClick = {})
         CleanCatalogCard(catalog = CatalogBundled(null, name = "Local source"), onClick = {}, onPinToggle = {})
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BrowsePreview(layout: DisplayMode, largeScreen: Boolean = false) {
+    val state = remember(layout) {
+        val listings = listOf("Popular", "Latest", "Classics", "Rising").map { object : Listing(it) {} }
+        val sort = Filter.Sort("Sort", arrayOf("Popular", "Rating")).apply {
+            value = Filter.Sort.Selection(1, false)
+        }
+        val books = listOf(
+            "Night Tide" to "Clara North",
+            "Orchard of Glass" to "M. A. Singh",
+            "Letters from the Lost Coast" to "Rina Bell",
+            "An Atlas of Winter" to "Elias Ward",
+            "The Forest Beyond the Sea" to "Hana Kim",
+            "Midsummer" to "Lena Moritz",
+            "A Stranger at Dawn" to "J. B. Webb",
+            "Ash and Salt" to "Sam Archer",
+            "High Water" to "Kei Hayashi",
+            "After the Rain" to "Mira Diaz"
+        ).mapIndexed { index, (title, author) ->
+            Book(
+                sourceId = 1, key = "/books/$index", title = title, author = author,
+                favorite = index % 4 == 1,
+                description = if (index == 0) "A ship returns with no crew and a new name." else ""
+            )
+        }
+        ExploreScreenState(
+            listings = listings, currentListing = listings.first(),
+            appliedFilters = listOf(sort), modifiedFilters = listOf(Filter.Title(), sort),
+            books = books, layout = layout, endReached = true
+        )
+    }
+    val host = remember { SnackbarHostState() }
+    IScaffold(
+        snackbarHostState = host,
+        topBar = { behavior ->
+            BrowseTopAppBar(
+                title = "Bookshop", canSearch = true, onValueChange = {}, onSearch = {},
+                onSearchDisable = {}, onSearchEnable = {}, onWebView = {}, onPop = {},
+                onLayoutTypeSelect = {}, currentLayout = state.layout, scrollBehavior = behavior,
+                searchQuery = "", isSearchMode = false
+            )
+        },
+        floatingActionButton = { BrowseFilterButton(state, onClick = {}) }
+    ) { padding ->
+        ExploreScreen(
+            state = state,
+            columns = LibraryPreferences.resolveColumns(LibraryPreferences.AUTO_COLUMNS, largeScreen),
+            modifier = Modifier.padding(padding),
+            onPosition = { _, _ -> }, onSelectListing = { _, _ -> },
+            loadItems = {}, onBook = {}, onWebView = {}, snackBarHostState = host
+        )
     }
 }
 

@@ -198,7 +198,7 @@ tasks.register<Test>("uiPreviews") {
     val tests = sourceSets["test"]
     testClassesDirs = tests.output.classesDirs
     classpath = tests.runtimeClasspath
-    filter { includeTestsMatching("ireader.desktop.ui.DesktopUiPreviewTest") }
+    filter { includeTestsMatching("ireader.desktop.ui.*UiPreviewTest") }
     systemProperty("java.awt.headless", "true")
     maxParallelForks = 1
 

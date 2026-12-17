@@ -65,7 +65,7 @@ fun ActionButton(
         enabled = enabled,
         colors = if (prominent) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
     ) {
-        ActionButtonContent(title, icon)
+        ActionButtonContent(title, icon = icon)
     }
 }
 
@@ -85,7 +85,7 @@ fun OutlinedActionButton(
         modifier = modifier,
         enabled = enabled,
     ) {
-        ActionButtonContent(title, icon)
+        ActionButtonContent(title, icon = icon)
     }
 }
 
@@ -111,8 +111,8 @@ fun TextActionButton(
 @Composable
 private fun ActionButtonContent(
     title: String,
-    icon: ImageVector? = null,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
     count: Int = 0
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {

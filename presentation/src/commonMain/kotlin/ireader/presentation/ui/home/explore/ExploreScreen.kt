@@ -8,11 +8,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ireader.core.source.HttpSource
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.FilterList
 import ireader.core.source.model.Filter
 import ireader.core.source.model.Listing
 import ireader.domain.models.DisplayMode
@@ -21,46 +23,37 @@ import ireader.i18n.asString
 import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
-import ireader.presentation.ui.component.SimpleCategoryDialog
+import ireader.presentation.core.ui.ReaderFloatingActionButton
 import ireader.presentation.ui.component.components.BookImageCover
 import ireader.presentation.ui.component.components.BookShimmerLoading
 import ireader.presentation.ui.component.components.ReaderScrollableTabs
 import ireader.presentation.ui.component.components.SegmentOption
-import ireader.presentation.ui.component.isLandscape
 import ireader.presentation.ui.component.list.BookViewportEffects
 import ireader.presentation.ui.component.list.LayoutComposable
 import ireader.presentation.ui.component.list.PaginationFooter
-import ireader.presentation.ui.component.list.bookGridColumns
 import ireader.presentation.ui.component.list.layouts.BookCoverBadge
 import ireader.presentation.ui.component.list.layouts.BookImage
 import ireader.presentation.ui.component.list.layouts.LinearBookItem
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.presentation.ui.home.explore.viewmodel.ExploreDialog
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
-import ireader.presentation.ui.home.explore.viewmodel.ExploreViewModel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.StateFlow
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExploreScreen(
-    vm: ExploreViewModel,
     state: ExploreScreenState,
-    source: ireader.core.source.CatalogSource,
-    onListingSelected: (Listing?, List<Filter<*>>) -> Unit,
+    columns: Int,
+    onPosition: (Int, Int) -> Unit,
+    onSelectListing: (Listing?, List<Filter<*>>) -> Unit,
     loadItems: (Boolean) -> Unit,
     onBook: (Book) -> Unit,
-    onAppbarWebView: (url: String) -> Unit,
+    onWebView: (() -> Unit)?,
     snackBarHostState: SnackbarHostState,
-    getColumnsForOrientation: CoroutineScope.(Boolean) -> StateFlow<Int>,
     modifier: Modifier = Modifier,
     onLongClick: (Book) -> Unit = {},
     onNavigateToBadgeStore: () -> Unit = {},
     onNavigateToDonation: () -> Unit = {},
-    onNavigateToCategoryManagement: () -> Unit = {}
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    
+
     val pageError = state.error?.takeIf { state.hasContent && state.page > 1 }
     LaunchedEffect(pageError, state.page, snackBarHostState) {
         val message = pageError?.asString(localizeHelper)?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
@@ -72,21 +65,10 @@ fun ExploreScreen(
         if (result == SnackbarResult.ActionPerformed) loadItems(false)
     }
 
-    val columns = if (state.layout == DisplayMode.List) {
-        0
-    } else {
-        val landscape = isLandscape()
-        key(state.layout, landscape) {
-            // Leave the old preference subscription behind when rotating or changing the layout.
-            val scope = rememberCoroutineScope()
-            val preferred by remember { scope.getColumnsForOrientation(landscape) }.collectAsState()
-            bookGridColumns(preferred)
-        }
-    }
-
+    val source = state.source
     val bottomInset = if (state.modifiedFilters.isEmpty()) 0.dp else 76.dp
     Column(modifier = modifier.fillMaxSize()) {
-        ExploreListings(state, onSelect = onListingSelected)
+        ExploreListings(state, onSelect = onSelectListing)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -98,14 +80,12 @@ fun ExploreScreen(
                     BookShimmerLoading(columns = columns, layout = state.layout)
                 }
                 // Broken source state (parsing error, not network error)
-                state.isBrokenSourceError -> {
+                state.isBrokenSourceError && source != null -> {
                     BrokenSourceScreen(
                         sourceName = source.name,
                         source = source,
                         onRetry = { loadItems(true) },
-                        onWebView = { src ->
-                            (src as? HttpSource)?.let { onAppbarWebView(it.baseUrl) }
-                        },
+                        onWebView = { onWebView?.invoke() },
                         onNavigateToBadgeStore = onNavigateToBadgeStore,
                         onNavigateToDonation = onNavigateToDonation
                     )
@@ -114,7 +94,7 @@ fun ExploreScreen(
                     ExploreScreenError(
                         error = state.error?.asString(localizeHelper),
                         onRefresh = { loadItems(true) },
-                        onWebView = if (source is HttpSource) ({ onAppbarWebView(source.baseUrl) }) else null,
+                        onWebView = onWebView,
                         modifier = Modifier.padding(bottom = bottomInset)
                     )
                 }
@@ -126,34 +106,29 @@ fun ExploreScreen(
                         onBook = onBook,
                         onLongClick = onLongClick,
                         bottomInset = bottomInset,
-                        onPosition = vm::saveScrollPosition,
+                        onPosition = onPosition,
                         onLoadMore = { loadItems(false) },
                     )
                 }
             }
         }
     }
+}
 
-    // Handle dialogs
-    when (val dialog = state.dialog) {
-        is ExploreDialog.ChangeMangaCategory -> {
-            SimpleCategoryDialog(
-                categories = dialog.categories,
-                preselectedIds = dialog.preselectedIds,
-                onDismissRequest = { vm.dismissDialog() },
-                onEditCategories = {
-                    vm.dismissDialog()
-                    onNavigateToCategoryManagement()
-                },
-                onConfirm = { selectedIds ->
-                    vm.addBookToLibraryWithCategories(
-                        book = dialog.book,
-                        categoryIds = selectedIds,
-                    )
-                }
-            )
-        }
-        else -> { /* No dialog to show */ }
+@Composable
+fun BrowseFilterButton(
+    state: ExploreScreenState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (state.modifiedFilters.isNotEmpty()) {
+        ReaderFloatingActionButton(
+            title = localize(Res.string.filter),
+            icon = Icons.Default.FilterList,
+            count = state.activeFilterCount,
+            modifier = modifier.testTag("filter_button"),
+            onClick = onClick
+        )
     }
 }
 
@@ -306,11 +281,11 @@ fun ExploreListings(
  */
 sealed class FilterOption {
     abstract val displayName: String
-    
+
     data class FromListing(val listing: Listing) : FilterOption() {
         override val displayName: String = listing.name
     }
-    
+
     data class FromSort(
         val index: Int,
         val optionName: String,
