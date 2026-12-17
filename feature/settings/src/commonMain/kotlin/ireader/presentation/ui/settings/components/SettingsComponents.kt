@@ -6,7 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import ireader.core.icons.Icons
-import androidx.compose.foundation.selection.toggleable
+import ireader.presentation.ui.component.components.ReaderSettingsRow
+import ireader.presentation.ui.component.components.ReaderSwitchRow
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import ireader.core.icons.automirrored.filled.KeyboardArrowRight
@@ -62,7 +63,7 @@ fun SettingsItem(
     enabled: Boolean = true,
     showNavigationIcon: Boolean = true
 ) {
-    SettingsRow(
+    ReaderSettingsRow(
         title = title,
         description = description,
         icon = icon,
@@ -90,71 +91,15 @@ fun SettingsSwitchItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    SettingsRow(
+    ReaderSwitchRow(
         title = title,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
         description = description,
         icon = icon,
-        enabled = enabled,
-        modifier = modifier.toggleable(
-            value = checked,
-            enabled = enabled,
-            role = Role.Switch,
-            onValueChange = onCheckedChange
-        )
-    ) {
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-    }
-}
-
-@Composable
-private fun SettingsRow(
-    title: String,
-    description: String?,
-    icon: ImageVector?,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    trailingContent: @Composable () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    val disabled = colors.onSurface.copy(alpha = 0.38f)
-    Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (icon != null) {
-            // IrisIconTile adapted for Material themes (Iris UI Kit, Copyright 2026 Markus-Q, Apache-2.0).
-            Box(
-                modifier = Modifier.size(36.dp).background(
-                    if (enabled) colors.primaryContainer else colors.surfaceContainerHigh,
-                    RoundedCornerShape(11.dp)
-                ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (enabled) colors.onPrimaryContainer else disabled,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (enabled) colors.onSurface else disabled
-            )
-            if (!description.isNullOrEmpty()) {
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (enabled) colors.onSurfaceVariant else disabled
-                )
-            }
-        }
-        trailingContent()
-    }
+        enabled = enabled
+    )
 }
 
 /**
@@ -178,7 +123,7 @@ fun SettingsItemWithTrailing(
     enabled: Boolean = true,
     trailingContent: @Composable () -> Unit
 ) {
-    SettingsRow(
+    ReaderSettingsRow(
         title = title,
         description = description,
         icon = icon,

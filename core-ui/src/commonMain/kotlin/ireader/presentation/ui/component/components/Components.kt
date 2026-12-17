@@ -146,7 +146,7 @@ sealed class Components(
      * @property subtitle Optional descriptive text below the title
      * @property painter Optional leading painter
      * @property icon Optional leading icon
-     * @property onValue Optional callback invoked when the value changes
+     * @property onValue Handles the requested value instead of saving immediately, e.g. for a setup dialog.
      * @property enabled Whether the switch is interactive (default: true)
      * @property visible Whether the switch is visible (default: true)
      */
@@ -541,13 +541,15 @@ fun Components.Build() {
         }
         is Components.Switch -> {
             if (this.visible) {
-                SwitchPreference(
-                    modifier = this.modifier,
-                    preference = this.preference,
-                    title = this.title,
-                    icon = this.icon,
-                    painter = this.painter,
-                    subtitle = this.subtitle
+                ReaderSwitchRow(
+                    title = title,
+                    checked = preference.value,
+                    onCheckedChange = onValue ?: { preference.value = it },
+                    modifier = modifier,
+                    icon = icon,
+                    painter = painter,
+                    description = subtitle,
+                    enabled = enabled
                 )
             }
         }

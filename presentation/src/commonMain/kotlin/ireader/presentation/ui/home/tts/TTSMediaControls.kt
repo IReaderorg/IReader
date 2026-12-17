@@ -64,7 +64,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import ireader.presentation.ui.component.components.ReaderSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -80,6 +80,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -565,11 +567,13 @@ private fun DesktopTTSControls(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                val autoNext = localizeHelper.localize(Res.string.auto_next)
                 Text(
-                    text = localizeHelper.localize(Res.string.auto_next),
+                    text = autoNext,
                     style = MaterialTheme.typography.labelSmall
                 )
-                Switch(
+                ReaderSwitch(
+                    modifier = Modifier.semantics { contentDescription = autoNext },
                     checked = state.autoNextChapter,
                     onCheckedChange = actions::onAutoNextChange
                 )

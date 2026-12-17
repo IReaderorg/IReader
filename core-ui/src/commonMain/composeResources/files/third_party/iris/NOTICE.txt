@@ -1,13 +1,14 @@
 Iris UI Kit
 Copyright 2026 Markus-Q
 
-Licensed under the Apache License, Version 2.0, see LICENSE.
+Licensed under the Apache License, Version 2.0, see LICENSE.txt.
 
 ColorOS and OnePlus are trademarks of their owners. This project is not affiliated with or endorsed by them.
 
-IReader adapts IrisSegmentedTabs, IrisGroupedList, IrisIconTile, IrisBottomNavPill
-and the glass surface styling for Compose Multiplatform. The surface uses a
+IReader adapts IrisSegmentedTabs, IrisGroupedList, IrisIconTile, IrisBottomNavPill,
+IrisSwitch and the glass surface styling for Compose Multiplatform. The surface uses a
 cached tint and rim with a solid fallback instead of a platform blur effect.
 Changes include Material colors, accessible selection, right-to-left
 layouts, count badges, row dimensions and the IReader animation setting.
+The switch uses a single animation and supports a labeled, toggleable row.
 Source https://github.com/Markus-Q/ColorOS-17-Jetpack-Compose/tree/6eecaf8bdd7280ece47381d2567bba535feff734

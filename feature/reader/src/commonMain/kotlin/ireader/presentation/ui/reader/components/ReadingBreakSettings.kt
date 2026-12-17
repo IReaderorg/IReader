@@ -18,7 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
+import ireader.presentation.ui.component.components.ReaderSwitchRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -70,27 +70,13 @@ fun ReadingBreakSettings(
         }
         
         // Enable/Disable Switch
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = localizeHelper.localize(Res.string.enable_reminders),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = localizeHelper.localize(Res.string.get_gentle_reminders_to_rest_your_eyes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = enabled,
-                onCheckedChange = onEnabledChange
-            )
-        }
+        ReaderSwitchRow(
+            title = localizeHelper.localize(Res.string.enable_reminders),
+            description = localizeHelper.localize(Res.string.get_gentle_reminders_to_rest_your_eyes),
+            compact = true,
+            checked = enabled,
+            onCheckedChange = onEnabledChange
+        )
         
         // Interval Selection (only shown when enabled)
         if (enabled) {
@@ -156,20 +142,12 @@ fun ReadingBreakSettingsCompact(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Enable/Disable
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = localizeHelper.localize(Res.string.reading_break_reminder),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Switch(
-                checked = enabled,
-                onCheckedChange = onEnabledChange
-            )
-        }
+        ReaderSwitchRow(
+            title = localizeHelper.localize(Res.string.reading_break_reminder),
+            compact = true,
+            checked = enabled,
+            onCheckedChange = onEnabledChange
+        )
         
         // Interval dropdown (only shown when enabled)
         if (enabled) {

@@ -63,7 +63,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import ireader.presentation.ui.component.components.ReaderSwitchRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -281,27 +281,17 @@ fun TTSSettingsPanelCommon(
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                         
                         // Coqui TTS toggle (for online TTS)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = localizeHelper.localize(Res.string.use_coqui_tts),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Text(
-                                    text = if (useGradioTTS) "High-quality neural TTS (requires server)" else "System TTS engine",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = useGradioTTS,
-                                onCheckedChange = onCoquiTTSChange
-                            )
-                        }
+                        ReaderSwitchRow(
+                            title = localizeHelper.localize(Res.string.use_coqui_tts),
+                            description = if (useGradioTTS) {
+                                "High-quality neural TTS (requires server)"
+                            } else {
+                                "System TTS engine"
+                            },
+                            compact = true,
+                            checked = useGradioTTS,
+                            onCheckedChange = onCoquiTTSChange
+                        )
                     }
                 }
                 
@@ -332,107 +322,59 @@ fun TTSSettingsPanelCommon(
                     Column(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = localizeHelper.localize(Res.string.auto_next_chapter_1),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Text(
-                                    text = localizeHelper.localize(Res.string.automatically_play_next_chapter_when_current_ends),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = autoNextChapter,
-                                onCheckedChange = onAutoNextChange
-                            )
-                        }
+                        ReaderSwitchRow(
+                            title = localizeHelper.localize(Res.string.auto_next_chapter_1),
+                            description = localizeHelper.localize(
+                                Res.string.automatically_play_next_chapter_when_current_ends
+                            ),
+                            compact = true,
+                            checked = autoNextChapter,
+                            onCheckedChange = onAutoNextChange
+                        )
                         
                         
                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = localizeHelper.localize(Res.string.read_translated_text),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Text(
-                                        text = if (readTranslatedText) "TTS will read translated content" else "TTS will read original content",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = readTranslatedText,
-                                    onCheckedChange = onReadTranslatedTextChange
-                                )
-                            }
+                            ReaderSwitchRow(
+                                title = localizeHelper.localize(Res.string.read_translated_text),
+                                description = if (readTranslatedText) {
+                                    "TTS will read translated content"
+                                } else {
+                                    "TTS will read original content"
+                                },
+                                compact = true,
+                                checked = readTranslatedText,
+                                onCheckedChange = onReadTranslatedTextChange
+                            )
                             
                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                             
                             // Sentence-level highlighting toggle
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = localizeHelper.localize(Res.string.sentence_highlighting),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Text(
-                                        text = if (sentenceHighlightEnabled) 
-                                            "Highlights current sentence being read" 
-                                        else 
-                                            "Highlights entire paragraph",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = sentenceHighlightEnabled,
-                                    onCheckedChange = onSentenceHighlightChange
-                                )
-                            }
+                            ReaderSwitchRow(
+                                title = localizeHelper.localize(Res.string.sentence_highlighting),
+                                description = if (sentenceHighlightEnabled) {
+                                    "Highlights current sentence being read"
+                                } else {
+                                    "Highlights entire paragraph"
+                                },
+                                compact = true,
+                                checked = sentenceHighlightEnabled,
+                                onCheckedChange = onSentenceHighlightChange
+                            )
                             
                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                             
                             // Page mode toggle
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = localize(Res.string.page_mode),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Text(
-                                        text = if (pageMode) 
-                                            "Swipe left/right to turn pages" 
-                                        else 
-                                            "Scroll through paragraphs",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = pageMode,
-                                    onCheckedChange = onPageModeChange
-                                )
-                            }
+                            ReaderSwitchRow(
+                                title = localize(Res.string.page_mode),
+                                description = if (pageMode) {
+                                    "Swipe left/right to turn pages"
+                                } else {
+                                    "Scroll through paragraphs"
+                                },
+                                compact = true,
+                                checked = pageMode,
+                                onCheckedChange = onPageModeChange
+                            )
 
                     }
                 }
@@ -442,27 +384,15 @@ fun TTSSettingsPanelCommon(
                     Column(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = localizeHelper.localize(Res.string.enable_content_filter),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Text(
-                                    text = localizeHelper.localize(Res.string.remove_unwanted_text_patterns_using_regex),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = contentFilterEnabled,
-                                onCheckedChange = onContentFilterEnabledChange
-                            )
-                        }
+                        ReaderSwitchRow(
+                            title = localizeHelper.localize(Res.string.enable_content_filter),
+                            description = localizeHelper.localize(
+                                Res.string.remove_unwanted_text_patterns_using_regex
+                            ),
+                            compact = true,
+                            checked = contentFilterEnabled,
+                            onCheckedChange = onContentFilterEnabledChange
+                        )
                         
                         if (contentFilterEnabled) {
                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -504,27 +434,13 @@ fun TTSSettingsPanelCommon(
                 
                 // Custom Colors Toggle
                 SettingSectionCommon(title = localizeHelper.localize(Res.string.color_theme)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = localizeHelper.localize(Res.string.use_custom_colors),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                text = if (useCustomColors) "Custom colors enabled" else "Using app theme colors",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = useCustomColors,
-                            onCheckedChange = onUseCustomColorsChange
-                        )
-                    }
+                    ReaderSwitchRow(
+                        title = localizeHelper.localize(Res.string.use_custom_colors),
+                        description = if (useCustomColors) "Custom colors enabled" else "Using app theme colors",
+                        compact = true,
+                        checked = useCustomColors,
+                        onCheckedChange = onUseCustomColorsChange
+                    )
                 }
                 
                 // Background Color (only if custom colors enabled)
@@ -614,27 +530,15 @@ fun TTSSettingsPanelCommon(
                     Column(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = localizeHelper.localize(Res.string.enable_sleep_timer_1),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Text(
-                                    text = localizeHelper.localize(Res.string.automatically_stop_playback_after_set_time),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = sleepModeEnabled,
-                                onCheckedChange = onSleepModeChange
-                            )
-                        }
+                        ReaderSwitchRow(
+                            title = localizeHelper.localize(Res.string.enable_sleep_timer_1),
+                            description = localizeHelper.localize(
+                                Res.string.automatically_stop_playback_after_set_time
+                            ),
+                            compact = true,
+                            checked = sleepModeEnabled,
+                            onCheckedChange = onSleepModeChange
+                        )
                         
                         if (sleepModeEnabled) {
                             Column {

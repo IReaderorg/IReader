@@ -48,6 +48,7 @@ dependencies {
     testImplementation(libs.sqldelight.jvm)
     testImplementation(project(Modules.coreUi))
     testImplementation(project(Modules.coreIcons))
+    testImplementation(project(Modules.featureReader))
 }
 
 val isPreview: Boolean

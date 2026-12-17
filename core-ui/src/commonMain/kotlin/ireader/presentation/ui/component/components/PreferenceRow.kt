@@ -222,35 +222,7 @@ fun SwitchPreference(
         painter: Painter? = null,
         icon: ImageVector? = null,
 ) {
-    // Build content description for accessibility
-    val contentDesc = buildString {
-        append(title)
-        if (subtitle != null) {
-            append(". ")
-            append(subtitle)
-        }
-        append(". ")
-        append(if (preference.value) "Enabled" else "Disabled")
-    }
-    
-    PreferenceRow(
-            modifier = modifier.semantics(mergeDescendants = true) {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.Switch
-            },
-            title = title,
-            subtitle = subtitle,
-            painter = painter,
-            icon = icon,
-            action = {
-                Switch(
-                        checked = preference.value,
-                        onCheckedChange = { preference.value = !preference.value },
-                )
-            },
-            onClick = { preference.value = !preference.value },
-            clickable = true,
-    )
+    ReaderSwitchRow(title, preference.value, { preference.value = it }, modifier, subtitle, icon, painter)
 }
 
 /**
@@ -267,42 +239,17 @@ fun SwitchPreference(
         icon: ImageVector? = null,
         onValueChanged: ((Boolean) -> Unit)? = null,
 ) {
-    // Build content description for accessibility
-    val contentDesc = buildString {
-        append(title)
-        if (subtitle != null) {
-            append(". ")
-            append(subtitle)
-        }
-        append(". ")
-        append(if (preference.value) "Enabled" else "Disabled")
-    }
-    
-    PreferenceRow(
-            modifier = modifier.semantics(mergeDescendants = true) {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.Switch
-            },
-            title = title,
-            subtitle = subtitle,
-            painter = painter,
-            icon = icon,
-            action = {
-                Switch(
-                        checked = preference.value,
-                        onCheckedChange = { 
-                            val newValue = !preference.value
-                            preference.value = newValue
-                            onValueChanged?.invoke(newValue)
-                        },
-                )
-            },
-            onClick = { 
-                val newValue = !preference.value
-                preference.value = newValue
-                onValueChanged?.invoke(newValue)
-            },
-            clickable = true,
+    ReaderSwitchRow(
+        title = title,
+        checked = preference.value,
+        onCheckedChange = {
+            preference.value = it
+            onValueChanged?.invoke(it)
+        },
+        modifier = modifier,
+        description = subtitle,
+        icon = icon,
+        painter = painter
     )
 }
 
@@ -870,32 +817,7 @@ fun SwitchPreference(
         icon: ImageVector? = null,
         onValueChange: ((Boolean) -> Unit)?
 ) {
-    // Build content description for accessibility
-    val contentDesc = buildString {
-        append(title)
-        if (subtitle != null) {
-            append(". ")
-            append(subtitle)
-        }
-        append(". ")
-        append(if (preference) "Enabled" else "Disabled")
-    }
-    
-    PreferenceRow(
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.Switch
-            },
-            title = title,
-            subtitle = subtitle,
-            icon = icon,
-            action = { Switch(checked = preference, onCheckedChange = null) },
-            onClick = {
-                if (onValueChange != null) {
-                    onValueChange(!preference)
-                }
-            }
-    )
+    ReaderSwitchRow(title, preference, onValueChange, description = subtitle, icon = icon)
 }
 
 @Composable
@@ -906,33 +828,15 @@ fun SwitchPreference(
         icon: ImageVector? = null,
         onValue: ((Boolean) -> Unit)? = null
 ) {
-    // Build content description for accessibility
-    val contentDesc = buildString {
-        append(title)
-        if (subtitle != null) {
-            append(". ")
-            append(subtitle)
-        }
-        append(". ")
-        append(if (preference.value) "Enabled" else "Disabled")
-    }
-    
-    PreferenceRow(
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.Switch
-            },
-            title = title,
-            subtitle = subtitle,
-            icon = icon,
-            action = { Switch(checked = preference.value, onCheckedChange = null) },
-            onClick = {
-                if (onValue != null) {
-                    onValue(preference.value)
-                } else {
-                    preference.value = !preference.value
-                }
-            }
+    // Legacy callers handle the transition themselves and expect the current value.
+    ReaderSwitchRow(
+        title = title,
+        checked = preference.value,
+        onCheckedChange = {
+            if (onValue != null) onValue(preference.value) else preference.value = it
+        },
+        description = subtitle,
+        icon = icon
     )
 }
 
@@ -943,28 +847,7 @@ fun SwitchPreference(
         subtitle: String? = null,
         icon: ImageVector? = null,
 ) {
-    // Build content description for accessibility
-    val contentDesc = buildString {
-        append(title)
-        if (subtitle != null) {
-            append(". ")
-            append(subtitle)
-        }
-        append(". ")
-        append(if (preference.value) "Enabled" else "Disabled")
-    }
-    
-    PreferenceRow(
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.Switch
-            },
-            title = title,
-            subtitle = subtitle,
-            icon = icon,
-            action = { Switch(checked = preference.value, onCheckedChange = null) },
-            onClick = { preference.value = !preference.value }
-    )
+    ReaderSwitchRow(title, preference.value, { preference.value = it }, description = subtitle, icon = icon)
 }
 
 @Composable
