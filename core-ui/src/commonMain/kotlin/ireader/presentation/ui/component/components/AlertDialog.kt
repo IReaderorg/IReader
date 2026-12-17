@@ -1,6 +1,5 @@
 package ireader.presentation.ui.component.components
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
@@ -16,7 +15,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import ireader.presentation.ui.core.theme.Shapes
 
 @Composable
 fun IAlertDialog(
@@ -27,11 +25,11 @@ fun IAlertDialog(
     icon: @Composable() (() -> Unit)? = null,
     title: @Composable() (() -> Unit)? = {},
     text: @Composable() (() -> Unit)? = {},
-    shape: Shape = Shapes.medium,
+    shape: Shape = MaterialTheme.shapes.extraLarge,
     containerColor: Color = MaterialTheme.colorScheme.surface,
-    iconContentColor: Color = contentColorFor(MaterialTheme.colorScheme.surface),
-    titleContentColor: Color = contentColorFor(MaterialTheme.colorScheme.surface),
-    textContentColor: Color = contentColorFor(MaterialTheme.colorScheme.surface),
+    iconContentColor: Color = contentColorFor(containerColor),
+    titleContentColor: Color = contentColorFor(containerColor),
+    textContentColor: Color = contentColorFor(containerColor),
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -44,7 +42,8 @@ fun IAlertDialog(
         shape = shape,
         containerColor = containerColor,
         iconContentColor = iconContentColor,
-
+        titleContentColor = titleContentColor,
+        textContentColor = textContentColor
     )
 }
 
@@ -74,7 +73,7 @@ fun SingleChoiceDialog(
                         icon = null,
                         enabled = true,
                         compact = true,
-                        modifier = Modifier.fillMaxWidth().selectable(
+                        modifier = Modifier.selectable(
                             selected = selected,
                             role = Role.RadioButton,
                             onClick = { onSelect(index) }

@@ -34,6 +34,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.components.ChoicePreference
+import ireader.presentation.ui.component.components.IAlertDialog
 import ireader.presentation.ui.component.components.PreferenceRow
 import ireader.presentation.ui.component.components.ReaderSwitchRow
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
@@ -186,5 +187,33 @@ class SharedControlsComposeTest {
         options[1].assertIsSelected()
         options[0].assertIsNotSelected().performClick()
         assertEquals(listOf("0-local", "dismiss"), events)
+    }
+
+    @Test
+    fun dialogSlotsInheritTheirOwnContentColors() = runComposeUiTest {
+        val colors = mutableMapOf<String, Color>()
+        setContent {
+            MaterialTheme {
+                IAlertDialog(
+                    iconContentColor = Color.Red,
+                    titleContentColor = Color.Blue,
+                    textContentColor = Color.Green,
+                    icon = {
+                        val color = LocalContentColor.current
+                        SideEffect { colors["icon"] = color }
+                    },
+                    title = {
+                        val color = LocalContentColor.current
+                        SideEffect { colors["title"] = color }
+                    },
+                    text = {
+                        val color = LocalContentColor.current
+                        SideEffect { colors["text"] = color }
+                    }
+                )
+            }
+        }
+        waitForIdle()
+        assertEquals(mapOf("icon" to Color.Red, "title" to Color.Blue, "text" to Color.Green), colors)
     }
 }
