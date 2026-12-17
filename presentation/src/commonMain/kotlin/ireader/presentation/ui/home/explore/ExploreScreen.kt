@@ -22,6 +22,7 @@ import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
 import ireader.presentation.ui.component.SimpleCategoryDialog
+import ireader.presentation.ui.component.components.BookImageCover
 import ireader.presentation.ui.component.components.BookShimmerLoading
 import ireader.presentation.ui.component.components.ReaderScrollableTabs
 import ireader.presentation.ui.component.components.SegmentOption
@@ -94,7 +95,7 @@ fun ExploreScreen(
             when {
                 // Initial loading state
                 state.isInitialLoading -> {
-                    BookShimmerLoading(columns = columns)
+                    BookShimmerLoading(columns = columns, layout = state.layout)
                 }
                 // Broken source state (parsing error, not network error)
                 state.isBrokenSourceError -> {
@@ -235,7 +236,7 @@ private fun CatalogBook(book: Book, layout: DisplayMode, onClick: () -> Unit, on
     } else {
         BookImage(
             book = book,
-            ratio = 2f / 3f,
+            ratio = BookImageCover.Book.ratio,
             author = book.author,
             onlyCover = layout == DisplayMode.OnlyCover,
             comfortableMode = layout == DisplayMode.ComfortableGrid,

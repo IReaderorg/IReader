@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -103,51 +101,6 @@ fun ShimmerCircle(
             .clip(CircleShape)
             .background(shimmerBrush())
     )
-}
-
-/**
- * Library-style grid shimmer loading screen.
- * Shows a grid of book cover placeholders.
- */
-@Composable
-fun LibraryShimmerLoading(
-    modifier: Modifier = Modifier,
-    columns: Int = 3
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
-        modifier = modifier
-            .fillMaxSize()
-            .padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(12, key = { "shimmer-$it" }) {
-            Column(
-                modifier = Modifier.padding(4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Book cover placeholder
-                ShimmerBox(
-                    width = 100.dp,
-                    height = 140.dp,
-                    shape = RoundedCornerShape(8.dp)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                // Title placeholder
-                ShimmerBox(
-                    width = 80.dp,
-                    height = 14.dp
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                // Subtitle placeholder
-                ShimmerBox(
-                    width = 60.dp,
-                    height = 12.dp
-                )
-            }
-        }
-    }
 }
 
 /**

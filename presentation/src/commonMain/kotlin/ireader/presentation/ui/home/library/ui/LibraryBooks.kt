@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.Role
 import ireader.core.source.LocalSource
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
+import ireader.presentation.ui.component.components.BookImageCover
 import ireader.presentation.ui.component.list.LayoutComposable
 import ireader.presentation.ui.component.list.layouts.BookImage
 import ireader.presentation.ui.component.list.layouts.GoToLastReadComposable
@@ -54,7 +55,7 @@ fun LibraryBooks(
         } else {
             BookImage(
                 book = book,
-                ratio = 2f / 3f,
+                ratio = BookImageCover.Book.ratio,
                 selected = selected,
                 onlyCover = layout == DisplayMode.OnlyCover,
                 comfortableMode = layout == DisplayMode.ComfortableGrid,

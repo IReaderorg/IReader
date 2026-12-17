@@ -38,12 +38,14 @@ fun LayoutComposable(
     key: (Int) -> Any,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
+    userScrollEnabled: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
     itemContent: @Composable (Int) -> Unit,
 ) {
     if (layout == DisplayMode.List) {
         LazyColumn(
             state = scrollState,
+            userScrollEnabled = userScrollEnabled,
             modifier = modifier.fillMaxSize(),
             contentPadding = navigationContentPadding(top = 4.dp, bottom = 12.dp + bottomInset),
         ) {
@@ -53,7 +55,9 @@ fun LayoutComposable(
             if (footer != null) item(contentType = "footer") { footer() }
         }
     } else {
-        BookGrid(itemCount, layout, gridState, columns, key, modifier, bottomInset, footer, itemContent)
+        BookGrid(
+            itemCount, layout, gridState, columns, key, modifier, bottomInset, userScrollEnabled, footer, itemContent
+        )
     }
 }
 
@@ -66,6 +70,7 @@ private fun BookGrid(
     key: (Int) -> Any,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
+    userScrollEnabled: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
     itemContent: @Composable (Int) -> Unit,
 ) {
@@ -74,6 +79,7 @@ private fun BookGrid(
     }
     LazyVerticalGrid(
         state = gridState,
+        userScrollEnabled = userScrollEnabled,
         columns = cells,
         modifier = modifier.fillMaxSize(),
         contentPadding = navigationContentPadding(horizontal = 14.dp, top = 10.dp, bottom = 12.dp + bottomInset),

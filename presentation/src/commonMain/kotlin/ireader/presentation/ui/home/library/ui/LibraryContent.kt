@@ -18,6 +18,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.BookItem
+import ireader.presentation.ui.component.components.BookShimmerLoading
 import ireader.presentation.ui.component.isLandscape
 import ireader.presentation.ui.component.list.bookGridColumns
 import ireader.presentation.ui.home.library.components.ScrollableTabs
@@ -62,7 +63,9 @@ fun LibraryContent(
         }
 
         val emptyContent: @Composable () -> Unit = {
-            if (!state.isLoading) {
+            if (state.isLoading) {
+                BookShimmerLoading(columns = columns, layout = state.layout)
+            } else {
                 LibraryEmptyState(
                     filtered = state.activeFilters.isNotEmpty(),
                     otherCategoriesHaveBooks = state.categories.any { it.bookCount > 0 },
@@ -95,7 +98,9 @@ fun LibraryContent(
                 getPaginationState = { state.categoryPaginationState[it] ?: PaginationState() }
             )
         }
-        if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
+        if (state.isLoading && state.categories.isNotEmpty()) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
+        }
     }
 }
 
