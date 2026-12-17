@@ -173,12 +173,12 @@ class UpdatesInteractionsComposeTest {
             }
         }
         val list = onNode(hasScrollToIndexAction())
-        list.performScrollToIndex(11)
+        list.performScrollToIndex(10)
         onNodeWithText("Book 10").assertIsDisplayed()
-        assertEquals(12, counts.last())
+        assertEquals(11, counts.last())
         state.value = page(20)
-        list.performScrollToIndex(21)
+        list.performScrollToIndex(20)
         onNodeWithText("Book 20").assertIsDisplayed()
-        assertEquals(22, counts.last())
+        assertEquals(21, counts.last())
     }
 }

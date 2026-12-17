@@ -23,13 +23,17 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ireader.core.util.asRelativeTimeString
 import ireader.domain.models.entities.UpdatesWithRelations
+import ireader.domain.utils.extensions.toLocalDateOnly
+import ireader.domain.utils.extensions.todayStartMillis
+import ireader.domain.utils.extensions.yesterdayStartMillis
+import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
 import ireader.presentation.ui.component.animations.spring
 import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.component.navigationContentPadding
 import ireader.presentation.ui.component.text_related.TextSection
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.home.HomeSectionHeader
 import ireader.presentation.ui.home.updates.viewmodel.UpdatesPaginationState
 import ireader.presentation.ui.home.updates.viewmodel.UpdatesScreenState
 
@@ -55,11 +59,11 @@ fun UpdatesContent(
     val updateHistory = state.updateHistory
     val paginationState = state.paginationState
 
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val listState = rememberLazyListState()
 
-    val totalItemsCount = remember(updates) {
-        if (updates.isEmpty()) 0 else 1 + updates.size + state.totalCount
+    val showSectionTitle = updates.isNotEmpty() && updateHistory.isNotEmpty()
+    val totalItemsCount = remember(updates, showSectionTitle) {
+        updates.size + state.totalCount + if (showSectionTitle) 1 else 0
     }
     val currentCheck by rememberUpdatedState(onCheckForMore)
     LaunchedEffect(listState, totalItemsCount) {
@@ -77,17 +81,20 @@ fun UpdatesContent(
         )
     ) {
         // New Updates Section
-        if (updates.isNotEmpty()) {
-            item {
-                TextSection(text = localizeHelper.localize(Res.string.new_updates))
+        if (showSectionTitle) {
+            item(key = "updates_header") {
+                TextSection(text = localize(Res.string.new_updates))
             }
         }
 
         updates.forEach { (date, updatesList) ->
             item(key = "date_$date") {
-                TextSection(
-                    text = date.date.asRelativeTimeString()
-                )
+                val title = when (date.date) {
+                    todayStartMillis().toLocalDateOnly() -> localize(Res.string.relative_time_today)
+                    yesterdayStartMillis().toLocalDateOnly() -> localize(Res.string.yesterday)
+                    else -> date.date.asRelativeTimeString()
+                }
+                HomeSectionHeader(title, updatesList.size)
             }
             items(
                 count = updatesList.size,
@@ -115,7 +122,7 @@ fun UpdatesContent(
         // Update History Section
         if (updateHistory.isNotEmpty()) {
             item(key = "history_header") {
-                TextSection(text = localizeHelper.localize(Res.string.update_history))
+                TextSection(text = localize(Res.string.update_history))
             }
             items(
                 count = updateHistory.size,

@@ -557,7 +557,9 @@ class DesktopUiPreviewTest {
     @Test
     fun newChaptersInUpdates() = runComposeUiTest {
         showPage(AppTab.Updates) { UpdatesPreview(selecting = false) }
-        onNodeWithText("The Glass Harbour").assertIsDisplayed()
+        val first = onNodeWithText("The Glass Harbour").assertIsDisplayed()
+        assertTrue(first.getUnclippedBoundsInRoot().top < 150.dp, "Show chapters below one date heading")
+        onNodeWithText("4", useUnmergedTree = true).assertIsDisplayed()
         snapshot("updates")
     }
 
