@@ -1,18 +1,20 @@
 package ireader.presentation.ui.home.library
 
-import ireader.presentation.ui.component.animations.AnimatedContent
-import ireader.presentation.core.navigationFadeIn
-import ireader.presentation.core.navigationFadeOut
-import ireader.presentation.ui.component.components.IDropdownMenu
-import ireader.presentation.ui.component.components.IDropdownMenuItem
-import org.jetbrains.compose.resources.StringResource
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import ireader.presentation.core.navigationFadeIn
+import ireader.presentation.core.navigationFadeOut
+import ireader.presentation.ui.component.animations.AnimatedContent
+import ireader.presentation.ui.home.HomeMenuItem
+import ireader.presentation.ui.home.HomeToolbarAction
+import ireader.presentation.ui.home.HomeToolbarActions
+import ireader.presentation.ui.home.HomeToolbarMenu
+import org.jetbrains.compose.resources.StringResource
 
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.*
@@ -147,14 +149,16 @@ private fun RegularTopBar(
         },
         actions = {
             if (!searching) {
-                TopBarActionButton(
-                    icon = Icons.Default.Tune,
-                    contentDescription = localize(Res.string.filter),
-                    onClick = onToggleFilters,
-                    isActive = isModalVisible || state.activeFilters.isNotEmpty()
-                )
-                TopBarActionButton(Icons.Outlined.Search, localize(Res.string.search), onSearch)
-                menu()
+                HomeToolbarActions {
+                    HomeToolbarAction(
+                        icon = Icons.Default.Tune,
+                        contentDescription = localize(Res.string.filter),
+                        onClick = onToggleFilters,
+                        active = isModalVisible || state.activeFilters.isNotEmpty()
+                    )
+                    HomeToolbarAction(Icons.Outlined.Search, localize(Res.string.search), onSearch)
+                    menu()
+                }
             }
         },
         navigationIcon = { if (searching) TopAppBarBackButton { onClearSearch() } },
@@ -176,32 +180,21 @@ private fun LibraryMenu(
     onOpenRandom: () -> Unit,
     onSyncRemote: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        TopBarActionButton(Icons.Outlined.MoreVert, localize(Res.string.more_options), { expanded = true })
-        IDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            @Composable
-            fun Action(label: StringResource, icon: ImageVector, onSelect: () -> Unit) {
-                IDropdownMenuItem(
-                    text = { Text(localize(label)) },
-                    onClick = {
-                        expanded = false
-                        onSelect()
-                    },
-                    leadingIcon = { Icon(icon, contentDescription = null) }
-                )
-            }
-
-            Action(Res.string.update_library, Icons.Outlined.Update, onUpdateLibrary)
-            Action(Res.string.update_all_books, Icons.Outlined.CloudDownload, onUpdateAllBooks)
-            Action(Res.string.update_category, Icons.Outlined.Category, onUpdateCategory)
-            Action(Res.string.opds_catalog, Icons.Outlined.Language, onBrowseOpds)
-            Action(Res.string.import_epub, Icons.Outlined.FileUpload, onImportEpub)
-            Action(Res.string.import_pdf, Icons.Outlined.PictureAsPdf, onImportPdf)
-            Action(Res.string.open_random, Icons.Outlined.Shuffle, onOpenRandom)
-            Action(Res.string.sync_remote, Icons.Outlined.CloudSync, onSyncRemote)
-            Action(Res.string.refresh, Icons.Outlined.Refresh, refreshUpdate)
+    HomeToolbarMenu(Icons.Outlined.MoreVert, localize(Res.string.more_options)) { dismiss ->
+        @Composable
+        fun Action(label: StringResource, icon: ImageVector, onSelect: () -> Unit) {
+            HomeMenuItem(localize(label), dismiss, onSelect, icon = icon)
         }
+
+        Action(Res.string.update_library, Icons.Outlined.Update, onUpdateLibrary)
+        Action(Res.string.update_all_books, Icons.Outlined.CloudDownload, onUpdateAllBooks)
+        Action(Res.string.update_category, Icons.Outlined.Category, onUpdateCategory)
+        Action(Res.string.opds_catalog, Icons.Outlined.Language, onBrowseOpds)
+        Action(Res.string.import_epub, Icons.Outlined.FileUpload, onImportEpub)
+        Action(Res.string.import_pdf, Icons.Outlined.PictureAsPdf, onImportPdf)
+        Action(Res.string.open_random, Icons.Outlined.Shuffle, onOpenRandom)
+        Action(Res.string.sync_remote, Icons.Outlined.CloudSync, onSyncRemote)
+        Action(Res.string.refresh, Icons.Outlined.Refresh, refreshUpdate)
     }
 }
 
@@ -268,20 +261,4 @@ private fun EditModeTopAppBar(
         backgroundColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-}
-
-@Composable
-private fun TopBarActionButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    isActive: Boolean = false
-) {
-    IconButton(onClick = onClick) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
 }
