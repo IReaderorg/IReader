@@ -1,25 +1,19 @@
 package ireader.presentation.ui.home.library.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.CategoryWithCount
 import ireader.presentation.ui.component.list.BookViewportEffects
+import ireader.presentation.ui.component.list.PaginationFooter
 import ireader.presentation.ui.component.list.scrollbars.ILazyColumnScrollbar
 import ireader.presentation.ui.home.library.viewmodel.PaginationState
 import kotlinx.collections.immutable.ImmutableSet
@@ -105,15 +99,5 @@ internal fun LibraryPager(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun PaginationFooter() {
-    Box(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        CircularProgressIndicator(strokeWidth = 2.dp)
     }
 }

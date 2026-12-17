@@ -9,7 +9,6 @@ import ireader.domain.catalogs.interactor.GetLocalCatalogs
 import ireader.domain.data.repository.CategoryRepository
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Book
-import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.Category
 import ireader.domain.models.entities.toBook
 import ireader.domain.preferences.prefs.LibraryPreferences
@@ -112,8 +111,6 @@ class ExploreViewModel(
         }
     }
 
-    // Books state for backward compatibility
-    val booksState = BooksStateHolder(_state)
     
     init {
         initializeSource()
@@ -530,8 +527,7 @@ class ExploreViewModel(
      * - If adding new book and default category is set, auto-assign
      * - If adding new book and no default category, show category dialog
      */
-    suspend fun addToFavorite(bookItem: BookItem, onFavorite: (Book) -> Unit) {
-        val book = bookItem.toBook()
+    suspend fun addToFavorite(book: Book) {
         
         // First check if book already exists in library to get current favorite status
         val existingBook = exploreUseCases.exploreBook.promoteToLibrary.findExisting(book.key, book.sourceId)
@@ -554,7 +550,6 @@ class ExploreViewModel(
                     syncUseCases?.syncBookToRemote?.invoke(updatedBook)
                 }
                 
-                onFavorite(updatedBook)
             }
         } else {
             // New book - check default category preference
@@ -565,7 +560,7 @@ class ExploreViewModel(
             when {
                 // No user categories exist - just add to library directly (like detail screen)
                 userCategories.isEmpty() -> {
-                    addBookToLibraryWithCategories(book, emptyList(), onFavorite)
+                    addBookToLibraryWithCategories(book, emptyList())
                 }
                 // Default category is set (not "Always ask" which is UNCATEGORIZED_ID)
                 defaultCategoryId != Category.UNCATEGORIZED_ID -> {
@@ -574,7 +569,7 @@ class ExploreViewModel(
                     } else {
                         listOf(defaultCategoryId)
                     }
-                    addBookToLibraryWithCategories(book, categoryIds, onFavorite)
+                    addBookToLibraryWithCategories(book, categoryIds)
                 }
                 // Show category selection dialog only when user has created categories
                 else -> {
@@ -613,7 +608,6 @@ class ExploreViewModel(
     fun addBookToLibraryWithCategories(
         book: Book,
         categoryIds: List<Long>,
-        onFavorite: (Book) -> Unit
     ) {
         scope.launch {
             // First add book to library
@@ -637,7 +631,6 @@ class ExploreViewModel(
                 // Sync to remote
                 syncUseCases?.syncBookToRemote?.invoke(updatedBook)
                 
-                onFavorite(updatedBook)
             }
             
             // Dismiss dialog
@@ -648,7 +641,7 @@ class ExploreViewModel(
     /**
      * Update a book in the current state
      */
-    private fun updateBookInState(book: Book) {
+    fun updateBookInState(book: Book) {
         _state.update { currentState ->
             val updatedBooks = currentState.books.map { existingBook ->
                 if (existingBook.key == book.key) book else existingBook
@@ -757,36 +750,5 @@ class ExploreViewModel(
         loadJob?.cancel()
         seenBooks.clear()
         super.onDestroy()
-    }
-}
-
-/**
- * Books state holder for backward compatibility with existing UI code.
- * Provides mutable-like interface over immutable state.
- */
-@Stable
-class BooksStateHolder(private val stateFlow: MutableStateFlow<ExploreScreenState>) {
-    
-    var books: List<Book>
-        get() = stateFlow.value.books
-        set(value) { stateFlow.update { it.copy(books = value) } }
-    
-    var book: Book? = null
-    
-    fun replaceBook(book: Book?) {
-        if (book != null) {
-            stateFlow.update { currentState ->
-                val updatedBooks = currentState.books.map { existingBook ->
-                    if (existingBook.key == book.key) book else existingBook
-                }
-                currentState.copy(books = updatedBooks)
-            }
-            this.book = book
-        }
-    }
-    
-    fun empty() {
-        stateFlow.update { it.copy(books = emptyList()) }
-        book = null
     }
 }

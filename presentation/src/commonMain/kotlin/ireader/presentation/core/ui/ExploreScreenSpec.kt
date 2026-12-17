@@ -7,18 +7,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import ireader.core.source.HttpSource
-import ireader.domain.models.entities.toBookItem
+import ireader.domain.models.entities.Book
 import ireader.domain.utils.extensions.launchIO
 import ireader.i18n.UiText
 import ireader.i18n.resources.*
-import ireader.i18n.resources.query_must_not_be_empty
 import ireader.i18n.resources.source_not_available
 import ireader.presentation.core.IModalSheets
 import ireader.presentation.core.LocalNavigator
@@ -26,7 +23,6 @@ import ireader.presentation.core.NavigationRoutes
 import ireader.presentation.core.ensureAbsoluteUrlForWebView
 import ireader.presentation.core.navigateTo
 import ireader.presentation.core.safePopBackStack
-import ireader.presentation.imageloader.getHeadersMap
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.EmptyScreenComposable
 import ireader.presentation.ui.component.hideKeyboard
@@ -36,7 +32,6 @@ import ireader.presentation.ui.home.explore.ExploreScreen
 import ireader.presentation.ui.home.explore.FilterBottomSheet
 import ireader.presentation.ui.home.explore.viewmodel.ExploreViewModel
 import kotlinx.coroutines.launch
-
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -74,7 +69,6 @@ data class ExploreScreenSpec(
         val source = state.source
         val scope = rememberCoroutineScope()
         
-        val headers = remember { mutableStateOf<Map<String, String>?>(null) }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
         val snackBarHostState = SnackBarListener(vm)
         
@@ -221,22 +215,8 @@ data class ExploreScreenSpec(
                         showmodalSheet = {
                             scope.launchIO { sheetState.partialExpand() }
                         },
-                        headers = { url ->
-                            if (headers.value == null) {
-                                headers.value = (source as? HttpSource)
-                                    ?.getCoverRequest(url)?.second
-                                    ?.getHeadersMap()
-                            }
-                            headers.value
-                        },
-                        onLongClick = { book ->
-                            scope.launchIO {
-                                vm.addToFavorite(book.toBookItem()) { updatedBook ->
-                                    vm.booksState.replaceBook(updatedBook)
-                                }
-                            }
-                        },
-                        getColumnsForOrientation = { isLandscape ->
+                        onLongClick = { book -> scope.launchIO { vm.addToFavorite(book) } },
+                    getColumnsForOrientation = { isLandscape ->
                             vm.getColumnsForOrientation(isLandscape, this)
                         },
                         onListingSelected = { listing ->
@@ -269,29 +249,18 @@ data class ExploreScreenSpec(
      */
     private suspend fun handleBookClick(
         vm: ExploreViewModel,
-        book: ireader.domain.models.entities.BookItem,
+        book: Book,
         navController: androidx.navigation.NavController
     ) {
         try {
-            val state = vm.state.value
-            val bookIndex = book.column.toInt()
-            val selectedBook = state.books.getOrNull(bookIndex)
-            
-            if (selectedBook == null) {
-                vm.showSnackBar(UiText.DynamicString("Book not found"))
-                return
-            }
-            
-            // Use the new promote use case with status - this handles checking if book exists
-            // and returns both the ID and favorite status
-            val result = vm.exploreBookUseCases.promoteToLibrary.fromBookWithStatus(selectedBook)
+            val result = vm.exploreBookUseCases.promoteToLibrary.fromBookWithStatus(book)
             
             if (result != null) {
                 val (bookId, isFavorite) = result
                 
                 // Update local state with the correct ID and favorite status
-                val updatedBook = selectedBook.copy(id = bookId, favorite = isFavorite)
-                vm.booksState.replaceBook(updatedBook)
+                val updatedBook = book.copy(id = bookId, favorite = isFavorite)
+                vm.updateBookInState(updatedBook)
                 
                 // Navigate to book detail
                 navController.navigate(NavigationRoutes.bookDetail(bookId))

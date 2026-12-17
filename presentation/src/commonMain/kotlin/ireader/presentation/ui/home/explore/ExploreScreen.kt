@@ -1,5 +1,6 @@
 package ireader.presentation.ui.home.explore
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -9,7 +10,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.Add
@@ -21,21 +25,22 @@ import ireader.core.source.model.Filter
 import ireader.core.source.model.Listing
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Book
-import ireader.domain.models.entities.BookItem
-import ireader.domain.models.entities.toBook
-import ireader.domain.models.entities.toBookItem
 import ireader.i18n.asString
 import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
-import ireader.presentation.ui.component.ModernLayoutComposable
 import ireader.presentation.ui.component.SimpleCategoryDialog
 import ireader.presentation.ui.component.components.BookShimmerLoading
 import ireader.presentation.ui.component.components.ReaderScrollableTabs
 import ireader.presentation.ui.component.components.SegmentOption
 import ireader.presentation.ui.component.isLandscape
 import ireader.presentation.ui.component.list.BookViewportEffects
+import ireader.presentation.ui.component.list.LayoutComposable
+import ireader.presentation.ui.component.list.PaginationFooter
 import ireader.presentation.ui.component.list.bookGridColumns
+import ireader.presentation.ui.component.list.layouts.BookCoverBadge
+import ireader.presentation.ui.component.list.layouts.BookImage
+import ireader.presentation.ui.component.list.layouts.LinearBookItem
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.viewmodel.ExploreDialog
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
@@ -53,13 +58,12 @@ fun ExploreScreen(
     onFilterClick: () -> Unit,
     getBooks: (query: String?, listing: Listing?, filters: List<Filter<*>>) -> Unit,
     loadItems: (Boolean) -> Unit,
-    onBook: (BookItem) -> Unit,
+    onBook: (Book) -> Unit,
     onAppbarWebView: (url: String) -> Unit,
     onPopBackStack: () -> Unit,
     snackBarHostState: SnackbarHostState,
     showmodalSheet: () -> Unit,
     onLongClick: (Book) -> Unit = {},
-    headers: ((url: String) -> Map<String, String>?)? = null,
     getColumnsForOrientation: CoroutineScope.(Boolean) -> StateFlow<Int>,
     prevPaddingValues: PaddingValues,
     onListingSelected: ((Listing) -> Unit)? = null,
@@ -292,7 +296,7 @@ fun ExploreScreen(
                             columns = columns,
                             onBook = onBook,
                             onLongClick = onLongClick,
-                            headers = headers,
+                            bottomInset = 76.dp,
                             onPosition = vm::saveScrollPosition,
                             onLoadMore = { loadItems(false) },
                         )
@@ -317,9 +321,6 @@ fun ExploreScreen(
                     vm.addBookToLibraryWithCategories(
                         book = dialog.book,
                         categoryIds = selectedIds,
-                        onFavorite = { book ->
-                            // Book was added to library with categories
-                        }
                     )
                 }
             )
@@ -329,18 +330,17 @@ fun ExploreScreen(
 }
 
 @Composable
-internal fun ExploreBooks(
+fun ExploreBooks(
     state: ExploreScreenState,
     columns: Int,
-    onBook: (BookItem) -> Unit,
+    onBook: (Book) -> Unit,
     onLongClick: (Book) -> Unit,
-    headers: ((String) -> Map<String, String>?)?,
     onPosition: (Int, Int) -> Unit,
     onLoadMore: () -> Unit,
+    modifier: Modifier = Modifier,
+    bottomInset: Dp = 0.dp,
 ) {
-    val books = remember(state.books) {
-        state.books.mapIndexed { index, book -> book.toBookItem().copy(column = index.toLong()) }
-    }
+    val books = state.books
     key(state.layout, state.isSearchModeEnabled) {
         val list = rememberLazyListState(state.savedScrollIndex, state.savedScrollOffset)
         val grid = rememberLazyGridState(state.savedScrollIndex, state.savedScrollOffset)
@@ -352,20 +352,82 @@ internal fun ExploreBooks(
             onPosition = onPosition,
             onLoadMore = onLoadMore.takeUnless { state.endReached || state.isLoading || state.error != null },
         )
-        ModernLayoutComposable(
-            books = books,
+        LayoutComposable(
+            itemCount = books.size,
             layout = state.layout,
             scrollState = list,
             gridState = grid,
-            onClick = onBook,
-            isLoading = state.isLoading,
-            showInLibraryBadge = true,
-            onLongClick = { book -> onLongClick(book.toBook()) },
-            headers = headers,
-            keys = { it.key.ifBlank { it.column.toString() } },
             columns = columns,
-        )
+            key = { index -> books[index].key.takeIf { it.isNotBlank() } ?: index },
+            modifier = modifier,
+            bottomInset = bottomInset,
+            footer = if (state.isLoading) { { PaginationFooter() } } else null,
+        ) { index ->
+            val book = books[index]
+            CatalogBook(
+                book = book,
+                layout = state.layout,
+                onClick = { onBook(book) },
+                onLongClick = { onLongClick(book) },
+            )
+        }
     }
+}
+
+@Composable
+private fun CatalogBook(book: Book, layout: DisplayMode, onClick: () -> Unit, onLongClick: () -> Unit) {
+    if (layout == DisplayMode.List) {
+        LinearBookItem(
+            book = book,
+            author = book.author,
+            modifier = Modifier.combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick),
+        ) {
+            if (book.description.isNotBlank()) {
+                Text(
+                    text = book.description,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (book.favorite) InLibraryBadge()
+                Text(
+                    text = "#${book.sourceId}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    } else {
+        BookImage(
+            book = book,
+            ratio = 2f / 3f,
+            author = book.author,
+            onlyCover = layout == DisplayMode.OnlyCover,
+            comfortableMode = layout == DisplayMode.ComfortableGrid,
+            onClick = { onClick() },
+            onLongClick = { onLongClick() },
+        ) {
+            if (book.favorite) InLibraryBadge(Modifier.padding(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun InLibraryBadge(modifier: Modifier = Modifier) {
+    BookCoverBadge(
+        text = localize(Res.string.in_library),
+        backgroundColor = MaterialTheme.colorScheme.primaryContainer,
+        textColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = modifier,
+    )
 }
 
 /**

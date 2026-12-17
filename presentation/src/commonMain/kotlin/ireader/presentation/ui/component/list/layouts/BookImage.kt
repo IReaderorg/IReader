@@ -43,6 +43,7 @@ fun BookImage(
     header: ((url: String) -> Map<String, String>?)? = null,
     onlyCover: Boolean = false,
     comfortableMode: Boolean = false,
+    author: String = "",
     performanceConfig: PerformanceConfig = LocalPerformanceConfig.current,
     badge: @Composable BoxScope.() -> Unit,
 ) {
@@ -80,7 +81,7 @@ fun BookImage(
                 } else null
             )
             if (!onlyCover && !comfortableMode) {
-                CompactBookTitle(book.title, Modifier.align(Alignment.BottomStart))
+                CompactBookTitle(book.title, Modifier.align(Alignment.BottomStart), author)
             }
             if (selected) {
                 Box(
@@ -99,35 +100,53 @@ fun BookImage(
         }
 
         if (comfortableMode) {
-            Text(
-                text = book.title,
-                modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp).fillMaxWidth(),
-                style = MaterialTheme.typography.labelLarge,
+            BookCaption(
+                title = book.title,
+                author = author,
                 color = if (selected) colors.primary else colors.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                modifier = Modifier.padding(top = 7.dp, start = 2.dp, end = 2.dp),
             )
         }
     }
 }
 
 @Composable
-private fun CompactBookTitle(title: String, modifier: Modifier = Modifier) {
+private fun CompactBookTitle(title: String, modifier: Modifier = Modifier, author: String = "") {
     val scrim = remember {
         Brush.verticalGradient(
             0f to Color.Transparent,
-            0.45f to Color.Black.copy(alpha = 0.65f),
-            1f to Color.Black.copy(alpha = 0.9f)
+            0.45f to Color.Black.copy(alpha = 0.68f),
+            1f to Color.Black.copy(alpha = 0.94f),
         )
     }
-    Text(
-        text = title,
-        modifier = modifier.fillMaxWidth().background(scrim)
-            .padding(start = 8.dp, end = 8.dp, top = 28.dp, bottom = 9.dp),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
+    BookCaption(
+        title = title,
+        author = author,
         color = Color.White,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis
+        modifier = modifier.fillMaxWidth().background(scrim)
+            .padding(start = 10.dp, end = 10.dp, top = 32.dp, bottom = 10.dp),
     )
+}
+
+@Composable
+private fun BookCaption(title: String, author: String, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (author.isNotBlank()) {
+            Text(
+                text = author,
+                style = MaterialTheme.typography.bodySmall,
+                color = color.copy(alpha = 0.84f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
