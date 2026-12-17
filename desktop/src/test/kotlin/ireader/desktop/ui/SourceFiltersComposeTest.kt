@@ -1,5 +1,6 @@
 package ireader.desktop.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -10,18 +11,24 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import ireader.core.source.model.Command
 import ireader.core.source.model.Filter
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.apply
 import ireader.i18n.resources.reset
+import ireader.presentation.ui.component.reusable_composable.TextField
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.FilterBottomSheet
 import kotlin.test.Test
@@ -31,6 +38,59 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class SourceFiltersComposeTest {
+    @Test
+    fun sourceCommandsKeepTheirOwnLabelsAndUpdateOnlyTheEditedValue() = runComposeUiTest {
+        val chapter = Command.Chapter.Text("Chapter name", "Intro")
+        val text = Command.Text("Range", "1-20", "From and to")
+        val generic: Command<String> = Command.Text("Prefix", "Part")
+        setContent {
+            MaterialTheme {
+                Column(Modifier.width(300.dp)) {
+                    TextField(chapter) { chapter.value = it }
+                    TextField(text) { text.value = it }
+                    TextField(generic, onUpdate = { generic.value = it }, hint = "Text")
+                }
+            }
+        }
+        onNodeWithText("Chapter name").assertIsDisplayed()
+        onNodeWithText("Range").assertIsDisplayed()
+        onNodeWithText("Prefix").assertIsDisplayed()
+        onAllNodes(hasSetTextAction())[1].performTextReplacement("3-6")
+        assertEquals("3-6", text.value)
+        assertEquals("Intro", chapter.value)
+        assertEquals("Part", generic.value)
+    }
+
+    @Test
+    fun textFilterKeepsItsLabelAndEditWhenRecycledBeforeApply() = runComposeUiTest {
+        val author = Filter.Author()
+        val strings = LocalizeHelper()
+        val filters = listOf(author) + List(60) { Filter.Check("Genre $it") }
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    FilterBottomSheet(
+                        modifier = Modifier.width(320.dp).height(440.dp),
+                        filters = filters,
+                        onApply = {},
+                        onReset = {}
+                    )
+                }
+            }
+        }
+        val field = onNode(hasSetTextAction())
+        field.performTextInput("Clara")
+        onNodeWithText("Author").assertIsDisplayed()
+        val list = onNode(hasScrollToIndexAction())
+        list.performScrollToIndex(60)
+        onNodeWithText("Genre 59").assertIsDisplayed()
+        list.performScrollToIndex(0)
+        field.assertTextContains("Clara")
+        assertEquals("", author.value)
+        onNodeWithText(strings.localize(Res.string.apply)).performClick()
+        assertEquals("Clara", author.value)
+    }
+
     @Test
     fun groupedEditsSurviveCollapseAndLeaveTheCurrentRequestAloneUntilApply() = runComposeUiTest {
         val genre = Filter.Genre("Adventure", allowsExclusion = true)
