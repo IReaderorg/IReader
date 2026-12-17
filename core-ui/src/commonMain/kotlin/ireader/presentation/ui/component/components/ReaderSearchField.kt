@@ -54,10 +54,15 @@ fun ReaderSearchField(
     hint: String = localize(Res.string.search_hint),
     onClose: (() -> Unit)? = null,
     onClear: () -> Unit = { onValueChange("") },
-    focusRequester: FocusRequester = remember { FocusRequester() }
+    focusRequester: FocusRequester = remember { FocusRequester() },
+    requestInitialFocus: Boolean = true
 ) {
     ReaderGlassSurface(modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        ReaderSearchInput(query, onValueChange, onConfirm, hint, onClose, onClear, focusRequester)
+        ReaderSearchInput(
+            query, onValueChange, onConfirm, hint,
+            onClose = onClose, onClear = onClear, focusRequester = focusRequester,
+            requestInitialFocus = requestInitialFocus
+        )
     }
 }
 
@@ -68,16 +73,18 @@ fun ReaderSearchInput(
     onValueChange: (String) -> Unit,
     onConfirm: () -> Unit,
     hint: String,
+    modifier: Modifier = Modifier,
     onClose: (() -> Unit)? = null,
     onClear: () -> Unit = { onValueChange("") },
     focusRequester: FocusRequester = remember { FocusRequester() },
-    showIcon: Boolean = true
+    showIcon: Boolean = true,
+    requestInitialFocus: Boolean = true
 ) {
     val colors = MaterialTheme.colorScheme
     val keyboard = LocalSoftwareKeyboardController.current
     val field = rememberSearchState(query, onValueChange)
     val empty by remember(field) { derivedStateOf { field.text.isEmpty() } }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BasicTextField(
             state = field,
             modifier = Modifier.weight(1f).focusRequester(focusRequester),
@@ -110,7 +117,7 @@ fun ReaderSearchInput(
             }
         }
     }
-    LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
+    if (requestInitialFocus) LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
 }
 
 @Composable

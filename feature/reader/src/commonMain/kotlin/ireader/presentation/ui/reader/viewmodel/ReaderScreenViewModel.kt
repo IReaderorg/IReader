@@ -1342,7 +1342,7 @@ class ReaderScreenViewModel(
                         fontFamily = ireader.domain.models.common.FontFamilyModel.Custom(fontName)
                     )
                 )
-
+                selectedFontId.value = ""
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

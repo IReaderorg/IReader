@@ -1,5 +1,14 @@
 package ireader.desktop.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import kotlinx.collections.immutable.persistentListOf
+import ireader.i18n.resources.cancel
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import ireader.i18n.resources.clear_search
+import ireader.i18n.resources.no_results_found
+import ireader.i18n.resources.delete_font_1
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import ireader.domain.models.fonts.CustomFont
@@ -42,6 +51,43 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class ReaderTypographyComposeTest {
+    @Test
+    fun searchCoversLocalAndOnlineFontsAndKeepsSelectionAndDeletionSeparate() = runComposeUiTest {
+        val strings = LocalizeHelper()
+        val custom = CustomFont(id = "a", name = "My local font", filePath = "fixture", dateAdded = 0L)
+        val remote = custom.copy(id = "b", name = "Lora", filePath = "", isSystemFont = true)
+        val calls = mutableListOf<String>()
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    Box(Modifier.size(304.dp, 344.dp)) {
+                        FontPicker(
+                            selectedFontId = custom.id,
+                            customFonts = persistentListOf(custom),
+                            systemFonts = persistentListOf(remote),
+                            onChoose = { calls += it.id },
+                            onDeleteFont = { calls += "delete $it" }
+                        )
+                    }
+                }
+            }
+        }
+        val field = onNode(hasSetTextAction())
+        field.assertIsNotFocused().performTextInput("Missing")
+        onNodeWithText(strings.localize(Res.string.no_results_found)).assertIsDisplayed()
+        onNodeWithText(custom.name).assertDoesNotExist()
+        field.performTextReplacement("LOCAL")
+        onNodeWithText(custom.name).assertIsDisplayed().assertIsSelected()
+        onNodeWithText(remote.name).assertDoesNotExist()
+        val remove = onNodeWithContentDescription(strings.localize(Res.string.delete_font_1))
+        remove.assertHeightIsAtLeast(48.dp).performClick()
+        runOnIdle { assertEquals(emptyList(), calls) }
+        onNodeWithText(strings.localize(Res.string.cancel)).performClick()
+        onNodeWithContentDescription(strings.localize(Res.string.clear_search)).performClick()
+        onNodeWithText(remote.name).performScrollTo().performClick()
+        runOnIdle { assertEquals(listOf(remote.id), calls) }
+    }
+
     @Test
     fun presetsAlignmentAndFontControlsRemainAccessibleAtLargeScale() = runComposeUiTest {
         val strings = LocalizeHelper()
@@ -100,13 +146,16 @@ class ReaderTypographyComposeTest {
 @Composable
 internal fun TestFontPicker(selected: String, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
     FontPicker(
+        modifier = Modifier.fillMaxSize(),
         selectedFontId = selected,
-        customFonts = emptyList(),
+        customFonts = persistentListOf(),
         systemFonts = listOf("Lora", "Roboto", "Open Sans").map {
             CustomFont(id = it, name = it, filePath = "", isSystemFont = true, dateAdded = 0L)
+        }.toImmutableList(),
+        onChoose = {
+            onSelect(it.id)
+            onDismiss()
         },
-        onFontSelected = { onSelect(it); onDismiss() },
-        onImportFont = {},
         onDeleteFont = {}
     )
 }

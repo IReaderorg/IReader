@@ -1,5 +1,6 @@
 package ireader.presentation.ui.reader.components
 
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -421,63 +422,26 @@ fun FontPickerTab(
     vm: ReaderScreenViewModel,
     onSelect: () -> Unit = {}
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    
-    // Convert Google Fonts list to CustomFont format for display
-    val googleFonts = remember(vm.fonts) {
-        vm.fonts.map { fontName ->
+    val systemFonts = remember(vm.fonts) {
+        vm.fonts.map { name ->
             ireader.domain.models.fonts.CustomFont(
-                id = "google_${fontName.lowercase().replace(" ", "_")}",
-                name = fontName,
-                filePath = "", // Empty for Google Fonts
-                isSystemFont = true,
-                dateAdded = 0L
+                id = "google_$name", name = name, filePath = "", isSystemFont = true, dateAdded = 0L
             )
-        }
+        }.toImmutableList()
     }
-    
-    // Determine the currently selected font ID
-    // Check both the selectedFontId (for custom fonts) and the font preference (for Google Fonts)
-    val fontPref = vm.font
-    val currentSelectedId = remember(vm.selectedFontId.value, fontPref.value) {
-        val customFontId = vm.selectedFontId.value
-        val googleFontName = fontPref.value.name
-        
-        when {
-            customFontId.isNotEmpty() -> customFontId
-            googleFontName.isNotEmpty() -> "google_${googleFontName.lowercase().replace(" ", "_")}"
-            else -> ""
-        }
-    }
-
-    
+    val custom = remember(vm.customFonts) { vm.customFonts.toImmutableList() }
+    val currentName = vm.font.value.name
+    val selected = vm.selectedFontId.value.takeIf { id -> custom.any { it.id == id && it.name == currentName } }
+        ?: "google_$currentName"
     FontPicker(
-        selectedFontId = currentSelectedId,
-        customFonts = vm.customFonts,
-        systemFonts = googleFonts, // Use Google Fonts as system fonts
-        onFontSelected = { fontId ->
-            // If it's a Google Font, download and apply it asynchronously
-            if (fontId.startsWith("google_")) {
-                val fontName = googleFonts.find { it.id == fontId }?.name
-                if (fontName != null) {
-                    vm.selectGoogleFont(fontName)
-                }
-            } else {
-                // Custom font - clear Google Font preference and set custom font
-                vm.platformUiPreferences.font().set(
-                    ireader.domain.preferences.models.FontType(
-                        name = "Default",
-                        fontFamily = ireader.domain.models.common.FontFamilyModel.Default
-                    )
-                )
-                vm.selectFont(fontId)
-            }
+        selectedFontId = selected,
+        customFonts = custom,
+        systemFonts = systemFonts,
+        onChoose = { font ->
+            if (font.isSystemFont) vm.selectGoogleFont(font.name) else vm.selectFont(font.id)
             onSelect()
         },
-        onImportFont = { /* Import button removed */ },
-        onDeleteFont = { fontId ->
-            vm.deleteFont(fontId)
-        },
+        onDeleteFont = vm::deleteFont,
         isLoading = vm.fontsLoading,
         modifier = Modifier.fillMaxSize()
     )

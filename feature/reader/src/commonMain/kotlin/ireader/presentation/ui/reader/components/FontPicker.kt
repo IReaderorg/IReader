@@ -1,400 +1,231 @@
 package ireader.presentation.ui.reader.components
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.Check
 import ireader.core.icons.filled.Delete
-import ireader.core.icons.filled.FileUpload
-import ireader.core.icons.filled.Search
-import ireader.core.icons.filled.ExpandMore
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import ireader.domain.models.fonts.CustomFont
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.*
+import ireader.i18n.resources.action_cannot_be_undone
+import ireader.i18n.resources.all_google_fonts
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.custom_fonts
+import ireader.i18n.resources.delete
+import ireader.i18n.resources.delete_font
+import ireader.i18n.resources.delete_font_1
+import ireader.i18n.resources.enter_font_name
+import ireader.i18n.resources.font_name
+import ireader.i18n.resources.import_action
+import ireader.i18n.resources.import_font
+import ireader.i18n.resources.loading_fonts
+import ireader.i18n.resources.no_results_found
+import ireader.i18n.resources.popular_fonts
+import ireader.i18n.resources.search_fonts
+import ireader.i18n.resources.the_quick_brown_fox_jumps_over_the_lazy_dog
+import ireader.presentation.ui.component.components.PillIndication
+import ireader.presentation.ui.component.components.ReaderSearchField
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import kotlinx.collections.immutable.ImmutableList
 
-// Page size for lazy loading fonts
-private const val FONTS_PAGE_SIZE = 20
+private val popularNames = listOf(
+    "Lora", "Merriweather", "Roboto", "Open Sans", "Lato", "Montserrat", "Playfair Display", "PT Serif"
+).mapIndexed { index, name -> name.lowercase() to index }.toMap()
 
-/**
- * Font picker composable that displays system and custom fonts with lazy loading
- */
 @Composable
 fun FontPicker(
     selectedFontId: String,
-    customFonts: List<CustomFont>,
-    systemFonts: List<CustomFont>,
-    onFontSelected: (String) -> Unit,
-    onImportFont: () -> Unit,
+    customFonts: ImmutableList<CustomFont>,
+    systemFonts: ImmutableList<CustomFont>,
+    onChoose: (CustomFont) -> Unit,
     onDeleteFont: (String) -> Unit,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    var fontToDelete by remember { mutableStateOf<CustomFont?>(null) }
-    var searchQuery by remember { mutableStateOf("") }
-    
-    // Lazy loading state - how many fonts to show
-    var visibleFontsCount by remember { mutableStateOf(FONTS_PAGE_SIZE) }
-    val listState = rememberLazyListState()
-    
-    // Define popular fonts
-    val popularFontNames = listOf(
-        "Lora",
-        "Merriweather",
-        "Roboto",
-        "Open Sans",
-        "Lato",
-        "Montserrat",
-        "Playfair Display",
-        "PT Serif"
+    var toDelete by remember { mutableStateOf<CustomFont?>(null) }
+    var query by remember { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    val list = rememberLazyListState()
+    val (popular, other) = remember(systemFonts) {
+        val (first, rest) = systemFonts.partition { it.name.lowercase() in popularNames }
+        first.sortedBy { popularNames[it.name.lowercase()] } to rest
+    }
+    val matches = remember(customFonts, popular, other, query) {
+        val term = query.trim()
+        fun List<CustomFont>.matching() = if (term.isEmpty()) this else filter {
+            it.name.contains(term, ignoreCase = true)
+        }
+        listOf(customFonts.matching(), popular.matching(), other.matching())
+    }
+    val labels = listOf(
+        localize(Res.string.custom_fonts), localize(Res.string.popular_fonts), localize(Res.string.all_google_fonts)
     )
-    
-    // Filter fonts based on search query and separate popular fonts
-    val (popularFonts, otherFonts) = remember(systemFonts, searchQuery) {
-        if (searchQuery.isBlank()) {
-            val popular = systemFonts.filter { font -> 
-                popularFontNames.any { it.equals(font.name, ignoreCase = true) }
-            }.sortedBy { font -> 
-                popularFontNames.indexOfFirst { it.equals(font.name, ignoreCase = true) }
+    LaunchedEffect(query) { list.scrollToItem(0) }
+    Column(modifier.fillMaxWidth()) {
+        ReaderSearchField(
+            query = query,
+            onValueChange = { query = it },
+            hint = localize(Res.string.search_fonts),
+            onConfirm = { focus.clearFocus() },
+            requestInitialFocus = false,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            state = list,
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            matches.forEachIndexed { index, fonts ->
+                fontSection(labels[index], fonts, selectedFontId, onChoose, onDelete = { toDelete = it })
             }
-            val others = systemFonts.filter { font -> 
-                popularFontNames.none { it.equals(font.name, ignoreCase = true) }
+            if (isLoading || matches.all { it.isEmpty() }) {
+                item { FontListStatus(isLoading) }
             }
-            Pair(popular, others)
-        } else {
-            val filtered = systemFonts.filter { it.name.contains(searchQuery, ignoreCase = true) }
-            val popular = filtered.filter { font -> 
-                popularFontNames.any { it.equals(font.name, ignoreCase = true) }
-            }.sortedBy { font -> 
-                popularFontNames.indexOfFirst { it.equals(font.name, ignoreCase = true) }
-            }
-            val others = filtered.filter { font -> 
-                popularFontNames.none { it.equals(font.name, ignoreCase = true) }
-            }
-            Pair(popular, others)
         }
     }
-    
-    // Lazy loaded other fonts - only show visibleFontsCount items
-    val visibleOtherFonts = remember(otherFonts, visibleFontsCount) {
-        otherFonts.take(visibleFontsCount)
+    toDelete?.let { font ->
+        ConfirmFontDeletion(font, onDismiss = { toDelete = null }, onConfirm = {
+            toDelete = null
+            onDeleteFont(font.id)
+        })
     }
-    
-    val hasMoreFonts = otherFonts.size > visibleFontsCount
-    
-    // Reset visible count when search changes
-    LaunchedEffect(searchQuery) {
-        visibleFontsCount = FONTS_PAGE_SIZE
-    }
-    
-    // Auto-load more when scrolling near the end
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
-            .collect { lastVisibleIndex ->
-                if (lastVisibleIndex != null && hasMoreFonts) {
-                    val totalItems = popularFonts.size + visibleOtherFonts.size + customFonts.size + 3 // +3 for headers
-                    if (lastVisibleIndex >= totalItems - 5) {
-                        // Load more fonts when near the end
-                        visibleFontsCount = (visibleFontsCount + FONTS_PAGE_SIZE).coerceAtMost(otherFonts.size)
-                    }
-                }
-            }
-    }
-    
-    Column(modifier = modifier.fillMaxWidth()) {
-        // Search bar
-        if (systemFonts.isNotEmpty()) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                placeholder = { Text(localizeHelper.localize(Res.string.search_fonts)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = localizeHelper.localize(Res.string.search)
-                    )
-                },
-                singleLine = true,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+}
+
+private fun LazyListScope.fontSection(
+    title: String,
+    fonts: List<CustomFont>,
+    selectedId: String,
+    onChoose: (CustomFont) -> Unit,
+    onDelete: (CustomFont) -> Unit
+) {
+    if (fonts.isEmpty()) return
+    item(contentType = "heading") {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Text(
+                fonts.size.toString(), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
             )
         }
-        
-        if (isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = localizeHelper.localize(Res.string.loading_fonts),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
-                state = listState,
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Popular Fonts Section - always show all popular fonts
-                if (popularFonts.isNotEmpty()) {
-                    item(key = "popular_header") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 16.dp, bottom = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = localizeHelper.localize(Res.string.popular_fonts),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "${popularFonts.size} fonts",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    
-                    items(
-                        items = popularFonts,
-                        key = { "popular_${it.id}" }
-                    ) { font ->
-                        FontItem(
-                            font = font,
-                            isSelected = selectedFontId == font.id,
-                            onClick = { onFontSelected(font.id) },
-                            onDelete = null
-                        )
-                    }
-                }
-                
-                // Other Google Fonts Section - lazy loaded
-                if (visibleOtherFonts.isNotEmpty()) {
-                    item(key = "other_header") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 16.dp, bottom = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = localizeHelper.localize(Res.string.all_google_fonts),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "${visibleOtherFonts.size}/${otherFonts.size} fonts",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    
-                    items(
-                        items = visibleOtherFonts,
-                        key = { "other_${it.id}" }
-                    ) { font ->
-                        FontItem(
-                            font = font,
-                            isSelected = selectedFontId == font.id,
-                            onClick = { onFontSelected(font.id) },
-                            onDelete = null
-                        )
-                    }
-                    
-                    // Load more button if there are more fonts
-                    if (hasMoreFonts) {
-                        item(key = "load_more") {
-                            TextButton(
-                                onClick = { 
-                                    visibleFontsCount = (visibleFontsCount + FONTS_PAGE_SIZE).coerceAtMost(otherFonts.size)
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ExpandMore,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Load more (${otherFonts.size - visibleFontsCount} remaining)")
-                            }
-                        }
-                    }
-                }
-                
-                // Custom Fonts Section
-                if (customFonts.isNotEmpty()) {
-                    item(key = "custom_header") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 16.dp, bottom = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = localizeHelper.localize(Res.string.custom_fonts),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "${customFonts.size} fonts",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    
-                    items(
-                        items = customFonts,
-                        key = { "custom_${it.id}" }
-                    ) { font ->
-                        FontItem(
-                            font = font,
-                            isSelected = selectedFontId == font.id,
-                            onClick = { onFontSelected(font.id) },
-                            onDelete = { fontToDelete = font }
-                        )
-                    }
-                }
-            }
-        }
     }
-    
-    // Confirmation dialog for font deletion
-    fontToDelete?.let { font ->
-        AlertDialog(
-            onDismissRequest = { fontToDelete = null },
-            title = { Text(localizeHelper.localize(Res.string.delete_font)) },
-            text = { Text("Are you sure you want to delete \"${font.name}\"? This action cannot be undone.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteFont(font.id)
-                        fontToDelete = null
-                    }
-                ) {
-                    Text(localize(Res.string.delete), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { fontToDelete = null }) {
-                    Text(localizeHelper.localize(Res.string.cancel))
-                }
-
-            }
+    items(fonts, key = { it.id }, contentType = { "font" }) { font ->
+        FontItem(
+            font, font.id == selectedId, onClick = { onChoose(font) },
+            onDelete = if (font.isSystemFont) null else ({ onDelete(font) })
         )
     }
 }
 
-/**
- * Individual font item in the list
- */
 @Composable
-private fun FontItem(
-    font: CustomFont,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    onDelete: (() -> Unit)?,
-    modifier: Modifier = Modifier
-) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-        )
+private fun FontItem(font: CustomFont, selected: Boolean, onClick: () -> Unit, onDelete: (() -> Unit)?) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(if (selected) colors.primaryContainer else Color.Transparent),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.weight(1f).heightIn(min = 56.dp)
+                .selectable(
+                    selected = selected, onClick = onClick, role = Role.RadioButton,
+                    interactionSource = null, indication = PillIndication(colors.primary)
+                ).padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = font.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
+                    font.name, style = MaterialTheme.typography.titleSmall,
+                    color = if (selected) colors.onPrimaryContainer else colors.onSurface
                 )
-                
-                // Font preview
                 Text(
-                    text = localizeHelper.localize(Res.string.the_quick_brown_fox_jumps_over_the_lazy_dog),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.padding(top = 4.dp)
+                    localize(Res.string.the_quick_brown_fox_jumps_over_the_lazy_dog),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
                 )
             }
-            
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = localizeHelper.localize(Res.string.selected),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-                
-                if (onDelete != null) {
-                    IconButton(onClick = onDelete) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = localizeHelper.localize(Res.string.delete_font_1),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
+            if (selected) Icon(Icons.Default.Check, null, Modifier.size(20.dp), tint = colors.onPrimaryContainer)
+        }
+        if (onDelete != null) {
+            IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.Delete, localize(Res.string.delete_font_1), tint = colors.error)
             }
         }
     }
+}
+
+@Composable
+private fun FontListStatus(loading: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        Text(
+            localize(if (loading) Res.string.loading_fonts else Res.string.no_results_found),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ConfirmFontDeletion(font: CustomFont, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(localize(Res.string.delete_font)) },
+        text = { Text(font.name + "\n\n" + localize(Res.string.action_cannot_be_undone)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(localize(Res.string.delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(localize(Res.string.cancel)) } }
+    )
 }
 
 /**

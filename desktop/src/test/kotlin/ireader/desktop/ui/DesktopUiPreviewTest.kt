@@ -1,5 +1,6 @@
 package ireader.desktop.ui
 
+import ireader.i18n.resources.fonts
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -387,6 +388,15 @@ class DesktopUiPreviewTest {
     }
 
     @Test
+    fun readerFonts() = runComposeUiTest {
+        showPage(null) { ReadingPreview(expanded = false, settings = true) }
+        onNodeWithText(strings.localize(Res.string.fonts)).performClick()
+        onNode(hasSetTextAction()).assertIsDisplayed()
+        onNodeWithText("Lora").assertIsSelected()
+        snapshot("reader-fonts")
+    }
+
+    @Test
     fun readingAppearanceControlsInDarkMode() = runComposeUiTest {
         showPage(null, dark = true) { ReadingPreview(expanded = false, settings = true) }
         onNodeWithText("Lora").assertIsDisplayed()
@@ -449,7 +459,11 @@ class DesktopUiPreviewTest {
                     androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                 )
         ) {
-            ReaderSettingsPanel(reducedMotion = true) {
+            ReaderSettingsPanel(reducedMotion = true) { page ->
+                if (page == 3) {
+                    TestFontPicker(font.value, { font.value = it }, {})
+                    return@ReaderSettingsPanel
+                }
                 ReaderTypographyControls(
                     presets = presets, isActive = { it.id == "default" }, onPreset = {},
                     fontName = font.value,
