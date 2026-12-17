@@ -4,7 +4,6 @@ import ireader.presentation.ui.component.navigationContentPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import ireader.core.icons.Icons
@@ -41,6 +40,7 @@ import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.settings.components.SettingsSwitchItem
 import ireader.presentation.ui.component.components.PreferenceRow
 import ireader.presentation.ui.settings.components.SettingsItem
+import ireader.presentation.ui.settings.components.SettingsList
 import ireader.presentation.ui.settings.components.SettingsSectionHeader
 import kotlinx.coroutines.launch
 
@@ -65,28 +65,23 @@ fun MoreScreen(
     onReadingBuddy: () -> Unit = {},
     onSpiritStoneShop: () -> Unit = {},
 ) {
-    Box(
-        modifier = modifier.fillMaxSize().windowInsetsPadding(windowInsets),
-        contentAlignment = Alignment.TopCenter
+    SettingsList(
+        modifier = modifier.windowInsetsPadding(windowInsets),
+        state = listState,
+        contentPadding = navigationContentPadding(bottom = 24.dp),
     ) {
-        LazyColumn(
-            modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
-            state = listState,
-            contentPadding = navigationContentPadding(bottom = 24.dp)
-        ) {
-            item(key = "header") { MoreHeader() }
-            item(key = "preferences") {
-                MorePreferences(incognitoEnabled, onIncognitoChange, onSettings)
-            }
-            item(key = "library") {
-                LibraryTools(onDownloadScreen, onCategory, onBackupScreen)
-            }
-            item(key = "profile") {
-                AccountTools(cloudEnabled, onWeb3Profile, onReadingBuddy, onCommunityHub, onSpiritStoneShop)
-            }
-            item(key = "support") {
-                SupportTools(onAbout, onHelp, onDonation)
-            }
+        item(key = "header") { MoreHeader() }
+        item(key = "preferences") {
+            MorePreferences(incognitoEnabled, onIncognitoChange, onSettings)
+        }
+        item(key = "library") {
+            LibraryTools(onDownloadScreen, onCategory, onBackupScreen)
+        }
+        item(key = "profile") {
+            AccountTools(cloudEnabled, onWeb3Profile, onReadingBuddy, onCommunityHub, onSpiritStoneShop)
+        }
+        item(key = "support") {
+            SupportTools(onAbout, onHelp, onDonation)
         }
     }
 }
@@ -314,7 +309,7 @@ fun SetupLayout(
     items: List<SettingsSection>,
     padding: PaddingValues? = null,
 ) {
-    LazyColumn(
+    SettingsList(
         modifier = if (padding != null) modifier.padding(padding) else modifier,
     ) {
         items.forEach {
