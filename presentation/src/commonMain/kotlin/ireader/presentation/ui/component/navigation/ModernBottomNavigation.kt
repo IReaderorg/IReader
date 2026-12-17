@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import ireader.presentation.ui.component.components.PillIndication
 import ireader.presentation.ui.component.components.ReaderGlassSurface
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -134,7 +135,13 @@ private fun DestinationItem(
                     )
                 }
             }
-            .selectable(selected = selected, enabled = enabled, role = Role.Tab) {
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.Tab,
+                interactionSource = null,
+                indication = PillIndication(colors.primary)
+            ) {
                 // The first tap navigates immediately. A second tap opens the tab's shortcut.
                 val elapsed = lastTap?.elapsedNow()?.inWholeMilliseconds
                 if (selected && onDoubleClick != null && elapsed != null && elapsed < timeout) {

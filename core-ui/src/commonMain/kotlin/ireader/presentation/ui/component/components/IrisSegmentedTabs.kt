@@ -72,7 +72,12 @@ fun IrisSegmentedTabs(
                     .fillMaxHeight()
                     .heightIn(min = 48.dp)
                     .clip(CircleShape)
-                    .selectable(selected = active, role = Role.Tab) {
+                    .selectable(
+                        selected = active,
+                        role = Role.Tab,
+                        interactionSource = null,
+                        indication = PillIndication(MaterialTheme.colorScheme.primary)
+                    ) {
                         if (!active) onSelectedChange(index)
                     }
                     .padding(horizontal = 8.dp, vertical = 6.dp)

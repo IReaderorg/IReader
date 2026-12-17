@@ -54,18 +54,19 @@ fun ReaderGlassSurface(
 
 private fun Modifier.glassTint(shape: Shape, surface: Color, accent: Color) = drawWithCache {
     val dark = surface.luminance() < 0.4f
-    val tint = lerp(surface, accent, if (dark) 0.13f else 0.09f)
+    // A darker lens needs more tint to protect light text when it floats over a white page.
+    val tint = lerp(surface, accent, if (dark) 0.19f else 0.13f)
     val sheen = Brush.linearGradient(
-        0f to lerp(tint, Color.White, if (dark) 0.07f else 0.4f).copy(alpha = 0.94f),
-        0.55f to surface.copy(alpha = 0.86f),
-        1f to tint.copy(alpha = 0.94f)
+        0f to lerp(tint, Color.White, if (dark) 0.08f else 0.5f).copy(alpha = 0.89f),
+        0.42f to surface.copy(alpha = if (dark) 0.81f else 0.7f),
+        0.78f to tint.copy(alpha = if (dark) 0.84f else 0.73f),
+        1f to surface.copy(alpha = 0.8f)
     )
     val rim = Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (dark) 0.28f else 0.95f),
-            accent.copy(alpha = 0.09f),
-            accent.copy(alpha = if (dark) 0.19f else 0.22f)
-        )
+        0f to Color.White.copy(alpha = if (dark) 0.38f else 1f),
+        0.4f to Color.White.copy(alpha = if (dark) 0.13f else 0.54f),
+        0.8f to accent.copy(alpha = if (dark) 0.21f else 0.11f),
+        1f to accent.copy(alpha = if (dark) 0.32f else 0.23f)
     )
     val outline = shape.createOutline(size, layoutDirection, this)
     val stroke = Stroke(width = 2.dp.toPx())

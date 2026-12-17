@@ -2,6 +2,7 @@ package ireader.desktop.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -10,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import ireader.core.icons.Icons
@@ -34,6 +37,7 @@ import ireader.presentation.ui.component.navigation.ModernNavigationItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class GlassNavigationComposeTest {
@@ -65,6 +69,58 @@ class GlassNavigationComposeTest {
         val fast = bar.captureToImage().toPixelMap()
         assertEquals(Color.White, fast[160, 16])
         assertEquals(Color.White, fast[160, fast.height - 16])
+    }
+
+    @Test
+    fun glassShowsTheBackdropWithoutLosingTheLightSurface() = runComposeUiTest {
+        val page = mutableStateOf(Color.White)
+        setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp).background(page.value).testTag("glass")) {
+                    ModernBottomNavigationBar(containerColor = Color.White) {
+                        Spacer(Modifier.height(56.dp))
+                    }
+                }
+            }
+        }
+        val glass = onNodeWithTag("glass")
+        val white = glass.captureToImage().toPixelMap()[160, 38]
+        page.value = Color.Black
+        val black = glass.captureToImage().toPixelMap()[160, 38]
+        assertTrue(white.red - black.red > 0.22f, "Let the backdrop color show through the lens")
+        assertTrue(black.red > 0.61f, "Keep a legible base over dark content")
+    }
+
+    @Test
+    fun touchFeedbackStaysInsideTheCapsuleAndClearsOnCancel() = runComposeUiTest {
+        setContent {
+            MaterialTheme {
+                Row(Modifier.width(112.dp).background(Color.White)) {
+                    ModernNavigationItem(
+                        selected = false,
+                        onClick = {},
+                        icon = rememberVectorPainter(Icons.Default.AutoStories),
+                        label = "Books",
+                        modifier = Modifier.testTag("tab")
+                    )
+                }
+            }
+        }
+        val tab = onNodeWithTag("tab")
+        val idle = tab.captureToImage().toPixelMap()
+        tab.performTouchInput { down(centerLeft + Offset(12f, 0f)) }
+        mainClock.advanceTimeBy(400)
+        val held = tab.captureToImage().toPixelMap()
+        val y = held.height / 2
+        assertNotEquals(idle[9, y], held[9, y], "A press gives immediate feedback")
+        assertEquals(idle[2, 2], held[2, 2], "Feedback cannot reach the square corners")
+        assertEquals(held[9, y], held[held.width - 10, y], "The whole pill responds uniformly")
+        tab.performTouchInput {
+            moveTo(centerLeft - Offset(80f, 0f))
+            up()
+        }
+        mainClock.advanceTimeBy(400)
+        assertEquals(idle[9, y], tab.captureToImage().toPixelMap()[9, y])
     }
 
     @Test
