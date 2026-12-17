@@ -12,6 +12,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -59,7 +60,21 @@ internal fun ComposeUiTest.showPage(
             LocalDensity provides Density(1f, fontScale),
             LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
-            val colors = if (dark) darkColorScheme() else lightColorScheme()
+            val colors = when {
+                // The blue night theme uses the same accent for primary and primaryContainer.
+                desktop && dark -> darkColorScheme(
+                    background = Color.Black,
+                    surface = Color(0xFF121212),
+                    onSurface = Color(0xFFE3E3E3),
+                    onSurfaceVariant = Color(0xFFC1C7CE),
+                    primary = Color(0xFF90CAF9),
+                    onPrimary = Color(0xFF00233A),
+                    primaryContainer = Color(0xFF90CAF9),
+                    onPrimaryContainer = Color(0xFF00233A),
+                )
+                dark -> darkColorScheme()
+                else -> lightColorScheme()
+            }
             AppColors(
                 materialColors = colors,
                 extraColors = ExtraColors(colors.surface.toDomainColor(), colors.onSurface.toDomainColor()),

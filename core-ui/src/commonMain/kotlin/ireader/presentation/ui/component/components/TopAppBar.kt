@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBar
@@ -41,19 +40,14 @@ import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
 import ireader.presentation.ui.core.theme.AppColors
 
 
-/** Toolbar callers supply actions. Both bar sizes share the same surface and spacing. */
+/** Toolbar callers supply actions. Both bar sizes share the same spacing. */
 @Composable
 fun ToolbarActions(
     modifier: Modifier = Modifier,
     actions: (@Composable RowScope.() -> Unit)?
 ) {
     if (actions == null) return
-    ReaderGlassSurface(
-        modifier = modifier,
-        contentColor = LocalContentColor.current
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
-    }
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, content = actions)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

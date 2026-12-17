@@ -121,15 +121,18 @@ fun ReaderScrollableTabs(
         modifier = modifier.fillMaxWidth().selectableGroup()
             .supportDesktopHorizontalLazyListScroll(state, rememberCoroutineScope()),
         state = state,
-        contentPadding = PaddingValues(horizontal = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items(count = itemCount, key = key) { index ->
             val selected = index == selectedIndex
             val colors = MaterialTheme.colorScheme
-            ReaderGlassSurface(
+            SegmentLabel(
+                option = option(index),
+                selected = selected,
                 modifier = Modifier.widthIn(min = 48.dp, max = 260.dp)
+                    .heightIn(min = 48.dp)
                     .selectable(
                         selected = selected,
                         role = Role.Tab,
@@ -137,16 +140,20 @@ fun ReaderScrollableTabs(
                         indication = PillIndication(colors.primary),
                         onClick = { if (!selected) onSelectedChange(index) },
                     )
-                    .heightIn(min = 48.dp)
-                    .padding(vertical = 5.dp),
-                containerColor = if (selected) colors.primaryContainer else colors.surfaceContainer,
-            ) {
-                SegmentLabel(
-                    option = option(index),
-                    selected = selected,
-                    modifier = Modifier.heightIn(min = 38.dp).padding(horizontal = 14.dp, vertical = 6.dp),
-                )
-            }
+                    .padding(horizontal = 10.dp)
+                    .drawBehind {
+                        if (selected) {
+                            val thickness = 3.dp.toPx()
+                            drawRoundRect(
+                                color = colors.primary,
+                                topLeft = Offset(0f, size.height - 5.dp.toPx()),
+                                size = Size(size.width, thickness),
+                                cornerRadius = CornerRadius(thickness / 2),
+                            )
+                        }
+                    }
+                    .padding(vertical = 9.dp),
+            )
         }
     }
 }

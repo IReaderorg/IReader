@@ -23,7 +23,7 @@ import ireader.i18n.asString
 import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
-import ireader.presentation.core.ui.ReaderFloatingActionButton
+import ireader.presentation.core.ui.ReaderFilterButton
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.BookImageCover
 import ireader.presentation.ui.component.components.BookShimmerLoading
@@ -56,7 +56,7 @@ fun BrowseScaffold(
             snackbarHostState = snackbarHostState,
             topBar = topBar,
             floatingActionButton = {
-                if (floating) BrowseFilterButton(state, onClick = onShowFilters)
+                if (floating) BrowseFilterButton(state, floating = true, onClick = onShowFilters)
             }
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
@@ -69,6 +69,7 @@ fun BrowseScaffold(
                     if (filters && !floating) {
                         BrowseFilterButton(
                             state = state,
+                            floating = false,
                             onClick = onShowFilters,
                             modifier = Modifier.padding(end = 14.dp)
                         )
@@ -153,10 +154,12 @@ fun ExploreScreen(
 @Composable
 private fun BrowseFilterButton(
     state: ExploreScreenState,
+    floating: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ReaderFloatingActionButton(
+    ReaderFilterButton(
+        floating = floating,
         title = localize(Res.string.filter),
         icon = Icons.Default.FilterList,
         count = state.activeFilterCount,

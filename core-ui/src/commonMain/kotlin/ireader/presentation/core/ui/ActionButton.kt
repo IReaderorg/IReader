@@ -1,6 +1,8 @@
 package ireader.presentation.core.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -10,16 +12,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ireader.presentation.ui.component.components.PillIndication
 import ireader.presentation.ui.component.components.ReaderCountBadge
 import ireader.presentation.ui.component.components.ReaderGlassSurface
 
@@ -46,6 +51,47 @@ fun ReaderFloatingActionButton(
                 .heightIn(min = 52.dp)
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         )
+    }
+}
+
+/** Inline filters share the height of the listing tabs. Only a floating action needs elevation. */
+@Composable
+fun ReaderFilterButton(
+    title: String,
+    icon: ImageVector,
+    floating: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    count: Int = 0,
+) {
+    if (floating) {
+        ReaderFloatingActionButton(title, icon, onClick, modifier, count)
+        return
+    }
+    val colors = MaterialTheme.colorScheme
+    val ink = if (count > 0) colors.primary else colors.onSurface
+    Box(
+        modifier = modifier
+            .clickable(
+                role = Role.Button,
+                interactionSource = null,
+                indication = PillIndication(ink),
+                onClick = onClick,
+            )
+            .heightIn(min = 48.dp)
+            .padding(vertical = 6.dp),
+        propagateMinConstraints = true,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides ink) {
+            ActionButtonContent(
+                title = title,
+                icon = icon,
+                count = count,
+                modifier = Modifier
+                    .background(ink.copy(alpha = if (count > 0) 0.13f else 0.07f), MaterialTheme.shapes.medium)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
     }
 }
 

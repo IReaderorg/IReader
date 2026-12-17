@@ -2,12 +2,15 @@ package ireader.desktop.ui
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -112,6 +115,7 @@ class HomeUiPreviewTest {
         assertEquals(first.top, onNodeWithText("On the Coast").getUnclippedBoundsInRoot().top)
         assertTrue(onNodeWithText("Still Life").getUnclippedBoundsInRoot().top > first.top)
         snapshot("library-desktop", 1066, 817)
+        assertLegibleTab("All")
     }
 
     @Test
@@ -175,7 +179,13 @@ class HomeUiPreviewTest {
         val grid = onAllNodes(hasScrollToIndexAction()).onLast().getUnclippedBoundsInRoot()
         assertTrue(filter.bottom <= grid.top, "Keep the filter above desktop book covers")
         assertTrue(filter.left > onNodeWithText("Rating").getUnclippedBoundsInRoot().right)
-        snapshot("browse-desktop", 1050, 818)
+        val frame = snapshot("browse-desktop", 1050, 818).toPixelMap()
+        val top = filter.top.value.roundToInt() + 3
+        val center = ((filter.left + filter.right) / 2).value.roundToInt()
+        val outside = frame[filter.left.value.roundToInt() - 1, top]
+        assertEquals(outside, frame[center, top], "Leave space between the toolbar and filter")
+        assertLegibleTab("Rating")
+        assertEquals(48.dp, filter.bottom - filter.top, "The inline filter should fit the tab row")
         action.performClick()
         assertEquals(1, opens)
     }
@@ -247,5 +257,18 @@ class HomeUiPreviewTest {
         onNodeWithText(strings.localize(Res.string.installed)).assertIsSelected()
         onNodeWithText("125").assertIsDisplayed()
         snapshot("sources")
+    }
+
+    private fun ComposeUiTest.assertLegibleTab(title: String) {
+        val label = onNodeWithText(title, useUnmergedTree = true).captureToImage().toPixelMap()
+        var lightest = 0f
+        var darkest = 1f
+        for (x in 0 until label.width) for (y in 0 until label.height) {
+            val value = label[x, y].luminance()
+            lightest = maxOf(lightest, value)
+            darkest = minOf(darkest, value)
+        }
+        val contrast = (lightest + 0.05f) / (darkest + 0.05f)
+        assertTrue(contrast >= 4.5f, "Selected tab $title has only $contrast:1 contrast")
     }
 }
