@@ -25,10 +25,9 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.available
 import ireader.i18n.resources.installed
-import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.IrisSegmentedTabs
 import ireader.presentation.ui.component.components.SegmentOption
-import ireader.presentation.ui.home.explore.BrowseFilterButton
+import ireader.presentation.ui.home.explore.BrowseScaffold
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
 import ireader.presentation.ui.home.explore.ExploreScreen
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
@@ -115,7 +114,7 @@ internal fun SourcesPreview() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BrowsePreview(layout: DisplayMode, largeScreen: Boolean = false) {
+internal fun BrowsePreview(layout: DisplayMode, largeScreen: Boolean = false, onShowFilters: () -> Unit = {}) {
     val state = remember(layout) {
         val listings = listOf("Popular", "Latest", "Classics", "Rising").map { object : Listing(it) {} }
         val sort = Filter.Sort("Sort", arrayOf("Popular", "Rating")).apply {
@@ -146,7 +145,10 @@ internal fun BrowsePreview(layout: DisplayMode, largeScreen: Boolean = false) {
         )
     }
     val host = remember { SnackbarHostState() }
-    IScaffold(
+    BrowseScaffold(
+        state = state,
+        onShowFilters = onShowFilters,
+        onSelectListing = { _, _ -> },
         snackbarHostState = host,
         topBar = { behavior ->
             BrowseTopAppBar(
@@ -155,14 +157,13 @@ internal fun BrowsePreview(layout: DisplayMode, largeScreen: Boolean = false) {
                 onLayoutTypeSelect = {}, currentLayout = state.layout, scrollBehavior = behavior,
                 searchQuery = "", isSearchMode = false
             )
-        },
-        floatingActionButton = { BrowseFilterButton(state, onClick = {}) }
-    ) { padding ->
+        }
+    ) { bottomInset ->
         ExploreScreen(
             state = state,
             columns = LibraryPreferences.resolveColumns(LibraryPreferences.AUTO_COLUMNS, largeScreen),
-            modifier = Modifier.padding(padding),
-            onPosition = { _, _ -> }, onSelectListing = { _, _ -> },
+            bottomInset = bottomInset,
+            onPosition = { _, _ -> },
             loadItems = {}, onBook = {}, onWebView = {}, snackBarHostState = host
         )
     }

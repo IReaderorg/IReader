@@ -24,6 +24,7 @@ import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
 import ireader.presentation.core.ui.ReaderFloatingActionButton
+import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.components.BookImageCover
 import ireader.presentation.ui.component.components.BookShimmerLoading
 import ireader.presentation.ui.component.components.ReaderScrollableTabs
@@ -37,17 +38,59 @@ import ireader.presentation.ui.component.list.layouts.LinearBookItem
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BrowseScaffold(
+    state: ExploreScreenState,
+    snackbarHostState: SnackbarHostState,
+    onSelectListing: (Listing?, List<Filter<*>>) -> Unit,
+    onShowFilters: () -> Unit,
+    topBar: @Composable (TopAppBarScrollBehavior) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (bottomInset: Dp) -> Unit,
+) {
+    BoxWithConstraints(modifier) {
+        val filters = state.modifiedFilters.isNotEmpty()
+        val floating = filters && maxWidth < 600.dp
+        IScaffold(
+            snackbarHostState = snackbarHostState,
+            topBar = topBar,
+            floatingActionButton = {
+                if (floating) BrowseFilterButton(state, onClick = onShowFilters)
+            }
+        ) { padding ->
+            Column(Modifier.padding(padding).fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    ExploreListings(state, onSelect = onSelectListing, modifier = Modifier.weight(1f))
+                    if (filters && !floating) {
+                        BrowseFilterButton(
+                            state = state,
+                            onClick = onShowFilters,
+                            modifier = Modifier.padding(end = 14.dp)
+                        )
+                    }
+                }
+                content(if (floating) 76.dp else 0.dp)
+            }
+        }
+    }
+}
+
 @Composable
 fun ExploreScreen(
     state: ExploreScreenState,
     columns: Int,
     onPosition: (Int, Int) -> Unit,
-    onSelectListing: (Listing?, List<Filter<*>>) -> Unit,
     loadItems: (Boolean) -> Unit,
     onBook: (Book) -> Unit,
     onWebView: (() -> Unit)?,
     snackBarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    bottomInset: Dp = 0.dp,
     onLongClick: (Book) -> Unit = {},
     onNavigateToBadgeStore: () -> Unit = {},
     onNavigateToDonation: () -> Unit = {},
@@ -66,70 +109,60 @@ fun ExploreScreen(
     }
 
     val source = state.source
-    val bottomInset = if (state.modifiedFilters.isEmpty()) 0.dp else 76.dp
-    Column(modifier = modifier.fillMaxSize()) {
-        ExploreListings(state, onSelect = onSelectListing)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .weight(1f)
-        ) {
-            when {
-                // Initial loading state
-                state.isInitialLoading -> {
-                    BookShimmerLoading(columns = columns, layout = state.layout)
-                }
-                // Broken source state (parsing error, not network error)
-                state.isBrokenSourceError && source != null -> {
-                    BrokenSourceScreen(
-                        sourceName = source.name,
-                        source = source,
-                        onRetry = { loadItems(true) },
-                        onWebView = { onWebView?.invoke() },
-                        onNavigateToBadgeStore = onNavigateToBadgeStore,
-                        onNavigateToDonation = onNavigateToDonation
-                    )
-                }
-                !state.hasContent && !state.isLoading -> {
-                    ExploreScreenError(
-                        error = state.error?.asString(localizeHelper),
-                        onRefresh = { loadItems(true) },
-                        onWebView = onWebView,
-                        modifier = Modifier.padding(bottom = bottomInset)
-                    )
-                }
-                // Content state
-                else -> {
-                    ExploreBooks(
-                        state = state,
-                        columns = columns,
-                        onBook = onBook,
-                        onLongClick = onLongClick,
-                        bottomInset = bottomInset,
-                        onPosition = onPosition,
-                        onLoadMore = { loadItems(false) },
-                    )
-                }
+    Box(modifier.fillMaxSize()) {
+        when {
+            // Initial loading state
+            state.isInitialLoading -> {
+                BookShimmerLoading(columns = columns, layout = state.layout)
+            }
+            // Broken source state (parsing error, not network error)
+            state.isBrokenSourceError && source != null -> {
+                BrokenSourceScreen(
+                    sourceName = source.name,
+                    source = source,
+                    onRetry = { loadItems(true) },
+                    onWebView = { onWebView?.invoke() },
+                    onNavigateToBadgeStore = onNavigateToBadgeStore,
+                    onNavigateToDonation = onNavigateToDonation
+                )
+            }
+            !state.hasContent && !state.isLoading -> {
+                ExploreScreenError(
+                    error = state.error?.asString(localizeHelper),
+                    onRefresh = { loadItems(true) },
+                    onWebView = onWebView,
+                    modifier = Modifier.padding(bottom = bottomInset)
+                )
+            }
+            // Content state
+            else -> {
+                ExploreBooks(
+                    state = state,
+                    columns = columns,
+                    onBook = onBook,
+                    onLongClick = onLongClick,
+                    bottomInset = bottomInset,
+                    onPosition = onPosition,
+                    onLoadMore = { loadItems(false) },
+                )
             }
         }
     }
 }
 
 @Composable
-fun BrowseFilterButton(
+private fun BrowseFilterButton(
     state: ExploreScreenState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (state.modifiedFilters.isNotEmpty()) {
-        ReaderFloatingActionButton(
-            title = localize(Res.string.filter),
-            icon = Icons.Default.FilterList,
-            count = state.activeFilterCount,
-            modifier = modifier.testTag("filter_button"),
-            onClick = onClick
-        )
-    }
+    ReaderFloatingActionButton(
+        title = localize(Res.string.filter),
+        icon = Icons.Default.FilterList,
+        count = state.activeFilterCount,
+        modifier = modifier.testTag("filter_button"),
+        onClick = onClick
+    )
 }
 
 @Composable

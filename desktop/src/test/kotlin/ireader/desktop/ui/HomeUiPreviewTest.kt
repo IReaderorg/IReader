@@ -129,11 +129,19 @@ class HomeUiPreviewTest {
 
     @Test
     fun desktopBrowseFitsThreeBooks() = runComposeUiTest {
-        showPage(null, desktop = true) { BrowsePreview(DisplayMode.CompactGrid, largeScreen = true) }
+        var opens = 0
+        showPage(null, desktop = true) { BrowsePreview(DisplayMode.CompactGrid, largeScreen = true) { opens++ } }
         val first = onNodeWithText("Night Tide").getUnclippedBoundsInRoot()
         assertEquals(first.top, onNodeWithText("Letters from the Lost Coast").getUnclippedBoundsInRoot().top)
         assertTrue(onNodeWithText("An Atlas of Winter").getUnclippedBoundsInRoot().top > first.top)
+        val action = onNodeWithTag("filter_button").assertIsDisplayed()
+        val filter = action.getUnclippedBoundsInRoot()
+        val grid = onAllNodes(hasScrollToIndexAction()).onLast().getUnclippedBoundsInRoot()
+        assertTrue(filter.bottom <= grid.top, "Keep the filter above desktop book covers")
+        assertTrue(filter.left > onNodeWithText("Rating").getUnclippedBoundsInRoot().right)
         snapshot("browse-desktop", 960, 600)
+        action.performClick()
+        assertEquals(1, opens)
     }
 
     @Test

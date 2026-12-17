@@ -1,7 +1,6 @@
 package ireader.presentation.core.ui
 
 import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -12,7 +11,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import ireader.core.source.HttpSource
@@ -30,14 +28,13 @@ import ireader.presentation.core.NavigationRoutes
 import ireader.presentation.core.ensureAbsoluteUrlForWebView
 import ireader.presentation.core.navigateTo
 import ireader.presentation.core.safePopBackStack
-import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.SimpleCategoryDialog
 import ireader.presentation.ui.component.components.EmptyScreenComposable
 import ireader.presentation.ui.component.hideKeyboard
 import ireader.presentation.ui.component.isLandscape
 import ireader.presentation.ui.component.list.bookGridColumns
 import ireader.presentation.ui.core.ui.SnackBarListener
-import ireader.presentation.ui.home.explore.BrowseFilterButton
+import ireader.presentation.ui.home.explore.BrowseScaffold
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
 import ireader.presentation.ui.home.explore.ExploreScreen
 import ireader.presentation.ui.home.explore.FilterBottomSheet
@@ -136,11 +133,11 @@ data class ExploreScreenSpec(
             },
             bottomSheetState = sheetState
         ) {
-            IScaffold(
+            BrowseScaffold(
+                state = state,
                 snackbarHostState = snackBarHostState,
-                floatingActionButton = {
-                    BrowseFilterButton(state, onClick = { scope.launch { sheetState.show() } })
-                },
+                onSelectListing = vm::selectListing,
+                onShowFilters = { scope.launch { sheetState.show() } },
                 topBar = { scrollBehavior ->
                     val focusManager = LocalFocusManager.current
 
@@ -190,7 +187,7 @@ data class ExploreScreenSpec(
                         } else null
                     )
                 }
-            ) { scaffoldPadding ->
+            ) { bottomInset ->
                 if (source != null) {
                     val columns = if (state.layout == DisplayMode.List) {
                         0
@@ -207,10 +204,9 @@ data class ExploreScreenSpec(
                     }
                     ExploreScreen(
                         state = state,
-                        modifier = Modifier.padding(scaffoldPadding),
+                        bottomInset = bottomInset,
                         columns = columns,
                         onPosition = vm::saveScrollPosition,
-                        onSelectListing = vm::selectListing,
                         loadItems = vm::loadItems,
                         onBook = { book ->
                             scope.launch {
