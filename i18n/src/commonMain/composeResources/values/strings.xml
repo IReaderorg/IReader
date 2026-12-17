@@ -775,6 +775,16 @@
     <string name="view_library">View Library</string>
     <string name="retry_failed">Retry Failed</string>
     <string name="book_cover">Book Cover</string>
+    <string name="book_status_ongoing">Ongoing</string>
+    <string name="book_status_licensed">Licensed</string>
+    <string name="book_status_finished">Publishing finished</string>
+    <string name="book_status_cancelled">Cancelled</string>
+    <string name="book_status_hiatus">On hiatus</string>
+    <string name="book_not_in_library">Not added</string>
+    <string name="book_tracked">Tracked</string>
+    <string name="book_not_tracked">Not tracked</string>
+    <string name="expand_synopsis">Expand synopsis</string>
+    <string name="collapse_synopsis">Collapse synopsis</string>
     <string name="by">by</string>
     <string name="publisher">Publisher</string>
     <string name="chapters">Chapters</string>

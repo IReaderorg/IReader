@@ -49,7 +49,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontFamily
+import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
+import ireader.presentation.ui.book.ModernRegularChapterDetailTopAppBar
+import ireader.presentation.ui.book.components.ModernActionButtons
+import ireader.presentation.ui.book.components.ModernBookBackdrop
+import ireader.presentation.ui.book.components.ModernBookHeader
+import ireader.presentation.ui.book.components.ModernBookSummary
 import ireader.presentation.ui.reader.ReaderToolbar
 import ireader.presentation.ui.reader.components.MainBottomSettingComposable
 import ireader.domain.models.DisplayMode
@@ -169,6 +175,60 @@ class DesktopUiPreviewTest {
         onNode(hasSetTextAction()).assertIsFocused()
         onNodeWithContentDescription(strings.localize(Res.string.clear_search)).assertIsDisplayed()
         snapshot("library-search")
+    }
+
+    @Test
+    fun bookDetailsWithReadingProgress() = runComposeUiTest {
+        showPage(null) { BookPreview(favorite = true) }
+        onNodeWithText("The Glass Harbour").assertIsDisplayed()
+        onNodeWithText("28").assertIsDisplayed()
+        onNodeWithText("Tracked").assertIsDisplayed()
+        snapshot("book")
+    }
+
+    @Test
+    fun bookDetailsWithLargeRtlText() = runComposeUiTest {
+        showPage(null, dark = true, rtl = true, fontScale = 1.3f) { BookPreview(favorite = false) }
+        onNodeWithText("Archived").assertIsDisplayed()
+        onNodeWithText("Add to Library").assertIsDisplayed()
+        val pixels = snapshot("book-dark-rtl").toPixelMap()
+        for (label in listOf("Synopsis", "Genres")) {
+            val bounds = onNodeWithText(label, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val xRange = bounds.left.value.roundToInt() until bounds.right.value.roundToInt()
+            val yRange = bounds.top.value.roundToInt() until bounds.bottom.value.roundToInt()
+            val brightest = xRange.maxOf { x -> yRange.maxOf { y -> pixels[x, y].red } }
+            assertTrue(brightest > 0.75f, "$label needs light text on the dark page")
+        }
+    }
+
+    @Composable
+    private fun BookPreview(favorite: Boolean) {
+        val book = remember {
+            Book(
+                id = 4, sourceId = 1, key = "harbour", title = "The Glass Harbour",
+                author = "Rina Bell", favorite = favorite, status = 1, isArchived = !favorite,
+                description = "Nell has one copper coin, a map of an island that no one can find, " +
+                    "and a ferry to catch. As the tide rises over the old harbour, the first boat in " +
+                    "twenty years slips its moorings. She has until morning to get back.",
+                genres = listOf("Fantasy", "Adventure", "Mystery", "Travel", "Family")
+            )
+        }
+        Box(Modifier.fillMaxSize()) {
+            ModernBookBackdrop(book, hideBackdrop = false)
+            Column(Modifier.padding(top = 64.dp)) {
+                ModernBookHeader(
+                    book = book, source = null, onTitle = {}, onCopyTitle = {}, onCoverClick = {},
+                    chapterCount = 28, readCount = if (favorite) 6 else 0,
+                    onTracking = {}, isTracked = favorite
+                )
+                ModernActionButtons(book.favorite, null, {}, {}, {})
+                ModernBookSummary(book, false, {}, {})
+            }
+            ModernRegularChapterDetailTopAppBar(
+                source = null, onDownload = {}, onRefresh = {}, onPopBackStack = {},
+                onCommand = {}, onInfo = {}, scrollBehavior = null
+            )
+        }
     }
 
     @Test

@@ -47,7 +47,6 @@ import ireader.domain.preferences.prefs.ChapterDisplayMode
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.presentation.core.ui.TwoPanelBoxStandalone
 import ireader.presentation.ui.book.components.BookReviewsIntegration
-import ireader.presentation.ui.book.components.BookStatsCard
 import ireader.presentation.ui.book.components.ChapterBar
 import ireader.presentation.ui.book.components.ChapterDetailBottomBar
 import ireader.presentation.ui.book.components.ChapterListFilterBar
@@ -121,6 +120,8 @@ fun BookDetailScreen(
     onLongItemClick: (Chapter) -> Unit,
     onSortClick: () -> Unit,
     chapters: State<List<Chapter>>,
+    chapterCount: Int,
+    readCount: Int,
     scrollState: LazyListState,
     onMap: () -> Unit,
     onFavorite: () -> Unit,
@@ -180,11 +181,6 @@ fun BookDetailScreen(
     // Use chapters directly - sorting is already handled by BookDetailScreenSpec
     val displayChapters by remember(chapters) {
         derivedStateOf { chapters.value }
-    }
-    
-    // Derive chapter count for efficient updates
-    val chapterCount by remember(chapters) {
-        derivedStateOf { chapters.value.size }
     }
     
     // Create immutable display config to reduce recomposition
@@ -315,7 +311,8 @@ fun BookDetailScreen(
                     onMigrate = { vm.loadMigrationSources() },
                     onShowCoverPreview = onShowCoverPreview,
                     hideBackdrop = hideBackdrop,
-                    chapterCount = chapters.value.size,
+                    chapterCount = chapterCount,
+                    readCount = readCount,
                     uiPreferences = uiPreferences,
                     onCharacterArtGallery = onCharacterArtGallery,
                     onCharacterArtDetail = onCharacterArtDetail,
@@ -383,7 +380,7 @@ fun BookDetailScreen(
                     contentPadding = PaddingValues(bottom = bottomPadding + 80.dp) // Scaffold bottom padding + extra space for bottom bar
                 ) {
                     item(key = "spacer_top") {
-                        Spacer(modifier = Modifier.height(appbarPadding + 16.dp))
+                        Spacer(modifier = Modifier.height(appbarPadding))
                     }
                     item(key = "book_header") {
                         ModernBookHeader(
@@ -391,13 +388,9 @@ fun BookDetailScreen(
                             source = source,
                             onTitle = onTitle,
                             onCopyTitle = onCopyTitle,
-                            onCoverClick = onShowCoverPreview
-                        )
-                    }
-                    item(key = "book_stats") {
-                        BookStatsCard(
-                            book = book,
+                            onCoverClick = onShowCoverPreview,
                             chapterCount = chapterCount,
+                            readCount = readCount,
                             onTracking = onTracking,
                             isTracked = isTracked
                         )
@@ -601,7 +594,8 @@ private fun BookInfoPanel(
     onMigrate: () -> Unit,
     onShowCoverPreview: () -> Unit,
     hideBackdrop: Boolean,
-    chapterCount: Int = 0,
+    chapterCount: Int,
+    readCount: Int,
     uiPreferences: UiPreferences,
     onCharacterArtGallery: () -> Unit,
     onCharacterArtDetail: (String) -> Unit,
@@ -636,14 +630,9 @@ private fun BookInfoPanel(
                     source = source,
                     onTitle = onCopyTitle,
                     onCopyTitle = onCopyTitle,
-                    onCoverClick = onShowCoverPreview
-                )
-            }
-            
-            item {
-                BookStatsCard(
-                    book = book,
+                    onCoverClick = onShowCoverPreview,
                     chapterCount = chapterCount,
+                    readCount = readCount,
                     onTracking = onTracking,
                     isTracked = isTracked
                 )

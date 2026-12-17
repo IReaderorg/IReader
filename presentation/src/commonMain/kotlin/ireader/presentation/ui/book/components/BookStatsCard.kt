@@ -1,171 +1,82 @@
 package ireader.presentation.ui.book.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import ireader.domain.models.entities.Book
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
-import ireader.i18n.resources.Res
+import ireader.presentation.ui.component.components.PillIndication
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @Composable
 fun BookStatsCard(
-    book: Book,
     chapterCount: Int,
+    readCount: Int,
     onTracking: (() -> Unit)? = null,
     isTracked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        tonalElevation = 1.dp
-    ) {
+    val strings = requireNotNull(LocalLocalizeHelper.current)
+    val colors = MaterialTheme.colorScheme
+    val progress = if (chapterCount > 0) (readCount.toFloat() / chapterCount).coerceIn(0f, 1f) else 0f
+    Column(modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp, horizontal = 12.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Chapters stat
-            StatItem(
-                icon = Icons.Default.MenuBook,
-                value = chapterCount.toString(),
-                label = localizeHelper.localize(Res.string.chapters),
-                iconTint = MaterialTheme.colorScheme.primary
+            Stat(strings.localize(Res.string.chapters), chapterCount.toString(), Modifier.weight(1f))
+            Stat(strings.localize(Res.string.read), readCount.toString(), Modifier.weight(1f))
+            val tracking = if (onTracking == null) Modifier else Modifier.clickable(
+                role = Role.Button,
+                interactionSource = null,
+                indication = PillIndication(colors.primary),
+                onClick = onTracking
             )
-            
-            VerticalDivider(
-                modifier = Modifier.height(45.dp),
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                thickness = 1.dp
+            Stat(
+                label = strings.localize(Res.string.tracking),
+                value = strings.localize(if (isTracked) Res.string.book_tracked else Res.string.book_not_tracked),
+                modifier = Modifier.weight(1.55f).then(tracking),
+                interactive = onTracking != null
             )
-            
-            // Status stat
-            StatItem(
-                icon = when {
-                    book.favorite -> Icons.Default.Favorite
-                    else -> Icons.Default.FavoriteBorder
-                },
-                value = if (book.favorite) "In Library" else "Not Added",
-                label = localizeHelper.localize(Res.string.status),
-                iconTint = if (book.favorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            
-            VerticalDivider(
-                modifier = Modifier.height(45.dp),
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                thickness = 1.dp
-            )
-            
-            // Tracking stat (clickable)
-            if (onTracking != null) {
-                ClickableStatItem(
-                    icon = Icons.Default.Sync,
-                    value = if (isTracked) "Tracked" else "Not Tracked",
-                    label = localizeHelper.localize(Res.string.tracking),
-                    iconTint = if (isTracked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = onTracking
-                )
-            } else {
-                StatItem(
-                    icon = Icons.Default.Sync,
-                    value = if (isTracked) "Tracked" else "Not Tracked",
-                    label = localizeHelper.localize(Res.string.tracking),
-                    iconTint = if (isTracked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        }
+        Box(
+            Modifier.fillMaxWidth().padding(top = 8.dp)
+                .height(5.dp).background(colors.primary.copy(alpha = 0.12f), CircleShape)
+                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }
+        ) {
+            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(colors.primary, CircleShape))
         }
     }
 }
 
 @Composable
-private fun StatItem(
-    icon: ImageVector,
-    value: String,
-    label: String,
-    iconTint: Color,
-    modifier: Modifier = Modifier
-) {
+private fun Stat(label: String, value: String, modifier: Modifier, interactive: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
     Column(
-        modifier = modifier.padding(horizontal = 4.dp),
+        modifier = modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = iconTint
-        )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp
+            color = if (interactive) colors.primary else colors.onSurface,
+            style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.Center
         )
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-            fontSize = 11.sp
+            text = label, color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center
         )
-    }
-}
-
-@Composable
-private fun ClickableStatItem(
-    icon: ImageVector,
-    value: String,
-    label: String,
-    iconTint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        color = Color.Transparent
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = iconTint
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 16.sp
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                fontSize = 11.sp
-            )
-        }
     }
 }

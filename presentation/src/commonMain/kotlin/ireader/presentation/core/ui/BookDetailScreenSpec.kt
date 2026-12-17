@@ -412,6 +412,7 @@ data class BookDetailScreenSpec constructor(
                 bottomSheetState = sheetState
             ) {
                 val isTablet = isTableUi()
+                val readCount = remember(state.chapters) { state.chapters.count { it.read } }
                 // Use pinned scroll behavior for modern toolbar design
                 // This keeps the back button and action buttons always accessible
                 // and prevents scrollbar overlap issues
@@ -451,12 +452,7 @@ data class BookDetailScreenSpec constructor(
                         },
                         floatingActionButton = {
                             if (!vm.hasSelection) {
-                                val fabTextRes by remember(state.chapters) {
-                                    derivedStateOf {
-                                        if (state.hasReadChapters) Res.string.resume else Res.string.start
-                                    }
-                                }
-                                
+                                val fabTextRes = if (readCount > 0) Res.string.resume else Res.string.start
                                 val isExpanded = scrollState.shouldExpandFAB()
                                 
                                 ExtendedFloatingActionButton(
@@ -471,7 +467,7 @@ data class BookDetailScreenSpec constructor(
                                     onClick = {
                                         if (state.catalogSource != null) {
                                             when {
-                                                state.hasReadChapters && state.hasChapters -> {
+                                                readCount > 0 -> {
                                                     navigationCallbacks.onNavigateToReader(state.book.id, LAST_CHAPTER)
                                                 }
                                                 state.hasChapters -> {
@@ -503,7 +499,7 @@ data class BookDetailScreenSpec constructor(
                         // Note: Use vm.sorting (State object) not vm.sorting.value to properly track changes
                         val currentSorting = vm.sorting.value
                         val currentFilters = vm.filters.value
-                        val filteredChapters by remember(state.chapters, vm.query, currentFilters, currentSorting, state.hasReadChapters) {
+                        val filteredChapters by remember(state.chapters, vm.query, currentFilters, currentSorting) {
                             derivedStateOf {
                                 var result = state.chapters.toList()
                                 
@@ -610,6 +606,8 @@ data class BookDetailScreenSpec constructor(
                                 scope.launch { sheetState.partialExpand() }
                             },
                             chapters = chaptersState,
+                            chapterCount = state.chapters.size,
+                            readCount = readCount,
                             scrollState = scrollState,
                             onMap = {
                                 scope.launch {
