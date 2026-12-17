@@ -1,15 +1,26 @@
 package ireader.desktop.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ireader.core.source.model.Filter
 import ireader.core.source.model.Listing
@@ -20,6 +31,8 @@ import ireader.domain.models.entities.CatalogBundled
 import ireader.domain.models.entities.Category
 import ireader.domain.models.entities.CategoryWithCount
 import ireader.domain.models.entities.LibraryBook
+import ireader.domain.models.library.LibraryFilter
+import ireader.domain.models.library.LibrarySort
 import ireader.domain.preferences.prefs.LibraryPreferences
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
@@ -30,8 +43,10 @@ import ireader.presentation.ui.component.components.SegmentOption
 import ireader.presentation.ui.home.explore.BrowseScaffold
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
 import ireader.presentation.ui.home.explore.ExploreScreen
+import ireader.presentation.ui.home.explore.FilterBottomSheet
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
 import ireader.presentation.ui.home.library.LibraryScreenTopBar
+import ireader.presentation.ui.home.library.components.LibraryOptionsSheet
 import ireader.presentation.ui.home.library.ui.LibraryContent
 import ireader.presentation.ui.home.library.ui.LibraryDisplayOptions
 import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
@@ -234,4 +249,70 @@ internal fun MorePreview(statusBarHeight: Int = 32) {
         onHelp = {},
         windowInsets = WindowInsets(top = statusBarHeight.dp)
     )
+}
+
+@Composable
+internal fun LibraryOptionsPreview() {
+    val filters = persistentListOf(
+        LibraryFilter(LibraryFilter.Type.Unread, LibraryFilter.Value.Included),
+        LibraryFilter(LibraryFilter.Type.Completed, LibraryFilter.Value.Excluded),
+        LibraryFilter(LibraryFilter.Type.Downloaded, LibraryFilter.Value.Missing),
+        LibraryFilter(LibraryFilter.Type.InProgress, LibraryFilter.Value.Missing),
+    )
+    SheetPreview(height = 394.dp, background = { LibraryPreview(empty = false) }) {
+        LibraryOptionsSheet(
+            filters = filters,
+            sorting = LibrarySort(LibrarySort.Type.LastRead, isAscending = false),
+            onToggleFilter = {},
+            onToggleSort = {},
+            displaySettings = {}
+        )
+    }
+}
+
+@Composable
+internal fun SourceFilterPreview() {
+    val filters = remember {
+        listOf(
+            Filter.Title(),
+            Filter.Author().apply { value = "Clara North" },
+            Filter.Select("Language", arrayOf("Any", "English"), 1),
+            Filter.Sort("Sort by", arrayOf("Popular", "Rating"), Filter.Sort.Selection(1, false)),
+            Filter.Group(
+                "Genres",
+                listOf(
+                    Filter.Genre("Fantasy", true).apply { value = true },
+                    Filter.Genre("Horror", true).apply { value = false },
+                    Filter.Genre("Mystery", true)
+                )
+            )
+        )
+    }
+    SheetPreview(height = 650.dp, background = { BrowsePreview(DisplayMode.CompactGrid) }) {
+        FilterBottomSheet(modifier = Modifier, filters = filters, onApply = {}, onReset = {})
+    }
+}
+
+// Desktop popups have their own window. Frame the production sheet contents inside the captured viewport.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetPreview(
+    height: Dp,
+    background: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.clearAndSetSemantics {}) { background() }
+        Box(Modifier.matchParentSize().background(BottomSheetDefaults.ScrimColor))
+        Surface(
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height),
+            shape = BottomSheetDefaults.ExpandedShape,
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column {
+                BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
+                content()
+            }
+        }
+    }
 }

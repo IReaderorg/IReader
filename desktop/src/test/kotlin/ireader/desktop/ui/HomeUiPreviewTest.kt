@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -23,11 +24,15 @@ import ireader.domain.models.DisplayMode
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
+import ireader.i18n.resources.apply
 import ireader.i18n.resources.browse_sources
 import ireader.i18n.resources.clear_search
+import ireader.i18n.resources.descending
+import ireader.i18n.resources.in_progress
 import ireader.i18n.resources.installed
 import ireader.i18n.resources.mark_as_read
 import ireader.i18n.resources.settings
+import ireader.i18n.resources.sort
 import ireader.i18n.resources.support_development
 import ireader.presentation.core.ui.AppTab
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
@@ -111,6 +116,27 @@ class HomeUiPreviewTest {
         onNode(hasSetTextAction()).assertIsFocused()
         onNodeWithContentDescription(strings.localize(Res.string.clear_search)).assertIsDisplayed()
         snapshot("library-search")
+    }
+
+    @Test
+    fun libraryOptionsStayReadableWithLargerPhoneText() = runComposeUiTest {
+        showPage(null, dark = true, fontScale = 1.2f) { LibraryOptionsPreview() }
+        onNodeWithText(strings.localize(Res.string.in_progress)).assertIsDisplayed()
+        snapshot("library-filters")
+        onNodeWithText(strings.localize(Res.string.sort)).performClick()
+        onNodeWithText(strings.localize(Res.string.descending)).assertIsDisplayed()
+        snapshot("library-sort")
+    }
+
+    @Test
+    fun sourceFilterSheetShowsCurrentValuesAndExpandedGenres() = runComposeUiTest {
+        showPage(null) { SourceFilterPreview() }
+        onNodeWithText("Genres").performClick()
+        onNodeWithText("Fantasy").assertIsDisplayed().assertIsOn()
+        onNodeWithText("Author").assertIsDisplayed()
+        onNodeWithText("Clara North").assertIsDisplayed()
+        onNodeWithText(strings.localize(Res.string.apply)).assertIsDisplayed()
+        snapshot("browse-filters")
     }
 
     @Test
