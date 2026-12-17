@@ -7,10 +7,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -20,18 +30,24 @@ import ireader.i18n.LocalizeHelper
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.bookmark
 import ireader.i18n.resources.download
+import ireader.i18n.resources.downloaded
 import ireader.i18n.resources.mark_as_read
+import ireader.i18n.resources.select
+import ireader.i18n.resources.view_novel_details
 import ireader.presentation.ui.component.LocalNavigationOverlayHeight
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.updates.component.UpdateEditBar
+import ireader.presentation.ui.home.updates.component.UpdatesContent
+import ireader.presentation.ui.home.updates.component.UpdatesItem
 import ireader.presentation.ui.home.updates.viewmodel.UpdatesScreenState
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.datetime.LocalDateTime
 
 internal fun sampleUpdate(
     id: Long,
@@ -91,5 +107,78 @@ class UpdatesInteractionsComposeTest {
             LocalDateTime(2026, 12, 16, 12, 0) to persistentListOf(saved, missing.copy(downloaded = true))
         ))
         download.assertDoesNotExist()
+    }
+
+    @Test
+    fun updateRowSeparatesDetailsSelectionAndDownloadAndReflectsCompletion() = runComposeUiTest {
+        val book = mutableStateOf(sampleUpdate(3, "The Blue Hour", "A door in the garden"))
+        val selected = mutableStateOf(false)
+        val actions = mutableListOf<String>()
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                    Box(Modifier.size(320.dp, 240.dp)) {
+                        UpdatesItem(
+                            book.value,
+                            isSelected = selected.value,
+                            onClickItem = { actions += "open" },
+                            onLongClickItem = { selected.value = !selected.value },
+                            onClickCover = { actions += "details" },
+                            onClickDownload = { book.value = it.copy(downloaded = true) },
+                            isDownloadable = !book.value.downloaded
+                        )
+                    }
+                }
+            }
+        }
+        val check = onNodeWithContentDescription(strings.localize(Res.string.select))
+        check.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).assertIsOff()
+        check.performTouchInput { click() }
+        check.assertIsOn()
+        val title = onNodeWithText("The Blue Hour")
+        title.assertIsSelected().performTouchInput { longClick() }
+        check.assertIsOff()
+        onNodeWithContentDescription(strings.localize(Res.string.view_novel_details)).performClick()
+        title.performClick()
+        val download = onNodeWithContentDescription(strings.localize(Res.string.download))
+        download.assertWidthIsAtLeast(48.dp).performTouchInput { click() }
+        download.assertDoesNotExist()
+        onNodeWithContentDescription(strings.localize(Res.string.downloaded)).assertIsDisplayed()
+        assertEquals(listOf("details", "open"), actions)
+    }
+
+    @Test
+    fun scrollingAfterAnAppendUsesTheCurrentPageSize() = runComposeUiTest {
+        fun page(size: Int) = UpdatesScreenState(
+            isLoading = false,
+            updates = persistentMapOf(
+                LocalDateTime(2026, 1, 1, 12, 0) to (1..size).map { i ->
+                    sampleUpdate(i.toLong(), "Book $i", "A new chapter")
+                }.toImmutableList()
+            )
+        )
+        val state = mutableStateOf(page(10))
+        val counts = mutableListOf<Int>()
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                    Box(Modifier.size(320.dp, 320.dp)) {
+                        UpdatesContent(
+                            state = state.value,
+                            onClickItem = {}, onLongClickItem = {}, onClickCover = {}, onClickDownload = {},
+                            onCheckForMore = { _, count -> counts += count }
+                        )
+                    }
+                }
+            }
+        }
+        val list = onNode(hasScrollToIndexAction())
+        list.performScrollToIndex(11)
+        onNodeWithText("Book 10").assertIsDisplayed()
+        assertEquals(12, counts.last())
+        state.value = page(20)
+        list.performScrollToIndex(21)
+        onNodeWithText("Book 20").assertIsDisplayed()
+        assertEquals(22, counts.last())
     }
 }

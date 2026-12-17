@@ -37,8 +37,7 @@ object UpdateScreenSpec {
     fun TabContent() {
         val vm: UpdatesViewModel = getIViewModel()
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
-        
-        // Collect state reactively - this is the key fix!
+
         val state by vm.state.collectAsState()
         val updates = state.updates
         val selection = state.selectedChapterIds
@@ -48,7 +47,8 @@ object UpdateScreenSpec {
         IScaffold(
             topBar = { scrollBehavior ->
                 UpdatesToolbar(
-                    state = vm,
+                    selectionSize = state.selectedCount,
+                    selectedCategoryId = state.selectedCategoryId,
                     onClickCancelSelection = {
                         vm.clearSelection()
                     },
@@ -92,7 +92,8 @@ object UpdateScreenSpec {
         ) { scaffoldPadding ->
             UpdateScreen(
                 modifier = Modifier.padding(scaffoldPadding),
-                state = vm,
+                state = state,
+                onCheckForMore = vm::checkAndLoadMore,
                 onUpdate = { update ->
                     if (hasSelection) {
                         vm.addUpdate(update)

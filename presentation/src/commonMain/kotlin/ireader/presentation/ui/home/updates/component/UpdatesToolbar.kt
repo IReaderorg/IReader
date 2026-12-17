@@ -1,16 +1,10 @@
 package ireader.presentation.ui.home.updates.component
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.*
 import ireader.domain.models.entities.Category
@@ -25,53 +19,42 @@ import ireader.presentation.ui.home.HomeTitle
 import ireader.presentation.ui.home.HomeToolbarAction
 import ireader.presentation.ui.home.HomeToolbarActions
 import ireader.presentation.ui.home.HomeToolbarMenu
-import ireader.presentation.ui.home.updates.viewmodel.UpdatesViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpdatesToolbar(
-        state: UpdatesViewModel,
-        onClickCancelSelection: () -> Unit,
-        onClickSelectAll: () -> Unit,
-        onClickFlipSelection: () -> Unit,
-        onClickRefresh: () -> Unit,
-        onClickDelete: () -> Unit,
-        onClickUpdateAll: (() -> Unit)? = null,
-        onClickUpdateSelected: (() -> Unit)? = null,
-        categories: List<Category> = emptyList(),
-        onCategorySelected: (Long?) -> Unit = {},
-        scrollBehavior: TopAppBarScrollBehavior? = null
+    selectionSize: Int,
+    selectedCategoryId: Long?,
+    onClickCancelSelection: () -> Unit,
+    onClickSelectAll: () -> Unit,
+    onClickFlipSelection: () -> Unit,
+    onClickRefresh: () -> Unit,
+    onClickDelete: () -> Unit,
+    onClickUpdateAll: (() -> Unit)? = null,
+    onClickUpdateSelected: (() -> Unit)? = null,
+    categories: List<Category> = emptyList(),
+    onCategorySelected: (Long?) -> Unit = {},
+    scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    // Collect state reactively
-    val screenState by state.state.collectAsState()
-    val hasSelection = screenState.hasSelection
-    val selectionSize = screenState.selectedChapterIds.size
-    val selectedCategoryId = screenState.selectedCategoryId
-
-    Box(modifier = Modifier.fillMaxWidth()) {
-        when {
-            hasSelection -> {
-                UpdatesSelectionToolbar(
-                    selectionSize = selectionSize,
-                    onClickCancelSelection = onClickCancelSelection,
-                    onClickSelectAll = onClickSelectAll,
-                    onClickInvertSelection = onClickFlipSelection,
-                    onClickUpdateSelected = onClickUpdateSelected,
-                    scrollBehavior = scrollBehavior
-                )
-            }
-            else -> {
-                UpdatesRegularToolbar(
-                    onClickRefresh = onClickRefresh,
-                    onClickDelete = onClickDelete,
-                    onClickUpdateAll = onClickUpdateAll,
-                    categories = categories,
-                    selectedCategoryId = selectedCategoryId,
-                    onCategorySelected = onCategorySelected,
-                    scrollBehavior = scrollBehavior
-                )
-            }
-        }
+    if (selectionSize > 0) {
+        UpdatesSelectionToolbar(
+            selectionSize = selectionSize,
+            onClickCancelSelection = onClickCancelSelection,
+            onClickSelectAll = onClickSelectAll,
+            onClickInvertSelection = onClickFlipSelection,
+            onClickUpdateSelected = onClickUpdateSelected,
+            scrollBehavior = scrollBehavior
+        )
+    } else {
+        UpdatesRegularToolbar(
+            onClickRefresh = onClickRefresh,
+            onClickDelete = onClickDelete,
+            onClickUpdateAll = onClickUpdateAll,
+            categories = categories,
+            selectedCategoryId = selectedCategoryId,
+            onCategorySelected = onCategorySelected,
+            scrollBehavior = scrollBehavior
+        )
     }
 }
 

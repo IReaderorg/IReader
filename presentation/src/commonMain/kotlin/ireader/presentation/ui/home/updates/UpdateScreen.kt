@@ -1,44 +1,41 @@
 package ireader.presentation.ui.home.updates
 
-import ireader.presentation.ui.component.LocalNavigationOverlayHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Refresh
 import ireader.domain.models.entities.UpdatesWithRelations
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.check_for_updates
 import ireader.i18n.resources.refresh
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
+import ireader.presentation.ui.component.LocalNavigationOverlayHeight
 import ireader.presentation.ui.home.updates.component.UpdateEditBar
 import ireader.presentation.ui.home.updates.component.UpdateProgressIndicator
 import ireader.presentation.ui.home.updates.component.UpdatesContent
 import ireader.presentation.ui.home.updates.component.UpdatesEmptyState
-import ireader.presentation.ui.home.updates.viewmodel.UpdatesViewModel
+import ireader.presentation.ui.home.updates.viewmodel.UpdatesScreenState
 
 @Composable
 fun UpdateScreen(
-    modifier: Modifier = Modifier,
-    state: UpdatesViewModel,
+    state: UpdatesScreenState,
     onUpdate: (UpdatesWithRelations) -> Unit,
     onLongUpdate: (UpdatesWithRelations) -> Unit,
     onCoverUpdate: (UpdatesWithRelations) -> Unit,
@@ -47,13 +44,14 @@ fun UpdateScreen(
     onBottomBarMarkAsRead: () -> Unit,
     onBottomBookMark: () -> Unit,
     onRefresh: () -> Unit,
+    onCheckForMore: (Int, Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val screenState by state.state.collectAsState()
-    val isLoading = screenState.isLoading
-    val isEmpty = screenState.isEmpty
-    val hasSelection = screenState.hasSelection
-    val isRefreshing = screenState.isRefreshing
-    val updateProgress = screenState.updateProgress
+    val isLoading = state.isLoading
+    val isEmpty = state.isEmpty
+    val hasSelection = state.hasSelection
+    val isRefreshing = state.isRefreshing
+    val updateProgress = state.updateProgress
 
     Box(
         modifier = modifier.fillMaxSize()
@@ -73,16 +71,17 @@ fun UpdateScreen(
             isEmpty -> UpdatesEmptyState()
             else -> UpdatesContent(
                 state = state,
+                onCheckForMore = onCheckForMore,
                 onClickItem = onUpdate,
                 onLongClickItem = onLongUpdate,
                 onClickCover = onCoverUpdate,
                 onClickDownload = onDownloadUpdate
             )
         }
-        
+
         if (hasSelection) {
             UpdateEditBar(
-                state = screenState,
+                state = state,
                 onBottomBarDownload = onBottomBarDownload,
                 onBottomBarMarkAsRead = onBottomBarMarkAsRead,
                 onBottomBookMark = onBottomBookMark
@@ -98,7 +97,7 @@ fun UpdateScreen(
                     .align(Alignment.TopCenter)
             )
         }
-        
+
         // Progress indicator when refreshing
         if (isRefreshing || updateProgress != null) {
             UpdateProgressIndicator(
@@ -106,7 +105,7 @@ fun UpdateScreen(
                 modifier = Modifier.align(Alignment.Center)
             )
         }
-        
+
         // FAB for refresh action
         if (isEmpty && !isLoading && !isRefreshing) {
             ExtendedFloatingActionButton(

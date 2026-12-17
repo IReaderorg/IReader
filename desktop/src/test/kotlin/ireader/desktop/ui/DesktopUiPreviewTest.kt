@@ -1,13 +1,5 @@
 package ireader.desktop.ui
 
-import androidx.compose.material3.Scaffold
-import ireader.presentation.ui.component.HomeTabViewport
-import ireader.i18n.resources.fonts
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -22,17 +14,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -46,67 +41,57 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontFamily
+import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
-import ireader.presentation.ui.book.ModernRegularChapterDetailTopAppBar
-import ireader.presentation.ui.book.components.ChapterActions
-import ireader.presentation.ui.book.components.ChapterListFilterBar
-import ireader.presentation.ui.book.components.ChapterSearchField
-import ireader.presentation.ui.book.viewmodel.ChaptersFilters
-import ireader.presentation.ui.component.components.ChapterRow
-import ireader.presentation.ui.book.components.ModernActionButtons
-import ireader.presentation.ui.book.components.ModernBookBackdrop
-import ireader.presentation.ui.book.components.ModernBookHeader
-import ireader.presentation.ui.book.components.ModernBookSummary
-import ireader.presentation.ui.reader.ReaderToolbar
 import ireader.domain.models.prefs.PreferenceValues
 import ireader.domain.models.reading.ReadingPreset
-import ireader.presentation.ui.component.components.SliderPreference
-import ireader.presentation.ui.reader.components.ReaderSettingsPanel
-import ireader.presentation.ui.reader.components.readerSettingsSurfaceColor
-import ireader.presentation.ui.reader.components.ReaderTypographyControls
-import ireader.presentation.ui.reader.components.FindInChapterBar
-import ireader.presentation.ui.reader.components.FindInChapterState
-import ireader.presentation.ui.reader.components.SelectableTranslatableText
-import ireader.presentation.ui.reader.components.MainBottomSettingComposable
-import ireader.domain.models.DisplayMode
-import ireader.domain.models.entities.BookItem
-import ireader.domain.models.entities.CatalogBundled
-import ireader.domain.models.entities.Category
-import ireader.domain.models.entities.CategoryWithCount
-import ireader.domain.models.entities.LibraryBook
 import ireader.domain.models.theme.ExtraColors
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.support_development
-import ireader.i18n.resources.available
 import ireader.i18n.resources.browse_sources
 import ireader.i18n.resources.clear_search
+import ireader.i18n.resources.fonts
 import ireader.i18n.resources.installed
+import ireader.i18n.resources.mark_as_read
 import ireader.i18n.resources.settings
+import ireader.i18n.resources.support_development
 import ireader.i18n.resources.use_coqui_tts
 import ireader.presentation.core.toDomainColor
 import ireader.presentation.core.ui.AppTab
-import ireader.presentation.ui.component.components.IrisSegmentedTabs
-import ireader.presentation.ui.component.components.SegmentOption
+import ireader.presentation.ui.book.ModernRegularChapterDetailTopAppBar
+import ireader.presentation.ui.book.components.ChapterActions
+import ireader.presentation.ui.book.components.ChapterListFilterBar
+import ireader.presentation.ui.book.components.ChapterSearchField
+import ireader.presentation.ui.book.components.ModernActionButtons
+import ireader.presentation.ui.book.components.ModernBookBackdrop
+import ireader.presentation.ui.book.components.ModernBookHeader
+import ireader.presentation.ui.book.components.ModernBookSummary
+import ireader.presentation.ui.book.viewmodel.ChaptersFilters
+import ireader.presentation.ui.component.HomeTabViewport
+import ireader.presentation.ui.component.components.ChapterRow
+import ireader.presentation.ui.component.components.SliderPreference
 import ireader.presentation.ui.component.navigation.Material3NavigationRail
 import ireader.presentation.ui.component.navigation.ModernBottomNavigationBar
 import ireader.presentation.ui.component.navigation.ModernNavigationItem
@@ -114,14 +99,14 @@ import ireader.presentation.ui.component.navigation.ModernNavigationRailItem
 import ireader.presentation.ui.core.theme.AppColors
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
-import ireader.presentation.ui.home.library.LibraryScreenTopBar
-import ireader.presentation.ui.home.library.ui.LibraryContent
-import ireader.presentation.ui.home.library.ui.LibraryDisplayOptions
-import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
-import ireader.presentation.ui.home.sources.extension.UnifiedSourceTopAppBar
-import ireader.presentation.ui.home.sources.extension.composables.CleanCatalogCard
-import ireader.presentation.ui.home.sources.extension.composables.UserSourcesCreatorCard
-import ireader.presentation.ui.settings.MoreScreen
+import ireader.presentation.ui.reader.ReaderToolbar
+import ireader.presentation.ui.reader.components.FindInChapterBar
+import ireader.presentation.ui.reader.components.FindInChapterState
+import ireader.presentation.ui.reader.components.MainBottomSettingComposable
+import ireader.presentation.ui.reader.components.ReaderSettingsPanel
+import ireader.presentation.ui.reader.components.ReaderTypographyControls
+import ireader.presentation.ui.reader.components.SelectableTranslatableText
+import ireader.presentation.ui.reader.components.readerSettingsSurfaceColor
 import ireader.presentation.ui.tts.components.TTSSettingsDrawer
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
@@ -133,7 +118,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.skia.Image
 
@@ -571,103 +555,26 @@ class DesktopUiPreviewTest {
     }
 
     @Test
+    fun newChaptersInUpdates() = runComposeUiTest {
+        showPage(AppTab.Updates) { UpdatesPreview(selecting = false) }
+        onNodeWithText("The Glass Harbour").assertIsDisplayed()
+        snapshot("updates")
+    }
+
+    @Test
+    fun selectingUpdatesInDarkMode() = runComposeUiTest {
+        showPage(AppTab.Updates, dark = true) { UpdatesPreview(selecting = true) }
+        val read = onNodeWithContentDescription(strings.localize(Res.string.mark_as_read)).assertIsDisplayed()
+        assertTrue(read.getUnclippedBoundsInRoot().bottom <= 684.dp)
+        snapshot("updates-selection")
+    }
+
+    @Test
     fun sourceControls() = runComposeUiTest {
         showPage(AppTab.Extensions) { SourcesPreview() }
         onNodeWithText(strings.localize(Res.string.installed)).assertIsSelected()
         onNodeWithText("125").assertIsDisplayed()
         snapshot("sources")
-    }
-
-    @Composable
-    private fun SourcesPreview() {
-        Column {
-            UnifiedSourceTopAppBar(
-                searchMode = false,
-                query = "",
-                onValueChange = {},
-                onConfirm = {},
-                onSearchDisable = {},
-                onSearchEnable = {},
-                onRefresh = {},
-                onSearchNavigate = {}
-            )
-            IrisSegmentedTabs(
-                options = persistentListOf(
-                    SegmentOption(localize(Res.string.installed), 1),
-                    SegmentOption(localize(Res.string.available), 125)
-                ),
-                selectedIndex = 0,
-                onSelectedChange = {},
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-            UserSourcesCreatorCard(onClick = {})
-            CleanCatalogCard(catalog = CatalogBundled(null, name = "Local source"), onClick = {}, onPinToggle = {})
-        }
-    }
-
-    @Composable
-    private fun LibraryPreview(empty: Boolean, query: String? = null) {
-        val books = remember {
-            val titles = if (empty) emptyList() else listOf(
-                "Winter Atlas", "Night Train", "The Blue Hour", "On the Coast", "A Map of Quiet Places", "Still Life",
-                "Wanderer", "Pine Valley", "The Far Shore", "Salt Air", "Cloud Shadow", "After Rain"
-            )
-            mutableStateOf(titles.mapIndexed { index, title ->
-                BookItem(id = index.toLong(), sourceId = 1, title = title, unread = index * 3)
-            })
-        }
-        val state = LibraryScreenState(
-            isLoading = false,
-            inSearchMode = query != null,
-            searchQuery = query,
-            books = books.value.filter { query != null && it.title.contains(query, ignoreCase = true) }
-                .map { LibraryBook(it.id, it.sourceId, it.id.toString(), it.title, status = 0, cover = "") }
-                .toImmutableList(),
-            categories = persistentListOf(
-                CategoryWithCount(Category(id = 4, name = "All"), books.value.size),
-                CategoryWithCount(Category(id = 5, name = "Favourites"), 0)
-            ),
-            columnsInPortrait = 3,
-            columnsInLandscape = 3
-        )
-        Column {
-            LibraryScreenTopBar(
-                state = state,
-                onSearch = {}, onQueryChange = {}, onClearSearch = {},
-                onClickSelectAll = {}, onClickInvertSelection = {}, onClearSelection = {},
-                onToggleFilters = {}, isModalVisible = false, refreshUpdate = {}
-            )
-            LibraryContent(
-                state = state,
-                display = LibraryDisplayOptions(
-                    showCategoryTabs = !empty,
-                    showCountInCategory = true,
-                    showUnreadBadge = true,
-                    showGoToLastChapterBadge = true
-                ),
-                booksForPage = { books },
-                onBook = {}, onLongBook = {}, goToLatestChapter = {}, onPageChange = {},
-                onNavigateToSources = {}, onShowFilterSheet = {}, onImportEpub = {}, onImportPdf = {},
-                onSaveScrollPosition = { _, _, _ -> }, getScrollPosition = { 0 to 0 },
-                onLoadMore = {}, onPrefetch = {}
-            )
-        }
-    }
-
-    @Composable
-    private fun MorePreview(statusBarHeight: Int = 32) {
-        MoreScreen(
-            incognitoEnabled = false,
-            cloudEnabled = true,
-            onIncognitoChange = {},
-            onDownloadScreen = {},
-            onBackupScreen = {},
-            onCategory = {},
-            onSettings = {},
-            onAbout = {},
-            onHelp = {},
-            windowInsets = WindowInsets(top = statusBarHeight.dp)
-        )
     }
 
     private fun ComposeUiTest.showPage(
