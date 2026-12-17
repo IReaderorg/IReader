@@ -42,7 +42,6 @@ import ireader.presentation.ui.reader.viewmodel.ReaderState
 
 @Composable
 fun ReaderScreenTopBar(
-    modifier: Modifier = Modifier,
     isReaderModeEnable: Boolean,
     vm: ReaderScreenViewModel,
     chapter: Chapter?,
@@ -51,10 +50,11 @@ fun ReaderScreenTopBar(
     onWebView: () -> Unit,
     onBookMark: () -> Unit,
     onPopBackStack: () -> Unit,
+    finding: Boolean,
+    modifier: Modifier = Modifier,
     onChapterArt: () -> Unit = {},
     onPluginMenu: () -> Unit = {},
     hasPluginMenuItems: Boolean = false,
-    finding: Boolean,
     isLoaded: Boolean = false,
 ) {
     // Android 17+ (issue #295): ask for ACCESS_LOCAL_NETWORK (Nearby devices)

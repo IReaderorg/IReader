@@ -2,11 +2,7 @@ package ireader.presentation.ui.reader
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import ireader.presentation.ui.component.animations.animateFloat
-import ireader.presentation.ui.component.animations.infiniteRepeatable
-import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
 import androidx.compose.animation.core.rememberInfiniteTransition
-import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,17 +11,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
@@ -34,20 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import ireader.core.icons.Icons
-import ireader.core.icons.automirrored.filled.ArrowBack
-import ireader.core.icons.automirrored.filled.ArrowForward
-import ireader.core.icons.filled.Battery0Bar
-import ireader.core.icons.filled.Battery1Bar
-import ireader.core.icons.filled.Battery2Bar
-import ireader.core.icons.filled.Battery3Bar
-import ireader.core.icons.filled.Battery4Bar
-import ireader.core.icons.filled.Battery5Bar
-import ireader.core.icons.filled.Battery6Bar
-import ireader.core.icons.filled.BatteryFull
-import ireader.core.icons.filled.CheckCircle
-import ireader.core.icons.filled.RateReview
-import ireader.core.icons.filled.Replay
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -68,8 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -88,9 +71,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.toUri
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.ArrowBack
+import ireader.core.icons.automirrored.filled.ArrowForward
+import ireader.core.icons.filled.Battery0Bar
+import ireader.core.icons.filled.Battery1Bar
+import ireader.core.icons.filled.Battery2Bar
+import ireader.core.icons.filled.Battery3Bar
+import ireader.core.icons.filled.Battery4Bar
+import ireader.core.icons.filled.Battery5Bar
+import ireader.core.icons.filled.Battery6Bar
+import ireader.core.icons.filled.BatteryFull
+import ireader.core.icons.filled.CheckCircle
+import ireader.core.icons.filled.RateReview
+import ireader.core.icons.filled.Replay
 import ireader.core.source.model.ImageUrl
 import ireader.core.source.model.Page
 import ireader.core.source.model.Text
@@ -107,15 +105,18 @@ import ireader.i18n.resources.next_chapter_1
 import ireader.i18n.resources.next_chapter_2
 import ireader.i18n.resources.the_end
 import ireader.i18n.resources.view_comments
+import ireader.presentation.core.theme.formatSystemTime
 import ireader.presentation.core.toComposeTextAlign
 import ireader.presentation.core.util.batteryBarLevel
 import ireader.presentation.core.util.currentBatteryLevel
 import ireader.presentation.core.util.formatBatteryLevel
 import ireader.presentation.core.util.formatPageProgress
 import ireader.presentation.imageloader.IImageLoader
+import ireader.presentation.ui.component.animations.animateFloat
+import ireader.presentation.ui.component.animations.infiniteRepeatable
+import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
+import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.presentation.core.theme.formatSystemTime
-import coil3.compose.LocalPlatformContext
 import ireader.presentation.ui.reader.components.BilingualMode
 import ireader.presentation.ui.reader.components.BilingualText
 import ireader.presentation.ui.reader.components.SelectableTranslatableText
@@ -278,6 +279,12 @@ internal fun PagedReaderContent(
     )
     val layoutTopInsetDp = layoutInsets.top
     val layoutBottomInsetDp = layoutInsets.bottom
+    val pagePadding = PaddingValues(
+        top = topMarginVal.dp + layoutTopInsetDp,
+        bottom = bottomMarginVal.dp + layoutBottomInsetDp,
+        start = leftMarginVal.dp,
+        end = rightMarginVal.dp,
+    )
 
     // Navigation guard to prevent race conditions during rapid tapping/swiping
     var isNavigatingChapter by remember { mutableStateOf(false) }
@@ -580,13 +587,13 @@ internal fun PagedReaderContent(
                             ContentPageView(
                                 paragraphs = pageParagraphs,
                                 activeMatch = activeMatch,
-                                vm = vm,
+                                contentPadding = pagePadding,
+                                translationForParagraph = vm::getTranslationForParagraph,
+                                onTranslate = vm::showParagraphTranslation,
                                 preferences = preferences,
                                 styleParams = styleParams,
                                 currentPage = contentIndex + 1,
                                 totalPages = totalContentPages,
-                                topInset = layoutTopInsetDp,
-                                bottomInset = layoutBottomInsetDp,
                                 currentTime = currentTimeText,
                                 batteryLevel = batteryLevel,
                                 modifier = Modifier.fillMaxSize()
@@ -605,13 +612,13 @@ internal fun PagedReaderContent(
 private fun ContentPageView(
     paragraphs: List<IndexedParagraph>,
     activeMatch: ChapterMatch?,
-    vm: ReaderScreenViewModel,
+    contentPadding: PaddingValues,
+    translationForParagraph: (Int) -> String?,
+    onTranslate: (String) -> Unit,
     preferences: ReaderTextPreferencesState,
     styleParams: TextStyleParams,
     currentPage: Int,
     totalPages: Int,
-    topInset: Dp = 0.dp,
-    bottomInset: Dp = 0.dp,
     currentTime: String,
     batteryLevel: Int?,
     modifier: Modifier = Modifier
@@ -619,12 +626,7 @@ private fun ContentPageView(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(
-                top = vm.topMargin.lazyValue.dp + topInset,
-                bottom = vm.bottomMargin.lazyValue.dp + bottomInset,
-                start = vm.leftMargin.lazyValue.dp,
-                end = vm.rightMargin.lazyValue.dp
-            )
+            .padding(contentPadding)
     ) {
         // Measure text at its natural height and pin the footer separately.
         // Capping the text block clipped glyph tails (e.g. "p" became "D")
@@ -639,7 +641,8 @@ private fun ContentPageView(
                         PagedParagraphView(
                             item = item,
                             highlight = item.highlight(activeMatch),
-                            vm = vm,
+                            translationForParagraph = translationForParagraph,
+                            onTranslate = onTranslate,
                             preferences = preferences,
                             styleParams = styleParams,
                             modifier = Modifier.fillMaxWidth()
@@ -655,7 +658,7 @@ private fun ContentPageView(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val footerColor = vm.readerForeground.copy(alpha = 0.5f)
+                    val footerColor = styleParams.textColor.copy(alpha = 0.5f)
                     val footerStyle = TextStyle(
                         color = footerColor,
                         fontSize = 11.sp,
@@ -729,7 +732,8 @@ private fun ContentPageView(
 private fun PagedParagraphView(
     item: IndexedParagraph,
     highlight: IntRange?,
-    vm: ReaderScreenViewModel,
+    translationForParagraph: (Int) -> String?,
+    onTranslate: (String) -> Unit,
     preferences: ReaderTextPreferencesState,
     styleParams: TextStyleParams,
     modifier: Modifier = Modifier
@@ -759,7 +763,7 @@ private fun PagedParagraphView(
         is Text -> {
             val textToDisplay = item.displayText
             val translatedText = if (preferences.bilingualModeEnabled) {
-                vm.getTranslationForParagraph(item.originalIndex)
+                translationForParagraph(item.originalIndex)
             } else null
 
             if (preferences.bilingualModeEnabled && translatedText != null) {
@@ -827,9 +831,7 @@ private fun PagedParagraphView(
                     fontWeight = FontWeight(styleParams.fontWeight),
                     selectable = preferences.selectable,
                     paragraphTranslationEnabled = preferences.paragraphTranslationEnabled,
-                    onTranslateRequest = { selectedText ->
-                        vm.showParagraphTranslation(selectedText)
-                    }
+                    onTranslateRequest = onTranslate
                 )
             }
         }

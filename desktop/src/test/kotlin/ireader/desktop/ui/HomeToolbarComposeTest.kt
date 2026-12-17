@@ -65,21 +65,21 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+@Composable
+internal fun ToolbarTheme(content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    AppColors(
+        materialColors = colors,
+        extraColors = ExtraColors(colors.surface.toDomainColor(), colors.onSurface.toDomainColor()),
+        typography = MaterialTheme.typography,
+        shape = MaterialTheme.shapes,
+        content = content
+    )
+}
+
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class HomeToolbarComposeTest {
     private val strings = LocalizeHelper()
-
-    @Composable
-    private fun ToolbarTheme(content: @Composable () -> Unit) {
-        val colors = MaterialTheme.colorScheme
-        AppColors(
-            materialColors = colors,
-            extraColors = ExtraColors(colors.surface.toDomainColor(), colors.onSurface.toDomainColor()),
-            typography = MaterialTheme.typography,
-            shape = MaterialTheme.shapes,
-            content = content
-        )
-    }
 
     @Test
     fun historyFilterReportsItsStateAndKeepsBothMenusAccessibleInRtl() = runComposeUiTest {

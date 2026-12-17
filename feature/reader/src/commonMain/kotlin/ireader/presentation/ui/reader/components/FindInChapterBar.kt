@@ -1,25 +1,26 @@
 package ireader.presentation.ui.reader.components
 
 import androidx.compose.foundation.layout.*
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.ArrowDownward
-import ireader.core.icons.filled.ArrowUpward
-import ireader.core.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import ireader.presentation.ui.component.components.ReaderSearchInput
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.ArrowBack
+import ireader.core.icons.filled.ArrowDownward
+import ireader.core.icons.filled.ArrowUpward
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.presentation.ui.component.components.ReaderSearchInput
+import ireader.presentation.ui.component.reusable_composable.AppIconButton
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
  * State for find in chapter functionality
@@ -49,9 +50,11 @@ fun FindInChapterBar(
             val inline = maxWidth >= 480.dp && LocalDensity.current.fontScale <= 1.2f
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, strings.localize(Res.string.close_search))
-                    }
+                    AppIconButton(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = strings.localize(Res.string.close_search),
+                        onClick = onClose
+                    )
                     Box(Modifier.weight(1f)) {
                         ReaderSearchInput(
                             query = state.query,
@@ -78,7 +81,7 @@ private fun MatchControls(
     state: FindInChapterState,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
-    modifier: Modifier
+    modifier: Modifier = Modifier
 ) {
     val strings = requireNotNull(LocalLocalizeHelper.current)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -92,11 +95,17 @@ private fun MatchControls(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        IconButton(onClick = onPrevious, enabled = state.hasMatches, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Default.ArrowUpward, strings.localize(Res.string.previous_match))
-        }
-        IconButton(onClick = onNext, enabled = state.hasMatches, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Default.ArrowDownward, strings.localize(Res.string.next_match))
-        }
+        AppIconButton(
+            imageVector = Icons.Default.ArrowUpward,
+            contentDescription = strings.localize(Res.string.previous_match),
+            enabled = state.hasMatches,
+            onClick = onPrevious
+        )
+        AppIconButton(
+            imageVector = Icons.Default.ArrowDownward,
+            contentDescription = strings.localize(Res.string.next_match),
+            enabled = state.hasMatches,
+            onClick = onNext
+        )
     }
 }

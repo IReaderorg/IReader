@@ -1,32 +1,24 @@
 package ireader.desktop.ui
 
-import androidx.compose.foundation.layout.fillMaxSize
-import kotlinx.collections.immutable.persistentListOf
-import ireader.i18n.resources.cancel
-import androidx.compose.ui.test.assertIsNotFocused
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
-import ireader.i18n.resources.clear_search
-import ireader.i18n.resources.no_results_found
-import ireader.i18n.resources.delete_font_1
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableIntStateOf
-import ireader.domain.models.fonts.CustomFont
-import ireader.presentation.ui.reader.components.FontPicker
-import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasSetTextAction
@@ -34,20 +26,30 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import ireader.domain.models.fonts.CustomFont
 import ireader.domain.models.prefs.PreferenceValues.PreferenceTextAlignment
 import ireader.domain.models.reading.ReadingPreset
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.resources.Res
+import ireader.i18n.resources.cancel
+import ireader.i18n.resources.clear_search
 import ireader.i18n.resources.decrease
+import ireader.i18n.resources.delete_font_1
 import ireader.i18n.resources.increase
+import ireader.i18n.resources.no_results_found
 import ireader.i18n.resources.text_align_center
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.reader.components.FontPicker
 import ireader.presentation.ui.reader.components.ReaderTypographyControls
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 @OptIn(ExperimentalTestApi::class)
 class ReaderTypographyComposeTest {
@@ -135,6 +137,7 @@ class ReaderTypographyComposeTest {
         val center = onNodeWithContentDescription(strings.localize(Res.string.text_align_center))
         center.assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
         center.assertIsSelected()
+        assertEquals(Role.RadioButton, center.fetchSemanticsNode().config[SemanticsProperties.Role])
         runOnIdle {
             assertEquals("Lora", font.value)
             assertEquals(8, size.value)

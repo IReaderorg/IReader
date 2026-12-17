@@ -102,7 +102,7 @@ class ReaderSearchComposeTest {
         var closed = 0
         setContent {
             CompositionLocalProvider(LocalLocalizeHelper provides strings) {
-                MaterialTheme {
+                ToolbarTheme {
                     Box(Modifier.width(320.dp)) {
                         HistoryTopAppBar(
                             searchMode = true,

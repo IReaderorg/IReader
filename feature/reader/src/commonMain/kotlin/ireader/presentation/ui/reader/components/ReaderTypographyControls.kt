@@ -1,12 +1,5 @@
 package ireader.presentation.ui.reader.components
 
-import androidx.compose.foundation.layout.height
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import ireader.presentation.core.DropdownMenu
-import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,17 +19,21 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,7 +61,10 @@ import ireader.i18n.resources.text_align_center
 import ireader.i18n.resources.text_align_justify
 import ireader.i18n.resources.text_align_left
 import ireader.i18n.resources.text_align_right
+import ireader.presentation.core.DropdownMenu
 import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.reusable_composable.AppIconButton
+import kotlinx.collections.immutable.ImmutableList
 
 @Composable
 fun ReaderTypographyControls(
@@ -120,16 +121,13 @@ private fun SettingLine(label: String, content: @Composable () -> Unit) {
 @Composable
 private fun SizeButton(increase: Boolean, enabled: Boolean, onClick: () -> Unit) {
     ReaderGlassSurface(Modifier.padding(bottom = 12.dp)) {
-        Box(
-            Modifier.size(48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                if (increase) Icons.Default.Add else Icons.Default.Remove,
-                localize(if (increase) Res.string.increase else Res.string.decrease),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.38f)
-            )
-        }
+        AppIconButton(
+            imageVector = if (increase) Icons.Default.Add else Icons.Default.Remove,
+            contentDescription = localize(if (increase) Res.string.increase else Res.string.decrease),
+            tint = MaterialTheme.colorScheme.primary,
+            enabled = enabled,
+            onClick = onClick
+        )
     }
 }
 
@@ -147,16 +145,14 @@ private fun AlignmentOptions(current: PreferenceTextAlignment, onSelect: (Prefer
                     PreferenceTextAlignment.Justify -> Icons.Default.FormatAlignJustify to Res.string.text_align_justify
                     else -> Icons.AutoMirrored.Filled.FormatAlignRight to Res.string.text_align_right
                 }
-                val active = option == current
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape)
-                        .selectable(active, role = Role.RadioButton) { onSelect(option) }
-                        .padding(4.dp).background(if (active) colors.primary else Color.Transparent, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val tint = if (active) colors.onPrimary else colors.onSurfaceVariant
-                    Icon(icon, localize(label), Modifier.size(20.dp), tint = tint)
-                }
+                AppIconButton(
+                    modifier = Modifier.semantics { role = Role.RadioButton },
+                    imageVector = icon,
+                    contentDescription = localize(label),
+                    tint = colors.onSurfaceVariant,
+                    active = option == current,
+                    onClick = { onSelect(option) }
+                )
             }
         }
     }

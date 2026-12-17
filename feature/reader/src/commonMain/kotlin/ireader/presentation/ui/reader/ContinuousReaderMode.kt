@@ -102,7 +102,7 @@ internal fun ContinuousReaderContent(
                     if (page != null) {
                         val translatedText = if (preferences.bilingualModeEnabled) vm.getTranslationForParagraph(index) else null
                         MainText(
-                            modifier = modifier,
+                            modifier = Modifier,
                             index = index,
                             page = page,
                             activeMatch = activeMatch,
