@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.FilterList
+import ireader.core.source.model.Filter
 import ireader.core.source.model.Listing
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Category
@@ -38,9 +39,11 @@ import ireader.i18n.resources.retry
 import ireader.presentation.core.ui.ReaderFloatingActionButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
+import ireader.presentation.ui.home.explore.ExploreListings
 import ireader.presentation.ui.home.explore.ExploreScreenError
 import ireader.presentation.ui.home.explore.FilterOption
 import ireader.presentation.ui.home.explore.UnifiedFilterChips
+import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
 import ireader.presentation.ui.home.library.components.ScrollableTabs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,6 +52,40 @@ import kotlinx.collections.immutable.persistentListOf
 @OptIn(ExperimentalTestApi::class)
 class BrowseControlsComposeTest {
     private fun listing(name: String) = FilterOption.FromListing(object : Listing(name) {})
+
+    @Test
+    fun appliedSortSurvivesRebuildingBrowseWithoutDuplicatingSourceListings() = runComposeUiTest {
+        val popular = listing("Popular").listing
+        val ordering = Filter.Sort("Order", arrayOf("POPULAR", "Most liked", "Rating"))
+        val source = ExploreScreenState(
+            listings = listOf(popular),
+            currentListing = popular,
+            modifiedFilters = listOf(ordering)
+        )
+        val state = mutableStateOf(source)
+        val strings = LocalizeHelper()
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    ExploreListings(state.value, onSelect = { listing, filters ->
+                        state.value = source.copy(currentListing = listing ?: popular, appliedFilters = filters)
+                    })
+                }
+            }
+        }
+        onNodeWithText("Popular").assertIsSelected()
+        onNodeWithText("POPULAR").assertDoesNotExist()
+        onNodeWithText("Rating").performClick()
+        assertEquals(1, state.value.activeFilterCount)
+        assertEquals(null, ordering.value)
+        runOnIdle { state.value = state.value.copy(isSearchModeEnabled = true) }
+        onNodeWithText("Rating").assertDoesNotExist()
+        runOnIdle { state.value = state.value.copy(isSearchModeEnabled = false) }
+        onNodeWithText("Rating").assertIsSelected()
+        onNodeWithText("Popular").performClick()
+        onNodeWithText("Popular").assertIsSelected()
+        assertEquals(0, state.value.activeFilterCount)
+    }
 
     @Test
     fun floatingActionHasOneAccessibleLabelAndOneCountOnlyWhenActive() = runComposeUiTest {

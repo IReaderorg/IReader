@@ -142,18 +142,16 @@ data class ExploreScreenSpec(
                         onClearSearch = {
                             if (!state.searchQuery.isNullOrBlank()) {
                                 vm.searchQuery = null
-                                vm.stateListing = source?.getListings()?.firstOrNull()
+                                vm.stateListing = state.listings.firstOrNull()
                                 vm.loadItems(reset = true)
                             }
                         },
                         onSearch = {
-                            val searchQuery = state.searchQuery
-                            if (!searchQuery.isNullOrBlank()) {
-                                vm.loadItems(true)
-                            } else {
-                                vm.stateListing = source?.getListings()?.firstOrNull()
-                                vm.loadItems(reset = true)
+                            if (state.searchQuery.isNullOrBlank()) {
+                                vm.searchQuery = null
+                                vm.stateListing = state.listings.firstOrNull()
                             }
+                            vm.loadItems(reset = true)
                             focusManager.clearFocus()
                         },
                         onSearchDisable = {
@@ -202,12 +200,7 @@ data class ExploreScreenSpec(
                         state = state,
                         modifier = Modifier.padding(scaffoldPadding),
                         source = source,
-                        getBooks = { searchQuery, listing, filters ->
-                            vm.searchQuery = searchQuery
-                            vm.stateListing = listing ?: vm.stateListing
-                            vm.stateFilters = filters
-                            vm.loadItems(reset = true)
-                        },
+                        onListingSelected = vm::selectListing,
                         loadItems = vm::loadItems,
                         onBook = { book ->
                             scope.launch {

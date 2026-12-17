@@ -135,62 +135,28 @@ class ExploreViewModel(
         val source = _state.value.source
         if (sourceId != null && source != null) {
             try {
-                // Initialize filters from source - wrapped in try-catch for plugin compatibility
-                val filters = try {
-                    source.getFilters()
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Plugin compatibility error (IllegalAccessError, NoSuchMethodError, etc.)
-                    Log.error { "[ExploreViewModel] Plugin compatibility error loading filters: ${e.message}" }
-                    handlePluginCompatibilityError(catalog.name, e)
-                    return
-                }
-                
-                _state.update { it.copy(modifiedFilters = filters) }
-                
-                if (!query.isNullOrBlank()) {
-                    // Start in search mode with query
-                    _state.update { 
-                        it.copy(
-                            isSearchModeEnabled = true,
-                            searchQuery = query
-                        )
-                    }
-                    loadItems()
-                } else {
-                    // Start with default listing - also wrapped for safety
-                    val listings = try {
-                        source.getListings()
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.error { "[ExploreViewModel] Plugin error getting listings: ${e.message}" }
-                        handlePluginCompatibilityError(catalog.name, e)
-                        return
-                    }
-                    
-                    if (listings.isNotEmpty()) {
-                        _state.update { it.copy(currentListing = listings.first()) }
-                        loadItems()
-                        scope.launch { readLayoutType() }
-                    } else {
-                        scope.launch {
-                            showSnackBar(UiText.MStringResource(Res.string.the_source_is_not_found))
-                        }
-                    }
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Catch-all for any other plugin errors
-                Log.error { "[ExploreViewModel] Unexpected error initializing source: ${e.message}" }
-                _state.update { 
+                val filters = source.getFilters()
+                val listings = source.getListings()
+                val searching = !query.isNullOrBlank()
+                _state.update {
                     it.copy(
-                        error = UiText.DynamicString("Plugin error: ${e.message ?: "Unknown error"}"),
-                        isSourceBroken = true
+                        modifiedFilters = filters,
+                        listings = listings,
+                        currentListing = if (searching) null else listings.firstOrNull(),
+                        isSearchModeEnabled = searching,
+                        searchQuery = query?.takeIf { value -> value.isNotBlank() }
                     )
                 }
+                scope.launch { readLayoutType() }
+                if (searching || listings.isNotEmpty()) {
+                    loadItems()
+                } else {
+                    scope.launch { showSnackBar(UiText.MStringResource(Res.string.the_source_is_not_found)) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                handlePluginCompatibilityError(catalog.name, e)
             }
         } else {
             scope.launch {
@@ -637,6 +603,17 @@ class ExploreViewModel(
         _state.update { it.withBookStatus(book) }
     }
 
+    fun selectListing(listing: Listing?, filters: List<Filter<*>>) {
+        _state.update {
+            it.copy(
+                currentListing = listing ?: it.currentListing,
+                appliedFilters = filters,
+                searchQuery = null
+            )
+        }
+        loadItems(reset = true)
+    }
+
     fun toggleSearchMode(enabled: Boolean) {
         if (enabled) {
             _state.update { it.enterSearch() }
@@ -651,9 +628,8 @@ class ExploreViewModel(
             _state.update { it.restoreCatalog() }
         } else {
             // A search opened directly from another screen has no catalog to restore.
-            val defaultListing = source?.getListings()?.firstOrNull()
             _state.update {
-                it.restoreCatalog().copy(appliedFilters = null, currentListing = defaultListing)
+                it.restoreCatalog().copy(appliedFilters = null, currentListing = it.listings.firstOrNull())
             }
             if (source != null) loadItems(reset = true)
         }

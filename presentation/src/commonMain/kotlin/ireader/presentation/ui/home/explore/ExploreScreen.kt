@@ -12,7 +12,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ireader.core.icons.filled.Add
 import ireader.core.source.HttpSource
 import ireader.core.source.model.Filter
 import ireader.core.source.model.Listing
@@ -47,7 +46,7 @@ fun ExploreScreen(
     vm: ExploreViewModel,
     state: ExploreScreenState,
     source: ireader.core.source.CatalogSource,
-    getBooks: (query: String?, listing: Listing?, filters: List<Filter<*>>) -> Unit,
+    onListingSelected: (Listing?, List<Filter<*>>) -> Unit,
     loadItems: (Boolean) -> Unit,
     onBook: (Book) -> Unit,
     onAppbarWebView: (url: String) -> Unit,
@@ -84,65 +83,9 @@ fun ExploreScreen(
         }
     }
 
-    // Get listings from source
-    val listings = remember(source) { source.getListings() }
-
-    // Get sort filter options from source filters
-    val sortFilter = remember(state.modifiedFilters) {
-        state.modifiedFilters.filterIsInstance<Filter.Sort>().firstOrNull()
-    }
-
-    // Build unified filter options - merge listings with sort filter options
-    val filterOptions = remember(listings, sortFilter) {
-        buildList {
-            // Add listings first
-            listings.forEach { listing ->
-                add(FilterOption.FromListing(listing))
-            }
-            // Add sort filter options (avoid duplicates by name)
-            val listingNames = listings.map { it.name.lowercase() }.toSet()
-            sortFilter?.options?.forEachIndexed { index, option ->
-                if (option.lowercase() !in listingNames) {
-                    add(FilterOption.FromSort(index, option, sortFilter))
-                }
-            }
-        }
-    }
-
-    // Track selected filter option
-    var selectedOption by remember(state.currentListing) {
-        mutableStateOf<FilterOption?>(
-            state.currentListing?.let { FilterOption.FromListing(it) }
-                ?: filterOptions.firstOrNull()
-        )
-    }
-
     val bottomInset = if (state.modifiedFilters.isEmpty()) 0.dp else 76.dp
     Column(modifier = modifier.fillMaxSize()) {
-        // Show unified filter chips row if there are multiple options and not in search mode
-        if (filterOptions.size > 1 && !state.isSearchModeEnabled) {
-            UnifiedFilterChips(
-                options = filterOptions,
-                selectedOption = selectedOption,
-                onOptionSelected = { option ->
-                    selectedOption = option
-                    when (option) {
-                        is FilterOption.FromListing -> {
-                            getBooks(null, option.listing, emptyList())
-                        }
-                        is FilterOption.FromSort -> {
-                            val updatedSortFilter = Filter.Sort(
-                                option.sortFilter.name,
-                                option.sortFilter.options,
-                                Filter.Sort.Selection(option.index, false)
-                            )
-                            getBooks(null, null, listOf(updatedSortFilter))
-                        }
-                    }
-                }
-            )
-        }
-
+        ExploreListings(state, onSelect = onListingSelected)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -311,6 +254,49 @@ private fun InLibraryBadge(modifier: Modifier = Modifier) {
         backgroundColor = MaterialTheme.colorScheme.primaryContainer,
         textColor = MaterialTheme.colorScheme.onPrimaryContainer,
         modifier = modifier,
+    )
+}
+
+@Composable
+fun ExploreListings(
+    state: ExploreScreenState,
+    onSelect: (Listing?, List<Filter<*>>) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (state.isSearchModeEnabled) return
+    val sort = state.modifiedFilters.firstOrNull { it is Filter.Sort } as? Filter.Sort
+    val options = remember(state.listings, sort) {
+        buildList {
+            val names = mutableSetOf<String>()
+            state.listings.forEach { listing ->
+                add(FilterOption.FromListing(listing))
+                names.add(listing.name.lowercase())
+            }
+            sort?.options?.forEachIndexed { index, name ->
+                if (names.add(name.lowercase())) add(FilterOption.FromSort(index, name, sort))
+            }
+        }
+    }
+    if (options.size < 2) return
+
+    // Applied filters survive navigation and search. The sheet can still contain uncommitted edits.
+    val applied = state.appliedFilters?.firstOrNull { it is Filter.Sort } as? Filter.Sort
+    val name = applied?.value?.let { applied.options.getOrNull(it.index) } ?: state.currentListing?.name
+    val selection = options.firstOrNull { it.displayName.equals(name, ignoreCase = true) } ?: options.first()
+    UnifiedFilterChips(
+        options = options,
+        selectedOption = selection,
+        modifier = modifier,
+        onOptionSelected = { option ->
+            when (option) {
+                is FilterOption.FromListing -> onSelect(option.listing, emptyList())
+                is FilterOption.FromSort -> {
+                    val filter = Filter.Sort(option.sortFilter.name, option.sortFilter.options)
+                    filter.value = Filter.Sort.Selection(option.index, false)
+                    onSelect(null, listOf(filter))
+                }
+            }
+        }
     )
 }
 

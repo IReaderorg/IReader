@@ -25,6 +25,7 @@ data class ExploreScreenState(
     val isFilterEnabled: Boolean = false,
     val modifiedFilters: List<Filter<*>> = emptyList(),
     val appliedFilters: List<Filter<*>>? = null,
+    val listings: List<Listing> = emptyList(),
     val currentListing: Listing? = null,
     val page: Int = 1,
     val endReached: Boolean = false,
