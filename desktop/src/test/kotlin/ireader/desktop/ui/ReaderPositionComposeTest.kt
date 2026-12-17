@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -13,18 +15,20 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.reader.ReaderListPositionEffect
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalTestApi::class)
 class ReaderPositionComposeTest {
     @Test
     fun waitsForContentThenRestoresPromptlyAndSavesOnlySettledScrolls() = runComposeUiTest {
-        val count = mutableStateOf(0)
+        val count = mutableIntStateOf(0)
+        val restores = mutableListOf<String>()
+        val restore = mutableStateOf<() -> Unit>({ restores += "old" })
         val visible = mutableStateOf(true)
         val saves = mutableListOf<Triple<Long, Int, Int>>()
         lateinit var list: LazyListState
@@ -36,18 +40,22 @@ class ReaderPositionComposeTest {
                 list = rememberLazyListState()
                 ReaderListPositionEffect(
                     list = list, chapterId = 9, initialIndex = 3, initialOffset = 7,
+                    onRestore = restore.value,
                     onSave = { id, index, offset -> saves += Triple(id, index, offset) }
                 )
                 SideEffect { renders++ }
                 LazyColumn(Modifier.height(160.dp), state = list) {
-                    items(count.value) { Box(Modifier.height(40.dp)) }
+                    items(count.intValue) { Box(Modifier.height(40.dp)) }
                 }
             }
         }
         runOnIdle { assertTrue(saves.isEmpty()) }
-        count.value = 1000
+        restore.value = { restores += "current" }
+        waitForIdle()
+        count.intValue = 1000
         mainClock.advanceTimeBy(64)
         runOnIdle {
+            assertEquals(listOf("current"), restores)
             assertEquals(3, list.firstVisibleItemIndex)
             assertEquals(7, list.firstVisibleItemScrollOffset)
             saves.clear()
@@ -85,14 +93,14 @@ class ReaderPositionComposeTest {
 
     @Test
     fun changingChaptersFlushesTheOldPositionWithoutApplyingItToTheNextChapter() = runComposeUiTest {
-        val chapter = mutableStateOf(1L)
+        val chapter = mutableLongStateOf(1L)
         val saves = mutableListOf<Triple<Long, Int, Int>>()
         lateinit var list: LazyListState
         lateinit var scope: CoroutineScope
         setContent {
             scope = rememberCoroutineScope()
             list = rememberLazyListState()
-            val id = chapter.value
+            val id = chapter.longValue
             ReaderListPositionEffect(
                 list, id, initialIndex = 0, initialOffset = 0, startAtEnd = id == 3L,
                 onSave = { savedId, index, offset ->
@@ -105,13 +113,13 @@ class ReaderPositionComposeTest {
             }
         }
         runOnIdle { scope.launch { list.scrollToItem(17, 13) } }
-        runOnIdle { chapter.value = 2L }
+        runOnIdle { chapter.longValue = 2L }
         mainClock.advanceTimeBy(64)
         runOnIdle {
             assertTrue(Triple(1L, 17, 13) in saves, saves.toString())
             assertEquals(0, list.firstVisibleItemIndex)
             assertEquals(0, list.firstVisibleItemScrollOffset)
-            chapter.value = 3L
+            chapter.longValue = 3L
         }
         mainClock.advanceTimeBy(64)
         runOnIdle {

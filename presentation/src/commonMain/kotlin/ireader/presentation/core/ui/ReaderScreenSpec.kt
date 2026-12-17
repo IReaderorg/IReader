@@ -253,7 +253,7 @@ data class ReaderScreenSpec(
                             ?: if (firstChapter && continuous) anchor.lastPageRead.toInt() else 0,
                         initialOffset = resume?.scrollOffset ?: 0,
                         startAtEnd = previous,
-                        onRestored = {
+                        onRestore = {
                             firstChapter = false
                             if (previous) vm.scrollToEndOnChapterChange = false
                         },

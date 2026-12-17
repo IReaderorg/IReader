@@ -21,9 +21,10 @@ fun ReaderListPositionEffect(
     initialIndex: Int,
     initialOffset: Int,
     startAtEnd: Boolean = false,
-    onRestored: () -> Unit = {},
+    onRestore: () -> Unit = {},
     onSave: (chapterId: Long, index: Int, offset: Int) -> Unit
 ) = key(list, chapterId) {
+    val restore by rememberUpdatedState(onRestore)
     val save by rememberUpdatedState(onSave)
     val position = remember { ChapterPosition() }
     fun checkpoint() {
@@ -47,7 +48,7 @@ fun ReaderListPositionEffect(
             list.scrollToItem(initialIndex.coerceIn(0, count - 1), initialOffset.coerceAtLeast(0))
         }
         position.restored = true
-        onRestored()
+        restore()
         snapshotFlow {
             if (list.isScrollInProgress || list.layoutInfo.totalItemsCount == 0) null
             else list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
