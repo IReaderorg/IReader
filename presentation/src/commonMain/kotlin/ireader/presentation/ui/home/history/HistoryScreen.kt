@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import ireader.core.icons.filled.DeleteForever
@@ -13,9 +14,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +43,10 @@ import ireader.i18n.resources.nothing_read_recently
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.ui.EmptyScreen
 import ireader.presentation.ui.home.history.components.WarningAlertDialog
+import ireader.presentation.core.LocalVisibleTabIndex
+import ireader.presentation.core.ui.AppTab
 import ireader.presentation.ui.home.history.viewmodel.HistoryViewModel
+import kotlinx.coroutines.flow.filterNotNull
 
 private enum class HistoryScreenState {
     NoSearchResults,
@@ -59,24 +65,19 @@ fun HistoryScreen(
     onBookCover: (HistoryWithRelations) -> Unit,
     onLongClickDelete: (HistoryWithRelations) -> Unit,
 ) {
+    val tab = LocalVisibleTabIndex.current
+    val visible = tab < 0 || tab == AppTab.History.index
+    LaunchedEffect(vm, visible) {
+        if (visible) vm.onVisible()
+    }
     val state by vm.state.collectAsState()
     val items = state.histories
     val searchQuery = state.searchQuery
     val dateFilter = state.dateFilter
     
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = state.savedScrollIndex,
-        initialFirstVisibleItemScrollOffset = state.savedScrollOffset
+    val listState = rememberHistoryListState(
+        state.savedScrollIndex, state.savedScrollOffset, vm::saveScrollPosition
     )
-    
-    LaunchedEffect(listState) {
-        snapshotFlow { 
-            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset 
-        }.collect { (index, offset) ->
-            vm.saveScrollPosition(index, offset)
-        }
-    }
-    
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     
     val screenState = when {
@@ -85,10 +86,6 @@ fun HistoryScreen(
         else -> HistoryScreenState.Empty
     }
 
-    LaunchedEffect(searchQuery) {
-        vm.applySearchFilter()
-    }
-    
     Box(
         modifier = modifier.fillMaxSize()
     ) {
@@ -133,7 +130,7 @@ fun HistoryScreen(
             )
         }
         
-        if (items.values.isNotEmpty() && screenState == HistoryScreenState.Content) {
+        if (screenState == HistoryScreenState.Content) {
             FloatingActionButton(
                 onClick = { vm.deleteAllHistories(localizeHelper) },
                 modifier = Modifier
@@ -164,4 +161,23 @@ fun HistoryScreen(
             WarningAlertDialog(data = vm.warningAlert)
         }
     }
+}
+
+@Composable
+fun rememberHistoryListState(
+    initialIndex: Int,
+    initialOffset: Int,
+    onSave: (Int, Int) -> Unit
+): LazyListState {
+    val list = rememberLazyListState(initialIndex, initialOffset)
+    val save by rememberUpdatedState(onSave)
+    LaunchedEffect(list) {
+        snapshotFlow {
+            if (list.isScrollInProgress) null else list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+        }.filterNotNull().collect { (index, offset) -> save(index, offset) }
+    }
+    DisposableEffect(list) {
+        onDispose { save(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
+    }
+    return list
 }
