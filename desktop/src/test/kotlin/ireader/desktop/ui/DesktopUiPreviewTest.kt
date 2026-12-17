@@ -14,6 +14,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.text.style.TextAlign
+import ireader.i18n.resources.use_coqui_tts
+import ireader.presentation.ui.tts.components.TTSSettingsDrawer
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -140,6 +146,42 @@ class DesktopUiPreviewTest {
     }
 
     @Test
+    fun playbackControls() = runComposeUiTest {
+        showPage(selected = null) { PlaybackPreview() }
+        onNodeWithText(strings.localize(Res.string.use_coqui_tts)).assertIsDisplayed().assertIsOff()
+        snapshot("playback-controls")
+    }
+
+    @Composable
+    private fun PlaybackPreview() {
+        val colors = MaterialTheme.colorScheme
+        TTSSettingsDrawer(
+            drawerState = rememberDrawerState(DrawerValue.Open),
+            useCustomColors = false,
+            customBackgroundColor = colors.surface,
+            customTextColor = colors.onSurface,
+            currentParagraphColor = colors.primary,
+            currentParagraphHighlightColor = colors.primaryContainer,
+            otherTextColor = colors.onSurfaceVariant,
+            fontSize = 18, textAlignment = TextAlign.Start,
+            sleepModeEnabled = false, sleepTimeMinutes = 30,
+            speechSpeed = 1.3f, speechPitch = 1f,
+            autoNextChapter = true, pauseOnExit = false, pageMode = false, immersiveMode = false,
+            useGradioTTS = false, currentEngineName = "System",
+            readTranslatedText = false, hasTranslation = false, sentenceHighlightEnabled = true,
+            contentFilterEnabled = false, contentFilterPatterns = "",
+            onUseCustomColorsChange = {}, onBackgroundColorChange = {}, onTextColorChange = {},
+            onCurrentParagraphColorChange = {}, onCurrentParagraphHighlightColorChange = {},
+            onOtherTextColorChange = {}, onFontSizeChange = {}, onTextAlignmentChange = {},
+            onSleepModeChange = {}, onSleepTimeChange = {}, onSpeedChange = {}, onPitchChange = {},
+            onAutoNextChange = {}, onPauseOnExitChange = {}, onCoquiTTSChange = {},
+            onReadTranslatedTextChange = {}, onSentenceHighlightChange = {}, onPageModeChange = {},
+            onImmersiveModeChange = {}, onContentFilterEnabledChange = {}, onContentFilterPatternsChange = {},
+            onOpenEngineSettings = {}, onSelectVoice = {}, onNavigateToTextReplacement = {}, onClose = {}
+        ) {}
+    }
+
+    @Test
     fun sourceControls() = runComposeUiTest {
         showPage(AppTab.Extensions) { SourcesPreview() }
         onNodeWithText(strings.localize(Res.string.installed)).assertIsSelected()
@@ -235,7 +277,7 @@ class DesktopUiPreviewTest {
     }
 
     private fun ComposeUiTest.showPage(
-        selected: AppTab,
+        selected: AppTab?,
         dark: Boolean = false,
         rtl: Boolean = false,
         fontScale: Float = 1f,
@@ -259,9 +301,11 @@ class DesktopUiPreviewTest {
                             .background(MaterialTheme.colorScheme.background)
                     ) {
                         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-                        ModernBottomNavigationBar {
-                            AppTab.entries.forEach { tab ->
-                                ModernNavigationItem(tab == selected, {}, tab.icon, tab.title)
+                        if (selected != null) {
+                            ModernBottomNavigationBar {
+                                AppTab.entries.forEach { tab ->
+                                    ModernNavigationItem(tab == selected, {}, tab.icon, tab.title)
+                                }
                             }
                         }
                     }
