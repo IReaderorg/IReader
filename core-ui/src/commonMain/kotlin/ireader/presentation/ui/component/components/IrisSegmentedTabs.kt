@@ -9,12 +9,16 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,10 +42,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.AnimationPolicy
+import ireader.presentation.ui.component.animations.scrollToItemRespectingPolicy
 import ireader.presentation.ui.component.animations.spring
+import ireader.presentation.ui.core.modifier.supportDesktopHorizontalLazyListScroll
+import kotlin.math.PI
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
-import kotlin.math.PI
 
 @Composable
 fun IrisSegmentedTabs(
@@ -86,6 +93,62 @@ fun IrisSegmentedTabs(
     }
 }
 
+/** For variable-width categories and listings. Only visible labels are resolved. */
+@Composable
+fun ReaderScrollableTabs(
+    itemCount: Int,
+    selectedIndex: Int,
+    onSelectedChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    key: ((Int) -> Any)? = null,
+    option: @Composable (Int) -> SegmentOption,
+) {
+    if (itemCount == 0) return
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex.coerceIn(0, itemCount - 1))
+    LaunchedEffect(selectedIndex, itemCount) {
+        if (selectedIndex !in 0 until itemCount) return@LaunchedEffect
+        val layout = state.layoutInfo
+        val item = layout.visibleItemsInfo.firstOrNull { it.index == selectedIndex }
+        when {
+            item == null -> state.scrollToItem(selectedIndex)
+            item.offset < 0 || item.offset + item.size > layout.viewportEndOffset - layout.afterContentPadding ->
+                state.scrollToItemRespectingPolicy(selectedIndex)
+        }
+    }
+    LazyRow(
+        modifier = modifier.fillMaxWidth().selectableGroup()
+            .supportDesktopHorizontalLazyListScroll(state, rememberCoroutineScope()),
+        state = state,
+        contentPadding = PaddingValues(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(count = itemCount, key = key) { index ->
+            val selected = index == selectedIndex
+            val colors = MaterialTheme.colorScheme
+            ReaderGlassSurface(
+                modifier = Modifier.widthIn(min = 48.dp, max = 260.dp)
+                    .selectable(
+                        selected = selected,
+                        role = Role.Tab,
+                        interactionSource = null,
+                        indication = PillIndication(colors.primary),
+                        onClick = { if (!selected) onSelectedChange(index) },
+                    )
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 5.dp),
+                containerColor = if (selected) colors.primaryContainer else colors.surfaceContainer,
+            ) {
+                SegmentLabel(
+                    option = option(index),
+                    selected = selected,
+                    modifier = Modifier.heightIn(min = 38.dp).padding(horizontal = 14.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun SegmentLabel(option: SegmentOption, selected: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -105,7 +168,7 @@ private fun SegmentLabel(option: SegmentOption, selected: Boolean, modifier: Mod
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        if (option.count > 0) {
+        if (option.count != null) {
             Text(
                 text = option.count.toString(),
                 modifier = Modifier.background(content.copy(alpha = 0.1f), CircleShape)

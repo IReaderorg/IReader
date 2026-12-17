@@ -1,20 +1,9 @@
 package ireader.presentation.ui.home.explore
 
-import ireader.presentation.ui.component.animations.animateColorAsState
-import androidx.compose.animation.core.Spring
-import ireader.presentation.ui.component.animations.spring
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.Add
-import ireader.core.icons.filled.FilterList
-import ireader.core.icons.filled.Public
-import ireader.core.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,6 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Add
+import ireader.core.icons.filled.FilterList
+import ireader.core.icons.filled.Public
+import ireader.core.icons.filled.Refresh
 import ireader.core.source.HttpSource
 import ireader.core.source.model.Filter
 import ireader.core.source.model.Listing
@@ -32,11 +26,13 @@ import ireader.domain.models.entities.toBook
 import ireader.domain.models.entities.toBookItem
 import ireader.i18n.asString
 import ireader.i18n.localize
-import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
 import ireader.presentation.ui.component.ModernLayoutComposable
 import ireader.presentation.ui.component.SimpleCategoryDialog
 import ireader.presentation.ui.component.components.BookShimmerLoading
+import ireader.presentation.ui.component.components.ReaderScrollableTabs
+import ireader.presentation.ui.component.components.SegmentOption
 import ireader.presentation.ui.component.isLandscape
 import ireader.presentation.ui.component.list.BookViewportEffects
 import ireader.presentation.ui.component.list.bookGridColumns
@@ -401,87 +397,23 @@ fun UnifiedFilterChips(
     onOptionSelected: (FilterOption) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scrollState = rememberScrollState()
-    
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(scrollState)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        options.forEach { option ->
-            val isSelected = when {
-                selectedOption == null -> false
-                option is FilterOption.FromListing && selectedOption is FilterOption.FromListing ->
+    val selectedIndex = remember(options, selectedOption) {
+        options.indexOfFirst { option ->
+            when (option) {
+                is FilterOption.FromListing -> selectedOption is FilterOption.FromListing &&
                     option.listing.name == selectedOption.listing.name
-                option is FilterOption.FromSort && selectedOption is FilterOption.FromSort ->
+                is FilterOption.FromSort -> selectedOption is FilterOption.FromSort &&
                     option.index == selectedOption.index && option.optionName == selectedOption.optionName
-                else -> false
             }
-            
-            FilterChipItem(
-                text = option.displayName,
-                isSelected = isSelected,
-                onClick = { onOptionSelected(option) }
-            )
         }
     }
-}
-
-/**
- * Reusable filter chip item with animated colors
- */
-@Composable
-private fun FilterChipItem(
-    text: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    val containerColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = localizeHelper.localize(Res.string.chipcontainercolor)
-    )
-    
-    val contentColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = localizeHelper.localize(Res.string.chipcontentcolor)
-    )
-    
-    Surface(
-        onClick = onClick,
+    ReaderScrollableTabs(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = containerColor,
-        contentColor = contentColor,
-        tonalElevation = if (isSelected) 2.dp else 0.dp
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge
-        )
-    }
+        itemCount = options.size,
+        selectedIndex = selectedIndex,
+        onSelectedChange = { onOptionSelected(options[it]) },
+    ) { index -> SegmentOption(options[index].displayName) }
 }
-
 
 /**
  * Error screen for the Explore screen with retry and webview options

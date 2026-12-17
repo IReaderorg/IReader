@@ -1,23 +1,10 @@
 package ireader.presentation.ui.home.library.components
-import ireader.presentation.ui.component.components.SliderPreference
-import ireader.presentation.ui.component.isLandscape
-import ireader.presentation.ui.component.list.bookGridColumns
 
-import ireader.presentation.ui.component.animations.AnimatedVisibility
-import ireader.presentation.ui.component.animations.expandVertically
-import ireader.presentation.ui.component.animations.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import ireader.presentation.ui.component.animations.animateColorAsState
-import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,14 +18,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.KeyboardArrowDown
-import ireader.core.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
@@ -48,26 +31,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
-import ireader.domain.models.entities.CategoryWithCount
-import kotlinx.collections.immutable.ImmutableList
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.KeyboardArrowDown
+import ireader.core.icons.filled.KeyboardArrowUp
 import ireader.domain.models.DisplayMode
+import ireader.domain.models.entities.CategoryWithCount
 import ireader.domain.models.library.LibraryFilter
 import ireader.domain.models.library.LibrarySort
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.asString
 import ireader.i18n.localize
-import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
+import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
+import ireader.presentation.ui.component.components.IrisSegmentedTabs
+import ireader.presentation.ui.component.components.ReaderScrollableTabs
+import ireader.presentation.ui.component.components.SegmentOption
+import ireader.presentation.ui.component.components.SliderPreference
+import ireader.presentation.ui.component.isLandscape
+import ireader.presentation.ui.component.list.bookGridColumns
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.component.text_related.TextSection
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.presentation.ui.component.components.IrisSegmentedTabs
-import ireader.presentation.ui.component.components.SegmentOption
-import kotlinx.collections.immutable.toImmutableList
 import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
-
-import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun Tabs(libraryTabs: List<TabItem>, pagerState: androidx.compose.foundation.pager.PagerState) {
@@ -80,7 +69,6 @@ fun Tabs(libraryTabs: List<TabItem>, pagerState: androidx.compose.foundation.pag
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ScrollableTabs(
     libraryTabs: ImmutableList<CategoryWithCount>,
@@ -92,45 +80,15 @@ fun ScrollableTabs(
     if (!visible || libraryTabs.isEmpty()) return
     val scope = rememberCoroutineScope()
     val current = pagerState.currentPage.coerceIn(libraryTabs.indices)
-    PrimaryScrollableTabRow(
+    ReaderScrollableTabs(
         modifier = modifier,
-        selectedTabIndex = current,
-        containerColor = Color.Transparent,
-        edgePadding = 12.dp,
-        minTabWidth = 0.dp,
-        indicator = {},
-        divider = {}
-    ) {
-        libraryTabs.forEachIndexed { index, tab ->
-            val selected = index == current
-            val colors = MaterialTheme.colorScheme
-            val background = animateColorAsState(
-                if (selected) colors.primaryContainer else colors.surfaceContainer,
-                tween(150),
-                label = "Category selection"
-            )
-            Tab(
-                modifier = Modifier.heightIn(min = 48.dp),
-                selected = selected,
-                unselectedContentColor = colors.onSurfaceVariant,
-                selectedContentColor = colors.onPrimaryContainer,
-                onClick = { scope.launch { pagerState.scrollToPageRespectingPolicy(index) } },
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                        .background(background.value, CircleShape)
-                        .heightIn(min = 36.dp)
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(tab.visibleName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    if (showCounts) {
-                        Text(tab.bookCount.toString(), style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-        }
+        itemCount = libraryTabs.size,
+        selectedIndex = current,
+        key = { libraryTabs[it].id },
+        onSelectedChange = { index -> scope.launch { pagerState.scrollToPageRespectingPolicy(index) } },
+    ) { index ->
+        val tab = libraryTabs[index]
+        SegmentOption(tab.visibleName, tab.bookCount.takeIf { showCounts })
     }
 }
 
