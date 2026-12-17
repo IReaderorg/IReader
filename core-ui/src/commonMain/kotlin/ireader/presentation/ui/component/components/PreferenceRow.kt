@@ -2,7 +2,6 @@ package ireader.presentation.ui.component.components
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -26,6 +25,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow.Companion.Ellipsis
 import androidx.compose.ui.unit.dp
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.ArrowDropDown
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.cancel
@@ -36,7 +37,6 @@ import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposab
 import ireader.presentation.ui.core.modifier.supportDesktopHorizontalLazyListScroll
 import ireader.presentation.ui.core.theme.ContentAlpha
 import ireader.presentation.ui.core.ui.PreferenceMutableState
-import ireader.presentation.ui.core.utils.horizontalPadding
 
 @Composable
 fun Divider(
@@ -582,110 +582,6 @@ fun ChipPreference(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun <Key> ChipChoicePreference(
-        preference: PreferenceMutableState<Key>,
-        choices: Map<Key, String>,
-        title: String,
-        subtitle: String? = null,
-        icon: ImageVector? = null,
-        onValue: ((Key) -> Unit)? = null,
-        onFailToFindElement: String = ""
-) {
-    var showDialog by remember { mutableStateOf(false) }
-    val selectedValue = choices[preference.value] ?: onFailToFindElement
-    
-    // Build content description for accessibility
-    val contentDesc = buildString {
-        append(title)
-        if (subtitle != null) {
-            append(". ")
-            append(subtitle)
-        }
-        append(". Current selection: ")
-        append(selectedValue)
-    }
-    
-    PreferenceRow(
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.DropdownList
-            },
-            title = title,
-            subtitle = subtitle,
-            icon = icon,
-            action = {
-                Button(
-                        modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .padding(end = 2.dp, top = 4.dp, bottom = 4.dp)
-                                .semantics {
-                                    contentDescription = "Select $title. Current: $selectedValue"
-                                },
-                        onClick = {
-                            showDialog = true
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                        shape = RoundedCornerShape(4.dp),
-                        content = {
-                            CaptionTextComposable(
-                                    text = selectedValue,
-                                    maxLine = 1,
-                                    align = TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        },
-                )
-            },
-    )
-    if (showDialog) {
-        IAlertDialog(
-                modifier = Modifier.heightIn(max = 350.dp, min = 200.dp),
-                onDismissRequest = { showDialog = false },
-                title = { Text(title ,color = MaterialTheme.colorScheme.onBackground) },
-                text = {
-                    LazyColumn {
-                        items(choices.toList()) { (value, text) ->
-                            val isSelected = value == preference.value
-                            Row(
-                                    modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .fillMaxWidth()
-                                            .semantics(mergeDescendants = true) {
-                                                contentDescription = "$text. ${if (isSelected) "Selected" else "Not selected"}"
-                                                role = androidx.compose.ui.semantics.Role.RadioButton
-                                            }
-                                            .clickable(onClick = {
-                                                if (onValue != null) {
-                                                    onValue(value)
-                                                } else {
-                                                    preference.value = value
-                                                }
-
-                                                showDialog = false
-                                            }),
-                                    verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                        selected = isSelected,
-                                        onClick = null,
-                                )
-                                Text(text = text, modifier = Modifier.padding(start = 24.dp), color = MaterialTheme.colorScheme.onBackground)
-                            }
-                        }
-                    }
-                },
-                confirmButton = {}
-        )
-    }
-}
-
 @Composable
 fun SwitchPreference(
         preference: Boolean,
@@ -728,294 +624,160 @@ fun SwitchPreference(
 }
 
 @Composable
-fun <Key> ChoicePreference(
-        preference: MutableState<Key>,
-        choices: Map<Key, String>,
-        title: String,
-        subtitle: String? = null,
-        icon: ImageVector? = null,
-        onValue: ((Key) -> Unit)? = null,
-        confirmText: String = "",
-        onConfirm: (() -> Unit)? = null,
-        onItemSelected: (() -> Unit)? = null,
-        enable: Boolean = true,
-        onShowDialog: () -> Unit = {},
-        onDismiss: () -> Unit = {}
+fun <Key> ChipChoicePreference(
+    preference: PreferenceMutableState<Key>,
+    choices: Map<Key, String>,
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    onValue: ((Key) -> Unit)? = null,
+    onFailToFindElement: String = ""
 ) {
-    var showDialog by remember { mutableStateOf(false) }
-    val selectedValue = choices[preference.value]
-    
-    // Build content description for accessibility
-    val contentDesc = buildString {
-        append(title)
-        if (subtitle != null) {
-            append(". ")
-            append(subtitle)
-        } else if (selectedValue != null) {
-            append(". Current selection: ")
-            append(selectedValue)
-        }
-    }
-
-    PreferenceRow(
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.DropdownList
-            },
-            title = title,
-            subtitle = if (subtitle == null) selectedValue else null,
-            icon = icon,
-            onClick = {
-                onShowDialog()
-                showDialog = true
-            },
-            enable = enable
-
+    ChoicePreferenceRow(
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
+        choices = choices,
+        selected = preference.value,
+        chipFallback = onFailToFindElement,
+        onSelect = onValue ?: { preference.value = it }
     )
+}
 
-    if (showDialog) {
-        IAlertDialog(
-                onDismissRequest = {
-                    showDialog = false
-                    onDismiss()
-                                   },
-                title = { Text(title,    color = MaterialTheme.colorScheme.onBackground,) },
-                text = {
-                    LazyColumn {
-                        items(choices.toList()) { (value, text) ->
-                            val isSelected = value == preference.value
-                            Row(
-                                    modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .fillMaxWidth()
-                                            .semantics(mergeDescendants = true) {
-                                                contentDescription = "$text. ${if (isSelected) "Selected" else "Not selected"}"
-                                                role = androidx.compose.ui.semantics.Role.RadioButton
-                                            }
-                                            .clickable(onClick = {
-                                                if (onValue != null) {
-                                                    onValue(value)
-                                                } else {
-                                                    preference.value = value
-                                                }
-                                                if (onItemSelected != null) {
-                                                    onItemSelected()
-                                                }
+@Composable
+fun <Key> ChoicePreference(
+    preference: MutableState<Key>,
+    choices: Map<Key, String>,
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    onValue: ((Key) -> Unit)? = null,
+    confirmText: String = "",
+    onConfirm: (() -> Unit)? = null,
+    onItemSelected: (() -> Unit)? = null,
+    enable: Boolean = true,
+    onShowDialog: () -> Unit = {},
+    onDismiss: () -> Unit = {}
+) {
+    ChoicePreference(
+        preference = preference.value,
+        choices = choices,
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
+        onValue = onValue ?: { preference.value = it },
+        confirmText = confirmText,
+        onConfirm = onConfirm,
+        onItemSelected = onItemSelected,
+        enable = enable,
+        onShowDialog = onShowDialog,
+        onDismiss = onDismiss
+    )
+}
 
-                                                showDialog = false
-                                            }),
-                                    verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                        selected = isSelected,
-                                        onClick = null,
-                                )
-                                Text(text = text, modifier = Modifier.padding(start = 24.dp))
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    if (onConfirm != null) {
-                        TextButton(onClick = onConfirm) {
-                            MidSizeTextComposable(text = confirmText)
-                        }
-                    }
+@Composable
+fun <Key> ChoicePreference(
+    preference: Key,
+    choices: Map<Key, String>,
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    onValue: ((Key) -> Unit)? = null,
+    confirmText: String = "",
+    onConfirm: (() -> Unit)? = null,
+    onItemSelected: (() -> Unit)? = null,
+    enable: Boolean = true,
+    onShowDialog: () -> Unit = {},
+    onDismiss: () -> Unit = {}
+) {
+    if (!enable) return
+    ChoicePreferenceRow(
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
+        choices = choices,
+        selected = preference,
+        onSelect = {
+            onValue?.invoke(it)
+            onItemSelected?.invoke()
+        },
+        onShowDialog = onShowDialog,
+        onDismiss = onDismiss,
+        confirmButton = {
+            if (onConfirm != null) {
+                TextButton(onClick = onConfirm) {
+                    MidSizeTextComposable(text = confirmText)
                 }
+            }
+        }
+    )
+}
+
+@Composable
+private fun <Key> ChoicePreferenceRow(
+    title: String,
+    subtitle: String?,
+    icon: ImageVector?,
+    choices: Map<Key, String>,
+    selected: Key,
+    onSelect: (Key) -> Unit,
+    chipFallback: String? = null,
+    onShowDialog: () -> Unit = {},
+    onDismiss: () -> Unit = {},
+    confirmButton: @Composable () -> Unit = {}
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val label = choices[selected] ?: chipFallback
+    val showChip = chipFallback != null || subtitle != null
+    PreferenceRow(
+        modifier = Modifier.semantics { role = Role.DropdownList },
+        title = title,
+        subtitle = if (showChip) subtitle else label,
+        icon = icon,
+        onClick = {
+            expanded = true
+            onShowDialog()
+        },
+        action = { ChoiceIndicator(if (showChip) label else null) }
+    )
+    if (expanded) {
+        val options = remember(choices) { choices.toList() }
+        SingleChoiceDialog(
+            title = title,
+            optionCount = options.size,
+            selectedIndex = options.indexOfFirst { it.first == selected },
+            optionLabel = { options[it].second },
+            onSelect = {
+                expanded = false
+                onSelect(options[it].first)
+            },
+            onDismiss = {
+                expanded = false
+                onDismiss()
+            },
+            confirmButton = confirmButton
         )
     }
 }
 
 @Composable
-fun <Key> ChoicePreference(
-        preference: Key,
-        choices: Map<Key, String>,
-        title: String,
-        subtitle: String? = null,
-        icon: ImageVector? = null,
-        onValue: ((Key) -> Unit)? = null,
-        confirmText: String = "",
-        onConfirm: (() -> Unit)? = null,
-        onItemSelected: (() -> Unit)? = null,
-        enable: Boolean = true,
-        onShowDialog: () -> Unit = {},
-        onDismiss: () -> Unit = {}
-) {
-    var showDialog by remember { mutableStateOf(false) }
-    val selectedValue = choices[preference]
-    
-    // Build content description for accessibility
-    val contentDesc = buildString {
-        append(title)
-        if (subtitle != null) {
-            append(". ")
-            append(subtitle)
-        } else if (selectedValue != null) {
-            append(". Current selection: ")
-            append(selectedValue)
+private fun ChoiceIndicator(label: String?) {
+    ReaderGlassSurface {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (!label.isNullOrEmpty()) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = Ellipsis,
+                    modifier = Modifier.widthIn(max = 108.dp)
+                )
+            }
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
-    }
-    
-    PreferenceRow(
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.DropdownList
-            },
-            title = title,
-            subtitle = if (subtitle == null) selectedValue else null,
-            icon = icon,
-            onClick = {
-                showDialog = true
-                onShowDialog()
-            },
-            enable = enable
-
-    )
-
-    if (showDialog) {
-        IAlertDialog(
-                onDismissRequest = {
-                    showDialog = false
-                    onDismiss()
-                                   },
-                title = { Text(title) },
-                text = {
-                    LazyColumn {
-                        items(choices.toList()) { (value, text) ->
-                            val isSelected = value == preference
-                            Row(
-                                    modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .fillMaxWidth()
-                                            .semantics(mergeDescendants = true) {
-                                                contentDescription = "$text. ${if (isSelected) "Selected" else "Not selected"}"
-                                                role = androidx.compose.ui.semantics.Role.RadioButton
-                                            }
-                                            .clickable(onClick = {
-                                                if (onValue != null) {
-                                                    onValue(value)
-                                                }
-                                                if (onItemSelected != null) {
-                                                    onItemSelected()
-                                                }
-
-                                                showDialog = false
-                                            }),
-                                    verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                        selected = isSelected,
-                                        onClick = null,
-                                )
-                                Text(text = text, modifier = Modifier.padding(start = 24.dp))
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    if (onConfirm != null) {
-                        TextButton(onClick = onConfirm) {
-                            MidSizeTextComposable(text = confirmText)
-                        }
-                    }
-                }
-        )
-    }
-}
-
-@Composable
-fun <Key> ChoicePreference(
-        preference: PreferenceMutableState<Key>,
-        choices: Map<Key, String>,
-        title: String,
-        subtitle: String? = null,
-        icon: ImageVector? = null,
-        onValue: ((Key) -> Unit)? = null,
-        confirmText: String = "",
-        onConfirm: (() -> Unit)? = null,
-        onItemSelected: (() -> Unit)? = null,
-        enable: Boolean = true,
-        onShowDialog: () -> Unit = {},
-        onDismiss: () -> Unit = {}
-) {
-    var showDialog by remember { mutableStateOf(false) }
-    val selectedValue = choices[preference.value]
-    
-    // Build content description for accessibility
-    val contentDesc = buildString {
-        append(title)
-        if (subtitle != null) {
-            append(". ")
-            append(subtitle)
-        } else if (selectedValue != null) {
-            append(". Current selection: ")
-            append(selectedValue)
-        }
-    }
-
-    PreferenceRow(
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.DropdownList
-            },
-            title = title,
-            subtitle = if (subtitle == null) selectedValue else null,
-            icon = icon,
-            onClick = {
-                showDialog = true
-                onShowDialog()
-            },
-            enable = enable,
-
-    )
-
-    if (showDialog) {
-        IAlertDialog(
-                onDismissRequest = { showDialog = false },
-                title = { Text(title ,color = MaterialTheme.colorScheme.onBackground) },
-                text = {
-                    LazyColumn {
-                        items(choices.toList()) { (value, text) ->
-                            val isSelected = value == preference.value
-                            Row(
-                                    modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .fillMaxWidth()
-                                            .semantics(mergeDescendants = true) {
-                                                contentDescription = "$text. ${if (isSelected) "Selected" else "Not selected"}"
-                                                role = androidx.compose.ui.semantics.Role.RadioButton
-                                            }
-                                            .clickable(onClick = {
-                                                if (onValue != null) {
-                                                    onValue(value)
-                                                } else {
-                                                    preference.value = value
-                                                }
-                                                if (onItemSelected != null) {
-                                                    onItemSelected()
-                                                }
-
-                                                showDialog = false
-                                            }),
-                                    verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                        selected = isSelected,
-                                        onClick = null,
-                                )
-                                Text(text = text, modifier = Modifier.padding(start = 24.dp))
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    if (onConfirm != null) {
-                        TextButton(onClick = onConfirm) {
-                            MidSizeTextComposable(text = confirmText)
-                        }
-                    }
-                }
-        )
     }
 }
 

@@ -7,9 +7,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.DeleteForever
-import ireader.core.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.components.IAlertDialog
+import ireader.presentation.ui.component.components.SingleChoiceDialog
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
@@ -303,56 +301,16 @@ fun <T> SettingsSingleChoiceDialog(
     onOptionSelected: (Int, T) -> Unit,
     onDismiss: () -> Unit
 ) {
-
-    IAlertDialog(
-        modifier = Modifier.heightIn(max = 400.dp, min = 200.dp),
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+    SingleChoiceDialog(
+        title = title,
+        optionCount = options.size,
+        selectedIndex = selectedIndex,
+        optionLabel = { optionLabel(options[it]) },
+        onSelect = { index ->
+            onOptionSelected(index, options[index])
+            onDismiss()
         },
-        text = {
-            LazyColumn {
-                items(options.size, key = { it }) { index ->
-                    val option = options[index]
-                    val isSelected = index == selectedIndex
-                    val label = optionLabel(option)
-                    
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = "$label. ${if (isSelected) "Selected" else "Not selected"}"
-                                role = androidx.compose.ui.semantics.Role.RadioButton
-                            }
-                            .clickable {
-                                onOptionSelected(index, option)
-                                onDismiss()
-                            },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = null,
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = MaterialTheme.colorScheme.primary
-                            )
-                        )
-                        Text(
-                            text = label,
-                            modifier = Modifier.padding(start = 16.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {}
+        onDismiss = onDismiss
     )
 }
 

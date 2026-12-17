@@ -19,9 +19,12 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,6 +38,8 @@ import ireader.i18n.LocalizeHelper
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.reading_break_reminder
 import ireader.presentation.ui.component.components.Build
+import ireader.presentation.ui.component.components.ChipChoicePreference
+import ireader.presentation.ui.component.components.ChoicePreference
 import ireader.presentation.ui.component.components.Components
 import ireader.presentation.ui.component.components.ReaderSwitch
 import ireader.presentation.ui.component.components.SwitchPreference
@@ -171,6 +176,38 @@ class ReaderSwitchComposeTest {
         button.assertIsOn()
         val pixels = button.captureToImage().toPixelMap()
         assertTrue(pixels[34, 24].luminance() > pixels[14, 24].luminance())
+    }
+
+    @Test
+    fun choiceRowsPersistByDefaultAndDelegateWhenRequested() = runComposeUiTest {
+        val preference = TestPreference()
+        val requests = mutableListOf<Boolean>()
+        val choices = mapOf(false to "Original", true to "Translated")
+        setContent {
+            val scope = rememberCoroutineScope()
+            val state = remember { PreferenceMutableState(preference, scope) }
+            MaterialTheme {
+                Column(Modifier.width(300.dp)) {
+                    ChipChoicePreference(preference = state, choices = choices, title = "Reader")
+                    ChoicePreference(
+                        preference = state,
+                        choices = choices,
+                        title = "Preview",
+                        onValue = { requests.add(it) }
+                    )
+                }
+            }
+        }
+
+        onNodeWithText("Reader").performClick()
+        val translated = onNode(hasText("Translated") and isSelectable())
+        translated.performClick()
+        assertEquals(true, preference.get())
+        onNodeWithText("Preview").performClick()
+        translated.assertIsSelected()
+        onNode(hasText("Original") and isSelectable()).performClick()
+        assertEquals(listOf(false), requests)
+        assertEquals(true, preference.get())
     }
 
     private class TestPreference : Preference<Boolean> {

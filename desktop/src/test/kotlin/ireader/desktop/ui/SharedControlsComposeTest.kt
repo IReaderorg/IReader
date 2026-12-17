@@ -20,17 +20,24 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import ireader.presentation.ui.component.components.ChoicePreference
 import ireader.presentation.ui.component.components.PreferenceRow
 import ireader.presentation.ui.component.components.ReaderSwitchRow
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
+import ireader.presentation.ui.settings.components.SettingsSingleChoiceDialog
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -118,5 +125,66 @@ class SharedControlsComposeTest {
         row.performTouchInput { longClick() }
         onNodeWithText("Auto download").performTouchInput { click() }
         assertEquals(listOf("manage", "row", "long", "switch"), events)
+    }
+
+    @Test
+    fun choiceRowsKeepDescriptionsAndExposeTheActualSelection() = runComposeUiTest {
+        val language = mutableStateOf("en")
+        val options = mapOf("en" to "English", "de" to "Deutsch")
+        val events = mutableListOf<String>()
+        setContent {
+            MaterialTheme {
+                Column(Modifier.width(320.dp)) {
+                    ChoicePreference(
+                        preference = language,
+                        choices = options,
+                        title = "App language",
+                        subtitle = "Restart to apply",
+                        onShowDialog = { events += "show" },
+                        onItemSelected = { events += "selected" }
+                    )
+                    ChoicePreference(
+                        preference = "de",
+                        choices = options,
+                        title = "Translate to",
+                        onValue = { events += it }
+                    )
+                }
+            }
+        }
+        onNodeWithText("Restart to apply").assertIsDisplayed()
+        onNodeWithText("App language").performClick()
+        val english = onNode(hasText("English") and isSelectable())
+        val german = onNode(hasText("Deutsch") and isSelectable())
+        english.assertIsSelected()
+        german.assertIsNotSelected().assertHeightIsAtLeast(48.dp).performClick()
+        german.assertDoesNotExist()
+        assertEquals("de", language.value)
+        onNodeWithText("Translate to").performClick()
+        german.assertIsSelected()
+        english.performClick()
+        english.assertDoesNotExist()
+        assertEquals(listOf("show", "selected", "en"), events)
+    }
+
+    @Test
+    fun settingsDialogReportsTheSelectedIndexEvenWithDuplicateLabels() = runComposeUiTest {
+        val events = mutableListOf<String>()
+        setContent {
+            MaterialTheme {
+                SettingsSingleChoiceDialog(
+                    title = "Engine",
+                    options = listOf("local", "cloud"),
+                    selectedIndex = 1,
+                    optionLabel = { "Engine option" },
+                    onOptionSelected = { index, option -> events += "$index-$option" },
+                    onDismiss = { events += "dismiss" }
+                )
+            }
+        }
+        val options = onAllNodes(hasText("Engine option") and isSelectable())
+        options[1].assertIsSelected()
+        options[0].assertIsNotSelected().performClick()
+        assertEquals(listOf("0-local", "dismiss"), events)
     }
 }
