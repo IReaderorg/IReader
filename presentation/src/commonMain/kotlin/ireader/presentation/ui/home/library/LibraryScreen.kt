@@ -1,8 +1,5 @@
 package ireader.presentation.ui.home.library
 
-import ireader.presentation.ui.component.LocalNavigationOverlayHeight
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,18 +7,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.Category
+import ireader.domain.models.entities.LastReadInfo
+import ireader.presentation.ui.component.LocalNavigationOverlayHeight
 import ireader.presentation.ui.home.library.components.EditCategoriesDialog
 import ireader.presentation.ui.home.library.components.ResumeReadingCard
 import ireader.presentation.ui.home.library.ui.LibrarySelectionBar
 import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
-import androidx.compose.ui.state.ToggleableState
 
 @Composable
 fun LibraryScreen(
@@ -54,18 +55,7 @@ fun LibraryScreen(
 
             ResumeReadingCard(
                 lastRead = state.lastReadInfo,
-                onResume = {
-                    state.lastReadInfo?.let { info ->
-                        val bookItem = BookItem(
-                            id = info.novelId,
-                            sourceId = 0,
-                            title = info.novelTitle,
-                            cover = info.coverUrl,
-                            customCover = info.coverUrl
-                        )
-                        goToLatestChapter(bookItem)
-                    }
-                },
+                onResume = { state.lastReadInfo?.let { goToLatestChapter(it.toBookItem()) } },
                 onDismiss = onDismissResume,
                 isVisible = showResumeCard
             )
@@ -110,3 +100,11 @@ fun LibraryScreen(
         }
     }
 }
+
+private fun LastReadInfo.toBookItem() = BookItem(
+    id = novelId,
+    sourceId = 0,
+    title = novelTitle,
+    cover = coverUrl,
+    customCover = coverUrl
+)

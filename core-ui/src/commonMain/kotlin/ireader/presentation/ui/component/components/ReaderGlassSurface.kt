@@ -31,7 +31,8 @@ import ireader.presentation.ui.component.LocalPerformanceConfig
 
 @Composable
 internal fun glassEnabled(): Boolean =
-    !LocalEInkMode.current && !AnimationPolicy.animationsDisabled && LocalPerformanceConfig.current.animationDurationMs > 0
+    !LocalEInkMode.current && !AnimationPolicy.animationsDisabled &&
+        LocalPerformanceConfig.current.animationDurationMs > 0
 
 /** A translucent surface for small controls. No backdrop snapshots or live blur while scrolling. */
 @Composable

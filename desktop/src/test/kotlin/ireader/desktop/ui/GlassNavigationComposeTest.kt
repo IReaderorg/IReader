@@ -1,25 +1,23 @@
 package ireader.desktop.ui
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.performScrollToIndex
-import ireader.presentation.ui.component.HomeTabViewport
-import ireader.presentation.ui.component.navigationContentPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -29,19 +27,23 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.AutoStories
 import ireader.presentation.core.theme.LocalEInkMode
+import ireader.presentation.ui.component.HomeTabViewport
 import ireader.presentation.ui.component.LocalPerformanceConfig
 import ireader.presentation.ui.component.PerformanceConfig
 import ireader.presentation.ui.component.navigation.ModernBottomNavigationBar
 import ireader.presentation.ui.component.navigation.ModernNavigationItem
+import ireader.presentation.ui.component.navigationContentPadding
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -49,6 +51,54 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class GlassNavigationComposeTest {
+    @Test
+    fun softwareRenderingUsesATintedShieldInsteadOfUnfilteredTypeBehindTheLabels() = runComposeUiTest {
+        val config = PerformanceConfig.Default.copy(enableHardwareAcceleration = false)
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalPerformanceConfig provides config) {
+                    Box(Modifier.size(320.dp, 460.dp).testTag("page")) {
+                        HomeTabViewport(PaddingValues(bottom = 76.dp)) {
+                            Box(Modifier.fillMaxSize().background(Color.Black))
+                        }
+                    }
+                }
+            }
+        }
+        val image = onNodeWithTag("page").captureToImage().toPixelMap()
+        assertEquals(Color.Black, image[80, 200])
+        assertTrue(image[80, 420].red > 0.72f, "Keep the label area light enough when blur is unavailable")
+    }
+
+    @Test
+    fun glassSoftensOnlyTheBottomStripAndFollowsChangesBehindIt() = runComposeUiTest {
+        val color = mutableStateOf(Color.Red)
+        setContent {
+            MaterialTheme {
+                Box(Modifier.size(320.dp, 460.dp).testTag("page")) {
+                    HomeTabViewport(PaddingValues(bottom = 76.dp)) {
+                        Box(Modifier.fillMaxSize().drawBehind {
+                            drawRect(color.value)
+                            for (x in 0 until 160 step 8) {
+                                drawRect(Color.Black, Offset(x.toFloat(), 0f), Size(4f, size.height))
+                            }
+                        })
+                    }
+                }
+            }
+        }
+        val page = onNodeWithTag("page")
+        val red = page.captureToImage().toPixelMap()
+        assertEquals(Color.Black, red[41, 200])
+        assertEquals(Color.Red, red[45, 200])
+        val variation = (40..79).map { red[it, 420].red }
+        assertTrue(variation.max() - variation.min() < 0.06f, "Sharp edges still cross the navigation labels")
+        assertTrue(red[232, 420].red - red[232, 420].blue > 0.18f, "Keep the color of the page visible")
+        color.value = Color.Blue
+        val blue = page.captureToImage().toPixelMap()
+        assertTrue(blue[232, 420].blue - blue[232, 420].red > 0.18f, "The glass must follow scrolling content")
+    }
+
     @Test
     fun listsScrollBehindTheBarButEndAboveItsMeasuredHeight() = runComposeUiTest {
         val height = mutableStateOf(76.dp)
@@ -58,7 +108,7 @@ class GlassNavigationComposeTest {
             MaterialTheme {
                 CompositionLocalProvider(LocalEInkMode provides ink.value) {
                     Box(Modifier.size(320.dp, 460.dp)) {
-                        HomeTabViewport(PaddingValues(top = 20.dp, bottom = height.value), floating.value) {
+                        HomeTabViewport(PaddingValues(top = 20.dp, bottom = height.value), floating = floating.value) {
                             LazyColumn(
                                 Modifier.fillMaxSize().testTag("list"),
                                 contentPadding = navigationContentPadding(bottom = 8.dp)

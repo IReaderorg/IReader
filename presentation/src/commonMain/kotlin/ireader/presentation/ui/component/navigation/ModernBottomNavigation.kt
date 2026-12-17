@@ -10,16 +10,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import ireader.presentation.ui.component.components.PillIndication
-import ireader.presentation.ui.component.components.ReaderGlassSurface
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import ireader.presentation.core.NAVIGATION_FADE_MILLIS
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
@@ -35,8 +32,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ireader.presentation.core.NAVIGATION_FADE_MILLIS
 import ireader.presentation.ui.component.animations.animateFloatAsState
 import ireader.presentation.ui.component.animations.tween
+import ireader.presentation.ui.component.components.PillIndication
+import ireader.presentation.ui.component.components.ReaderGlassSurface
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -123,7 +123,11 @@ private fun DestinationItem(
         label = "Destination indicator"
     )
 
-    Column(
+    DestinationLabel(
+        icon = icon,
+        label = label,
+        selected = selected,
+        showLabel = showLabel,
         modifier = modifier
             .drawBehind {
                 val alpha = indicator.value
@@ -155,30 +159,38 @@ private fun DestinationItem(
             .heightIn(min = 56.dp)
             .padding(vertical = 5.dp)
             .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.38f }),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
-    ) {
-        DestinationLabel(icon, label, selected, showLabel)
-    }
+    )
 }
 
 @Composable
-private fun DestinationLabel(icon: Painter, label: String, selected: Boolean, showLabel: Boolean) {
+private fun DestinationLabel(
+    icon: Painter,
+    label: String,
+    selected: Boolean,
+    showLabel: Boolean,
+    modifier: Modifier = Modifier
+) {
     val colors = MaterialTheme.colorScheme
-    Icon(
-        painter = icon,
-        contentDescription = if (showLabel) null else label,
-        modifier = Modifier.size(24.dp),
-        tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
-    )
-    if (showLabel) {
-        Text(
-            text = label,
-            color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+    ) {
+        Icon(
+            painter = icon,
+            contentDescription = if (showLabel) null else label,
+            modifier = Modifier.size(24.dp),
+            tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
         )
+        if (showLabel) {
+            Text(
+                text = label,
+                color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
