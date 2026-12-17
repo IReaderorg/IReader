@@ -45,18 +45,17 @@ import ireader.presentation.ui.reader.components.FindInChapterState
 import ireader.presentation.ui.reader.components.GlossaryDialogWithFilePickers
 import ireader.presentation.ui.reader.components.MainBottomSettingComposable
 import ireader.presentation.ui.reader.components.PreloadIndicator
+import ireader.presentation.ui.reader.components.ReaderBarVisibility
 import ireader.presentation.ui.reader.components.ReadingTimeEstimator
 import ireader.presentation.ui.reader.components.ReadingTimeIndicator
 import ireader.presentation.ui.reader.components.ReportBrokenChapterDialog
 import ireader.presentation.ui.reader.components.TranslationProgressIndicator
 import ireader.presentation.ui.reader.components.TranslationToggleButton
+import ireader.presentation.ui.reader.components.controlsVisible
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
 import ireader.presentation.ui.reader.viewmodel.ReaderState
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
-
-private val ReaderState.Success.controlsVisible: Boolean
-    get() = !isReaderModeEnabled && !showSettingsBottomSheet && !showFindInChapter
 
 /** The route supplies the reading mode and overlays. Loading and find share one viewport. */
 @Composable
@@ -368,11 +367,7 @@ fun ReaderDock(
             onSpeedDecrease = { vm.decreaseAutoScrollSpeed() },
             onToggleScroll = { vm.toggleAutoScroll() }
         )
-        AnimatedVisibility(
-            visible = state.controlsVisible,
-            enter = fadeIn(tween(120)),
-            exit = fadeOut(tween(90))
-        ) {
+        ReaderBarVisibility(state) {
             val mode = vm.readingMode.value
             val currentPage by vm.pagedCurrentPage.collectAsState()
             val totalPages by vm.pagedTotalPages.collectAsState()

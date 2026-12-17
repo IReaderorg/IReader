@@ -519,9 +519,7 @@ data class ReaderScreenSpec(
 
                 ReaderScreenTopBar(
                     modifier = Modifier.align(Alignment.TopCenter),
-                    isReaderModeEnable = successState?.isReaderModeEnabled ?: false,
-                    finding = successState?.showFindInChapter == true,
-                    isLoaded = successState?.isChapterLoaded ?: false,
+                    state = readerState,
                     onRefresh = {
                         scope.launch {
                             vm.loadChapterFromLocal(chapter?.id)

@@ -6,24 +6,24 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ireader.core.icons.automirrored.filled.ArrowBack
 import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.ArrowBack
 import ireader.core.icons.filled.Autorenew
 import ireader.core.icons.filled.Bookmark
-import ireader.core.icons.filled.Brush
 import ireader.core.icons.filled.BookmarkBorder
-import ireader.core.icons.filled.MoreHoriz
+import ireader.core.icons.filled.Brush
 import ireader.core.icons.filled.ExpandLess
 import ireader.core.icons.filled.Extension
+import ireader.core.icons.filled.MoreHoriz
 import ireader.core.icons.filled.Public
 import ireader.core.icons.filled.Report
 import ireader.core.icons.filled.Search
@@ -34,15 +34,16 @@ import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.ui.component.animations.fadeIn
 import ireader.presentation.ui.component.animations.fadeOut
 import ireader.presentation.ui.component.animations.tween
-import ireader.presentation.ui.reader.components.ReaderControlSurface
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.reader.components.ReaderBarVisibility
+import ireader.presentation.ui.reader.components.ReaderControlSurface
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
 import ireader.presentation.ui.reader.viewmodel.ReaderState
 
 @Composable
 fun ReaderScreenTopBar(
-    isReaderModeEnable: Boolean,
+    state: ReaderState,
     vm: ReaderScreenViewModel,
     chapter: Chapter?,
     onRefresh: () -> Unit,
@@ -50,12 +51,10 @@ fun ReaderScreenTopBar(
     onWebView: () -> Unit,
     onBookMark: () -> Unit,
     onPopBackStack: () -> Unit,
-    finding: Boolean,
     modifier: Modifier = Modifier,
     onChapterArt: () -> Unit = {},
     onPluginMenu: () -> Unit = {},
     hasPluginMenuItems: Boolean = false,
-    isLoaded: Boolean = false,
 ) {
     // Android 17+ (issue #295): ask for ACCESS_LOCAL_NETWORK (Nearby devices)
     // with a rationale before translating to a LAN endpoint. On other platforms,
@@ -69,12 +68,8 @@ fun ReaderScreenTopBar(
         onProceed = { vm.translateCurrentChapter(forceRetranslate = false) }
     )
 
-    AnimatedVisibility(
-        modifier = modifier,
-        visible = (!isReaderModeEnable || !isLoaded) && !finding,
-        enter = fadeIn(tween(120)),
-        exit = fadeOut(tween(90))
-    ) {
+    ReaderBarVisibility(state, modifier) {
+        val isLoaded = (state as? ReaderState.Success)?.isChapterLoaded == true
         ReaderToolbar(
             title = vm.book?.title.orEmpty().ifBlank { chapter?.name.orEmpty() },
             expanded = vm.expandTopMenu,

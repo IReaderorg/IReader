@@ -18,7 +18,34 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import ireader.presentation.ui.component.animations.AnimatedVisibility
+import ireader.presentation.ui.component.animations.fadeIn
+import ireader.presentation.ui.component.animations.fadeOut
+import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.reader.viewmodel.ReaderState
+
+/** Loading or replacing a chapter is never an implicit request to show the controls. */
+internal val ReaderState.controlsVisible: Boolean
+    get() = when (this) {
+        ReaderState.Loading -> false
+        is ReaderState.Error -> true
+        is ReaderState.Success -> !isReaderModeEnabled && !showSettingsBottomSheet && !showFindInChapter
+    }
+
+@Composable
+fun ReaderBarVisibility(
+    state: ReaderState,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = state.controlsVisible,
+        modifier = modifier,
+        enter = fadeIn(tween(120)),
+        exit = fadeOut(tween(90)),
+    ) { content() }
+}
 
 /** Feather only the text behind the open controls. The reading column is never copied or blurred. */
 @Composable

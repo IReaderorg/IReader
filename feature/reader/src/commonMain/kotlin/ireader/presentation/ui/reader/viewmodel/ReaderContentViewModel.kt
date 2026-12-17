@@ -439,7 +439,7 @@ class ReaderContentViewModel(
                 triggerPreloadNextChapter()
             },
             onError = { message ->
-                updateSuccessState { it.copy(isLoadingContent = false) }
+                updateSuccessState { it.onChapterLoadFailed() }
                 if (message != null) {
                     showSnackBar(message)
                 }
@@ -595,7 +595,7 @@ class ReaderContentViewModel(
         }
 
         if (catalog?.source == null) {
-            updateSuccessState { it.copy(isLoadingContent = false) }
+            updateSuccessState { it.onChapterLoadFailed() }
             showSnackBar(UiText.DynamicString("Source not available — try again"))
             return null
         }
@@ -619,7 +619,7 @@ class ReaderContentViewModel(
             throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to fetch chapter from remote")
-            updateSuccessState { it.copy(isLoadingContent = false) }
+            updateSuccessState { it.onChapterLoadFailed() }
             null
         }
     }

@@ -123,6 +123,13 @@ sealed interface ReaderState {
         val isChapterLoaded: Boolean
             get() = currentContent.isNotEmpty()
         
+        /** Expose recovery actions on a failed first load. A failed refresh leaves readable text undisturbed. */
+        fun onChapterLoadFailed(): Success = copy(
+            isLoadingContent = false,
+            isReaderModeEnabled = isChapterLoaded && isReaderModeEnabled,
+            isMainBottomModeEnabled = !isChapterLoaded || isMainBottomModeEnabled,
+        )
+
         /**
          * Get drawer chapters (respects sort order)
          */
