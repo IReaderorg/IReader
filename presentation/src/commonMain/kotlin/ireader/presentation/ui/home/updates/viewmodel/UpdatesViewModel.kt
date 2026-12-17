@@ -156,8 +156,11 @@ class UpdatesViewModel(
     }
     
     fun selectAll() {
-        val allChapterIds = _state.value.updates.values.flatMap { it }.map { it.chapterId }
-        _state.update { it.copy(selectedChapterIds = allChapterIds.toImmutableSet()) }
+        _state.update { it.selectLoaded() }
+    }
+
+    fun invertSelection() {
+        _state.update { it.selectLoaded(invert = true) }
     }
 
     fun updateChapters(onChapter: Chapter.() -> Chapter) {

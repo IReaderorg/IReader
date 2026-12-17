@@ -66,6 +66,25 @@ class UpdatesInteractionsComposeTest {
     private val strings = LocalizeHelper()
 
     @Test
+    fun invertingASelectionUsesOnlyLoadedChaptersAndKeepsTheirReadingOrder() {
+        val rows = (1L..1000L).map { sampleUpdate(it, "Book $it", "Chapter") }
+        val state = UpdatesScreenState(
+            updates = persistentMapOf(
+                LocalDateTime(2026, 1, 2, 12, 0) to rows.take(500).toImmutableList(),
+                LocalDateTime(2026, 1, 1, 12, 0) to rows.drop(500).toImmutableList()
+            ),
+            selectedChapterIds = persistentSetOf(1L, 600L, 5000L)
+        )
+        val inverted = state.selectLoaded(invert = true)
+        assertEquals(998, inverted.selectedCount)
+        assertEquals(listOf(1L, 600L), inverted.selectLoaded(invert = true).selectedChapterIds.toList())
+        val all = state.selectLoaded()
+        assertEquals(1000, all.selectedCount)
+        assertTrue(all.selectLoaded(invert = true).selectedChapterIds.isEmpty())
+        assertEquals(3, state.selectedCount)
+    }
+
+    @Test
     fun selectionDockOffersDownloadOnlyForSelectedMissingChaptersAndClearsNavigation() = runComposeUiTest {
         val saved = sampleUpdate(1, "The Glass Harbour", "The last crossing", downloaded = true)
         val missing = sampleUpdate(2, "Winter Atlas", "Night train")

@@ -40,7 +40,6 @@ object UpdateScreenSpec {
 
         val state by vm.state.collectAsState()
         val updates = state.updates
-        val selection = state.selectedChapterIds
         val hasSelection = state.hasSelection
         val categories = state.categories
 
@@ -52,16 +51,8 @@ object UpdateScreenSpec {
                     onClickCancelSelection = {
                         vm.clearSelection()
                     },
-                    onClickSelectAll = {
-                        vm.selectAll()
-                    },
-                    onClickFlipSelection = {
-                        // Flip selection - select unselected, deselect selected
-                        val allIds = updates.values.flatMap { list -> list.map { it.chapterId } }
-                        val currentSelection = selection
-                        vm.clearSelection()
-                        allIds.filterNot { it in currentSelection }.forEach { vm.toggleSelection(it) }
-                    },
+                    onClickSelectAll = vm::selectAll,
+                    onClickFlipSelection = vm::invertSelection,
                     onClickRefresh = {
                         vm.refreshUpdate()
                     },
