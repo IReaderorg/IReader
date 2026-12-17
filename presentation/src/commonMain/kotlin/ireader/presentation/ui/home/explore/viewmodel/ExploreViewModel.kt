@@ -27,7 +27,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeout
@@ -109,13 +108,14 @@ class ExploreViewModel(
     var stateListing: Listing?
         get() = _state.value.currentListing
         set(value) { _state.update { it.copy(currentListing = value) } }
-    var savedScrollIndex: Int
-        get() = _state.value.savedScrollIndex
-        set(value) { _state.update { it.copy(savedScrollIndex = value) } }
-    var savedScrollOffset: Int
-        get() = _state.value.savedScrollOffset
-        set(value) { _state.update { it.copy(savedScrollOffset = value) } }
-    
+
+    fun saveScrollPosition(index: Int, offset: Int) {
+        _state.update { state ->
+            if (index in state.books.indices) state.copy(savedScrollIndex = index, savedScrollOffset = offset)
+            else state
+        }
+    }
+
     // Books state for backward compatibility
     val booksState = BooksStateHolder(_state)
     
@@ -266,7 +266,8 @@ class ExploreViewModel(
      * Following Mihon's pattern of efficient data loading.
      */
     fun loadItems(reset: Boolean = false) {
-        // Cancel any existing load job
+        // A layout switch can report the end again while the next page is in flight.
+        if (!reset && loadJob?.isActive == true) return
         loadJob?.cancel()
 
         if (reset) {
@@ -276,6 +277,8 @@ class ExploreViewModel(
                 it.copy(
                     page = 1,
                     books = emptyList(),
+                    savedScrollIndex = 0,
+                    savedScrollOffset = 0,
                     endReached = false,
                     error = null,
                     isLoading = true
@@ -324,10 +327,8 @@ class ExploreViewModel(
             } catch (e: Exception) {
                 processErrorResult(e)
             } finally {
-                // Always reset isLoading when this job finishes or is cancelled
-                withContext(NonCancellable) {
-                    _state.update { it.copy(isLoading = false) }
-                }
+                // A cancelled search must not clear the loading flag of its replacement.
+                if (isActive) _state.update { it.copy(isLoading = false) }
             }
         }
     }
@@ -412,21 +413,13 @@ class ExploreViewModel(
             pageInfo
         }
         
-        // Convert and deduplicate books efficiently (in-memory only)
-        val newBooks = withContext(Dispatchers.Default) {
-            translatedPageInfo.mangas
-                .filter { manga -> 
-                    // Deduplicate by URL (like Mihon's seenManga) - in-memory only
-                    val key = "${manga.key}_$sourceId"
-                    seenBooks.add(key)
-                }
-                .map { manga -> 
-                    // Just convert to Book, don't check database
-                    // Database check happens when user clicks on the book
-                    manga.toBook(sourceId = sourceId)
-                }
+        // Keep the source-local key set on the caller dispatcher. A cancelled search cannot
+        // add its keys to the catalog that replaced it while conversion was running.
+        val converted = withContext(Dispatchers.Default) {
+            translatedPageInfo.mangas.map { it.toBook(sourceId = sourceId) }
         }
-        
+        val newBooks = converted.filter { seenBooks.add(it.key) }
+
         _state.update { currentState ->
             currentState.copy(
                 books = currentState.books + newBooks,
@@ -668,80 +661,28 @@ class ExploreViewModel(
         }
     }
     
-    /**
-     * Toggle search mode
-     */
     fun toggleSearchMode(enabled: Boolean) {
-        val currentState = _state.value
-
         if (enabled) {
-            // Save pre-search state before entering search mode
-            val preSearchState = PreSearchState(
-                books = currentState.books,
-                currentListing = currentState.currentListing,
-                appliedFilters = currentState.appliedFilters,
-                page = currentState.page,
-                endReached = currentState.endReached
-            )
-            _state.update {
-                it.copy(
-                    isSearchModeEnabled = true,
-                    preSearchState = preSearchState
-                )
-            }
-        } else {
-            _state.update { it.copy(isSearchModeEnabled = false) }
-            if (source != null) {
-                exitSearchMode()
-            }
+            _state.update { it.enterSearch() }
+            return
         }
-    }
 
-    private fun exitSearchMode() {
-        val currentState = _state.value
-        val preSearchState = currentState.preSearchState
-
-        if (preSearchState != null) {
-            // Restore pre-search state without refetching
+        loadJob?.cancel()
+        val saved = _state.value.preSearchState
+        if (saved != null) {
             seenBooks.clear()
-            preSearchState.books.forEach { seenBooks.add(it.key) }
-
-            _state.update {
-                it.copy(
-                    searchQuery = null,
-                    appliedFilters = preSearchState.appliedFilters,
-                    currentListing = preSearchState.currentListing,
-                    isLoading = false,
-                    error = null,
-                    endReached = preSearchState.endReached,
-                    page = preSearchState.page,
-                    books = preSearchState.books,
-                    preSearchState = null
-                )
-            }
+            saved.books.mapTo(seenBooks) { it.key }
+            _state.update { it.restoreCatalog() }
         } else {
-            // Fallback: reload from default listing if no pre-search state saved
-            seenBooks.clear()
+            // A search opened directly from another screen has no catalog to restore.
             val defaultListing = source?.getListings()?.firstOrNull()
-
             _state.update {
-                it.copy(
-                    searchQuery = null,
-                    appliedFilters = null,
-                    currentListing = defaultListing,
-                    isLoading = false,
-                    error = null,
-                    endReached = false,
-                    page = 1,
-                    books = emptyList(),
-                    preSearchState = null
-                )
+                it.restoreCatalog().copy(appliedFilters = null, currentListing = defaultListing)
             }
-
-            loadItems(reset = true)
+            if (source != null) loadItems(reset = true)
         }
     }
-    
+
     /**
      * Save layout type preference
      */

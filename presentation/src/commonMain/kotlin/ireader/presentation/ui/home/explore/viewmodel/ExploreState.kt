@@ -41,6 +41,37 @@ data class ExploreScreenState(
     // Plugin incompatibility state - indicates plugin compiled with different Kotlin version
     val isPluginIncompatible: Boolean = false
 ) {
+    internal fun enterSearch(): ExploreScreenState = if (isSearchModeEnabled) this else copy(
+        isSearchModeEnabled = true,
+        preSearchState = PreSearchState(
+            books = books,
+            currentListing = currentListing,
+            appliedFilters = appliedFilters,
+            page = page,
+            endReached = endReached,
+            savedScrollIndex = savedScrollIndex,
+            savedScrollOffset = savedScrollOffset,
+        )
+    )
+
+    internal fun restoreCatalog(): ExploreScreenState {
+        val saved = preSearchState ?: return copy(isSearchModeEnabled = false, searchQuery = null)
+        return copy(
+            isSearchModeEnabled = false,
+            searchQuery = null,
+            books = saved.books,
+            currentListing = saved.currentListing,
+            appliedFilters = saved.appliedFilters,
+            page = saved.page,
+            endReached = saved.endReached,
+            savedScrollIndex = saved.savedScrollIndex,
+            savedScrollOffset = saved.savedScrollOffset,
+            isLoading = false,
+            error = null,
+            preSearchState = null,
+        )
+    }
+
     /**
      * Derived property for the source from catalog
      */
@@ -125,7 +156,9 @@ data class PreSearchState(
     val currentListing: Listing?,
     val appliedFilters: List<Filter<*>>?,
     val page: Int,
-    val endReached: Boolean
+    val endReached: Boolean,
+    val savedScrollIndex: Int,
+    val savedScrollOffset: Int,
 )
 
 /**

@@ -1,5 +1,6 @@
 package ireader.presentation.ui.home.explore
 
+import ireader.domain.models.entities.Book
 import ireader.i18n.UiText
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
 import kotlin.test.Test
@@ -8,6 +9,25 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ExploreScreenStateTest {
+
+    @Test
+    fun closingSearchRestoresTheCatalogAndItsScrollPosition() {
+        val before = ExploreScreenState(
+            books = List(32) { Book(sourceId = 1, key = "$it", title = "Before $it") },
+            page = 3,
+            savedScrollIndex = 21,
+            savedScrollOffset = 17,
+        )
+        val searching = before.enterSearch().copy(
+            books = listOf(Book(sourceId = 1, key = "query", title = "Result")),
+            page = 2,
+            isLoading = true,
+            searchQuery = "query",
+            savedScrollIndex = 0,
+            savedScrollOffset = 0,
+        )
+        assertEquals(before, searching.restoreCatalog())
+    }
 
     @Test
     fun test_initial_state_defaults() {

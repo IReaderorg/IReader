@@ -38,20 +38,13 @@ import ireader.presentation.ui.component.ModernLayoutComposable
 import ireader.presentation.ui.component.SimpleCategoryDialog
 import ireader.presentation.ui.component.components.BookShimmerLoading
 import ireader.presentation.ui.component.isLandscape
-import ireader.presentation.ui.component.list.isScrolledToTheEnd
+import ireader.presentation.ui.component.list.BookViewportEffects
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.viewmodel.ExploreDialog
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
 import ireader.presentation.ui.home.explore.viewmodel.ExploreViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-
-/**
- * Stable key generator for explore book items.
- * Uses the column (index) to preserve API order while ensuring stability.
- * The column is set when converting books to BookItems and represents the original order.
- */
-private fun stableExploreBookKey(book: BookItem): Any = book.column
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,49 +71,6 @@ fun ExploreScreen(
     onNavigateToCategoryManagement: () -> Unit = {}
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    
-    // Initialize scroll states with saved positions
-    val scrollState = rememberLazyListState(
-        initialFirstVisibleItemIndex = state.savedScrollIndex,
-        initialFirstVisibleItemScrollOffset = state.savedScrollOffset
-    )
-    
-    val gridState = rememberLazyGridState(
-        initialFirstVisibleItemIndex = state.savedScrollIndex,
-        initialFirstVisibleItemScrollOffset = state.savedScrollOffset
-    )
-    
-    val scope = rememberCoroutineScope()
-    
-    // Pre-compute stable key function for book items
-    val stableKeyFunction = remember { { book: BookItem -> stableExploreBookKey(book) } }
-    
-    // Memoize click handlers to prevent unnecessary recompositions
-    val stableOnBook = remember(onBook) { onBook }
-    val stableOnLongClick = remember(onLongClick) { onLongClick }
-    
-    // Memoize books with stable keys - only recompute when books list changes
-    val booksWithKeys = remember(state.books) {
-        state.books.mapIndexed { index, book ->
-            book.toBookItem().copy(column = index.toLong())
-        }
-    }
-    
-    // Save scroll position when it changes
-    LaunchedEffect(scrollState.firstVisibleItemIndex, scrollState.firstVisibleItemScrollOffset) {
-        vm.savedScrollIndex = scrollState.firstVisibleItemIndex
-        vm.savedScrollOffset = scrollState.firstVisibleItemScrollOffset
-    }
-    
-    LaunchedEffect(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset) {
-        vm.savedScrollIndex = gridState.firstVisibleItemIndex
-        vm.savedScrollOffset = gridState.firstVisibleItemScrollOffset
-    }
-    
-    // Initialize filters from source
-    LaunchedEffect(source) {
-        vm.modifiedFilter = source.getFilters()
-    }
     
     // Snackbar state for errors
     val (showSnackBar, setShowSnackBar) = remember { mutableStateOf(false) }
@@ -151,38 +101,6 @@ fun ExploreScreen(
         if (error != null && error.asString(localizeHelper).isNotBlank() && state.page > 1) {
             setShowSnackBar(true)
             setSnackBarText(error.asString(localizeHelper))
-        }
-    }
-    
-    // Load more items when scrolled to end (list view)
-    LaunchedEffect(
-        scrollState.layoutInfo.totalItemsCount,
-        scrollState.isScrolledToTheEnd(),
-        state.endReached,
-        state.isLoading
-    ) {
-        if (scrollState.layoutInfo.totalItemsCount > 0 &&
-            scrollState.isScrolledToTheEnd() &&
-            !state.endReached &&
-            !state.isLoading
-        ) {
-            loadItems(false)
-        }
-    }
-    
-    // Load more items when scrolled to end (grid view)
-    LaunchedEffect(
-        gridState.layoutInfo.totalItemsCount,
-        gridState.isScrolledToTheEnd(),
-        state.endReached,
-        state.isLoading
-    ) {
-        if (gridState.layoutInfo.totalItemsCount > 0 &&
-            gridState.isScrolledToTheEnd() &&
-            !state.endReached &&
-            !state.isLoading
-        ) {
-            loadItems(false)
         }
     }
     
@@ -266,8 +184,8 @@ fun ExploreScreen(
         val listings = remember(source) { source.getListings() }
         
         // Get sort filter options from source filters
-        val sortFilter = remember(source) {
-            source.getFilters().filterIsInstance<Filter.Sort>().firstOrNull()
+        val sortFilter = remember(state.modifiedFilters) {
+            state.modifiedFilters.filterIsInstance<Filter.Sort>().firstOrNull()
         }
         
         // Build unified filter options - merge listings with sort filter options
@@ -372,18 +290,14 @@ fun ExploreScreen(
                     }
                     // Content state
                     else -> {
-                        ModernLayoutComposable(
-                            books = booksWithKeys,
-                            layout = state.layout,
-                            scrollState = scrollState,
-                            gridState = gridState,
-                            onClick = stableOnBook,
-                            isLoading = state.isLoading,
-                            showInLibraryBadge = true,
-                            onLongClick = { book -> stableOnLongClick(book.toBook()) },
+                        ExploreBooks(
+                            state = state,
+                            columns = columns,
+                            onBook = onBook,
+                            onLongClick = onLongClick,
                             headers = headers,
-                            keys = stableKeyFunction,
-                            columns = columns
+                            onPosition = vm::saveScrollPosition,
+                            onLoadMore = { loadItems(false) },
                         )
                     }
                 }
@@ -414,6 +328,46 @@ fun ExploreScreen(
             )
         }
         else -> { /* No dialog to show */ }
+    }
+}
+
+@Composable
+internal fun ExploreBooks(
+    state: ExploreScreenState,
+    columns: Int,
+    onBook: (BookItem) -> Unit,
+    onLongClick: (Book) -> Unit,
+    headers: ((String) -> Map<String, String>?)?,
+    onPosition: (Int, Int) -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    val books = remember(state.books) {
+        state.books.mapIndexed { index, book -> book.toBookItem().copy(column = index.toLong()) }
+    }
+    key(state.layout, state.isSearchModeEnabled) {
+        val list = rememberLazyListState(state.savedScrollIndex, state.savedScrollOffset)
+        val grid = rememberLazyGridState(state.savedScrollIndex, state.savedScrollOffset)
+        BookViewportEffects(
+            list = list,
+            grid = grid,
+            isList = state.layout == DisplayMode.List,
+            itemCount = books.size,
+            onPosition = onPosition,
+            onLoadMore = onLoadMore.takeUnless { state.endReached || state.isLoading || state.error != null },
+        )
+        ModernLayoutComposable(
+            books = books,
+            layout = state.layout,
+            scrollState = list,
+            gridState = grid,
+            onClick = onBook,
+            isLoading = state.isLoading,
+            showInLibraryBadge = true,
+            onLongClick = { book -> onLongClick(book.toBook()) },
+            headers = headers,
+            keys = { it.key.ifBlank { it.column.toString() } },
+            columns = columns,
+        )
     }
 }
 

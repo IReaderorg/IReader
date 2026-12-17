@@ -9,13 +9,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -23,10 +20,10 @@ import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.CategoryWithCount
 import ireader.presentation.ui.component.isLandscape
+import ireader.presentation.ui.component.list.BookViewportEffects
 import ireader.presentation.ui.component.list.LayoutComposable
 import ireader.presentation.ui.component.list.scrollbars.ILazyColumnScrollbar
 import ireader.presentation.ui.home.library.viewmodel.PaginationState
-import kotlinx.coroutines.flow.first
 
 private const val LOAD_AHEAD = 24
 
@@ -52,9 +49,6 @@ internal fun LibraryPager(
     onLoadMore: (categoryId: Long) -> Unit = {},
     getPaginationState: (categoryId: Long) -> PaginationState = { PaginationState() },
 ) {
-    val savePosition by rememberUpdatedState(onSaveScrollPosition)
-    val prefetch by rememberUpdatedState(onPrefetch)
-    val loadMore by rememberUpdatedState(onLoadMore)
     val isList = layout == DisplayMode.List
     val columns = if (isLandscape()) columnsInLandscape else columnsInPortrait
 
@@ -80,35 +74,20 @@ internal fun LibraryPager(
             val gridState = rememberLazyGridState(saved.first, saved.second)
             val listState = rememberLazyListState(saved.first, saved.second)
 
-            val currentBooks by rememberUpdatedState(books)
-            LaunchedEffect(categoryId, page == currentPage) {
-                if (page != currentPage) return@LaunchedEffect
-                snapshotFlow {
-                    when {
-                        isList && !listState.isScrollInProgress ->
-                            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-                        !isList && !gridState.isScrollInProgress ->
-                            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
-                        else -> null
-                    }
-                }.collect { position ->
-                    if (position != null) {
-                        val (index, offset) = position
-                        savePosition(categoryId, index, offset)
-                        val range = index until minOf(index + 3, currentBooks.size)
-                        prefetch(range.map { currentBooks[it].id })
-                    }
-                }
-            }
-
-            if (page == currentPage && pagination.canLoadMore) {
-                LaunchedEffect(categoryId, books.size) {
-                    snapshotFlow {
-                        if (isList) listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-                        else gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-                    }.first { it != null && it >= books.size - LOAD_AHEAD }
-                    loadMore(categoryId)
-                }
+            if (page == currentPage) {
+                BookViewportEffects(
+                    list = listState,
+                    grid = gridState,
+                    isList = isList,
+                    itemCount = books.size,
+                    loadAhead = LOAD_AHEAD,
+                    onPosition = { index, offset ->
+                        onSaveScrollPosition(categoryId, index, offset)
+                        val range = index until minOf(index + 3, books.size)
+                        onPrefetch(range.map { books[it].id })
+                    },
+                    onLoadMore = if (pagination.canLoadMore) { { onLoadMore(categoryId) } } else null,
+                )
             }
 
             ILazyColumnScrollbar(listState = listState, enable = isList) {
