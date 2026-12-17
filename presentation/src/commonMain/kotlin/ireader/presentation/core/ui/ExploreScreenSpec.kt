@@ -105,10 +105,7 @@ data class ExploreScreenSpec(
                 FilterBottomSheet(
                     modifier = modifier,
                     onApply = {
-                        val mFilters = state.modifiedFilters.filterNot { it.isDefaultValue() }
-                        vm.stateFilters = mFilters
-                        vm.searchQuery = null
-                        vm.loadItems(reset = true)
+                        vm.applySourceFilters()
                         hideKeyboard(
                             softwareKeyboardController = keyboardController,
                             focusManager
@@ -122,9 +119,6 @@ data class ExploreScreenSpec(
                         vm.stateFilters = null
                         vm.loadItems(reset = true)
                         scope.launch { sheetState.hide() }
-                    },
-                    onUpdate = { filters ->
-                        vm.modifiedFilter = filters
                     },
                     onDismiss = {
                         scope.launch { sheetState.hide() }

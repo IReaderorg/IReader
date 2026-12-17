@@ -20,17 +20,45 @@ import ireader.presentation.ui.component.reusable_composable.DropDownMenu
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.component.reusable_composable.TextField
 
+// Only visited rows need an editor. Apply values to the original extension types, including
+// custom filter subclasses. Closing the sheet discards drafts without altering active requests.
+internal class SourceFilterDraft {
+    private class Field<V>(val original: Filter<V>, val editor: Filter<V>) {
+        init {
+            editor.value = original.value
+        }
+
+        fun commit() {
+            original.value = editor.value
+        }
+    }
+
+    private val fields = mutableMapOf<Filter<*>, Field<*>>()
+
+    fun field(filter: Filter<*>): Filter<*> = fields.getOrPut(filter) {
+        when (filter) {
+            is Filter.Check -> Field(filter, Filter.Check(filter.name, filter.allowsExclusion, filter.initialValue))
+            is Filter.Sort -> Field(filter, Filter.Sort(filter.name, filter.options))
+            is Filter.Select -> Field(filter, Filter.Select(filter.name, filter.options))
+            is Filter.Text -> Field(filter, Filter.Text(filter.name))
+            is Filter.Group, is Filter.Note -> return filter
+        }
+    }.editor
+
+    fun commit() {
+        fields.values.forEach { it.commit() }
+    }
+}
+
 @Composable
 internal fun SourceFilterItem(
     filter: Filter<*>,
     expanded: Boolean,
     onToggleGroup: (Filter.Group) -> Unit,
-    onUpdate: () -> Unit,
 ) {
     when (filter) {
         is Filter.Check -> FilterCheckItem(filter) {
             filter.value = it
-            onUpdate()
         }
         is Filter.Note -> MidSizeTextComposable(
             text = filter.name,
@@ -38,15 +66,12 @@ internal fun SourceFilterItem(
         )
         is Filter.Sort -> ChoiceFilter(filter.name, filter.options, filter.value?.index) {
             filter.value = Filter.Sort.Selection(it, false)
-            onUpdate()
         }
         is Filter.Select -> ChoiceFilter(filter.name, filter.options, filter.value) {
             filter.value = it
-            onUpdate()
         }
         is Filter.Text -> TextField(filter) {
             filter.value = it
-            onUpdate()
         }
         is Filter.Group -> ReaderSettingsRow(
             title = filter.name,

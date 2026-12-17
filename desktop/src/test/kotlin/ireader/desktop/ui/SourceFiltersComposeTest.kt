@@ -9,6 +9,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
@@ -25,10 +26,42 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.FilterBottomSheet
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class SourceFiltersComposeTest {
+    @Test
+    fun groupedEditsSurviveCollapseAndLeaveTheCurrentRequestAloneUntilApply() = runComposeUiTest {
+        val genre = Filter.Genre("Adventure", allowsExclusion = true)
+        val group = object : Filter.Group("Genres", listOf(genre)) {}
+        val source = listOf(Filter.Group("More", listOf(group)))
+        val strings = LocalizeHelper()
+        var applied: Boolean? = null
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    FilterBottomSheet(
+                        modifier = Modifier.width(320.dp).height(500.dp),
+                        filters = source,
+                        onApply = { applied = genre.value },
+                        onReset = {}
+                    )
+                }
+            }
+        }
+        onNodeWithText("More").performClick()
+        onNodeWithText("Genres").performClick()
+        onNodeWithText("Adventure").performClick()
+        onNodeWithText("Genres").performClick()
+        onNodeWithText("Adventure").assertDoesNotExist()
+        assertNull(genre.value)
+        onNodeWithText("Genres").performClick()
+        onNodeWithText("Adventure").assertIsOn()
+        onNodeWithText(strings.localize(Res.string.apply)).performClick()
+        assertEquals(true, applied)
+    }
+
     @Test
     fun largeSourceSheetsRenderImmediatelyAndKeepActionsWhileScrolling() = runComposeUiTest {
         val strings = LocalizeHelper()
@@ -44,7 +77,6 @@ class SourceFiltersComposeTest {
                         filters = options,
                         onApply = { applies++ },
                         onReset = { resets++ },
-                        onUpdate = {}
                     )
                 }
             }
@@ -77,8 +109,7 @@ class SourceFiltersComposeTest {
                     FilterBottomSheet(
                         modifier = Modifier.width(300.dp),
                         filters = source,
-                        onUpdate = { changes++ },
-                        onApply = {},
+                        onApply = { changes++ },
                         onReset = {}
                     )
                 }
@@ -90,6 +121,8 @@ class SourceFiltersComposeTest {
         onNodeWithText("Language").assertHeightIsAtLeast(48.dp).performClick()
         onNodeWithText("French").assertIsDisplayed().performClick()
         onNodeWithText("French").assertIsDisplayed()
+        assertEquals(0, changes)
+        onNodeWithText(LocalizeHelper().localize(Res.string.apply)).performClick()
         assertEquals(1, changes)
         assertEquals(1, source.last().value)
     }

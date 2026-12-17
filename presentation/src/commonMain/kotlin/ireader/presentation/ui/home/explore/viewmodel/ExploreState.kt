@@ -127,17 +127,26 @@ data class ExploreScreenState(
     val isBrokenSourceError: Boolean
         get() = isLikelyBrokenSource && !isLoading
 
-    /**
-     * Number of filters actively applied (non-default value).
-     */
+    internal fun applySourceFilters(): ExploreScreenState = copy(
+        appliedFilters = modifiedFilters.filter { it.activeSelections() > 0 },
+        searchQuery = null,
+    )
+
     val activeFilterCount: Int
-        get() = appliedFilters?.count { !it.isDefaultValue() } ?: 0
+        get() = appliedFilters.orEmpty().sumOf { it.activeSelections() }
 
     /**
      * Whether any non-default filters are currently applied.
      */
     val hasActiveFilters: Boolean
         get() = activeFilterCount > 0
+}
+
+// A group's own value is Unit. Sources need the group instance with its selected children.
+private fun Filter<*>.activeSelections(): Int = when {
+    this is Filter.Group -> filters.sumOf { it.activeSelections() }
+    isDefaultValue() -> 0
+    else -> 1
 }
 
 /**

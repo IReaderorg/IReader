@@ -35,12 +35,12 @@ fun FilterBottomSheet(
     modifier: Modifier,
     onApply: () -> Unit,
     onReset: () -> Unit,
-    onUpdate: (List<Filter<*>>) -> Unit,
     filters: List<Filter<*>>,
     onDismiss: (() -> Unit)? = null,
 ) {
     if (onDismiss != null) IBackHandler(enabled = true, onBack = onDismiss)
 
+    val draft = remember(filters) { SourceFilterDraft() }
     val expanded = remember(filters) { mutableStateMapOf<Filter.Group, Boolean>() }
     val rows by remember(filters) {
         derivedStateOf { filters.visibleFilters(expanded) }
@@ -67,7 +67,10 @@ fun FilterBottomSheet(
                 icon = Icons.Default.Check,
                 modifier = Modifier.weight(1f),
                 prominent = true,
-                onClick = onApply
+                onClick = {
+                    draft.commit()
+                    onApply()
+                }
             )
         }
         ReaderGlassSurface(
@@ -79,10 +82,9 @@ fun FilterBottomSheet(
                 items(rows, contentType = { it::class }) { filter ->
                     key(filter) {
                         SourceFilterItem(
-                            filter = filter,
+                            filter = draft.field(filter),
                             expanded = filter is Filter.Group && expanded[filter] == true,
                             onToggleGroup = { expanded[it] = expanded[it] != true },
-                            onUpdate = { onUpdate(filters) },
                         )
                     }
                 }

@@ -1,5 +1,6 @@
 package ireader.presentation.ui.home.explore
 
+import ireader.core.source.model.Filter
 import ireader.domain.models.entities.Book
 import ireader.i18n.UiText
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
@@ -10,6 +11,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -18,6 +20,23 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 
 class ExploreScreenStateTest {
+
+    @Test
+    fun applyKeepsCustomGroupsAndCountsChangedChoicesInsideNestedFilters() {
+        val genre = Filter.Genre("Adventure", allowsExclusion = true)
+        val language = Filter.Select("Language", arrayOf("Any", "French"))
+        val genres = object : Filter.Group("Genres", listOf(genre, Filter.Genre("Drama"))) {}
+        val section = object : Filter.Group("More", listOf(genres, language)) {}
+        val state = ExploreScreenState(modifiedFilters = listOf(Filter.Title(), section))
+        assertTrue(state.applySourceFilters().appliedFilters.orEmpty().isEmpty())
+
+        genre.value = false
+        language.value = 1
+        val applied = state.applySourceFilters()
+        assertSame(section, applied.appliedFilters?.single())
+        assertEquals(2, applied.activeFilterCount)
+        assertNull(applied.searchQuery)
+    }
 
     @Test
     fun aTimedOutRequestOffersRetryButNavigatingAwayDoesNot() = runTest {

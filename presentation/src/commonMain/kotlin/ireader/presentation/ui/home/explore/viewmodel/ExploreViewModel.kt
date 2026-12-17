@@ -603,6 +603,11 @@ class ExploreViewModel(
         _state.update { it.withBookStatus(book) }
     }
 
+    fun applySourceFilters() {
+        _state.update { it.applySourceFilters() }
+        loadItems(reset = true)
+    }
+
     fun selectListing(listing: Listing?, filters: List<Filter<*>>) {
         _state.update {
             it.copy(
