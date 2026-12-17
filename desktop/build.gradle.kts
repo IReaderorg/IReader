@@ -160,6 +160,27 @@ tasks.register<JavaExec>("verifyDatabase") {
     mainClass.set("ireader.desktop.DatabaseVerifier")
 }
 
+// Render the shared Compose screens without a device or a visible desktop window.
+tasks.register<Test>("uiPreviews") {
+    group = "verification"
+    description = "Render IReader UI screenshots and a local HTML gallery"
+    val tests = sourceSets["test"]
+    testClassesDirs = tests.output.classesDirs
+    classpath = tests.runtimeClasspath
+    filter { includeTestsMatching("ireader.desktop.ui.DesktopUiPreviewTest") }
+    systemProperty("java.awt.headless", "true")
+    maxParallelForks = 1
+
+    val gallery = layout.projectDirectory.file("src/test/compose-ui/index.html")
+    val report = layout.buildDirectory.dir("reports/compose-ui")
+    inputs.file(gallery)
+    outputs.dir(report)
+    doLast {
+        val index = gallery.asFile.copyTo(report.get().file("index.html").asFile, overwrite = true)
+        logger.lifecycle("IReader previews at ${index.toURI()}")
+    }
+}
+
 // Keep the full Koin graph's background database work out of other test classes.
 tasks.withType<Test>().configureEach {
     forkEvery = 1

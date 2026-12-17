@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IReader desktop UI previews</title>
+<style>
+:root { color-scheme: light dark; --bg:#f7f7fa; --fg:#201c2a; --sub:#655f71; --key:#624ca0; --line:#dedce5; }
+@media (prefers-color-scheme: dark) { :root { --bg:#151419; --fg:#f5f3ff; --sub:#b9b4c2; --line:#44414d; --key:#cebaff } }
+* { box-sizing:border-box }
+body { margin:0 auto; padding:clamp(18px,3vw,46px); max-width:1300px; font:16px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--fg) }
+header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; margin-bottom:26px }
+h1 { margin:0; font-size:clamp(24px,3vw,34px); font-weight:650; letter-spacing:-.035em }
+p { color:var(--sub); margin:.25rem 0; font-size:14px }
+nav { display:flex; gap:4px; flex-wrap:wrap }
+button { font:inherit; border:none; padding:9px 17px; background:none; border-radius:30px; color:var(--fg); cursor:pointer }
+button[aria-pressed="true"] { background:var(--fg); color:var(--bg) }
+main { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(302px,100%),1fr)); column-gap:clamp(16px,3vw,40px); row-gap:32px; justify-items:center; align-items:start }
+figure { margin:0; width:100%; max-width:360px }
+figure.wide { grid-column:1/-1; max-width:960px }
+a { color:var(--key); text-decoration:none }
+img { display:block; width:100%; height:auto; border-radius:14px; box-shadow:0 0 0 1px var(--line) }
+img:hover, a:focus-visible img, button:focus-visible { outline:2px solid var(--key); outline-offset:3px }
+figcaption { padding:14px 0 0; font-weight:650 }
+figcaption span { display:block; font-size:14px; font-weight:400; color:var(--sub) }
+footer { margin:36px 0 12px; padding-top:18px; border-top:1px solid var(--line); font-size:14px; color:var(--sub) }
+code { overflow-wrap:anywhere; color:var(--fg) }
+</style>
+<header>
+<div><h1>IReader UI previews</h1><p>Compose Desktop renders with sample data. Select a preview for the full PNG.</p></div>
+<nav aria-label="Filter by screen"><button aria-pressed="true">All</button><button aria-pressed="false">Library</button><button aria-pressed="false">Sources</button><button aria-pressed="false">More</button><button aria-pressed="false">Playback</button></nav>
+</header>
+<main><figure data-screen="Library" class="phone">
+<a href="library-empty.png"><img src="library-empty.png" width="360" height="760" alt="Empty library – Browse and import controls"></a>
+<figcaption>Empty library<span>Browse and import controls</span></figcaption></figure>
+<figure data-screen="Library" class="phone">
+<a href="library-dark.png"><img src="library-dark.png" width="360" height="760" alt="Missing covers – Dark theme · sample books"></a>
+<figcaption>Missing covers<span>Dark theme · sample books</span></figcaption></figure>
+<figure data-screen="Library" class="phone">
+<a href="library-search.png"><img src="library-search.png" width="360" height="760" alt="Library search with three matching books"></a>
+<figcaption>Library search<span>Active field, clear action and matching titles</span></figcaption></figure>
+<figure data-screen="Sources" class="phone">
+<a href="sources.png"><img src="sources.png" width="360" height="760" alt="Sources – Tabs, counts and source controls"></a>
+<figcaption>Sources<span>Tabs, counts and source controls</span></figcaption></figure>
+<figure data-screen="More" class="phone">
+<a href="more.png"><img src="more.png" width="360" height="760" alt="More – 32 dp simulated status bar"></a>
+<figcaption>More<span>32 dp simulated status bar</span></figcaption></figure>
+<figure data-screen="More" class="phone">
+<a href="more-dark-rtl.png"><img src="more-dark-rtl.png" width="360" height="760" alt="More in dark mode – Right to left · 130% text"></a>
+<figcaption>More in dark mode<span>Right to left · 130% text</span></figcaption></figure>
+<figure data-screen="Playback" class="phone">
+<a href="playback-controls.png"><img src="playback-controls.png" width="360" height="760" alt="Speech speed, pitch and playback settings"></a>
+<figcaption>Text to speech<span>Playback switches and stepped sliders</span></figcaption></figure>
+<figure data-screen="More" class="wide">
+<a href="more-desktop.png"><img src="more-desktop.png" width="960" height="600" alt="More on desktop – Navigation rail · 960 × 600"></a>
+<figcaption>More on desktop<span>Navigation rail · 960 × 600</span></figcaption></figure>
+</main>
+<footer>Refresh the screenshots from the IReader directory with <code>.\gradlew.bat :desktop:uiPreviews --max-workers=1</code> and reload this page.</footer>
+<script>
+const buttons = document.querySelectorAll('nav button')
+for(const button of buttons) button.onclick = () => {
+  for(const choice of buttons) choice.setAttribute('aria-pressed', String(choice === button))
+  for(const card of document.querySelectorAll('[data-screen]')) {
+    card.hidden = button.textContent !== 'All' && card.dataset.screen !== button.textContent
+  }
+}
+</script>
+</html>
