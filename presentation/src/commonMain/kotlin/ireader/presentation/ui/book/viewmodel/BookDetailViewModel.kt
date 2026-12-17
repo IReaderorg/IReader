@@ -941,9 +941,6 @@ class BookDetailViewModel(
         // Book selection placeholder; chapter selection is used here.
     }
 
-    fun selectBetween() = chapterActionsDelegate.selectBetween()
-    fun selectAllChapters() = chapterActionsDelegate.selectAllChapters()
-    fun invertSelection() = chapterActionsDelegate.invertSelection()
     fun clearSelection() = chapterActionsDelegate.clearSelection()
     fun toggleChapterSelection(chapterId: Long) = chapterActionsDelegate.toggleChapterSelection(chapterId)
 

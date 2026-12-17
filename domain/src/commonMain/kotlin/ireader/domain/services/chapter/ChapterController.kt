@@ -122,6 +122,7 @@ class ChapterController(
             // Selection
             is ChapterCommand.SelectChapter -> selectChapter(command.chapterId)
             is ChapterCommand.DeselectChapter -> deselectChapter(command.chapterId)
+            is ChapterCommand.ReplaceSelection -> _state.update { it.copy(selectedChapterIds = command.chapterIds) }
             is ChapterCommand.SelectAll -> selectAll()
             is ChapterCommand.ClearSelection -> clearSelection()
             is ChapterCommand.InvertSelection -> invertSelection()

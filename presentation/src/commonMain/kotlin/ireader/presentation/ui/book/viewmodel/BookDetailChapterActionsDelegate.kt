@@ -58,37 +58,21 @@ class BookDetailChapterActionsDelegate(
 
     // ==================== Selection ====================
 
-    fun selectBetween() {
-        val selectedIds = selection.toSet()
-        val chapterIds = chaptersProvider().map { it.id }
-        val filteredIds = chapterIds.filter { it in selectedIds }.sorted()
-
-        if (filteredIds.isNotEmpty()) {
-            val min = filteredIds.first()
-            val max = filteredIds.last()
-            dispatchChapterCommand(ChapterCommand.ClearSelection)
-            (min..max).forEach { id ->
-                dispatchChapterCommand(ChapterCommand.SelectChapter(id))
-            }
-        }
+    fun selectBetween(visible: List<Chapter>) {
+        val selected = selection.toSet()
+        val first = visible.indexOfFirst { it.id in selected }
+        val last = visible.indexOfLast { it.id in selected }
+        if (first >= 0 && last > first) selectAllChapters(visible.subList(first, last + 1))
     }
 
-    fun selectAllChapters() {
-        val allChapterIds = chaptersProvider().map { it.id }
-        dispatchChapterCommand(ChapterCommand.ClearSelection)
-        allChapterIds.forEach { id ->
-            dispatchChapterCommand(ChapterCommand.SelectChapter(id))
-        }
+    fun selectAllChapters(visible: List<Chapter>) {
+        dispatchChapterCommand(ChapterCommand.ReplaceSelection(visible.mapTo(linkedSetOf()) { it.id }))
     }
 
-    fun invertSelection() {
-        val allChapterIds = chaptersProvider().map { it.id }.toSet()
-        val currentSelection = selection.toSet()
-        val invertedSelection = allChapterIds - currentSelection
-        dispatchChapterCommand(ChapterCommand.ClearSelection)
-        invertedSelection.forEach { id ->
-            dispatchChapterCommand(ChapterCommand.SelectChapter(id))
-        }
+    fun invertSelection(visible: List<Chapter> = chaptersProvider()) {
+        val ids = visible.mapTo(linkedSetOf()) { it.id }
+        ids.removeAll(selection.toSet())
+        dispatchChapterCommand(ChapterCommand.ReplaceSelection(ids))
     }
 
     fun clearSelection() {
@@ -406,9 +390,9 @@ class BookDetailChapterActionsDelegate(
 
     private fun selectAndQueue(targets: List<Chapter>) {
         selection.clear()
-        targets.forEach { selection.add(it.id) }
-        dispatchChapterCommand(ChapterCommand.ClearSelection)
-        targets.forEach { dispatchChapterCommand(ChapterCommand.SelectChapter(it.id)) }
+        val ids = targets.mapTo(linkedSetOf()) { it.id }
+        selection.addAll(ids)
+        dispatchChapterCommand(ChapterCommand.ReplaceSelection(ids))
         downloadChapters()
     }
 }

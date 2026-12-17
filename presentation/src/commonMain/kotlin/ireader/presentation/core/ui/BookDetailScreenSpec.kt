@@ -421,6 +421,16 @@ data class BookDetailScreenSpec constructor(
             ) {
                 val isTablet = isTableUi()
                 val readCount = remember(state.chapters) { state.chapters.count { it.read } }
+                val chapterActions = vm.chapterActionsDelegate
+                val filters = vm.filters.value
+                val sorting = vm.sorting.value
+                val ordered = remember(state.chapters, filters, sorting) {
+                    prepareChapters(state.chapters, filters, sorting)
+                }
+                val chaptersState = remember(ordered, vm) {
+                    derivedStateOf { ordered.matchingChapters(vm.query) }
+                }
+
                 // Use pinned scroll behavior for modern toolbar design
                 // This keeps the back button and action buttons always accessible
                 // and prevents scrollbar overlap issues
@@ -445,9 +455,9 @@ data class BookDetailScreenSpec constructor(
                                 },
                                 hasSelection = vm.hasSelection,
                                 selectionSize = vm.selection.size,
-                                onSelectBetween = { vm.selectBetween() },
-                                onClickSelectAll = { vm.selectAllChapters() },
-                                onClickInvertSelection = { vm.invertSelection() },
+                                onSelectBetween = { chapterActions.selectBetween(chaptersState.value) },
+                                onClickSelectAll = { chapterActions.selectAllChapters(chaptersState.value) },
+                                onClickInvertSelection = { chapterActions.invertSelection(chaptersState.value) },
                                 onClickCancelSelection = { vm.clearSelection() },
                                 paddingValues = PaddingValues(0.dp),
                                 onDownload = { vm.startDownloadService(state.book) },
@@ -507,21 +517,11 @@ data class BookDetailScreenSpec constructor(
                         val appbarPadding = scaffoldPadding.calculateTopPadding()
                         val bottomPadding = scaffoldPadding.calculateBottomPadding()
                         
-                        val filters = vm.filters.value
-                        val sorting = vm.sorting.value
-                        val ordered = remember(state.chapters, filters, sorting) {
-                            prepareChapters(state.chapters, filters, sorting)
-                        }
-                        val chaptersState = remember(ordered, vm) {
-                            derivedStateOf { ordered.matchingChapters(vm.query) }
-                        }
-
                         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
                         val onRecommendationClick: (ireader.domain.models.entities.Recommendation) -> Unit = { recommendation ->
                             vm.openRecommendation(recommendation)
                         }
                         
-                        val chapterActions = vm.chapterActionsDelegate
                         val selectedIds by remember(vm) { derivedStateOf { vm.selection.toSet() } }
                         val selectedChapters by remember(state.chapters, vm) {
                             derivedStateOf {
