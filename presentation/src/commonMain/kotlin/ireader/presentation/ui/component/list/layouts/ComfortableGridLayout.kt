@@ -2,6 +2,7 @@ package ireader.presentation.ui.component.list.layouts
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -80,7 +81,9 @@ fun ComfortableGridLayout(
     }
     
     // Stable content padding
-    val contentPadding = remember { androidx.compose.foundation.layout.PaddingValues(8.dp) }
+    val contentPadding = remember {
+        androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+    }
     
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -88,6 +91,8 @@ fun ComfortableGridLayout(
             modifier = modifier.fillMaxSize(),
             columns = cells,
             contentPadding = contentPadding,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             content = {
                 items(
                     items = books,
@@ -120,6 +125,7 @@ fun ComfortableGridLayout(
                         
                         if (showAnyBadge || book.isArchived) {
                             LibraryBadges(
+                                reserveShortcutSpace = showGoToLastChapterBadge,
                                 unread = if (showUnreadBadge || showUnreadChaptersBadge) book.unread else null,
                                 downloaded = if (showReadBadge || showDownloadedChaptersBadge) book.downloaded else null,
                                 isLocal = showLocalMangaBadge && book.sourceId == -1L,

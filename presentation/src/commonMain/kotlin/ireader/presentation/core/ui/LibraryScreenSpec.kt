@@ -4,7 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.pager.rememberPagerState
 import ireader.core.icons.Icons
-import ireader.core.icons.filled.Book
+import ireader.core.icons.filled.AutoStories
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -51,7 +51,7 @@ object LibraryScreenSpec {
     fun getTitle(): String = localize(Res.string.library_screen_label)
     
     @Composable
-    fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.Book)
+    fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.AutoStories)
 
     @OptIn(
         ExperimentalMaterial3Api::class,

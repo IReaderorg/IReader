@@ -1,6 +1,11 @@
 package ireader.presentation.ui.component.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,38 +19,50 @@ import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import coil3.toUri
-import io.ktor.http.*
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.AutoStories
 import ireader.domain.models.BookCover
 import ireader.presentation.imageloader.IImageLoader
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
-import ireader.i18n.resources.*
-import ireader.i18n.resources.Res
 
 @Composable
 fun IBookImageComposable(
-        image: BookCover,
-        modifier: Modifier = Modifier,
-        alignment: Alignment = Alignment.Center,
-        contentScale: ContentScale = ContentScale.Crop,
-        headers: ((url: String) -> Map<String, String>?)? = null,
-        crossfadeDurationMs: Int = 200
+    image: BookCover,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.Center,
+    contentScale: ContentScale = ContentScale.Crop,
+    headers: ((url: String) -> Map<String, String>?)? = null,
+    crossfadeDurationMs: Int = 200
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    // Use the BookCover directly as the model for better caching
-    // Coil will use the cover URL and lastModified for cache keys
+    // The row or grid cell announces the title and owns the book actions.
     IImageLoader(
-            modifier = modifier,
-            contentScale = contentScale,
-            model = image, // Pass BookCover directly for better cache key management
-            placeholder = ColorPainter(CoverPlaceholderColor),
-            contentDescription = localizeHelper.localize(Res.string.an_image),
-            alignment = alignment,
-            crossfadeDurationMs = crossfadeDurationMs,
-            enableMemoryCache = true,
-            enableDiskCache = true,
+        modifier = modifier,
+        contentScale = contentScale,
+        model = image,
+        contentDescription = null,
+        alignment = alignment,
+        crossfadeDurationMs = crossfadeDurationMs,
+        onError = { MissingBookCover(image.bookId) },
     )
 }
+
+@Composable
+private fun MissingBookCover(bookId: Long) {
+    val colors = MaterialTheme.colorScheme
+    val (paper, ink) = when (bookId.mod(3)) {
+        0 -> colors.primaryContainer to colors.onPrimaryContainer
+        1 -> colors.secondaryContainer to colors.onSecondaryContainer
+        else -> colors.tertiaryContainer to colors.onTertiaryContainer
+    }
+    Box(Modifier.fillMaxSize().background(paper), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = Icons.Default.AutoStories,
+            contentDescription = null,
+            tint = ink,
+            modifier = Modifier.size(30.dp)
+        )
+    }
+}
+
 enum class BookImageCover(val ratio: Float) {
     Square(1f / 1f),
     Book(2f / 3f);

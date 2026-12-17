@@ -6,11 +6,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import ireader.core.icons.Icons
-import ireader.core.icons.filled.ChevronRight
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import ireader.core.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,54 +22,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/**
- * Unified settings component library with consistent Material3 styling.
- * 
- * This library provides reusable components for building settings screens
- * with consistent spacing, typography, colors, and navigation patterns.
- * 
- * Performance optimizations:
- * - Reduced nested layouts
- * - Pre-computed modifiers where possible
- * - Stable composables to reduce recomposition
- */
-
-// Pre-computed modifiers for better performance
-private val sectionHeaderModifier = Modifier
-    .fillMaxWidth()
-    .padding(horizontal = 16.dp, vertical = 16.dp)
-
-private val settingsItemModifier = Modifier
-    .fillMaxWidth()
-    .padding(horizontal = 16.dp, vertical = 4.dp)
-
-private val settingsItemContentModifier = Modifier
-    .fillMaxWidth()
-    .padding(horizontal = 16.dp, vertical = 12.dp)
-
-/**
- * Section header for grouping related settings.
- * Optimized with pre-computed modifiers.
- * 
- * @param title The section title text
- * @param icon Optional icon to display before the title
- * @param modifier Optional modifier for customization
- */
 @Composable
 fun SettingsSectionHeader(
     title: String,
     icon: ImageVector? = null,
     modifier: Modifier = Modifier
 ) {
-    // Pre-compute content description
-    val contentDesc = remember(title) { "$title section" }
-    
     Row(
-        modifier = modifier
-            .then(sectionHeaderModifier)
-            .semantics(mergeDescendants = true) {
-                contentDescription = contentDesc
-            },
+        modifier = modifier.fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp)
+            .semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
@@ -76,40 +40,18 @@ fun SettingsSectionHeader(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(18.dp)
             )
-            
-            Spacer(modifier = Modifier.width(16.dp))
         }
-        
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary
-        )
-        
-        Spacer(modifier = Modifier.width(16.dp))
-        
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant,
-            modifier = Modifier.weight(1f)
         )
     }
 }
 
-/**
- * Standard settings item with title, description, icon, and navigation indicator.
- * Optimized with reduced nesting and pre-computed values.
- * 
- * @param title The main title text
- * @param description Optional descriptive text below the title
- * @param icon Optional leading icon
- * @param onClick Click handler for the item
- * @param modifier Optional modifier for customization
- * @param enabled Whether the item is clickable (default: true)
- * @param showNavigationIcon Whether to show the chevron icon (default: true)
- */
 @Composable
 fun SettingsItem(
     title: String,
@@ -120,110 +62,24 @@ fun SettingsItem(
     enabled: Boolean = true,
     showNavigationIcon: Boolean = true
 ) {
-    // Pre-compute content description to avoid string building on every recomposition
-    val contentDesc = remember(title, description) {
-        buildString {
-            append(title)
-            if (description != null) {
-                append(". ")
-                append(description)
-            }
-        }
-    }
-    
-    // Pre-compute colors to avoid recalculation
-    val iconTint = if (enabled) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    }
-    
-    val titleColor = if (enabled) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    }
-    
-    val descriptionColor = if (enabled) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    }
-    
-    // Simplified layout - removed Surface wrapper, using Box instead
-    Box(
-        modifier = modifier
-            .then(settingsItemModifier)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .semantics {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.Button
-            }
-            .clickable(enabled = enabled, onClick = onClick)
+    SettingsRow(
+        title = title,
+        description = description,
+        icon = icon,
+        enabled = enabled,
+        modifier = modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
     ) {
-        Row(
-            modifier = settingsItemContentModifier,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(24.dp)
-                )
-                
-                Spacer(modifier = Modifier.width(16.dp))
-            }
-            
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = titleColor
-                )
-                
-                if (description != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = descriptionColor
-                    )
-                }
-            }
-            
-            if (showNavigationIcon) {
-                Spacer(modifier = Modifier.width(8.dp))
-                
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+        if (showNavigationIcon) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.8f else 0.38f),
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
 
-/**
- * Settings item with a switch control.
- * Optimized with reduced nesting and pre-computed values.
- * 
- * @param title The main title text
- * @param description Optional descriptive text below the title
- * @param icon Optional leading icon
- * @param checked Current switch state
- * @param onCheckedChange Callback when switch state changes
- * @param modifier Optional modifier for customization
- * @param enabled Whether the switch is interactive (default: true)
- */
 @Composable
 fun SettingsSwitchItem(
     title: String,
@@ -234,99 +90,61 @@ fun SettingsSwitchItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    // Pre-compute content description
-    val contentDesc = remember(title, description, checked) {
-        buildString {
-            append(title)
-            if (description != null) {
-                append(". ")
-                append(description)
-            }
-            append(". ")
-            append(if (checked) "Enabled" else "Disabled")
-        }
-    }
-    
-    // Pre-compute colors
-    val iconTint = if (enabled) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    }
-    
-    val titleColor = if (enabled) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    }
-    
-    val descriptionColor = if (enabled) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    }
-    
-    // Simplified layout - removed Surface wrapper
-    Box(
-        modifier = modifier
-            .then(settingsItemModifier)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .semantics {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.Switch
-            }
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+    SettingsRow(
+        title = title,
+        description = description,
+        icon = icon,
+        enabled = enabled,
+        modifier = modifier.toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Switch,
+            onValueChange = onCheckedChange
+        )
     ) {
-        Row(
-            modifier = settingsItemContentModifier,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(24.dp)
-                )
-                
-                Spacer(modifier = Modifier.width(16.dp))
-            }
-            
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = titleColor
-                )
-                
-                if (description != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = descriptionColor
-                    )
-                }
-            }
-            
-            Spacer(modifier = Modifier.width(8.dp))
-            
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                enabled = enabled,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.primary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-                    checkedIconColor = MaterialTheme.colorScheme.onPrimary
-                )
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    title: String,
+    description: String?,
+    icon: ImageVector?,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    trailingContent: @Composable () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val disabled = colors.onSurface.copy(alpha = 0.38f)
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) colors.onSurfaceVariant else disabled,
+                modifier = Modifier.size(24.dp)
             )
         }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (enabled) colors.onSurface else disabled
+            )
+            if (!description.isNullOrEmpty()) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (enabled) colors.onSurfaceVariant else disabled
+                )
+            }
+        }
+        trailingContent()
     }
 }
 
@@ -351,82 +169,14 @@ fun SettingsItemWithTrailing(
     enabled: Boolean = true,
     trailingContent: @Composable () -> Unit
 ) {
-    val contentDesc = buildString {
-        append(title)
-        if (description != null) {
-            append(". ")
-            append(description)
-        }
-    }
-    
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .semantics {
-                contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.Button
-            }
-            .clickable(enabled = enabled, onClick = onClick),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (enabled) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                    },
-                    modifier = Modifier.size(24.dp)
-                )
-                
-                Spacer(modifier = Modifier.width(16.dp))
-            }
-            
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (enabled) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                    }
-                )
-                
-                if (description != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (enabled) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                        }
-                    )
-                }
-            }
-            
-            Spacer(modifier = Modifier.width(8.dp))
-            
-            trailingContent()
-        }
-    }
+    SettingsRow(
+        title = title,
+        description = description,
+        icon = icon,
+        enabled = enabled,
+        modifier = modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        trailingContent = trailingContent
+    )
 }
 
 /**

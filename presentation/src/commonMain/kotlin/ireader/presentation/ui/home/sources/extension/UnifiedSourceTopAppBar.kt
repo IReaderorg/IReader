@@ -29,12 +29,11 @@ import ireader.i18n.resources.close
 import ireader.i18n.resources.migrate_from_source
 import ireader.i18n.resources.refresh
 import ireader.i18n.resources.search
-import ireader.i18n.resources.sources
 import ireader.i18n.resources.toggle_search_mode_off
 import ireader.presentation.ui.component.components.Toolbar
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
-import ireader.presentation.ui.component.reusable_composable.AppTextField
-import ireader.presentation.ui.component.reusable_composable.BigSizeTextComposable
+import ireader.presentation.ui.home.HomeTitle
+import ireader.presentation.ui.home.HomeSearchField
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 /**
@@ -64,9 +63,9 @@ fun UnifiedSourceTopAppBar(
         scrollBehavior = scrollBehavior,
         title = {
             if (!searchMode) {
-                BigSizeTextComposable(text = localize(Res.string.sources))
+                HomeTitle(localize(Res.string.explore_screen_label))
             } else {
-                AppTextField(
+                HomeSearchField(
                     query = query,
                     onValueChange = onValueChange,
                     onConfirm = onConfirm,
@@ -77,8 +76,8 @@ fun UnifiedSourceTopAppBar(
             if (searchMode) {
                 AppIconButton(
                     imageVector = Icons.Default.Close,
-                    contentDescription = localize(Res.string.close),
-                    onClick = onSearchDisable,
+                    contentDescription = localize(if (query.isEmpty()) Res.string.close else Res.string.clear_search),
+                    onClick = { if (query.isEmpty()) onSearchDisable() else onValueChange("") },
                 )
             } else {
                 // Search - primary action

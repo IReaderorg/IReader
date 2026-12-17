@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.BookmarkBorder
-import ireader.core.icons.filled.CheckCircle
+import ireader.presentation.ui.core.ui.EmptyScreen
 import ireader.core.icons.filled.Done
 import ireader.core.icons.filled.GetApp
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,36 +47,12 @@ import ireader.presentation.ui.home.updates.viewmodel.UpdatesViewModel
 
 @Composable
 fun UpdatesEmptyState() {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        androidx.compose.material3.Icon(
-            imageVector = Icons.Default.CheckCircle,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = LocalContentColor.current.copy(alpha = ContentAlpha.medium())
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = localize(Res.string.no_new_update_available),
-            style = MaterialTheme.typography.titleMedium.copy(
-                color = LocalContentColor.current.copy(alpha = ContentAlpha.medium())
-            ),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 32.dp)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = localize(Res.string.no_updates_hint),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = LocalContentColor.current.copy(alpha = ContentAlpha.disabled())
-            ),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 32.dp)
-        )
-    }
+    EmptyScreen(
+        text = localize(Res.string.no_new_update_available),
+        description = localize(Res.string.no_updates_hint),
+        icon = Icons.Default.Done,
+        modifier = Modifier.padding(bottom = 80.dp)
+    )
 }
 
 @Composable

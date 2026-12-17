@@ -2,6 +2,7 @@ package ireader.presentation.ui.component.list.layouts
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -69,7 +70,7 @@ fun CoverOnlyGrid(
     }
     
     // Stable content padding
-    val contentPadding = remember { PaddingValues(8.dp) }
+    val contentPadding = remember { PaddingValues(horizontal = 14.dp, vertical = 10.dp) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -77,6 +78,8 @@ fun CoverOnlyGrid(
             modifier = modifier.fillMaxSize(),
             columns = cells,
             contentPadding = contentPadding,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             content = {
                 items(
                     items = books,
@@ -106,6 +109,7 @@ fun CoverOnlyGrid(
                         }
                         if (showAnyBadge || book.isArchived) {
                             LibraryBadges(
+                                reserveShortcutSpace = showGoToLastChapterBadge,
                                 unread = if (showUnreadBadge) book.unread else null,
                                 downloaded = if (showReadBadge) book.downloaded else null,
                                 isPinned = false,

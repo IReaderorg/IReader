@@ -95,9 +95,6 @@ fun LibraryController(
         },
         scaffoldPadding = scaffoldPadding,
         requestHideBottomNav = requestHideNavigator,
-        getColumnsForOrientation = { isLandscape: Boolean ->
-            vm.getColumnsForOrientation(isLandscape, this)
-        },
         showCategoryDialog = showDialog,
         editCategoryDismissDialog = {
             showDialog = false

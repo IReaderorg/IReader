@@ -38,8 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -50,8 +48,8 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.components.Toolbar
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
-import ireader.presentation.ui.component.reusable_composable.AppTextField
-import ireader.presentation.ui.component.reusable_composable.BigSizeTextComposable
+import ireader.presentation.ui.home.HomeSearchField
+import ireader.presentation.ui.home.HomeTitle
 import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
 import ireader.presentation.ui.core.ui.DEFAULT_ELEVATION
 import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
@@ -165,7 +163,7 @@ private fun RegularTopBar(
     val inSearchMode = screenState.inSearchMode
     
     // Use local state for immediate text field updates
-    var localSearchQuery by remember { mutableStateOf("") }
+    var localSearchQuery by remember { mutableStateOf(screenState.searchQuery.orEmpty()) }
     
     // Sync local state when search mode changes (e.g., when cleared)
     LaunchedEffect(inSearchMode) {
@@ -177,7 +175,6 @@ private fun RegularTopBar(
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val focusRequester = remember { FocusRequester() }
     val (showMoreMenu, setShowMoreMenu) = remember { mutableStateOf(false) }
     
     Toolbar(
@@ -185,19 +182,13 @@ private fun RegularTopBar(
             AnimatedContent(
                 targetState = inSearchMode,
                 transitionSpec = {
-                    fadeIn(animationSpec = tween(300)) togetherWith 
-                    fadeOut(animationSpec = tween(300))
+                    fadeIn(animationSpec = tween(150)) togetherWith fadeOut(animationSpec = tween(100))
                 }
             ) { isSearchMode ->
                 if (!isSearchMode) {
-                    BigSizeTextComposable(
-                        text = localize(Res.string.library),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
+                    HomeTitle(localize(Res.string.library_screen_label))
                 } else {
-                    AppTextField(
+                    HomeSearchField(
                         query = localSearchQuery,
                         onValueChange = { query ->
                             localSearchQuery = query
@@ -208,7 +199,6 @@ private fun RegularTopBar(
                             keyboardController?.hide()
                             focusManager.clearFocus()
                         },
-                        modifier = Modifier.focusRequester(focusRequester)
                     )
                 }
             }
@@ -217,15 +207,22 @@ private fun RegularTopBar(
             if (inSearchMode) {
                 AppIconButton(
                     imageVector = Icons.Default.Close,
-                    contentDescription = localize(Res.string.close),
+                    contentDescription = localize(
+                        if (localSearchQuery.isEmpty()) Res.string.close else Res.string.clear_search
+                    ),
                     onClick = {
-                        vm.clearSearch()
+                        if (localSearchQuery.isEmpty()) {
+                            vm.clearSearch()
+                        } else {
+                            localSearchQuery = ""
+                            vm.searchInLibrary("")
+                        }
                     },
                 )
             } else {
                 // Sort/Filter button
                 TopBarActionButton(
-                    icon = Icons.Outlined.Sort,
+                    icon = Icons.Default.Tune,
                     contentDescription = localize(Res.string.filter),
                     onClick = {
                         scope.launch {
@@ -236,7 +233,7 @@ private fun RegularTopBar(
                             }
                         }
                     },
-                    isActive = isModalVisible
+                    isActive = isModalVisible || screenState.activeFilters.isNotEmpty()
                 )
                 
                 // Search button

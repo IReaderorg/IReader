@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import ireader.presentation.ui.home.HomeTitle
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -114,7 +115,7 @@ fun HistoryTopAppBar(
         )
     } else {
         TopAppBar(
-            title = { Text(localize(Res.string.history)) },
+            title = { HomeTitle(localize(Res.string.history)) },
             scrollBehavior = scrollBehavior,
             actions = {
                 IconButton(onClick = onSearchModeChange) {

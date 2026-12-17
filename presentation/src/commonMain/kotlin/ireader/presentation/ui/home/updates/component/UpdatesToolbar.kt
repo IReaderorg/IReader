@@ -27,6 +27,7 @@ import ireader.i18n.resources.*
 import ireader.presentation.ui.component.components.Toolbar
 import ireader.presentation.ui.component.reusable_composable.AppIcon
 import ireader.presentation.ui.component.reusable_composable.BigSizeTextComposable
+import ireader.presentation.ui.home.HomeTitle
 import ireader.presentation.ui.home.updates.viewmodel.UpdatesViewModel
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
@@ -130,7 +131,7 @@ fun UpdatesRegularToolbar(
     var showCategoryMenu by remember { mutableStateOf(false) }
     
     Toolbar(
-        title = { BigSizeTextComposable(text = localize(Res.string.updates_screen_label)) },
+        title = { HomeTitle(localize(Res.string.updates_screen_label)) },
         actions = {
             if (categories.isNotEmpty()) {
                 Box {

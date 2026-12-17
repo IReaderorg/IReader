@@ -78,6 +78,8 @@
     <string name="failed_to_check_updates">Failed to check for updates</string>
     <string name="search_hint">Search…</string>
     <string name="nothing_read_recently">Nothing read recently</string>
+    <string name="empty_history_hint">Books you read will appear here so you can pick up where you left off.</string>
+    <string name="open_library">Open library</string>
     <string name="hint">…</string>
     <string name="category_hint">Name…</string>
     <string name="about">About</string>
@@ -297,8 +299,8 @@
     <string name="mark_as_unread">Mark as unread</string>
     <string name="add_to_category">Add to Category</string>
     <string name="delete_update">Delete Update</string>
-    <string name="no_new_update_available">No New Updates are Available</string>
-    <string name="no_updates_hint">Check for updates to see new chapters from your library</string>
+    <string name="no_new_update_available">No new chapters</string>
+    <string name="no_updates_hint">New chapters from books in your library will appear here.</string>
     <string name="package_installer_failed_to_install_packages">Package installer failed to install
         packages: STATUS_CODE:
     </string>
@@ -319,7 +321,11 @@
     <string name="by_date_fetched">By date fetched</string>
     <string name="by_date_uploaded">By date Uploaded</string>
     <string name="by_date_read">By read</string>
-    <string name="empty_library">There is no book is Library, you can add books in the Explore screen.</string>
+    <string name="empty_library">Browse sources to find a book, or import an EPUB or PDF from your device.</string>
+    <string name="browse_sources">Browse sources</string>
+    <string name="import_from_device">Import a file</string>
+    <string name="empty_category_title">No books in this category</string>
+    <string name="empty_filtered_library_hint">Change your filters to see more books.</string>
     <string name="fatal_error">Fatal error for</string>
     <string name="installation_error">Error while (un)installing package</string>
     <string name="installation_error_aborted">PackageManger: Cancelled</string>
@@ -570,7 +576,7 @@
     <string name="selected">Selected</string>
     <string name="source_browse_latest">Browse Latest</string>
     <string name="all">All</string>
-    <string name="no_results_found">No result Found</string>
+    <string name="no_results_found">No results found</string>
     <string name="try_another_search">Try another search</string>
     <string name="layout_description_comfortable">3 columns in grid with larger cover images
     </string>
@@ -2676,7 +2682,7 @@
     <string name="next_to_unlock">Next to unlock:</string>
     <string name="no_api_key_required">No API key required</string>
     <string name="no_badges_assigned">No badges assigned</string>
-    <string name="no_books_in_library">No books in library</string>
+    <string name="no_books_in_library">Your library is empty</string>
     <string name="no_character_art_yet">No Character Art Yet</string>
     <string name="no_character_art_yet_1">No character art yet</string>
     <string name="no_extensions_available">No Extensions Available</string>

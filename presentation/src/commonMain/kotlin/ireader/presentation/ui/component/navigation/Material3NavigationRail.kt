@@ -3,6 +3,9 @@ package ireader.presentation.ui.component.navigation
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -49,13 +51,7 @@ fun Material3NavigationRail(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        modifier = modifier
-            .fillMaxHeight()
-            .width(80.dp)
-            .shadow(
-                elevation = 3.dp,
-                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-            ),
+        modifier = modifier.fillMaxHeight().width(80.dp),
         color = containerColor,
         contentColor = contentColor,
         tonalElevation = 2.dp
@@ -63,12 +59,13 @@ fun Material3NavigationRail(
         Column(
             modifier = Modifier
                 .fillMaxHeight()
+                .selectableGroup()
+                .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             header?.invoke(this)
-            Spacer(modifier = Modifier.height(8.dp))
             content()
         }
     }

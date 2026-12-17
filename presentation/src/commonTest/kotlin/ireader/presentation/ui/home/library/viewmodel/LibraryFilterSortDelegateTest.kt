@@ -61,6 +61,12 @@ class LibraryFilterSortDelegateTest {
         delegate.searchInLibrary("dragon")
         advanceUntilIdle()
         assertTrue(uiState.value.inSearchMode)
+        delegate.searchInLibrary("")
+        assertTrue(uiState.value.inSearchMode, "Erasing a query should keep the search field open")
+        assertEquals("", queryFlow.value)
+        assertTrue(results.value.isEmpty())
+        assertEquals(0, total.value)
+
         delegate.clearSearch()
         assertFalse(uiState.value.inSearchMode)
         assertEquals("", queryFlow.value)

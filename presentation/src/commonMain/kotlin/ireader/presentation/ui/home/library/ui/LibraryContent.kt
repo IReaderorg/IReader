@@ -19,23 +19,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.BookItem
 import ireader.presentation.ui.home.library.components.ScrollableTabs
-import ireader.presentation.ui.home.library.components.visibleName
 import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import ireader.presentation.ui.home.library.viewmodel.PaginationState
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.StateFlow
 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LibraryContent(
-        vm: LibraryViewModel,
-        onBook: (book: BookItem) -> Unit,
-        onLongBook: (book: BookItem) -> Unit,
-        goToLatestChapter: (book: BookItem) -> Unit,
-        onPageChanged: (Int) -> Unit,
-        getColumnsForOrientation: CoroutineScope.(Boolean) -> StateFlow<Int>,
-        onResumeReading: () -> Unit,
+    vm: LibraryViewModel,
+    onBook: (book: BookItem) -> Unit,
+    onLongBook: (book: BookItem) -> Unit,
+    goToLatestChapter: (book: BookItem) -> Unit,
+    onPageChanged: (Int) -> Unit,
+    onNavigateToSources: () -> Unit,
+    onShowFilterSheet: () -> Unit,
 ) {
     // Collect state reactively
     val state by vm.state.collectAsState()
@@ -44,11 +41,9 @@ internal fun LibraryContent(
     val selectedBooks = state.selectedBookIds
     val layout = state.layout
     val isLoading = state.isLoading
-    val inSearchMode = state.inSearchMode
-    val searchBooks = state.books // This contains search results when in search mode
-    
-    // Show search results when in search mode
-    if (inSearchMode) {
+
+    if (state.inSearchMode && !state.searchQuery.isNullOrBlank()) {
+        val searchBooks = state.books
         val searchBookItems = remember(searchBooks) {
             searchBooks.map { it.toBookItem() }
         }
@@ -63,17 +58,33 @@ internal fun LibraryContent(
             showUnreadBadge = vm.unreadBadge.value,
             showReadBadge = vm.readBadge.value,
             showGoToLastChapterBadge = vm.goToLastChapterBadge.value,
-            getColumnsForOrientation = getColumnsForOrientation,
             columnsInPortrait = state.columnsInPortrait,
             columnsInLandscape = state.columnsInLandscape
         )
         return
     }
     
-    // If categories not ready yet, return calmly without jarring placeholders
+    val emptyContent: @Composable () -> Unit = {
+        if (!isLoading) {
+            LibraryEmptyState(
+                filtered = state.activeFilters.isNotEmpty(),
+                otherCategoriesHaveBooks = categories.any { it.bookCount > 0 },
+                onFilter = onShowFilterSheet,
+                onBrowse = onNavigateToSources,
+                onImportEpub = { vm.setShowImportEpubDialog(true) },
+                onImportPdf = { vm.setShowImportPdfDialog(true) },
+            )
+        }
+    }
+
+    if (categories.isEmpty()) {
+        if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp)) else emptyContent()
+        return
+    }
+
     val horizontalPager =
         rememberPagerState(
-            initialPage = selectedCategoryIndex,
+            initialPage = selectedCategoryIndex.coerceIn(categories.indices),
             initialPageOffsetFraction = 0f
         ) {
             categories.size
@@ -92,10 +103,10 @@ internal fun LibraryContent(
         ) {
             ScrollableTabs(
                 modifier = Modifier.fillMaxWidth(),
-                libraryTabs = categories
-                    .map { it.visibleName.plus(if (vm.showCountInCategory.value) " (${it.bookCount})" else "") },
+                libraryTabs = categories,
+                showCounts = vm.showCountInCategory.value,
                 pagerState = horizontalPager,
-                visible = vm.showCategoryTabs.value && categories.isNotEmpty()
+                visible = vm.showCategoryTabs.value
             )
             
             LibraryPager(
@@ -104,7 +115,7 @@ internal fun LibraryContent(
                 onLongClick = onLongBook,
                 goToLatestChapter = goToLatestChapter,
                 categories = categories,
-                pageCount = categories.size,
+                emptyContent = emptyContent,
                 layout = layout,
                 onPageChange = { page ->
                     vm.getLibraryForCategoryIndexAsState(categoryIndex = page)
@@ -118,7 +129,6 @@ internal fun LibraryContent(
                 showUnreadChaptersBadge = vm.showUnreadChaptersBadge.value,
                 showLocalMangaBadge = vm.showLocalMangaBadge.value,
                 showLanguageBadge = vm.showLanguageBadge.value,
-                getColumnsForOrientation = getColumnsForOrientation,
                 columnsInPortrait = state.columnsInPortrait,
                 columnsInLandscape = state.columnsInLandscape,
                 onSaveScrollPosition = { categoryId, index, offset ->

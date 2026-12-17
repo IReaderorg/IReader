@@ -41,7 +41,7 @@ class LibraryFilterSortDelegate(
 
     fun searchInLibrary(query: String) {
         searchQueryFlow.value = query
-        uiState.update { it.copy(inSearchMode = query.isNotBlank()) }
+        uiState.update { it.copy(inSearchMode = true) }
 
         searchJob?.cancel()
 

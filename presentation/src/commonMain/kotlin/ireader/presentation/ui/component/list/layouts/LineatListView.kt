@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,7 +16,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.unread
+import ireader.i18n.resources.downloaded
+import ireader.i18n.resources.in_library
+import ireader.i18n.resources.archived_1
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.BookCover
 import ireader.domain.models.entities.BookItem
@@ -25,10 +33,6 @@ import ireader.presentation.ui.component.LocalPerformanceConfig
 import ireader.presentation.ui.component.PerformanceConfig
 import ireader.presentation.ui.component.components.IBookImageComposable
 
-/**
- * NATIVE-LIKE LINEAR BOOK ITEM
- * Optimized for 60fps scroll with GPU layer promotion
- */
 @Composable
 fun LinearBookItem(
     modifier: Modifier = Modifier,
@@ -37,93 +41,78 @@ fun LinearBookItem(
     book: BookItem,
     headers: ((url: String) -> Map<String, String>?)? = null,
     performanceConfig: PerformanceConfig = LocalPerformanceConfig.current,
+    showUnreadBadge: Boolean = true,
+    showReadBadge: Boolean = false,
+    showInLibraryBadge: Boolean = false,
+    onResume: (() -> Unit)? = null,
 ) {
-    // Cache BookCover to prevent recreation
-    val bookCover = remember(book.id, book.cover) { BookCover.from(book) }
-    
-    // Pre-compute border color
-    val borderColor = remember(selected) {
-        if (selected) androidx.compose.ui.graphics.Color(0x806200EE) 
-        else androidx.compose.ui.graphics.Color(0x1A000000)
-    }
-
-    Box(
-        modifier = modifier
-            .padding(vertical = 4.dp, horizontal = 8.dp),
-        contentAlignment = Alignment.Center,
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.small
+    val cover = remember(book) { BookCover.from(book) }
+    Row(
+        modifier = modifier.fillMaxWidth()
+            .semantics { this.selected = selected }
+            .background(if (selected) colors.secondaryContainer else colors.surface)
+            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(72.dp),
-            verticalAlignment = Alignment.CenterVertically
+        IBookImageComposable(
+            image = cover,
+            modifier = Modifier.size(52.dp, 76.dp)
+                .clip(shape)
+                .background(colors.surfaceContainerHigh)
+                .then(if (selected) Modifier.border(2.dp, colors.primary, shape) else Modifier),
+            headers = headers,
+            crossfadeDurationMs = performanceConfig.crossfadeDurationMs
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            // Book cover with placeholder background and smooth crossfade
-            IBookImageComposable(
-                image = bookCover,
-                modifier = Modifier
-                    .width(48.dp)
-                    .height(64.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(androidx.compose.ui.graphics.Color(0x1F888888))
-                    .border(1.dp, borderColor, RoundedCornerShape(4.dp)),
-                headers = headers,
-                crossfadeDurationMs = 150
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (selected) colors.onSecondaryContainer else colors.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
-            
-            Spacer(modifier = Modifier.width(12.dp))
-            
-            // Book info
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.Center
-            ) {
+            if (book.author.isNotBlank()) {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
+                    text = book.author,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                
-                if (book.author.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = book.author,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                
-                val unreadCount = book.unread ?: 0
-                if (unreadCount > 0) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "$unreadCount unread",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1
-                    )
-                }
             }
+            val unread = if (showUnreadBadge) book.unread ?: 0 else 0
+            val downloaded = if (showReadBadge) book.downloaded ?: 0 else 0
+            BookStatus(book, unread, downloaded, showInLibraryBadge)
+        }
+        if (onResume != null) {
+            GoToLastReadComposable(modifier = Modifier.width(48.dp), onClick = onResume)
         }
     }
 }
 
-/**
- * NATIVE-LIKE LINEAR LIST
- * Optimized for 60fps scroll with 800+ books
- * 
- * PERFORMANCE OPTIMIZATIONS:
- * - Cached selection set with remember to avoid O(n) recreation
- * - Stable content padding
- * - contentType for efficient recycling
- * - PAGINATION: Footer for loading more items
- */
+@Composable
+private fun BookStatus(book: BookItem, unread: Int, downloaded: Int, showInLibraryBadge: Boolean) {
+    val status = listOfNotNull(
+        if (unread > 0) localize(Res.string.unread) + " " + unread else null,
+        if (downloaded > 0) localize(Res.string.downloaded) + " " + downloaded else null,
+        if (showInLibraryBadge && book.favorite) localize(Res.string.in_library) else null,
+        if (book.isArchived) localize(Res.string.archived_1) else null
+    )
+    if (status.isNotEmpty()) {
+        Text(
+            text = status.joinToString("  ·  "),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LinearListDisplay(
@@ -145,7 +134,6 @@ fun LinearListDisplay(
 ) {
     val performanceConfig = LocalPerformanceConfig.current
     
-    // CRITICAL: Cache selection set with remember to avoid O(n) recreation on every recomposition
     // This is essential for 800+ books where selection changes are frequent
     val selectionSet = remember(selection) { 
         if (selection.isEmpty()) emptySet() else selection.toHashSet() 
@@ -160,21 +148,23 @@ fun LinearListDisplay(
             key = keys,
             contentType = { "book_list" }
         ) { book ->
-            // Use derivedStateOf for selection check to minimize recomposition
-            val isSelected = remember(book.id, selectionSet) { 
-                book.id in selectionSet 
-            }
+            val isSelected = book.id in selectionSet
             
             LinearBookItem(
                 title = book.title,
                 book = book,
                 modifier = Modifier.combinedClickable(
+                    role = Role.Button,
                     onClick = { onClick(book) },
                     onLongClick = { onLongClick(book) },
                 ),
                 selected = isSelected,
                 headers = headers,
-                performanceConfig = performanceConfig
+                performanceConfig = performanceConfig,
+                showUnreadBadge = showUnreadBadge,
+                showReadBadge = showReadBadge,
+                showInLibraryBadge = showInLibraryBadge,
+                onResume = if (showGoToLastChapterBadge) { { goToLatestChapter(book) } } else null
             )
         }
         

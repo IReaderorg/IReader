@@ -2,7 +2,7 @@ package ireader.presentation.core.ui
 
 import androidx.compose.foundation.layout.padding
 import ireader.core.icons.Icons
-import ireader.core.icons.filled.NewReleases
+import ireader.core.icons.filled.Notifications
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,7 +30,7 @@ object UpdateScreenSpec {
     fun getTitle(): String = localize(Res.string.updates_screen_label)
 
     @Composable
-    fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.NewReleases)
+    fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.Notifications)
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable

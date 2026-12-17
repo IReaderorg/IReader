@@ -1,11 +1,11 @@
 package ireader.presentation.ui.component.list.layouts
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.PushPin
@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
@@ -31,6 +30,7 @@ fun LibraryBadges(
     showLanguage: Boolean = false,
     isPinned: Boolean = false,
     isArchived: Boolean = false,
+    reserveShortcutSpace: Boolean = false,
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     // Get language from catalog if needed
@@ -41,7 +41,9 @@ fun LibraryBadges(
 
     if (unread == null && downloaded == null && !isLocal && language == null && !isPinned && !isArchived) return
 
-    Column(modifier = modifier) {
+    Column(
+        modifier = modifier.padding(start = 6.dp, top = 6.dp, end = if (reserveShortcutSpace) 42.dp else 6.dp)
+    ) {
         // Pin indicator at the top
         if (isPinned) {
             Row {
@@ -54,15 +56,16 @@ fun LibraryBadges(
             }
         }
         
-        // Badges row
-        Row {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
             if (unread != null && unread > 0) {
                 BookCoverBadge(
                     text = "$unread",
                     backgroundColor = MaterialTheme.colorScheme.primary,
                     textColor = MaterialTheme.colorScheme.onPrimary
                 )
-                Spacer(modifier = Modifier.width(4.dp))
             }
             if (downloaded != null && downloaded > 0) {
                 BookCoverBadge(
@@ -70,7 +73,6 @@ fun LibraryBadges(
                     backgroundColor = MaterialTheme.colorScheme.tertiary,
                     textColor = MaterialTheme.colorScheme.onTertiary
                 )
-                Spacer(modifier = Modifier.width(4.dp))
             }
             if (isLocal) {
                 BookCoverBadge(
@@ -78,7 +80,6 @@ fun LibraryBadges(
                     backgroundColor = MaterialTheme.colorScheme.secondary,
                     textColor = MaterialTheme.colorScheme.onSecondary
                 )
-                Spacer(modifier = Modifier.width(4.dp))
             }
             if (isArchived) {
                 BookCoverBadge(
@@ -86,7 +87,6 @@ fun LibraryBadges(
                     backgroundColor = MaterialTheme.colorScheme.error,
                     textColor = MaterialTheme.colorScheme.onError
                 )
-                Spacer(modifier = Modifier.width(4.dp))
             }
             if (language != null && language.isNotEmpty()) {
                 BookCoverBadge(
@@ -109,28 +109,11 @@ fun BookCoverBadge(
     Text(
         text = text,
         modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(backgroundColor)
-            .padding(horizontal = 6.dp, vertical = 3.dp),
-        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-        color = textColor
-    )
-}
-
-@Composable
-private fun BadgeItem(
-    text: String,
-    backgroundColor: androidx.compose.ui.graphics.Color,
-    textColor: androidx.compose.ui.graphics.Color,
-    modifier: Modifier = Modifier
-) {
-    Text(
-        text = text,
-        modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(backgroundColor)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            .background(backgroundColor, RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
         color = textColor
     )
 }

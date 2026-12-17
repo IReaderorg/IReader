@@ -25,8 +25,6 @@ import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
-import ireader.presentation.core.toComposeColor
-import ireader.presentation.ui.core.theme.AppColors
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 
@@ -50,13 +48,11 @@ internal fun LibrarySelectionBar(
     ) {
         Surface(
             modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 32.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
                 .fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
-            color = AppColors.current.bars.toComposeColor(),
-            contentColor = AppColors.current.onBars.toComposeColor(),
-            tonalElevation = 4.dp
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface
         ) {
             Row(
                 modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
