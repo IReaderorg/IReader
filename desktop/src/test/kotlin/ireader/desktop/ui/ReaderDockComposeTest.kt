@@ -53,7 +53,7 @@ class ReaderDockComposeTest {
                             onNext = {},
                             onPrev = {},
                             onPlay = { events += "play" },
-                            onChapterSelected = {},
+                            onSelectChapter = {},
                             onAutoScrollToggle = if (paged.value) null else ({ events += "auto" }),
                             onReviews = { events += "reviews" },
                             currentPage = if (paged.value) 3 else 0,

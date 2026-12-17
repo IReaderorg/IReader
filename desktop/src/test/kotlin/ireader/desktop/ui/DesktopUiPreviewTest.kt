@@ -439,7 +439,7 @@ class DesktopUiPreviewTest {
                 chapter = chapters[6],
                 chapters = chapters,
                 currentChapterIndex = 6,
-                onSetting = {}, onNext = {}, onPrev = {}, onPlay = {}, onChapterSelected = {},
+                onSetting = {}, onNext = {}, onPrev = {}, onPlay = {}, onSelectChapter = {},
                 onAutoScrollToggle = if (expanded) null else ({}),
                 onReviews = {},
                 currentPage = if (expanded) 4 else 0,

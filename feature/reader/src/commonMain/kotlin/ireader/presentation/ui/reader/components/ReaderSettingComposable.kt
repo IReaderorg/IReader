@@ -1,6 +1,5 @@
 package ireader.presentation.ui.reader.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import ireader.domain.models.prefs.PreferenceValues
 import ireader.domain.preferences.prefs.ReadingMode
@@ -51,33 +49,11 @@ import ireader.i18n.resources.Res
 internal fun shouldShowCurrentTimeToggle(readingMode: ReadingMode, immersiveMode: Boolean): Boolean =
     readingMode == ReadingMode.Page && immersiveMode
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun ReaderSettingMainLayout(
-        modifier: Modifier = Modifier,
-        vm: ReaderScreenViewModel,
-        onFontSelected: (Int) -> Unit,
-        onToggleAutoBrightness: () -> Unit,
-        onChangeBrightness: (Float) -> Unit,
-        onBackgroundChange: (themeId: Long) -> Unit,
-        onTextAlign: (PreferenceValues.PreferenceTextAlignment) -> Unit,
-        onNavigate: (String) -> Unit = {}
-) {
-    val reduced = remember(vm) { vm.readerPreferences.reducedAnimations().get() }
-    ReaderSettingsPanel(reducedMotion = reduced, modifier = modifier) { page ->
-        when (page) {
-            0 -> ReaderScreenTab(vm, onTextAlign)
-            1 -> GeneralScreenTab(vm, onNavigate = onNavigate)
-            2 -> ColorScreenTab(vm, onChangeBrightness, onBackgroundChange)
-            3 -> FontPickerTab(vm)
-        }
-    }
-}
-
 @Composable
 fun ReaderScreenTab(
         vm: ReaderScreenViewModel,
-        onTextAlign: (PreferenceValues.PreferenceTextAlignment) -> Unit
+        onTextAlign: (PreferenceValues.PreferenceTextAlignment) -> Unit,
+    fontPicker: @Composable (onSelect: () -> Unit) -> Unit,
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     LazyColumn(
@@ -90,7 +66,7 @@ fun ReaderScreenTab(
                 isActive = vm::isPresetActive,
                 onPreset = vm::applyPreset,
                 fontName = vm.font.value.name,
-                fontPicker = { close -> FontPickerTab(vm, onSelect = close) },
+                fontPicker = fontPicker,
                 fontSize = vm.fontSize.value,
                 onDecrease = vm::decreaseFontSize,
                 onIncrease = vm::increaseFontSize,

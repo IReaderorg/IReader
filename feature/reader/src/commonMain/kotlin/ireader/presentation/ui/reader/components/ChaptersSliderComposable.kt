@@ -38,7 +38,7 @@ fun ChaptersSliderComposable(
     chapters: List<Chapter>,
     onPrev: () -> Unit,
     onNext: () -> Unit,
-    onChapterSelected: (Chapter) -> Unit,
+    onSelectChapter: (Chapter) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val strings = requireNotNull(LocalLocalizeHelper.current)
@@ -77,7 +77,7 @@ fun ChaptersSliderComposable(
                 onValueChangeFinished = {
                     val requested = if (drag.isNaN()) index else drag.roundToInt()
                     drag = Float.NaN
-                    if (requested != index) chapters.getOrNull(requested)?.let(onChapterSelected)
+                    if (requested != index) chapters.getOrNull(requested)?.let(onSelectChapter)
                 }
             )
             AppIconButton(

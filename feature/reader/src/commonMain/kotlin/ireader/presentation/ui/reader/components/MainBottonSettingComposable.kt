@@ -56,7 +56,7 @@ fun MainBottomSettingComposable(
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onPlay: () -> Unit,
-    onChapterSelected: (Chapter) -> Unit,
+    onSelectChapter: (Chapter) -> Unit,
     modifier: Modifier = Modifier,
     onAutoScrollToggle: (() -> Unit)? = null,
     autoScrolling: Boolean = false,
@@ -74,7 +74,7 @@ fun MainBottomSettingComposable(
             ChaptersSliderComposable(
                 onNext = onNext,
                 onPrev = onPrev,
-                onChapterSelected = onChapterSelected,
+                onSelectChapter = onSelectChapter,
                 chapters = chapters,
                 currentChapter = chapter,
                 currentChapterIndex = currentChapterIndex

@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +55,7 @@ import ireader.presentation.ui.reader.reverse_swip_refresh.MultiSwipeRefresh
 import ireader.presentation.ui.reader.reverse_swip_refresh.SwipeRefreshState
 import ireader.presentation.ui.reader.viewmodel.ReaderPreloadPolicy
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
+import ireader.presentation.ui.reader.viewmodel.ReaderState
 import kotlinx.coroutines.launch
 
 /**
@@ -92,26 +92,22 @@ private fun getTapZone(x: Float, screenWidth: Float): TapZone {
 
 @Composable
 fun ReaderText(
-    modifier: Modifier = Modifier,
     vm: ReaderScreenViewModel,
-    uiState: ReaderScreenViewModel, // Using ViewModel directly for state access
+    successState: ReaderState.Success?,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     swipeState: SwipeRefreshState,
     scrollState: ScrollState,
     lazyListState: LazyListState,
     toggleReaderMode: () -> Unit,
-    onChapterShown: (chapter: Chapter) -> Unit,
     onShowComments: (chapter: Chapter) -> Unit,
-    onOpenDrawer: () -> Unit = {},
+    modifier: Modifier = Modifier,
     onCopyModeDone: ((ireader.domain.models.quote.QuoteCreationParams) -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val scope = rememberCoroutineScope()
 
     var isTransitioning by remember { mutableStateOf(false) }
-    val readerState by vm.state.collectAsState()
-    val successState = readerState as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success
     val mode = vm.readingMode.value
     LaunchedEffect(successState?.currentChapter?.id, mode) {
         if (successState != null &&
@@ -136,7 +132,7 @@ fun ReaderText(
     }
 
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = modifier
             .clickable(
                 enabled = shouldToggleReaderModeOnParentTap(vm.readingMode.value),
                 interactionSource = interactionSource,

@@ -41,7 +41,7 @@ class ChapterSliderComposeTest {
                             chapters = chapters,
                             onPrev = {},
                             onNext = {},
-                            onChapterSelected = { selected += it.id }
+                            onSelectChapter = { selected += it.id }
                         )
                     }
                 }
@@ -88,7 +88,7 @@ class ChapterSliderComposeTest {
                         chapters = listOf(chapters.last()),
                         onPrev = {},
                         onNext = {},
-                        onChapterSelected = { error("No other chapter to load") }
+                        onSelectChapter = { error("No other chapter to load") }
                     )
                 }
             }

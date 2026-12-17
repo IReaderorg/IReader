@@ -1,21 +1,13 @@
 package ireader.presentation.core.ui
 
-import ireader.presentation.ui.component.animations.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
-import ireader.presentation.ui.component.animations.slideInVertically
-import ireader.presentation.ui.component.animations.slideOutVertically
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,50 +17,60 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import ireader.core.log.Log
-import ireader.core.util.getBuildNumber
+import ireader.domain.models.BookCover
+import ireader.domain.models.entities.Chapter
 import ireader.domain.preferences.prefs.ReadingMode
 import ireader.domain.services.processstate.ProcessStateManager
 import ireader.domain.services.processstate.ReaderProcessState
 import ireader.domain.utils.extensions.currentTimeToLong
-import ireader.i18n.UiText
-import ireader.i18n.resources.Res
-import ireader.i18n.resources.this_is_first_chapter
 import ireader.i18n.LAST_CHAPTER
 import ireader.i18n.NO_VALUE
 import ireader.i18n.NULL_VALUE
+import ireader.i18n.UiText
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.copied_to_clipboard
+import ireader.i18n.resources.this_is_first_chapter
 import ireader.i18n.resources.this_is_last_chapter
 import ireader.presentation.core.IModalDrawer
-import ireader.presentation.core.IModalSheets
 import ireader.presentation.core.LocalNavigator
+import ireader.presentation.core.ModalBottomSheet
 import ireader.presentation.core.NavigationRoutes
 import ireader.presentation.core.ensureAbsoluteUrlForWebView
 import ireader.presentation.core.navigateTo
 import ireader.presentation.core.safePopBackStack
-import ireader.presentation.core.toComposeColor
+import ireader.presentation.core.theme.AppThemeViewModel
+import ireader.presentation.ui.component.animations.AnimatedVisibility
+import ireader.presentation.ui.component.animations.slideInVertically
+import ireader.presentation.ui.component.animations.slideOutVertically
 import ireader.presentation.ui.component.getContextWrapper
-import ireader.presentation.ui.core.theme.AppColors
-import ireader.presentation.ui.core.theme.CustomSystemColor
-import ireader.presentation.ui.core.ui.Colour.Transparent
 import ireader.presentation.ui.core.ui.SnackBarListener
 import ireader.presentation.ui.plugins.integration.FeaturePluginIntegration
 import ireader.presentation.ui.plugins.integration.IncompatiblePluginHandler
+import ireader.presentation.ui.reader.ReaderChapterArtDialogs
+import ireader.presentation.ui.reader.ReaderDialogs
+import ireader.presentation.ui.reader.ReaderDock
 import ireader.presentation.ui.reader.ReaderListPositionEffect
 import ireader.presentation.ui.reader.ReaderScreenDrawer
 import ireader.presentation.ui.reader.ReaderScreenTopBar
+import ireader.presentation.ui.reader.ReaderStatus
+import ireader.presentation.ui.reader.ReaderText
 import ireader.presentation.ui.reader.ReadingScreen
-import ireader.presentation.ui.reader.components.ReaderSettingMainLayout
+import ireader.presentation.ui.reader.components.ChapterReviewsFullSheet
+import ireader.presentation.ui.reader.components.ColorScreenTab
+import ireader.presentation.ui.reader.components.FontPickerTab
+import ireader.presentation.ui.reader.components.GeneralScreenTab
+import ireader.presentation.ui.reader.components.ReaderScreenTab
+import ireader.presentation.ui.reader.components.ReaderSettingsBottomSheet
+import ireader.presentation.ui.reader.components.ReaderSettingsPanel
 import ireader.presentation.ui.reader.reverse_swip_refresh.rememberSwipeRefreshState
 import ireader.presentation.ui.reader.viewmodel.PlatformReaderSettingReader
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
 import ireader.presentation.ui.reader.viewmodel.ReaderState
-import ireader.presentation.core.theme.AppThemeViewModel
-import ireader.domain.models.BookCover
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.getKoin
@@ -76,7 +78,6 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-import ireader.presentation.core.ModalBottomSheet
 /**
  * Resolves the initial chapter ID to load in the reader.
  *
@@ -313,17 +314,6 @@ data class ReaderScreenSpec(
         LaunchedEffect(key1 = vm.screenAlwaysOn.value) {
             vm.screenAlwaysOnUseCase(vm.screenAlwaysOn.value)
         }
-        val bars = AppColors.current
-
-        val customColor = remember {
-            val barsColor = bars.bars.toComposeColor()
-            if (getBuildNumber() < 25 && bars.isBarLight) {
-                CustomSystemColor(Color.LightGray, barsColor)
-            } else {
-                CustomSystemColor(barsColor, barsColor)
-            }
-
-        }
         val hideSystemBar = remember { mutableStateOf(false) }
         val hideNavBar = remember { mutableStateOf(false) }
 
@@ -360,15 +350,34 @@ data class ReaderScreenSpec(
                 }
             }
         }
-        val host = SnackBarListener(vm)
+        SnackBarListener(vm)
 
-        val sheetState = rememberModalBottomSheetState()
         val drawerState =
             androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
 
         // Handle back button to close drawer instead of closing screen
         // BackHandler removed - Android-specific, implement in androidMain if needed
 
+        var reviewChapter by remember(bookId) { mutableStateOf<Chapter?>(null) }
+        // Long-lived gestures must use the current chapter after a page or mode change.
+        val navigateChapter by rememberUpdatedState<(Boolean, Boolean) -> Unit> { forward, reset ->
+            val available = if (forward) currentIndex < chapters.lastIndex else currentIndex > 0
+            if (available) {
+                if (forward) vm.dispatchNextChapter() else vm.dispatchPrevChapter()
+                scope.launch {
+                    if (reset) vm.clearChapterShell(scrollState)
+                    if (vm.readingMode.value == ReadingMode.Page) {
+                        if (!forward) delay(100)
+                        scrollState.scrollTo(if (forward) 0 else scrollState.maxValue)
+                    }
+                }
+            } else {
+                val message = if (forward) Res.string.this_is_last_chapter else Res.string.this_is_first_chapter
+                scope.launch { vm.showSnackBar(UiText.MStringResource(message)) }
+            }
+        }
+        val next = remember { { navigateChapter(true, true) } }
+        val previous = remember { { navigateChapter(false, true) } }
         IModalDrawer(
             state = drawerState,
             sheetContent = {
@@ -433,319 +442,195 @@ data class ReaderScreenSpec(
                 }
             }
         ) {
-            CustomSystemColor(
-                enable = false,
-                statusBar = customColor.status,
-                navigationBar = customColor.navigation
-            ) {
-                // Use Box to overlay top bar without affecting content layout
-                androidx.compose.foundation.layout.Box(
-                    modifier = androidx.compose.ui.Modifier.fillMaxSize()
+            Box(Modifier.fillMaxSize()) {
+                ReadingScreen(
+                    readerState = readerState,
+                    chapter = chapter,
+                    vm = vm,
+                    scrollState = scrollState,
+                    lazyListState = lazyListState,
+                    onNext = next,
+                    onPrev = previous,
+                    text = {
+                        ReaderText(
+                            vm = vm,
+                            successState = successState,
+                            swipeState = swipeState,
+                            scrollState = scrollState,
+                            lazyListState = lazyListState,
+                            toggleReaderMode = { vm.toggleReaderMode() },
+                            onNext = { navigateChapter(true, false) },
+                            onPrev = { navigateChapter(false, false) },
+                            onShowComments = { reviewChapter = it },
+                            onCopyModeDone = { navController.navigate(NavigationRoutes.quoteCreation(it)) },
+                        )
+                    }
                 ) {
-                    // Content first (below the top bar)
-                    val padding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-
-                    ReadingScreen(
-                        readerState = readerState,
-                        chapter = chapter,
-                        drawerState = drawerState,
+                    if (successState == null || chapter == null) return@ReadingScreen
+                    ReaderStatus(vm, successState)
+                    ReaderDialogs(vm, successState, chapter) {
+                        navController.navigate(NavigationRoutes.translationSettings)
+                    }
+                    ReaderChapterArtDialogs(
                         vm = vm,
-                        scrollState = scrollState,
-                        onNext = { rest ->
-                            if (currentIndex < chapters.lastIndex) {
-                                try {
-                                    // Dispatch navigation to ChapterController (Requirements: 10.1, 10.3)
-                                    vm.dispatchNextChapter()
-                                    scope.launch {
-                                        if (rest) {
-                                            vm.clearChapterShell(scrollState)
-                                        }
-                                    }
-                                    when (vm.readingMode.value) {
-                                        ReadingMode.Continues, ReadingMode.InfiniteScroll -> {}
-                                        ReadingMode.Page -> {
-                                            scope.launch {
-                                                scrollState.scrollTo(0)
-                                            }
-                                        }
-                                    }
-                                } catch (e: Throwable) {
-                                    Log.error(e, "Reader Spec failed to go next chapter")
-                                }
-                            } else {
-                                scope.launch {
-                                    vm.showSnackBar(
-                                        UiText.MStringResource(
-                                            Res.string.this_is_last_chapter
-                                        )
-                                    )
-                                }
-                            }
+                        state = successState,
+                        chapter = chapter,
+                        onNavigateToCharacterArtUpload = { title, chapterTitle, prompt ->
+                            navController.navigate(
+                                NavigationRoutes.characterArtUploadWithData(title, chapterTitle, prompt)
+                            )
                         },
-                        onPrev = { reset ->
-                            try {
-                                if (currentIndex > 0) {
-                                    // Dispatch navigation to ChapterController (Requirements: 10.2, 10.3)
-                                    vm.dispatchPrevChapter()
-
-                                    scope.launch {
-                                        if (reset) {
-                                            vm.clearChapterShell(scrollState)
-                                        }
-
-                                        // For Page mode, also scroll to end
-                                        if (vm.readingMode.value == ReadingMode.Page) {
-                                            delay(100)
-                                            scrollState.scrollTo(scrollState.maxValue)
-                                        }
-                                        // For Continues mode, scrolling is handled by LaunchedEffect in ReaderText
-                                    }
-                                } else {
-                                    scope.launch {
-                                        vm.showSnackBar(
-                                            UiText.MStringResource(
-                                                Res.string.this_is_first_chapter
-                                            )
-                                        )
-                                    }
-                                }
-                            } catch (e: Throwable) {
-                                Log.error(e, "Reader Spec failed to go previous chapter")
-                            }
+                        onCopyPrompt = {
+                            scope.launch { vm.showSnackBar(UiText.MStringResource(Res.string.copied_to_clipboard)) }
                         },
-                        toggleReaderMode = {
-                            // Use toggleReaderMode without parameter to let ViewModel toggle internally
-                            // This avoids stale state capture issues
-                            vm.toggleReaderMode()
-                        },
-                        readerScreenPreferencesState = vm,
-                        onBackgroundColorAndTextColorApply = { bgColor, txtColor ->
-                            try {
-                                if (bgColor.isNotBlank()) {
-                                    vm.settingsViewModel.setReaderBackgroundColor(vm.backgroundColor.value.toComposeColor())
-                                }
-                            } catch (e: Throwable) {
-                            }
-
-                            try {
-                                if (txtColor.isNotBlank()) {
-                                    vm.settingsViewModel.setReaderTextColor(vm.textColor.value.toComposeColor())
-                                }
-                            } catch (e: Throwable) {
-                            }
-                        },
-
-                        snackBarHostState = host,
-                        swipeState = swipeState,
-                        onChapterSelected = { selected ->
+                    )
+                    ReaderDock(
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        vm = vm,
+                        state = successState,
+                        chapter = chapter,
+                        currentChapterIndex = currentIndex,
+                        drawerState = drawerState,
+                        onNext = next,
+                        onPrev = previous,
+                        onSelectChapter = { selected ->
                             scope.launch {
                                 vm.clearChapterShell(scrollState)
                                 vm.navigateToChapter(selected.id)
                                 vm.showSnackBar(UiText.DynamicString(selected.name))
                             }
                         },
-                        onReaderPlay = {
-                            successState?.book?.let { book ->
-                                chapter?.let { ch ->
-                                    navController.navigateTo(
-                                        TTSV2ScreenSpec(
-                                            bookId = book.id,
-                                            sourceId = book.sourceId,
-                                            chapterId = ch.id,
-                                            readingParagraph = 0
-                                        )
-                                    )
-                                }
-                            }
-                        },
-                        onReaderBottomOnSetting = {
-                            scope.launch {
-                                sheetState.show()
-                            }
-                        },
-                        lazyListState = lazyListState,
-                        onChapterShown = { shownChapter ->
-                            if (shownChapter.id != chapter?.id) {
-                                kotlin.runCatching {
-                                    // Chapter shown is now handled via state
-                                    val index =
-                                        chapters.indexOfFirst { it.id == shownChapter.id }
-                                    if (index != -1) {
-                                        // Index update handled via navigateToChapter
-                                    }
-                                }
-                            }
-                        },
-                        paddingValues = padding,
-                        onNavigateToTranslationSettings = {
-                            navController.navigate(NavigationRoutes.translationSettings)
-                        },
-                        onNavigateToCharacterArtUpload = { bookTitle, chapterTitle, prompt ->
-                            navController.navigate(
-                                NavigationRoutes.characterArtUploadWithData(
-                                    bookTitle,
-                                    chapterTitle,
-                                    prompt
+                        onReviews = { reviewChapter = chapter },
+                        onPlay = {
+                            navController.navigateTo(
+                                TTSV2ScreenSpec(
+                                    bookId = successState.book.id,
+                                    sourceId = successState.book.sourceId,
+                                    chapterId = chapter.id,
+                                    readingParagraph = 0,
                                 )
                             )
                         },
-                        onChangeBrightness = { brightness ->
-                            platformReader.apply {
-                                if (context != null) {
-                                    vm.saveBrightness(context, brightness)
-                                }
-                            }
-                        },
-                        onToggleAutoBrightness = {
-                            vm.autoBrightnessMode.value = !vm.autoBrightnessMode.value
-                        },
-                        onNavigateToQuoteCreation = { params ->
-                            navController.navigate(NavigationRoutes.quoteCreation(params))
-                        },
-                        onNavigate = { navController.navigate(it) }
                     )
+                }
 
-                    // Top bar overlay (rendered on top of content)
-                    val catalog = successState?.catalog
-                    val book = successState?.book
+                val catalog = successState?.catalog
+                val book = successState?.book
 
-                    ReaderScreenTopBar(
-                        modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
-                        isReaderModeEnable = successState?.isReaderModeEnabled ?: false,
-                        finding = successState?.showFindInChapter == true,
-                        isLoaded = successState?.isChapterLoaded ?: false,
-                        onRefresh = {
-                            scope.launch {
-                                vm.loadChapterFromLocal(chapter?.id)
-                            }
-                        },
-                        onRefreshFromRemote = {
-                            scope.launch {
-                                vm.fetchChapterFromRemote(chapter?.id)
-                            }
-                        },
-                        chapter = chapter,
-                        onWebView = {
-                            try {
-                                catalog?.let { catalog ->
-                                    val absoluteUrl = chapter?.key?.let { url ->
-                                        ensureAbsoluteUrlForWebView(url, catalog.source)
-                                    }
-                                    navController.navigateTo(
-                                        WebViewScreenSpec(
-                                            url = absoluteUrl,
-                                            sourceId = catalog.sourceId,
-                                            chapterId = chapter?.id,
-                                            bookId = book?.id,
-                                            enableChapterFetch = true,
-                                            enableChaptersFetch = false,
-                                            enableBookFetch = false
-                                        )
-                                    )
-                                }
-                            } catch (e: Throwable) {
-                                scope.launch {
-                                    vm.showSnackBar(
-                                        UiText.ExceptionString(
-                                            e
-                                        )
-                                    )
-                                }
-                            }
-                        },
-                        vm = vm,
-                        onBookMark = {
-                            vm.bookmarkChapter()
-                        },
-                        onPopBackStack = {
-                            navController.safePopBackStack()
-                        },
-                        onChapterArt = {
-                            vm.showChapterArtDialog()
-                        },
-                        hasPluginMenuItems = featurePlugins.isNotEmpty(),
-                        onPluginMenu = {
-                            showPluginMenu = true
+                ReaderScreenTopBar(
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    isReaderModeEnable = successState?.isReaderModeEnabled ?: false,
+                    finding = successState?.showFindInChapter == true,
+                    isLoaded = successState?.isChapterLoaded ?: false,
+                    onRefresh = {
+                        scope.launch {
+                            vm.loadChapterFromLocal(chapter?.id)
                         }
-                    )
-
-                    // Plugin panel bottom sheet - uses ReaderPluginPanel for declarative UI
-                    if (showPluginMenu && featurePlugins.isNotEmpty()) {
-                        ModalBottomSheet(
-                            onDismissRequest = { showPluginMenu = false },
-                            sheetState = androidx.compose.material3.rememberModalBottomSheetState()
-                        ) {
-                            ireader.presentation.ui.reader.plugins.ReaderPluginPanel(
-                                plugins = featurePlugins,
-                                context = ireader.plugin.api.PluginScreenContext(
-                                    bookId = bookId,
-                                    chapterId = chapterId,
-                                    bookTitle = successState?.book?.title,
-                                    chapterTitle = chapter?.name,
-                                    selectedText = null,
-                                    chapterContent = null
-                                ),
-                                onDismiss = { showPluginMenu = false },
-                                initialPluginId = selectedPluginId
-                            )
+                    },
+                    onRefreshFromRemote = {
+                        scope.launch {
+                            vm.fetchChapterFromRemote(chapter?.id)
                         }
+                    },
+                    chapter = chapter,
+                    onWebView = {
+                        try {
+                            catalog?.let { catalog ->
+                                val absoluteUrl = chapter?.key?.let { url ->
+                                    ensureAbsoluteUrlForWebView(url, catalog.source)
+                                }
+                                navController.navigateTo(
+                                    WebViewScreenSpec(
+                                        url = absoluteUrl,
+                                        sourceId = catalog.sourceId,
+                                        chapterId = chapter?.id,
+                                        bookId = book?.id,
+                                        enableChapterFetch = true,
+                                        enableChaptersFetch = false,
+                                        enableBookFetch = false
+                                    )
+                                )
+                            }
+                        } catch (e: Throwable) {
+                            scope.launch {
+                                vm.showSnackBar(
+                                    UiText.ExceptionString(
+                                        e
+                                    )
+                                )
+                            }
+                        }
+                    },
+                    vm = vm,
+                    onBookMark = {
+                        vm.bookmarkChapter()
+                    },
+                    onPopBackStack = {
+                        navController.safePopBackStack()
+                    },
+                    onChapterArt = {
+                        vm.showChapterArtDialog()
+                    },
+                    hasPluginMenuItems = featurePlugins.isNotEmpty(),
+                    onPluginMenu = {
+                        showPluginMenu = true
                     }
+                )
 
-                    // Modal sheet rendered inside the Box to ensure it appears above content
-                    val isSettingChanging = vm.settingsViewModel.isSettingChanging
-                    if (sheetState.isVisible) {
-                        IModalSheets(
-                            bottomSheetState = sheetState,
-                            backgroundColor = if (isSettingChanging) MaterialTheme.colorScheme.Transparent.copy(
-                                0f
-                            ) else MaterialTheme.colorScheme.background,
-                            contentColor = if (isSettingChanging) MaterialTheme.colorScheme.Transparent.copy(
-                                0f
-                            ) else MaterialTheme.colorScheme.onBackground,
-                            sheetContent = { sheetModifier ->
-                                Column(sheetModifier) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        thickness = 1.dp,
-                                        color = if (isSettingChanging) MaterialTheme.colorScheme.Transparent.copy(
-                                            0f
-                                        ) else MaterialTheme.colorScheme.onBackground.copy(.2f)
-                                    )
-                                    Spacer(modifier = Modifier.height(5.dp))
-                                    ReaderSettingMainLayout(
-                                        onFontSelected = { index ->
-                                            vm.settingsViewModel.selectFont(index)
-                                        },
-                                        onChangeBrightness = { brightness ->
-                                            platformReader.apply {
-                                                if (context != null) {
-                                                    vm.saveBrightness(context, brightness)
-                                                }
-                                            }
-                                        },
-                                        onBackgroundChange = { index ->
-                                            vm.settingsViewModel.changeBackgroundColor(
-                                                index,
-                                                vm.readerColors
-                                            )
-                                        },
-                                        vm = vm,
-                                        onTextAlign = { alignment ->
-                                            vm.textAlignment.value = alignment
-                                            vm.settingsViewModel.saveTextAlignment(alignment)
-                                        },
-                                        onToggleAutoBrightness = {
-                                            vm.autoBrightnessMode.value =
-                                                !vm.autoBrightnessMode.value
-                                        },
-                                        onNavigate = { route ->
-                                            navController.navigate(route)
+                // Plugin panel bottom sheet - uses ReaderPluginPanel for declarative UI
+                if (showPluginMenu && featurePlugins.isNotEmpty()) {
+                    ModalBottomSheet(
+                        onDismissRequest = { showPluginMenu = false },
+                        sheetState = rememberModalBottomSheetState()
+                    ) {
+                        ireader.presentation.ui.reader.plugins.ReaderPluginPanel(
+                            plugins = featurePlugins,
+                            context = ireader.plugin.api.PluginScreenContext(
+                                bookId = bookId,
+                                chapterId = chapterId,
+                                bookTitle = successState?.book?.title,
+                                chapterTitle = chapter?.name,
+                                selectedText = null,
+                                chapterContent = null
+                            ),
+                            onDismiss = { showPluginMenu = false },
+                            initialPluginId = selectedPluginId
+                        )
+                    }
+                }
+
+                reviewChapter?.let { selected ->
+                    val close = { reviewChapter = null }
+                    ModalBottomSheet(onDismissRequest = close) {
+                        ChapterReviewsFullSheet(
+                            bookTitle = successState?.book?.title.orEmpty(),
+                            chapterName = selected.name,
+                            onDismiss = close,
+                        )
+                    }
+                }
+
+                if (successState?.showSettingsBottomSheet == true) {
+                    ReaderSettingsBottomSheet(onDismiss = { vm.showSettingsBottomSheet = false }) { modifier ->
+                        val reduced = remember(vm) { vm.readerPreferences.reducedAnimations().get() }
+                        val picker: @Composable (() -> Unit) -> Unit = { close ->
+                            FontPickerTab(vm, onSelect = close)
+                        }
+                        ReaderSettingsPanel(reducedMotion = reduced, modifier = modifier) { page ->
+                            when (page) {
+                                0 -> ReaderScreenTab(vm, onTextAlign = vm::saveTextAlignment, fontPicker = picker)
+                                1 -> GeneralScreenTab(vm, onNavigate = { navController.navigate(it) })
+                                2 -> ColorScreenTab(
+                                    vm = vm,
+                                    onBackgroundChange = vm::changeBackgroundColor,
+                                    onChangeBrightness = { brightness ->
+                                        if (context != null) {
+                                            with(platformReader) { vm.saveBrightness(context, brightness) }
                                         }
-                                    )
-                                }
+                                    },
+                                )
+                                3 -> picker {}
                             }
-                        ) {
-                            // Empty content - the actual content is rendered above
                         }
                     }
                 }

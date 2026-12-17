@@ -1,11 +1,13 @@
 package ireader.desktop.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -26,12 +28,32 @@ import ireader.i18n.resources.fonts
 import ireader.i18n.resources.general
 import ireader.i18n.resources.reader
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.reader.components.ReaderSettingsBottomSheet
 import ireader.presentation.ui.reader.components.ReaderSettingsPanel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class ReaderSettingsComposeTest {
+    @Test
+    fun aSingleSettingsSheetHostsAndDismissesTheSuppliedContent() = runComposeUiTest {
+        val visible = mutableStateOf(true)
+        val dismiss = { visible.value = false }
+        setContent {
+            MaterialTheme {
+                if (visible.value) {
+                    ReaderSettingsBottomSheet(onDismiss = dismiss) { contentModifier ->
+                        Box(contentModifier) {
+                            Text("Close settings", Modifier.clickable(onClick = dismiss))
+                        }
+                    }
+                }
+            }
+        }
+        onNodeWithText("Close settings").assertIsDisplayed().performClick()
+        onNodeWithText("Close settings").assertDoesNotExist()
+    }
+
     @Test
     fun openingThePanelOnlyComposesTheSelectedPage() = runComposeUiTest {
         val strings = LocalizeHelper()

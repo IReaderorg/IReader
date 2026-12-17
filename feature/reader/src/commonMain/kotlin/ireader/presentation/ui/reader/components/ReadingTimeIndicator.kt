@@ -78,11 +78,7 @@ private fun ReadingClock(elapsedSeconds: Long, textColor: Color) {
         val sweepAngle = (seconds % 60f) * 6f
 
         // Clock body background
-        drawCircle(
-            color = bgColor,
-            radius = radius,
-            center = Offset(cx, cy)
-        )
+        drawCircle(color = bgColor, radius = radius)
 
         // Filled wedge (pie slice from 12 o'clock)
         if (sweepAngle > 0f) {
@@ -128,10 +124,6 @@ private fun ReadingClock(elapsedSeconds: Long, textColor: Color) {
         )
 
         // Center pin
-        drawCircle(
-            color = handColor,
-            radius = 1.5.dp.toPx(),
-            center = Offset(cx, cy)
-        )
+        drawCircle(color = handColor, radius = 1.5.dp.toPx())
     }
 }
