@@ -79,7 +79,12 @@ class BookDetailChapterFilterDelegateTest {
             Chapter(id = 1L, bookId = 99L, key = "1", name = "1"),
             Chapter(id = 2L, bookId = 99L, key = "2", name = "2"),
         )
-        assertEquals(1, delegate.getLastChapterIndex(chapters, 1L))
-        assertEquals(-1, delegate.getLastChapterIndex(chapters, null))
+        assertEquals(1, delegate.getLastChapterIndex(chapters.asReversed(), 1L, 2))
+        assertEquals(0, delegate.getLastChapterIndex(chapters, 1L, 2))
+        assertEquals(7, delegate.getLastChapterIndex(chapters, 1L, 9))
+        assertEquals(8, delegate.getLastChapterIndex(chapters.asReversed(), 1L, 9))
+        assertEquals(-1, delegate.getLastChapterIndex(chapters.drop(1), 1L, 8))
+        assertEquals(-1, delegate.getLastChapterIndex(chapters, null, 9))
+        assertEquals(-1, delegate.getLastChapterIndex(chapters, 1L, 0))
     }
 }

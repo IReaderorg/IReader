@@ -1010,7 +1010,8 @@ class BookDetailViewModel(
 
     // ==================== Navigation Helpers ====================
     
-    fun getLastChapterIndex(): Int = chapterFilterDelegate.getLastChapterIndex(chapters, lastRead)
+    fun getLastChapterIndex(visible: List<Chapter>, totalItemCount: Int): Int =
+        chapterFilterDelegate.getLastChapterIndex(visible, lastRead, totalItemCount)
 
     // ==================== Snackbar ====================
     

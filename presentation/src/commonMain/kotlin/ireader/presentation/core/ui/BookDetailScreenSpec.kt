@@ -39,7 +39,6 @@ import ireader.core.source.CatalogSource
 import ireader.core.source.HttpSource
 import ireader.core.startup.ScreenProfiler
 import ireader.domain.models.entities.Chapter
-import ireader.domain.models.entities.isLockedChapter
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.services.processstate.BookDetailProcessState
 import ireader.domain.services.processstate.ProcessStateManager
@@ -48,6 +47,7 @@ import ireader.i18n.LAST_CHAPTER
 import ireader.i18n.UiText
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
+import ireader.i18n.resources.current_chapter_not_in_list
 import ireader.i18n.resources.go_back
 import ireader.i18n.resources.no_chapter_is_available
 import ireader.i18n.resources.resume
@@ -67,7 +67,8 @@ import ireader.presentation.ui.book.components.ChapterScreenBottomTabComposable
 import ireader.presentation.ui.book.viewmodel.BookDetailEvent
 import ireader.presentation.ui.book.viewmodel.BookDetailState
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
-import ireader.presentation.ui.book.viewmodel.duplicateChapterFilter
+import ireader.presentation.ui.book.viewmodel.matchingChapters
+import ireader.presentation.ui.book.viewmodel.prepareChapters
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.isTableUi
 import ireader.presentation.core.util.shouldExpandFAB
@@ -499,80 +500,15 @@ data class BookDetailScreenSpec constructor(
                         val appbarPadding = scaffoldPadding.calculateTopPadding()
                         val bottomPadding = scaffoldPadding.calculateBottomPadding()
                         
-                        // Apply filtering and sorting based on vm.query, vm.filters, vm.sorting, and read status
-                        // Note: Use vm.sorting (State object) not vm.sorting.value to properly track changes
-                        val currentSorting = vm.sorting.value
-                        val currentFilters = vm.filters.value
-                        val filteredChapters by remember(state.chapters, vm.query, currentFilters, currentSorting) {
-                            derivedStateOf {
-                                var result = state.chapters.toList()
-                                
-                                // Apply search filter
-                                val query = vm.query
-                                if (!query.isNullOrBlank()) {
-                                    result = result.filter { it.name.contains(query, ignoreCase = true) }
-                                }
-                                
-                                // Apply chapter filters
-                                for (filter in currentFilters) {
-                                    if (filter.value == ireader.presentation.ui.book.viewmodel.ChaptersFilters.Value.Missing) continue
-                                    
-                                    val predicate: (Chapter) -> Boolean = when (filter.type) {
-                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Unread -> { ch -> !ch.read }
-                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Read -> { ch -> ch.read }
-                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Bookmarked -> { ch -> ch.bookmark }
-                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Downloaded -> { ch -> ch.content.joinToString("").isNotBlank() }
-                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Duplicate ->
-                                            duplicateChapterFilter(state.chapters)
-                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Locked -> { ch -> ch.isLockedChapter() }
-                                    }
-                                    
-                                    result = when (filter.value) {
-                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Value.Included -> result.filter(predicate)
-                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Value.Excluded -> result.filterNot(predicate)
-                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Value.Missing -> result
-                                    }
-                                }
-                                
-                                // Apply sorting based on captured sorting preference
-                                // For Default sort: just reverse the original order when isAscending is false
-                                // For other sorts: use the appropriate comparator
-                                if (currentSorting.type == ireader.presentation.ui.book.viewmodel.ChapterSort.Type.Default) {
-                                    // Default sort: keep original order, reverse if not ascending
-                                    result = if (currentSorting.isAscending) {
-                                        result
-                                    } else {
-                                        result.reversed()
-                                    }
-                                } else {
-                                    val comparator: Comparator<Chapter> = when (currentSorting.type) {
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.Default -> compareBy { it.sourceOrder } // Won't be used
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.ByName -> ireader.domain.models.entities.ChapterSorting.ByName
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.BySource -> ireader.domain.models.entities.ChapterSorting.BySource
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.ByChapterNumber -> ireader.domain.models.entities.ChapterSorting.ByNumber
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.DateFetched -> compareBy { it.dateFetch }
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.DateUpload -> compareBy { it.dateUpload }
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.Bookmark -> compareByDescending { it.bookmark }
-                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.Read -> compareByDescending { it.read }
-                                    }
-                                    
-                                    result = if (currentSorting.isAscending) {
-                                        result.sortedWith(comparator)
-                                    } else {
-                                        result.sortedWith(comparator.reversed())
-                                    }
-                                }
-                                
-                                result
-                            }
+                        val filters = vm.filters.value
+                        val sorting = vm.sorting.value
+                        val ordered = remember(state.chapters, filters, sorting) {
+                            prepareChapters(state.chapters, filters, sorting)
                         }
-                        
-                        // Create chapters state for BookDetailScreen
-                        val chaptersState = remember { mutableStateOf<List<Chapter>>(emptyList()) }
-                        LaunchedEffect(filteredChapters) {
-                            chaptersState.value = filteredChapters
+                        val chaptersState = remember(ordered, vm) {
+                            derivedStateOf { ordered.matchingChapters(vm.query) }
                         }
-                        
+
                         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
                         val onRecommendationClick: (ireader.domain.models.entities.Recommendation) -> Unit = { recommendation ->
                             vm.openRecommendation(recommendation)
@@ -615,13 +551,13 @@ data class BookDetailScreenSpec constructor(
                             scrollState = scrollState,
                             onMap = {
                                 scope.launch {
-                                    try {
-                                        val index = vm.getLastChapterIndex()
-                                        if (index >= 0) {
-                                            val offset = -scrollState.layoutInfo.viewportEndOffset / 2
-                                            scrollState.scrollToItem(index, offset)
-                                        }
-                                    } catch (_: Throwable) {}
+                                    val layout = scrollState.layoutInfo
+                                    val index = vm.getLastChapterIndex(chaptersState.value, layout.totalItemsCount)
+                                    if (index >= 0) {
+                                        scrollState.scrollToItem(index, -layout.viewportSize.height / 2)
+                                    } else {
+                                        vm.showSnackBar(UiText.MStringResource(Res.string.current_chapter_not_in_list))
+                                    }
                                 }
                             },
                             onWebView = {

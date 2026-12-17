@@ -179,9 +179,7 @@ fun BookDetailScreen(
     }
     
     // Use chapters directly - sorting is already handled by BookDetailScreenSpec
-    val displayChapters by remember(chapters) {
-        derivedStateOf { chapters.value }
-    }
+    val displayChapters by chapters
     
     // Create immutable display config to reduce recomposition
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
@@ -712,7 +710,7 @@ private fun ChapterListPanel(
     val searchFieldModifier = remember { Modifier.padding(horizontal = 16.dp, vertical = 8.dp) }
     
     // Use chapters directly - sorting is already handled by BookDetailScreenSpec
-    val displayChapters = remember(chapters) { chapters }
+    val displayChapters = chapters
     
     // Memoize click handlers - stable reference
     val chapterClickHandlers = remember(onItemClick, onLongItemClick) {

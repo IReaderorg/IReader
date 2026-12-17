@@ -118,8 +118,10 @@ class BookDetailChapterFilterDelegate(
         saveSortingPreference(newSort)
     }
 
-    fun getLastChapterIndex(chapters: List<Chapter>, lastReadId: Long?): Int {
-        if (lastReadId == null) return -1
-        return chapters.reversed().indexOfFirst { it.id == lastReadId }
+    /** Chapters are the final block of the lazy list, after a variable number of header rows. */
+    fun getLastChapterIndex(visible: List<Chapter>, lastReadId: Long?, totalItemCount: Int): Int {
+        if (lastReadId == null || totalItemCount < visible.size) return -1
+        val index = visible.indexOfFirst { it.id == lastReadId }
+        return if (index < 0) -1 else totalItemCount - visible.size + index
     }
 }

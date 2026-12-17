@@ -8,7 +8,6 @@ import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.CatalogLocal
 import ireader.domain.models.entities.Chapter
 import ireader.domain.models.entities.Recommendation
-import ireader.domain.models.entities.isLockedChapter
 import ireader.domain.models.entities.SourceComparison
 import ireader.domain.usecases.source.MigrateToSourceUseCase
 import kotlinx.collections.immutable.ImmutableList
@@ -110,41 +109,9 @@ sealed interface BookDetailState {
         /**
          * Get filtered and sorted chapters based on current filters
          */
-        fun getFilteredChapters(): ImmutableList<Chapter> {
-            var result = chapters.toList()
-            
-            // Apply search filter
-            if (!searchQuery.isNullOrBlank()) {
-                result = result.filter { it.name.contains(searchQuery, ignoreCase = true) }
-            }
-            
-            // Apply chapter filters
-            for (filter in filters) {
-                if (filter.value == ChaptersFilters.Value.Missing) continue
-                
-                val predicate: (Chapter) -> Boolean = when (filter.type) {
-                    ChaptersFilters.Type.Unread -> { ch -> !ch.read }
-                    ChaptersFilters.Type.Read -> { ch -> ch.read }
-                    ChaptersFilters.Type.Bookmarked -> { ch -> ch.bookmark }
-                    ChaptersFilters.Type.Downloaded -> { ch -> ch.content.joinToString("").isNotBlank() }
-                    ChaptersFilters.Type.Duplicate -> { ch ->
-                        chapters.any { other ->
-                            other.id != ch.id && other.name.trim().equals(ch.name.trim(), ignoreCase = true)
-                        }
-                    }
-                    ChaptersFilters.Type.Locked -> { ch -> ch.isLockedChapter() }
-                }
-                
-                result = when (filter.value) {
-                    ChaptersFilters.Value.Included -> result.filter(predicate)
-                    ChaptersFilters.Value.Excluded -> result.filterNot(predicate)
-                    ChaptersFilters.Value.Missing -> result
-                }
-            }
-            
-            return result.toImmutableList()
-        }
-        
+        fun getFilteredChapters(): ImmutableList<Chapter> =
+            prepareChapters(chapters, filters, sorting).matchingChapters(searchQuery).toImmutableList()
+
         /**
          * Get selected chapters
          */

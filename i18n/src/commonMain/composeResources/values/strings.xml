@@ -3583,4 +3583,12 @@
     <string name="color_for_non_current_paragraphs">Color for non-current paragraphs</string>
     <string name="chatgpt_webview_is_only_available_on_android">ChatGPT WebView is only available on Android</string>
     <string name="this_feature_uses_a_webview_to_log_into_chatgpt">This feature uses a WebView to log into ChatGPT directly</string>
+    <string name="chapter_search_hint">Search chapters</string>
+    <string name="current_chapter_not_in_list">Your last chapter isn’t in this list.</string>
+    <string name="chapter_filter_duplicates">Duplicates</string>
+    <string name="chapter_filter_locked">Locked</string>
+    <string name="chapter_filter_only">Show only</string>
+    <string name="chapter_filter_show_all">Show all</string>
+    <string name="chapter_filter_hide_item">Hide %1$s</string>
+    <string name="chapter_filter_remove">Remove %1$s filter</string>
 </resources>
