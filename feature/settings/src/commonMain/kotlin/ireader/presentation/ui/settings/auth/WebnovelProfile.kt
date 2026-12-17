@@ -113,6 +113,7 @@ import ireader.presentation.ui.component.components.BookImageCover
 import ireader.presentation.ui.component.components.IBookImageComposable
 import ireader.presentation.ui.component.components.IDropdownMenuItem
 import ireader.presentation.ui.component.components.PreferenceRow
+import ireader.presentation.ui.component.components.ReaderButtonSurface
 import ireader.presentation.ui.component.components.ReaderGlassSurface
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.component.reusable_composable.AppTextField
@@ -232,9 +233,9 @@ private fun ProfileHeader(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ReaderGlassSurface { TopAppBarBackButton(onClick = onBack) }
+                ReaderButtonSurface { TopAppBarBackButton(onClick = onBack) }
                 Spacer(Modifier.weight(1f))
-                ReaderGlassSurface {
+                ReaderButtonSurface {
                     AppIconMenu(Icons.Filled.MoreVert, localize(Res.string.more_options)) { dismiss ->
                         if (signedIn) {
                             IDropdownMenuItem(localize(Res.string.edit_profile), dismiss, onEditProfile)

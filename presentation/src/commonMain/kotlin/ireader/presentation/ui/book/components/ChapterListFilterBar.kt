@@ -17,7 +17,7 @@ import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.presentation.core.DropdownMenu
 import ireader.presentation.ui.book.viewmodel.ChaptersFilters
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderButtonSurface
 
 @Composable
 fun ChapterListFilterBar(
@@ -43,11 +43,7 @@ fun ChapterListFilterBar(
                 val label = filterLabel(filter.type)
                 val remove = localize(Res.string.chapter_filter_remove, label)
                 val excluded = filter.value == ChaptersFilters.Value.Excluded
-                val colors = MaterialTheme.colorScheme
-                ReaderGlassSurface(
-                    containerColor = if (excluded) colors.surfaceContainerHighest else colors.primaryContainer,
-                    contentColor = if (excluded) colors.onSurface else colors.onPrimaryContainer
-                ) {
+                ReaderButtonSurface(emphasized = !excluded) {
                     Row(
                         Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { onRemoveFilter(filter.type) }
                             .semantics { contentDescription = remove }
@@ -66,7 +62,7 @@ fun ChapterListFilterBar(
             }
         }
         Box {
-            ReaderGlassSurface(contentColor = MaterialTheme.colorScheme.primary) {
+            ReaderButtonSurface(emphasized = active.isNotEmpty()) {
                 Row(
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .clickable(role = Role.Button) { expanded = true }

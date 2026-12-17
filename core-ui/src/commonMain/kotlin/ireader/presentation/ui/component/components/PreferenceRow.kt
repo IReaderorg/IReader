@@ -670,7 +670,7 @@ private fun <Key> ChoicePreferenceRow(
 
 @Composable
 private fun ChoiceIndicator(label: String?) {
-    ReaderGlassSurface {
+    ReaderButtonSurface {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically

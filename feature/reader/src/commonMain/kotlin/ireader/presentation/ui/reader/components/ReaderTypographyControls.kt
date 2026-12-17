@@ -62,7 +62,7 @@ import ireader.i18n.resources.text_align_justify
 import ireader.i18n.resources.text_align_left
 import ireader.i18n.resources.text_align_right
 import ireader.presentation.core.DropdownMenu
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderButtonSurface
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import kotlinx.collections.immutable.ImmutableList
 
@@ -120,7 +120,7 @@ private fun SettingLine(label: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun SizeButton(increase: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    ReaderGlassSurface(Modifier.padding(bottom = 12.dp)) {
+    ReaderButtonSurface(Modifier.padding(bottom = 12.dp)) {
         AppIconButton(
             imageVector = if (increase) Icons.Default.Add else Icons.Default.Remove,
             contentDescription = localize(if (increase) Res.string.increase else Res.string.decrease),
@@ -134,7 +134,7 @@ private fun SizeButton(increase: Boolean, enabled: Boolean, onClick: () -> Unit)
 @Composable
 private fun AlignmentOptions(current: PreferenceTextAlignment, onSelect: (PreferenceTextAlignment) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    ReaderGlassSurface {
+    ReaderButtonSurface {
         Row(Modifier.selectableGroup().padding(horizontal = 4.dp)) {
             for (option in listOf(PreferenceTextAlignment.Left, PreferenceTextAlignment.Center,
                 PreferenceTextAlignment.Justify, PreferenceTextAlignment.Right)) {
@@ -212,7 +212,7 @@ private fun FontDropdown(name: String, picker: @Composable (close: () -> Unit) -
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(24.dp)
     Box {
-        ReaderGlassSurface {
+        ReaderButtonSurface {
             Row(
                 Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { open = true }
                     .padding(horizontal = 16.dp),

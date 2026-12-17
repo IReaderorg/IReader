@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,10 +18,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,7 +29,7 @@ import ireader.presentation.ui.home.sources.extension.LocaleHelper
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
-import ireader.presentation.ui.component.animations.tween
+import ireader.presentation.ui.component.components.ReaderButtonSurface
 import ireader.presentation.ui.component.animations.spring
 import ireader.presentation.ui.component.animations.fadeIn
 import ireader.presentation.ui.component.animations.fadeOut
@@ -37,12 +37,11 @@ import ireader.presentation.ui.component.animations.expandVertically
 import ireader.presentation.ui.component.animations.shrinkVertically
 import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.ui.component.animations.animateFloatAsState
-import ireader.presentation.ui.component.animations.animateColorAsState
 
 /**
  * Enhanced language filter with better performance and custom design
  * - Lazy rendering for better performance
- * - Custom chip design with glassmorphism
+ * - Flat language buttons with a selected state
  * - Smooth animations
  */
 @Composable
@@ -200,7 +199,6 @@ private fun EnhancedLanguageChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val text = when (choice) {
         is LanguageChoice.All -> "🌐 All"
         is LanguageChoice.One -> {
@@ -211,64 +209,13 @@ private fun EnhancedLanguageChip(
         is LanguageChoice.Others -> "🌍 Others"
     }
     
-    var isPressed by remember { mutableStateOf(false) }
-    
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessHigh
-        ),
-        label = localizeHelper.localize(Res.string.chip_scale)
-    )
-    
-    val backgroundColor by animateColorAsState(
-        targetValue = if (isSelected) 
-            MaterialTheme.colorScheme.primary 
-        else 
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-        animationSpec = tween(durationMillis = 200),
-        label = localizeHelper.localize(Res.string.chip_bg)
-    )
-    
-    val contentColor by animateColorAsState(
-        targetValue = if (isSelected) 
-            MaterialTheme.colorScheme.onPrimary 
-        else 
-            MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(durationMillis = 200),
-        label = localizeHelper.localize(Res.string.chip_content)
-    )
-
-    Surface(
-        onClick = { 
-            isPressed = true
-            onClick()
-        },
-        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
-        shape = RoundedCornerShape(12.dp),
-        color = backgroundColor,
-        shadowElevation = if (isSelected) 4.dp else 0.dp
-    ) {
+    ReaderButtonSurface(modifier = modifier, emphasized = isSelected) {
         Box(
             modifier = Modifier
-                .background(
-                    if (isSelected) {
-                        Brush.linearGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                            )
-                        )
-                    } else {
-                        Brush.linearGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                            )
-                        )
-                    }
-                )
+                .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = text,
@@ -276,16 +223,7 @@ private fun EnhancedLanguageChip(
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     fontSize = 13.sp
                 ),
-                color = contentColor,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
             )
-        }
-    }
-    
-    LaunchedEffect(isPressed) {
-        if (isPressed) {
-            kotlinx.coroutines.delay(100)
-            isPressed = false
         }
     }
 }

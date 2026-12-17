@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -64,6 +66,8 @@ import ireader.presentation.ui.home.explore.UnifiedFilterChips
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
 import ireader.presentation.ui.home.library.components.LibraryOptionsSheet
 import ireader.presentation.ui.home.library.components.ScrollableTabs
+import ireader.presentation.ui.home.sources.extension.LanguageChoice
+import ireader.presentation.ui.home.sources.extension.composables.EnhancedLanguageFilter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.collections.immutable.persistentListOf
@@ -72,6 +76,28 @@ import kotlinx.collections.immutable.toImmutableList
 @OptIn(ExperimentalTestApi::class)
 class BrowseControlsComposeTest {
     private fun listing(name: String) = FilterOption.FromListing(object : Listing(name) {})
+
+    @Test
+    fun languageButtonsUseAFlatFillAndPreserveTheSelectedChoice() = runComposeUiTest {
+        val others = LanguageChoice.Others(emptyList())
+        val choice = mutableStateOf<LanguageChoice>(LanguageChoice.All)
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides LocalizeHelper()) {
+                EnhancedLanguageFilter(
+                    choices = listOf(LanguageChoice.All, others),
+                    selected = choice.value,
+                    onClick = { choice.value = it },
+                    isVisible = true,
+                    onToggleVisibility = {},
+                )
+            }
+        }
+        val button = onNodeWithText("Others", substring = true)
+        val fill = button.captureToImage().toPixelMap()
+        assertEquals(fill[fill.width / 3, 5], fill[fill.width * 2 / 3, 5])
+        button.performClick().assertIsSelected()
+        assertEquals(others, choice.value)
+    }
 
     @Test
     fun librarySheetLabelsToggleFiltersChangeDirectionAndKeepDisplaySettings() = runComposeUiTest {
@@ -202,7 +228,11 @@ class BrowseControlsComposeTest {
             }
         }
         onNodeWithText("0").assertDoesNotExist()
-        onNodeWithText("Filter").assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        val button = onNodeWithText("Filter").assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        val fill = button.captureToImage().toPixelMap()
+        assertEquals(fill[fill.width / 3, 6], fill[fill.width * 2 / 3, 6], "Use a flat fill across the action")
+        assertEquals(fill[fill.width / 3, 6], fill[fill.width / 3, fill.height - 7], "Keep the action free of gloss")
+        button.performClick()
         runOnIdle { count.intValue = 3 }
         onAllNodesWithText("3", useUnmergedTree = true).assertCountEquals(1)
         onNodeWithText("3").assertHasClickAction().performClick()

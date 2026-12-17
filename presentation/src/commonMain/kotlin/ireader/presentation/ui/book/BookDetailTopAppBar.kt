@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.text.style.TextOverflow
 import ireader.presentation.ui.component.animations.Crossfade
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderButtonSurface
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import ireader.core.icons.Icons
@@ -147,7 +147,7 @@ fun ModernRegularChapterDetailTopAppBar(
             }
         },
         navigationIcon = {
-            ReaderGlassSurface(Modifier.padding(start = 8.dp), elevated = true) {
+            ReaderButtonSurface(Modifier.padding(start = 8.dp)) {
                 AppIconButton(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = localizeHelper.localize(Res.string.go_back),
@@ -156,7 +156,7 @@ fun ModernRegularChapterDetailTopAppBar(
             }
         },
         actions = {
-            ReaderGlassSurface(Modifier.padding(end = 8.dp), elevated = true) {
+            ReaderButtonSurface(Modifier.padding(end = 8.dp)) {
                 Row {
                     AppIconButton(
                         imageVector = Icons.Default.Autorenew,
@@ -338,7 +338,7 @@ private fun EditModeChapterDetailTopAppBar(
             )
         },
         actions = {
-            ReaderGlassSurface(modifier = Modifier.padding(end = 8.dp)) {
+            ReaderButtonSurface(modifier = Modifier.padding(end = 8.dp)) {
                 Row {
                     AppIconButton(
                         imageVector = Icons.Default.SelectAll,

@@ -27,7 +27,7 @@ import ireader.i18n.resources.*
 import ireader.presentation.ui.component.animations.animateColorAsState
 import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.component.components.PillIndication
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderButtonSurface
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
@@ -90,7 +90,7 @@ fun ModernActionButtons(
 
 @Composable
 private fun SecondaryActionButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    ReaderGlassSurface(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest) {
+    ReaderButtonSurface {
         AppIconButton(imageVector = icon, contentDescription = label, onClick = onClick)
     }
 }
