@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,10 +47,11 @@ fun IrisSegmentedTabs(
     options: ImmutableList<SegmentOption>,
     selectedIndex: Int,
     onSelectedChange: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    reducedMotion: Boolean = false
 ) {
     if (options.isEmpty()) return
-    val selected = selectedIndex.coerceIn(options.indices)
+    val selected = selectedIndex.takeIf { it in options.indices }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -59,7 +59,7 @@ fun IrisSegmentedTabs(
             .selectableGroup()
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .then(segmentIndicator(selected, options.size))
+            .then(if (selected == null) Modifier else segmentIndicator(selected, options.size, reducedMotion))
             .padding(horizontal = 4.dp)
     ) {
         options.forEachIndexed { index, option ->
@@ -124,8 +124,8 @@ private fun edgeSpring(response: Float) = spring<Float>(
 )
 
 @Composable
-private fun segmentIndicator(index: Int, count: Int): Modifier {
-    val enabled by AnimationPolicy.animationsEnabledState
+private fun segmentIndicator(index: Int, count: Int, reducedMotion: Boolean): Modifier {
+    val enabled = !reducedMotion && AnimationPolicy.animationsEnabledState.value
     val start = remember(count, enabled) { Animatable(index.toFloat()) }
     val end = remember(count, enabled) { Animatable(index + 1f) }
     LaunchedEffect(index, count, enabled) {
