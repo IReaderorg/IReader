@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -57,6 +58,12 @@ import ireader.presentation.ui.book.components.ModernBookBackdrop
 import ireader.presentation.ui.book.components.ModernBookHeader
 import ireader.presentation.ui.book.components.ModernBookSummary
 import ireader.presentation.ui.reader.ReaderToolbar
+import ireader.domain.models.prefs.PreferenceValues
+import ireader.domain.models.reading.ReadingPreset
+import ireader.presentation.ui.component.components.SliderPreference
+import ireader.presentation.ui.reader.components.ReaderSettingsPanel
+import ireader.presentation.ui.reader.components.readerSettingsSurfaceColor
+import ireader.presentation.ui.reader.components.ReaderTypographyControls
 import ireader.presentation.ui.reader.components.FindInChapterBar
 import ireader.presentation.ui.reader.components.FindInChapterState
 import ireader.presentation.ui.reader.components.SelectableTranslatableText
@@ -283,8 +290,24 @@ class DesktopUiPreviewTest {
         snapshot("reader-search")
     }
 
+    @Test
+    fun readingAppearanceControls() = runComposeUiTest {
+        showPage(null) { ReadingPreview(expanded = false, settings = true) }
+        onNodeWithText("Lora").assertIsDisplayed()
+        val pixels = snapshot("reader-settings").toPixelMap()
+        val behindControls = (22..150).minOf { x -> (628..642).minOf { y -> pixels[x, y].red } }
+        assertTrue(behindControls > 0.89f, "Page text shows through the settings ($behindControls)")
+    }
+
+    @Test
+    fun readingAppearanceControlsInDarkMode() = runComposeUiTest {
+        showPage(null, dark = true) { ReadingPreview(expanded = false, settings = true) }
+        onNodeWithText("Lora").assertIsDisplayed()
+        snapshot("reader-settings-dark")
+    }
+
     @Composable
-    private fun ReadingPreview(expanded: Boolean) {
+    private fun ReadingPreview(expanded: Boolean, settings: Boolean = false) {
         val chapters = remember {
             (1L..28L).map { Chapter(it, 1, "part-$it", if (it == 7L) "The Last Crossing" else "Chapter $it") }
         }
@@ -306,6 +329,33 @@ class DesktopUiPreviewTest {
                 fontSize = 19.sp,
                 lineHeight = 30.sp
             )
+            if (settings) {
+                val colors = MaterialTheme.colorScheme
+                Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = 0.28f)))
+                val presets = remember { ReadingPreset.getDefaultPresets(false) }
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f)
+                        .background(
+                            readerSettingsSurfaceColor(),
+                            androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                        )
+                ) {
+                    ReaderSettingsPanel(reducedMotion = true) {
+                        ReaderTypographyControls(
+                            presets = presets, isActive = { it.id == "default" }, onPreset = {},
+                            fontName = "Lora", onFont = {}, fontSize = 18,
+                            onDecrease = {}, onIncrease = {},
+                            alignment = PreferenceValues.PreferenceTextAlignment.Left, onAlignment = {}
+                        ) {
+                            SliderPreference(
+                                mutablePreferences = remember { mutableStateOf(18f) }, title = "Font Size",
+                                trailingFormatter = { "${it.toInt()} sp" }, valueRange = 8f..180f
+                            )
+                        }
+                    }
+                }
+                return@Box
+            }
             ReaderToolbar(
                 title = "The Glass Harbour",
                 expanded = expanded,

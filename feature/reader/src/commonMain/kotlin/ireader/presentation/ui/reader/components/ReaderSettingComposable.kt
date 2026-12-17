@@ -2,36 +2,14 @@ package ireader.presentation.ui.reader.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.shape.RoundedCornerShape
-import ireader.core.icons.Icons
-import ireader.core.icons.automirrored.filled.FormatAlignLeft
-import ireader.core.icons.automirrored.filled.FormatAlignRight
-import ireader.core.icons.filled.FormatAlignCenter
-import ireader.core.icons.filled.FormatAlignJustify
-import androidx.compose.foundation.layout.size
 
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import ireader.domain.models.prefs.PreferenceValues
 import ireader.domain.preferences.prefs.ReadingMode
 import ireader.i18n.localize
@@ -39,12 +17,10 @@ import ireader.i18n.resources.*
 import ireader.i18n.resources.alignment
 import ireader.i18n.resources.autoscroll
 import ireader.i18n.resources.bottom
-import ireader.i18n.resources.colors
 import ireader.i18n.resources.content_padding
 import ireader.i18n.resources.font
 import ireader.i18n.resources.font_size
 import ireader.i18n.resources.font_weight
-import ireader.i18n.resources.horizontal
 import ireader.i18n.resources.interval
 import ireader.i18n.resources.left
 import ireader.i18n.resources.letter
@@ -60,18 +36,10 @@ import ireader.i18n.resources.paragraph_indent
 import ireader.i18n.resources.reader
 import ireader.i18n.resources.right
 import ireader.i18n.resources.scrollIndicator
-import ireader.i18n.resources.text_align
-import ireader.i18n.resources.text_align_center
-import ireader.i18n.resources.text_align_justify
-import ireader.i18n.resources.text_align_left
-import ireader.i18n.resources.text_align_right
 import ireader.i18n.resources.top
-import ireader.i18n.resources.vertical
 import ireader.i18n.resources.width
 import ireader.presentation.ui.component.components.Build
 import ireader.presentation.ui.component.components.Components
-import ireader.presentation.ui.component.components.PreferenceRow
-import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
 
@@ -126,162 +94,26 @@ fun ReaderScreenTab(
         verticalArrangement = Arrangement.Top,
         modifier = Modifier.fillMaxSize()
     ) {
-        item {
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-
-        item {
-            // Reading Presets Section
-            Text(
-                text = localize(Res.string.reading_presets),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        item(key = "reader-typography") {
+            ReaderTypographyControls(
+                presets = vm.presets,
+                isActive = vm::isPresetActive,
+                onPreset = vm::applyPreset,
+                fontName = vm.font.value.name,
+                onFont = vm::toggleFontPicker,
+                fontSize = vm.fontSize.value,
+                onDecrease = vm::decreaseFontSize,
+                onIncrease = vm::increaseFontSize,
+                alignment = vm.textAlignment.value,
+                onAlignment = onTextAlign
             ) {
-                items(vm.presets.size) { index ->
-                    val preset = vm.presets[index]
-                    val isSelected = vm.isPresetActive(preset)
-
-                    Button(
-                        onClick = { vm.applyPreset(preset) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isSelected) 
-                                MaterialTheme.colorScheme.primary 
-                            else 
-                                MaterialTheme.colorScheme.surfaceVariant
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = preset.name,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (isSelected) 
-                                    MaterialTheme.colorScheme.onPrimary 
-                                else 
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = preset.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (isSelected) 
-                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
-                                else 
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                            )
-                        }
-                    }
-                }
+                Components.Slider(
+                    preferenceAsInt = vm.fontSize,
+                    title = localizeHelper.localize(Res.string.font_size),
+                    trailingFormatter = { "${it.toInt()} sp" },
+                    valueRange = ReaderSliderRanges.fontSize
+                ).Build()
             }
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        item {
-            // Font Size Control
-            PreferenceRow(
-                title = localizeHelper.localize(Res.string.font_size),
-                action = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { vm.decreaseFontSize() },
-                            enabled = vm.fontSize.value > 8
-                        ) {
-                            Text("-")
-                        }
-                        Text(
-                            text = "${vm.fontSize.value}",
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Button(
-                            onClick = { vm.increaseFontSize() },
-                            enabled = vm.fontSize.value < 40
-                        ) {
-                            Text("+")
-                        }
-                    }
-                }
-            )
-        }
-
-        item {
-            // Font Picker Button
-            PreferenceRow(
-                title = localizeHelper.localize(Res.string.font),
-                action = {
-                    TextButton(onClick = { vm.toggleFontPicker() }) {
-                        Text(vm.font.value.name)
-                    }
-                }
-            )
-        }
-
-        item {
-            PreferenceRow(
-                title = localizeHelper.localize(Res.string.text_align),
-                action = {
-                    LazyRow {
-                        item {
-                            AppIconButton(
-                                imageVector = Icons.AutoMirrored.Filled.FormatAlignLeft,
-                                contentDescription = localize(Res.string.text_align_left),
-                                onClick = {
-                                    onTextAlign(PreferenceValues.PreferenceTextAlignment.Left)
-                                },
-                                tint = if (vm.textAlignment.value == PreferenceValues.PreferenceTextAlignment.Left) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
-                            )
-                            AppIconButton(
-                                imageVector = Icons.Default.FormatAlignCenter,
-                                contentDescription = localize(Res.string.text_align_center),
-                                onClick = {
-                                    onTextAlign(PreferenceValues.PreferenceTextAlignment.Center)
-                                },
-                                tint = if (vm.textAlignment.value == PreferenceValues.PreferenceTextAlignment.Center) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
-                            )
-                            AppIconButton(
-                                imageVector = Icons.Default.FormatAlignJustify,
-                                contentDescription = localize(Res.string.text_align_justify),
-                                onClick = {
-                                    onTextAlign(PreferenceValues.PreferenceTextAlignment.Justify)
-                                },
-                                tint = if (vm.textAlignment.value == PreferenceValues.PreferenceTextAlignment.Justify) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
-                            )
-                            AppIconButton(
-                                imageVector = Icons.AutoMirrored.Filled.FormatAlignRight,
-                                contentDescription = localize(Res.string.text_align_right),
-                                onClick = {
-                                    onTextAlign(PreferenceValues.PreferenceTextAlignment.Right)
-                                },
-                                tint = if (vm.textAlignment.value == PreferenceValues.PreferenceTextAlignment.Right) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-
-                    }
-                }
-            )
-        }
-        item {
-            Components.Slider(
-                preferenceAsInt = vm.fontSize,
-                title = localizeHelper.localize(Res.string.font_size),
-                trailingFormatter = { value -> "${value.toInt()} sp" },
-                valueRange = ReaderSliderRanges.fontSize,
-                onValueChange = {
-                    // Real-time update - no need to make transparent
-                    // The change is immediately reflected in the reader
-                }
-            ).Build()
         }
         item {
             Components.Slider(
@@ -465,7 +297,6 @@ fun ReaderScreenTab(
         item {
             Components.Space.Build()
         }
-
 
     }
 }
