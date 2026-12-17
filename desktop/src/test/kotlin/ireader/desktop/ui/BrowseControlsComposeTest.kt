@@ -1,9 +1,11 @@
 package ireader.desktop.ui
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,12 +38,21 @@ import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Category
 import ireader.domain.models.entities.CategoryWithCount
 import ireader.domain.models.getLayoutName
+import ireader.domain.models.library.LibraryFilter
+import ireader.domain.models.library.LibrarySort
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.resources.Res
+import ireader.i18n.resources.ascending
+import ireader.i18n.resources.descending
+import ireader.i18n.resources.display
 import ireader.i18n.resources.excluded
+import ireader.i18n.resources.in_progress
 import ireader.i18n.resources.layout
 import ireader.i18n.resources.open_in_webView
 import ireader.i18n.resources.retry
+import ireader.i18n.resources.sort
+import ireader.i18n.resources.title
+import ireader.i18n.resources.unread
 import ireader.presentation.core.ui.ReaderFloatingActionButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.BrowseTopAppBar
@@ -51,6 +62,7 @@ import ireader.presentation.ui.home.explore.FilterCheckItem
 import ireader.presentation.ui.home.explore.FilterOption
 import ireader.presentation.ui.home.explore.UnifiedFilterChips
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
+import ireader.presentation.ui.home.library.components.LibraryOptionsSheet
 import ireader.presentation.ui.home.library.components.ScrollableTabs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,6 +71,43 @@ import kotlinx.collections.immutable.persistentListOf
 @OptIn(ExperimentalTestApi::class)
 class BrowseControlsComposeTest {
     private fun listing(name: String) = FilterOption.FromListing(object : Listing(name) {})
+
+    @Test
+    fun librarySheetLabelsToggleFiltersChangeDirectionAndKeepDisplaySettings() = runComposeUiTest {
+        val strings = LocalizeHelper()
+        val filters = LibraryFilter.getDefault(includeAll = true).map {
+            if (it.type == LibraryFilter.Type.Unread) it.copy(value = LibraryFilter.Value.Excluded) else it
+        }
+        val changes = mutableListOf<LibraryFilter.Type>()
+        val sorting = mutableStateOf(LibrarySort.default)
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    LibraryOptionsSheet(
+                        filters = filters,
+                        sorting = sorting.value,
+                        onToggleFilter = { changes.add(it) },
+                        onToggleSort = { sorting.value = LibrarySort(it, !sorting.value.isAscending) },
+                        modifier = Modifier.width(340.dp).height(460.dp)
+                    ) { item { Text("Book display preferences") } }
+                }
+            }
+        }
+        onAllNodes(isToggleable(), useUnmergedTree = true).assertCountEquals(4)
+        onNodeWithText(strings.localize(Res.string.unread))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Indeterminate))
+        onNodeWithText(strings.localize(Res.string.in_progress)).assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(LibraryFilter.Type.InProgress), changes)
+        onNodeWithText(strings.localize(Res.string.sort)).performClick().assertIsSelected()
+        val title = onNodeWithText(strings.localize(Res.string.title)).assertIsSelected()
+        onNodeWithText(strings.localize(Res.string.ascending)).assertIsDisplayed()
+        title.performClick()
+        onNodeWithText(strings.localize(Res.string.descending)).assertIsDisplayed()
+        onNodeWithText(strings.localize(Res.string.unread)).assertIsNotSelected().performClick().assertIsSelected()
+        assertEquals(LibrarySort.Type.Unread, sorting.value.type)
+        onNodeWithText(strings.localize(Res.string.display)).performClick()
+        onNodeWithText("Book display preferences").assertIsDisplayed()
+    }
 
     @Test
     fun binaryCheckUsesTheSourceDefaultWithoutExposingAnExcludeStep() = runComposeUiTest {
