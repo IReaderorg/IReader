@@ -109,154 +109,15 @@ fun ReaderText(
     val interactionSource = remember { MutableInteractionSource() }
     val scope = rememberCoroutineScope()
 
-    // Transition loading state — shows loading during chapter navigation flicker
     var isTransitioning by remember { mutableStateOf(false) }
-
-    // ==================== Scroll Position Restoration ====================
-    // This logic restores scroll position from lastPageRead when opening a chapter
-    // Works for both Page and Continues reading modes
-
-    // Track the last chapter ID to detect chapter changes
-    var lastScrolledChapterId by remember { mutableStateOf<Long?>(null) }
-
-    // Track if we've done initial scroll restoration for this screen instance  
-    var hasRestoredInitialPosition by remember { mutableStateOf(false) }
-
-    // Collect state from ViewModel's StateFlow for reliable observation
     val readerState by vm.state.collectAsState()
     val successState = readerState as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success
-    val currentChapterId = successState?.currentChapter?.id
-    val lastPageRead = successState?.currentChapter?.lastPageRead ?: 0L
-
-    // Refresh chapter from database when screen is entered
-    // This ensures we have the fresh lastPageRead even if ViewModel is cached
-    LaunchedEffect(Unit) {
-        // Wait a brief moment for state to stabilize
-        kotlinx.coroutines.delay(50)
-        vm.refreshCurrentChapterFromDatabase()
-    }
-
-    // Single LaunchedEffect to handle initial scroll position restoration
-    // Only active for Continuous mode — Page and InfiniteScroll handle their own scroll
-    LaunchedEffect(key1 = currentChapterId, key2 = vm.readingMode.value) {
-        val mode = vm.readingMode.value
-        val chapterId = currentChapterId ?: return@LaunchedEffect
-
-        // Check if this is the same chapter we already processed
-        if (chapterId == lastScrolledChapterId) {
-            return@LaunchedEffect
-        }
-
-        // Mark that we're processing this chapter
-        val isFirstChapterOfSession = lastScrolledChapterId == null
-        lastScrolledChapterId = chapterId
-
-        // Show loading only when the chapter is not already available locally.
-        // Infinite scroll has its own bottom loading indicator.
-        val instantTransition = successState?.isInstantTransition == true
-        if (ReaderPreloadPolicy.shouldShowTransitionSpinner(mode, instantTransition)) {
+    val mode = vm.readingMode.value
+    LaunchedEffect(successState?.currentChapter?.id, mode) {
+        if (successState != null && ReaderPreloadPolicy.shouldShowTransitionSpinner(mode, successState.isInstantTransition)) {
             ReaderPreloadPolicy.awaitTransition { isTransitioning = it }
         }
-
-        if (mode != ReadingMode.Continues) return@LaunchedEffect
-
-        // Rest of scroll restoration only for Continuous mode
-        // Wait for LazyColumn to have items
-        val freshState = vm.state.value as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success
-        val currentLastPageRead = freshState?.currentChapter?.lastPageRead ?: 0L
-        val shouldScrollToEnd = freshState?.scrollToEndOnChapterChange ?: false
-
-        // Wait for LazyColumn to have items
-        var totalItems = 0
-        repeat(50) {
-            kotlinx.coroutines.delay(16)
-            totalItems = lazyListState.layoutInfo.totalItemsCount
-            if (totalItems > 0) return@repeat
-        }
-
-        if (totalItems == 0) {
-            hasRestoredInitialPosition = true
-            return@LaunchedEffect
-        }
-
-        // Decide what scroll action to take
-        when {
-            shouldScrollToEnd -> {
-                val targetIndex = (totalItems - 1).coerceAtLeast(0)
-                lazyListState.scrollToItem(targetIndex)
-                vm.scrollToEndOnChapterChange = false
-            }
-            isFirstChapterOfSession && currentLastPageRead > 0 -> {
-                val targetIndex = currentLastPageRead.toInt().coerceIn(0, totalItems - 1)
-                lazyListState.scrollToItem(targetIndex)
-            }
-            !isFirstChapterOfSession -> {
-                lazyListState.scrollToItem(0)
-            }
-            else -> {
-                lazyListState.scrollToItem(0)
-            }
-        }
-
-        hasRestoredInitialPosition = true
     }
-
-    // Separate LaunchedEffect for scrollToEnd changes (when navigating to previous chapter in Continuous mode)
-    LaunchedEffect(key1 = successState?.scrollToEndOnChapterChange, key2 = vm.readingMode.value) {
-        val mode = vm.readingMode.value
-        if (mode != ReadingMode.Continues) return@LaunchedEffect
-        val shouldScrollToEnd = successState?.scrollToEndOnChapterChange ?: false
-        if (!shouldScrollToEnd) return@LaunchedEffect
-
-        // Continuous mode: scroll LazyColumn to end
-        if (lastScrolledChapterId == currentChapterId && hasRestoredInitialPosition) {
-            repeat(20) {
-                kotlinx.coroutines.delay(16)
-                val totalItems = lazyListState.layoutInfo.totalItemsCount
-                if (totalItems > 0) {
-                    lazyListState.scrollToItem(totalItems - 1)
-                    vm.scrollToEndOnChapterChange = false
-                    return@LaunchedEffect
-                }
-            }
-        }
-    }
-
-    // ==================== Periodic Scroll Position Saving ====================
-    // Save scroll position periodically as user scrolls to prevent data loss
-    // This ensures progress is saved even if app crashes or screen is disposed abruptly
-
-    var lastSavedScrollPosition by remember { mutableStateOf(-1) }
-
-    // Immediately update ViewModel's tracked position on every scroll
-    // This ensures the position is available even if the debounced save hasn't completed
-    LaunchedEffect(key1 = lazyListState.firstVisibleItemIndex) {
-        val currentPosition = lazyListState.firstVisibleItemIndex
-        if (hasRestoredInitialPosition && currentPosition >= 0) {
-            // Update ViewModel's in-memory tracking immediately (no DB write yet)
-            vm.saveScrollPosition(currentPosition.toLong())
-        }
-    }
-
-    // Debounced save to database - saves after user stops scrolling
-    LaunchedEffect(key1 = lazyListState.firstVisibleItemIndex, key2 = successState?.currentChapter?.id) {
-        val chapter = successState?.currentChapter ?: return@LaunchedEffect
-        val currentPosition = lazyListState.firstVisibleItemIndex
-
-        // Only save if position has actually changed and we've finished initial restoration
-        if (hasRestoredInitialPosition && currentPosition != lastSavedScrollPosition) {
-            // Debounce: wait a bit before saving to database to avoid too many writes
-            kotlinx.coroutines.delay(500) // 500ms debounce (reduced from 1s for better reliability)
-
-            // Check again if position is still the same (user stopped scrolling)
-            if (lazyListState.firstVisibleItemIndex == currentPosition) {
-
-                lastSavedScrollPosition = currentPosition
-            }
-        }
-    }
-
-    // ==================== Toggle Mode Debounce ====================
 
     // Add debounce mechanism for toggleReaderMode
     var lastToggleTime by remember { mutableStateOf(0L) }
@@ -298,9 +159,6 @@ fun ReaderText(
             ReaderBackdropImage(vm.readerBackgroundId.value)
         }
 
-        val maxHeight = remember {
-            constraints.maxHeight.toFloat()
-        }
         // Check if at boundaries for swipe refresh
         // Both Page and Continues modes now use LazyColumn
         val isAtTop by remember { derivedStateOf {
@@ -324,16 +182,7 @@ fun ReaderText(
                 val isLastItemFullyVisible = if (lastVisibleItem != null) {
                     lastVisibleItem.offset + lastVisibleItem.size <= viewportEnd + 20
                 } else false
-                val result = isLastItemVisible && isLastItemFullyVisible
-                // Debug logging
-                if (isLastItemVisible) {
-                    ireader.core.log.Log.debug { "isAtBottom check: lastIndex=${lastVisibleItem.index}, totalItems=$totalItems, viewportEnd=$viewportEnd, itemEnd=${lastVisibleItem.offset + lastVisibleItem.size}, result=$result" }
-                }
-
-
-
-
-                result
+                isLastItemVisible && isLastItemFullyVisible
             }
         }}
 
@@ -351,8 +200,7 @@ fun ReaderText(
                 val isFirstVisible = firstItem?.index == 0
                 val isLastVisible = lastItem?.index == totalItems - 1
                 val viewportHeight = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
-                val contentHeight = layoutInfo.visibleItemsInfo.sumOf { it.size }
-                isFirstVisible && isLastVisible && contentHeight <= viewportHeight
+                isFirstVisible && isLastVisible && layoutInfo.visibleItemsInfo.sumOf { it.size } <= viewportHeight
             }
         }}
 

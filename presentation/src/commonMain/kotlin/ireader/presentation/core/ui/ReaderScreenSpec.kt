@@ -4,7 +4,6 @@ import ireader.presentation.ui.component.animations.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
 import ireader.presentation.ui.component.animations.slideInVertically
 import ireader.presentation.ui.component.animations.slideOutVertically
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,6 +58,7 @@ import ireader.presentation.ui.core.ui.Colour.Transparent
 import ireader.presentation.ui.core.ui.SnackBarListener
 import ireader.presentation.ui.plugins.integration.FeaturePluginIntegration
 import ireader.presentation.ui.plugins.integration.IncompatiblePluginHandler
+import ireader.presentation.ui.reader.ReaderListPositionEffect
 import ireader.presentation.ui.reader.ReaderScreenDrawer
 import ireader.presentation.ui.reader.ReaderScreenTopBar
 import ireader.presentation.ui.reader.ReadingScreen
@@ -221,77 +221,52 @@ data class ReaderScreenSpec(
 
         val swipeState = rememberSwipeRefreshState(isRefreshing = false)
 
-        // Track saved scroll position and offset across configuration changes
-        var savedScrollPosition by rememberSaveable(bookId, activeChapterId) {
-            mutableStateOf(if (restoredState != null && restoredState.bookId == bookId && restoredState.chapterId == activeChapterId) restoredState.scrollPosition else 0)
-        }
-        var savedScrollOffset by rememberSaveable(bookId, activeChapterId) {
-            mutableStateOf(if (restoredState != null && restoredState.bookId == bookId && restoredState.chapterId == activeChapterId) restoredState.scrollOffset else 0)
-        }
-        var scrollRestoredForChapter by rememberSaveable(bookId, activeChapterId) { mutableStateOf(false) }
-
-        // Save scroll position continuously for process death and orientation change recovery
-        LaunchedEffect(
-            scrollState.value,
-            lazyListState.firstVisibleItemIndex,
-            lazyListState.firstVisibleItemScrollOffset,
-            chapter?.id
-        ) {
-            if (chapter != null) {
-                val isContinuous = vm.readingMode.value == ireader.domain.preferences.prefs.ReadingMode.Continues
-                val currentPosition = if (isContinuous) scrollState.value else lazyListState.firstVisibleItemIndex
-                val currentOffset = if (isContinuous) 0 else lazyListState.firstVisibleItemScrollOffset
-
-                if (currentPosition > 0 || currentOffset > 0) {
-                    savedScrollPosition = currentPosition
-                    savedScrollOffset = currentOffset
-                }
-
-                // Debounce state saving to avoid excessive writes
-                delay(300)
+        val mode = vm.readingMode.value
+        var firstChapter by remember(bookId) { mutableStateOf(true) }
+        if (successState != null && successState.isChapterLoaded) {
+            val anchor = successState.currentChapter
+            fun savePosition(id: Long, index: Int, offset: Int) {
                 processStateManager.saveReaderState(
                     ReaderProcessState(
                         bookId = bookId,
-                        chapterId = chapter.id,
-                        scrollPosition = if (currentPosition > 0) currentPosition else savedScrollPosition,
-                        scrollOffset = if (currentOffset > 0) currentOffset else savedScrollOffset,
-                        readingParagraph = 0,
-                        isReaderModeEnabled = successState?.isReaderModeEnabled ?: true,
+                        chapterId = id,
+                        scrollPosition = index,
+                        scrollOffset = offset,
+                        isReaderModeEnabled = successState.isReaderModeEnabled,
                         timestamp = currentTimeToLong()
                     )
                 )
             }
-        }
-
-        // Restore scroll position after content is rendered
-        LaunchedEffect(successState?.currentChapter?.id, activeChapterId) {
-            if (successState != null && !scrollRestoredForChapter) {
-                val isContinuous = vm.readingMode.value == ireader.domain.preferences.prefs.ReadingMode.Continues
-                val targetPosition = when {
-                    restoredState != null && restoredState.bookId == bookId && restoredState.chapterId == (chapter?.id ?: activeChapterId) -> restoredState.scrollPosition
-                    savedScrollPosition > 0 -> savedScrollPosition
-                    else -> 0
+            if (mode == ReadingMode.Page) {
+                // The pager owns its encoded page number. Only track chapter identity here.
+                LaunchedEffect(anchor.id) {
+                    savePosition(anchor.id, 0, 0)
+                    firstChapter = false
                 }
-                val targetOffset = when {
-                    restoredState != null && restoredState.bookId == bookId && restoredState.chapterId == (chapter?.id ?: activeChapterId) -> restoredState.scrollOffset
-                    savedScrollOffset > 0 -> savedScrollOffset
-                    else -> 0
+            } else {
+                val resume = restoredState?.takeIf {
+                    firstChapter && it.bookId == bookId && it.chapterId == anchor.id &&
+                        (it.scrollPosition > 0 || it.scrollOffset > 0)
                 }
-
-                if (targetPosition > 0 || targetOffset > 0) {
-                    try {
-                        delay(150) // Wait for layout pass
-                        if (isContinuous) {
-                            scrollState.scrollTo(targetPosition)
-                        } else {
-                            lazyListState.scrollToItem(targetPosition, targetOffset)
+                val continuous = mode == ReadingMode.Continues
+                val previous = continuous && successState.scrollToEndOnChapterChange
+                androidx.compose.runtime.key(mode) {
+                    ReaderListPositionEffect(
+                        list = lazyListState,
+                        chapterId = anchor.id,
+                        initialIndex = resume?.scrollPosition
+                            ?: if (firstChapter && continuous) anchor.lastPageRead.toInt() else 0,
+                        initialOffset = resume?.scrollOffset ?: 0,
+                        startAtEnd = previous,
+                        onRestored = {
+                            firstChapter = false
+                            if (previous) vm.scrollToEndOnChapterChange = false
+                        },
+                        onSave = { id, index, offset ->
+                            if (continuous) vm.scrollVM.saveChapterPosition(id, index.toLong())
+                            savePosition(if (continuous) id else chapter?.id ?: id, index, offset)
                         }
-                        scrollRestoredForChapter = true
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.warn { "Failed to restore scroll position: ${e.message}" }
-                    }
+                    )
                 }
             }
         }
@@ -313,14 +288,6 @@ data class ReaderScreenSpec(
             onPauseOrDispose { statistics.pauseReading() }
         }
         ReadingTimeEffect(vm.readerPreferences, vm.trackReadingProgressUseCase)
-
-        val autoScrollMode = successState?.autoScrollMode ?: false
-        LaunchedEffect(key1 = autoScrollMode) {
-            while (vm.settingsViewModel.autoScrollInterval.value.toInt() != 0 && autoScrollMode) {
-                scrollState.scrollBy(vm.settingsViewModel.autoScrollOffset.value.toFloat())
-                delay(vm.settingsViewModel.autoScrollInterval.value.toLong())
-            }
-        }
 
         // Sync with TTS chapter when screen becomes active
         // Observe the back stack to detect when we return from TTS screen
@@ -577,9 +544,6 @@ data class ReaderScreenSpec(
                         onChapterSelected = { selected ->
                             scope.launch {
                                 vm.clearChapterShell(scrollState)
-                                if (vm.readingMode.value == ReadingMode.InfiniteScroll) {
-                                    lazyListState.scrollToItem(0)
-                                }
                                 vm.navigateToChapter(selected.id)
                                 vm.showSnackBar(UiText.DynamicString(selected.name))
                             }

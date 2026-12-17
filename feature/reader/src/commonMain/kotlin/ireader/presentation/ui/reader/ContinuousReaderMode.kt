@@ -39,18 +39,6 @@ internal fun ContinuousReaderContent(
     val chapter = successState?.currentChapter
     val hasNextChapter = vm.currentChapterIndex < vm.stateChapters.lastIndex
 
-    // Scroll to end when entering a new chapter (from "previous chapter" navigation)
-    LaunchedEffect(vm.scrollToEndOnChapterChange) {
-        if (vm.scrollToEndOnChapterChange) {
-            kotlinx.coroutines.delay(150)
-            val totalItems = lazyListState.layoutInfo.totalItemsCount
-            if (totalItems > 0) {
-                lazyListState.scrollToItem(totalItems - 1)
-            }
-            vm.scrollToEndOnChapterChange = false
-        }
-    }
-
     // Update reading time estimation efficiently on visible item change
     LaunchedEffect(lazyListState) {
         androidx.compose.runtime.snapshotFlow { 

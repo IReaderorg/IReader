@@ -137,7 +137,6 @@ class ReaderScreenViewModel(
         updateSuccessState = { update -> updateSuccessState(update) },
         showSnackBar = { msg -> showSnackBar(msg) },
         onBeforeChapterLoad = {
-            saveCurrentScrollPositionToDatabase()
             statisticsViewModel.onChapterClosed()
             translationViewModel.translationState.reset()
         },
@@ -401,14 +400,6 @@ class ReaderScreenViewModel(
     val currentScrollPosition: Long get() = scrollVM.currentScrollPosition
 
     /**
-     * Force save the current scroll position to the database immediately.
-     * Delegates to scrollVM.
-     */
-    fun saveCurrentScrollPositionToDatabase() {
-        scrollVM.saveCurrentScrollPositionToDatabase()
-    }
-    
-    /**
      * Load custom fonts asynchronously.
      * Separated from init to ensure customFonts property delegate is fully initialized.
      */
@@ -424,14 +415,6 @@ class ReaderScreenViewModel(
             }
         }
     }
-    
-    // ==================== ChapterController Integration ====================
-    // ChapterController events now managed by contentVM
-
-    // ==================== ChapterNotifier Integration ====================
-    // ChapterNotifier subscription now managed by contentVM
-    
-    fun refreshCurrentChapterFromDatabase() = contentVM.refreshCurrentChapterFromDatabase()
     
     // ==================== ReaderPreferencesController Integration ====================
     // Requirements: 4.1, 4.2, 4.4, 4.5, 5.4

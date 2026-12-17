@@ -286,26 +286,11 @@ class ReaderContentViewModel(
         }
     }
 
-    fun refreshCurrentChapterFromDatabase() {
-        val currentState = getState() as? ReaderState.Success ?: return
-        scope.launch {
-            val freshChapter = getChapterUseCase.findChapterById(currentState.currentChapter.id)
-            if (freshChapter != null) {
-                updateSuccessState { state ->
-                    state.copy(
-                        currentChapter = freshChapter,
-                        content = if (freshChapter.content.isNotEmpty()) freshChapter.content else state.content
-                    )
-                }
-            }
-        }
-    }
-
     // ==================== Chapter Loading ====================
 
     /**
      * Load a chapter by ID.
-     * This is the core content loading method. Pre/post hooks (statistics, translation, scroll save)
+     * This is the core content loading method. Pre/post hooks (statistics, translation)
      * are handled via [onBeforeChapterLoad] and [onAfterChapterLoad] callbacks.
      */
     internal suspend fun loadChapter(

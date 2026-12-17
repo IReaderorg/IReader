@@ -124,24 +124,8 @@ actual class PlatformReaderSettingReader(
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             window.attributes = layoutParams
             screenAlwaysOnUseCase(false)
-            
-            // Capture scroll position based on reading mode
-            val scrollPosition = if (readingMode.value == ireader.domain.preferences.prefs.ReadingMode.Continues) {
-                scrollState.value.toLong()
-            } else {
-                lazyScrollState.firstVisibleItemIndex.toLong()
-            }
-            
-            // Save scroll position for both reading modes
             stateChapter?.let { chapter ->
-                // Use ViewModel scope with NonCancellable to ensure save completes
-                // even when activity is being destroyed (back press)
-                scope.launch(kotlinx.coroutines.NonCancellable) {
-                    ireader.core.log.Log.debug { "Saving scroll position for chapter ${chapter.id}: scrollPosition=$scrollPosition" }
-                    // Use the dedicated updateLastPageRead method for efficient update
-                    saveScrollPosition(scrollPosition)
-                    saveLastReadOnExit(chapter)
-                }
+                scope.launch(kotlinx.coroutines.NonCancellable) { saveLastReadOnExit(chapter) }
             }
         }
     }
@@ -171,13 +155,6 @@ actual class PlatformReaderSettingReader(
         }
         scope.launch {
             readOrientation(context)
-        }
-        scope.launch {
-            kotlin.runCatching {
-                stateChapter?.lastPageRead?.let { chapter ->
-                    scrollState.scrollTo(chapter.toInt() ?: 1)
-                }
-            }
         }
     }
     @Composable
