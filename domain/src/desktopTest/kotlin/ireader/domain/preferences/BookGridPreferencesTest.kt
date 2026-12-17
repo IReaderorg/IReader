@@ -36,9 +36,12 @@ class BookGridPreferencesTest {
         val preferences = LibraryPreferences(store)
         assertEquals(2, LibraryPreferences.resolveColumns(preferences.columnsInPortrait().get(), largeScreen = false))
         assertEquals(2, LibraryPreferences.resolveColumns(preferences.columnsInLandscape().get(), largeScreen = false))
-        assertEquals(3, LibraryPreferences.resolveColumns(preferences.columnsInLandscape().get(), largeScreen = true))
+        assertEquals(
+            LibraryPreferences.AUTO_COLUMNS,
+            LibraryPreferences.resolveColumns(preferences.columnsInLandscape().get(), largeScreen = true),
+        )
         val compact = preferences.columnsInPortraitCompact().get()
-        assertEquals(3, LibraryPreferences.resolveColumns(compact, largeScreen = true))
+        assertEquals(LibraryPreferences.AUTO_COLUMNS, LibraryPreferences.resolveColumns(compact, largeScreen = true))
 
         preferences.columnsInPortrait().set(4)
         preferences.columnsInLandscape().set(6)

@@ -173,12 +173,13 @@ internal fun LazyListScope.libraryDisplayMode(
     item {
         val automatic = localize(Res.string.auto)
         val defaultColumns = bookGridColumns()
+        val autoLabel = if (defaultColumns > 0) "$automatic ($defaultColumns)" else automatic
         SliderPreference(
             title = localize(Res.string.columns),
             preferenceAsInt = columns,
             valueRange = 0f..10f,
             steps = 9,
-            trailingFormatter = { if (it == 0f) "$automatic ($defaultColumns)" else it.toInt().toString() },
+            trailingFormatter = { if (it == 0f) autoLabel else it.toInt().toString() },
         )
     }
 }

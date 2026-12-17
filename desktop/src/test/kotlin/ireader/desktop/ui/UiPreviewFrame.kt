@@ -3,6 +3,7 @@ package ireader.desktop.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -65,7 +66,7 @@ internal fun ComposeUiTest.showPage(
                 typography = MaterialTheme.typography,
                 shape = MaterialTheme.shapes
             ) {
-                val size = if (desktop) Modifier.size(960.dp, 600.dp) else Modifier.size(360.dp, 760.dp)
+                val size = if (desktop) Modifier.fillMaxSize() else Modifier.size(360.dp, 760.dp)
                 Row(size.testTag("preview").background(colors.surface)) {
                     if (desktop && selected != null) {
                         Material3NavigationRail {

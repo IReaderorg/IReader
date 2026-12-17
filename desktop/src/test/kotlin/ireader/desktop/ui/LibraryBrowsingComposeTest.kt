@@ -92,13 +92,18 @@ class LibraryBrowsingComposeTest {
     @Test
     fun gridPositionSurvivesSearch() = verifySearchReturn(DisplayMode.CompactGrid)
 
-    private fun verifySearchReturn(layout: DisplayMode) = runComposeUiTest {
+    @Test
+    fun manualThreeColumnGridSurvivesSearch() = verifySearchReturn(DisplayMode.CompactGrid, columns = 3)
+
+    private fun verifySearchReturn(layout: DisplayMode, columns: Int = 0) = runComposeUiTest {
         val helper = LocalizeHelper()
         val books = mutableStateOf(List(60) { BookItem(id = it.toLong(), sourceId = 1, title = "Book $it") })
         val library = LibraryScreenState(
             categories = persistentListOf(CategoryWithCount(Category(id = 5, name = "All"), 60)),
             isLoading = false,
             layout = layout,
+            columnsInLandscape = columns,
+            columnsInPortrait = columns,
         )
         val page = mutableStateOf(library)
         val positions = mutableMapOf<Long, Pair<Int, Int>>()
@@ -129,8 +134,9 @@ class LibraryBrowsingComposeTest {
         }
         if (layout == DisplayMode.CompactGrid) {
             val first = onNodeWithText("Book 0").getUnclippedBoundsInRoot()
-            assertEquals(first.top, onNodeWithText("Book 2").getUnclippedBoundsInRoot().top)
-            assertTrue(onNodeWithText("Book 3").getUnclippedBoundsInRoot().top > first.top)
+            val perRow = if (columns == 0) 2 else columns
+            assertEquals(first.top, onNodeWithText("Book ${perRow - 1}").getUnclippedBoundsInRoot().top)
+            assertTrue(onNodeWithText("Book $perRow").getUnclippedBoundsInRoot().top > first.top)
         }
         onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(24)
         onNodeWithText("Book 24").assertIsDisplayed()

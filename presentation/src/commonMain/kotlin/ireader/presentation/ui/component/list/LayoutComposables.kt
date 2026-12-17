@@ -23,6 +23,7 @@ import ireader.domain.preferences.prefs.LibraryPreferences
 import ireader.presentation.ui.component.isTableUi
 import ireader.presentation.ui.component.navigationContentPadding
 
+/** Leave automatic wide grids to LazyVerticalGrid so resizing and side rails use the actual shelf width. */
 @Composable
 fun bookGridColumns(preference: Int = LibraryPreferences.AUTO_COLUMNS): Int =
     LibraryPreferences.resolveColumns(preference, largeScreen = isTableUi())
@@ -75,7 +76,11 @@ private fun BookGrid(
     itemContent: @Composable (Int) -> Unit,
 ) {
     val cells = remember(columns) {
-        if (columns > 1) GridCells.Fixed(columns) else GridCells.Adaptive(160.dp)
+        when (columns) {
+            LibraryPreferences.AUTO_COLUMNS -> GridCells.Adaptive(152.dp)
+            1 -> GridCells.Adaptive(160.dp)
+            else -> GridCells.Fixed(columns.coerceAtLeast(1))
+        }
     }
     LazyVerticalGrid(
         state = gridState,

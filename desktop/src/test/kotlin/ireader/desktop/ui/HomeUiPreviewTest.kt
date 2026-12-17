@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.DisplayMode
 import ireader.i18n.LocalizeHelper
@@ -69,7 +70,7 @@ class HomeUiPreviewTest {
     }
 
     @Test
-    fun desktopSettingsHaveAReadableWidthBesideTheRail() = runComposeUiTest {
+    fun desktopSettingsHaveAReadableWidthBesideTheRail() = runDesktopComposeUiTest(960, 600) {
         showPage(AppTab.More, desktop = true) { MorePreview(statusBarHeight = 0) }
         snapshot("more-desktop", 960, 600)
         val row = onNodeWithText(strings.localize(Res.string.settings)).getUnclippedBoundsInRoot()
@@ -101,13 +102,16 @@ class HomeUiPreviewTest {
     }
 
     @Test
-    fun desktopLibraryFitsThreeBooksBesideTheRail() = runComposeUiTest {
-        showPage(AppTab.Library, desktop = true) { LibraryPreview(empty = false, largeScreen = true) }
+    fun desktopLibraryKeepsCoversCompactBesideTheRail() = runDesktopComposeUiTest(1066, 817) {
+        showPage(AppTab.Library, dark = true, desktop = true) { LibraryPreview(empty = false, largeScreen = true) }
         val first = onNodeWithText("Winter Atlas").getUnclippedBoundsInRoot()
         assertTrue(first.left >= 88.dp)
         assertEquals(first.top, onNodeWithText("The Blue Hour").getUnclippedBoundsInRoot().top)
-        assertTrue(onNodeWithText("On the Coast").getUnclippedBoundsInRoot().top > first.top)
-        snapshot("library-desktop", 960, 600)
+        val next = onNodeWithText("Night Train").getUnclippedBoundsInRoot()
+        assertTrue(next.left - first.left <= 212.dp, "A desktop cover should stay under 200 dp")
+        assertEquals(first.top, onNodeWithText("On the Coast").getUnclippedBoundsInRoot().top)
+        assertTrue(onNodeWithText("Still Life").getUnclippedBoundsInRoot().top > first.top)
+        snapshot("library-desktop", 1066, 817)
     }
 
     @Test
@@ -154,18 +158,24 @@ class HomeUiPreviewTest {
     }
 
     @Test
-    fun desktopBrowseFitsThreeBooks() = runComposeUiTest {
+    fun desktopBrowseUsesTheAvailableWidthForSmallerCovers() = runDesktopComposeUiTest(1050, 818) {
         var opens = 0
-        showPage(null, desktop = true) { BrowsePreview(DisplayMode.CompactGrid, largeScreen = true) { opens++ } }
+        showPage(null, dark = true, desktop = true) {
+            BrowsePreview(DisplayMode.ComfortableGrid, largeScreen = true) { opens++ }
+        }
         val first = onNodeWithText("Night Tide").getUnclippedBoundsInRoot()
         assertEquals(first.top, onNodeWithText("Letters from the Lost Coast").getUnclippedBoundsInRoot().top)
-        assertTrue(onNodeWithText("An Atlas of Winter").getUnclippedBoundsInRoot().top > first.top)
+        val next = onNodeWithText("Orchard of Glass").getUnclippedBoundsInRoot()
+        assertTrue(next.left - first.left <= 212.dp, "A desktop cover should stay under 200 dp")
+        assertEquals(first.top, onNodeWithText("An Atlas of Winter").getUnclippedBoundsInRoot().top)
+        assertEquals(first.top, onNodeWithText("Midsummer").getUnclippedBoundsInRoot().top)
+        assertTrue(onNodeWithText("A Stranger at Dawn").getUnclippedBoundsInRoot().top > first.top)
         val action = onNodeWithTag("filter_button").assertIsDisplayed()
         val filter = action.getUnclippedBoundsInRoot()
         val grid = onAllNodes(hasScrollToIndexAction()).onLast().getUnclippedBoundsInRoot()
         assertTrue(filter.bottom <= grid.top, "Keep the filter above desktop book covers")
         assertTrue(filter.left > onNodeWithText("Rating").getUnclippedBoundsInRoot().right)
-        snapshot("browse-desktop", 960, 600)
+        snapshot("browse-desktop", 1050, 818)
         action.performClick()
         assertEquals(1, opens)
     }

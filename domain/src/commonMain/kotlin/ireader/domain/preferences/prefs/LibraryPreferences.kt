@@ -123,7 +123,7 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
 
         fun resolveColumns(saved: Int, largeScreen: Boolean): Int = when {
             saved > 0 -> saved
-            largeScreen -> 3
+            largeScreen -> AUTO_COLUMNS
             else -> 2
         }
     }
