@@ -25,7 +25,7 @@ fun ReaderSettingsBottomSheet(
         modifier = modifier,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         dragHandle = null,
-        containerColor = readerSettingsSurfaceColor(),
+        containerColor = readerOverlayColor(),
         contentColor = colors.onSurface,
         scrimColor = colors.scrim.copy(alpha = 0.28f)
     ) {

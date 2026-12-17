@@ -56,3 +56,7 @@ internal fun ReaderControlSurface(
         )
     }
 }
+
+/** Keep body text from competing with controls over the center of a page. */
+@Composable
+fun readerOverlayColor() = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)

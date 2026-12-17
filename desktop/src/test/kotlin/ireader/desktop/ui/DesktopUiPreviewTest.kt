@@ -105,8 +105,9 @@ import ireader.presentation.ui.reader.components.FindInChapterState
 import ireader.presentation.ui.reader.components.MainBottomSettingComposable
 import ireader.presentation.ui.reader.components.ReaderSettingsPanel
 import ireader.presentation.ui.reader.components.ReaderTypographyControls
+import ireader.presentation.ui.reader.components.TranslationProgressIndicator
 import ireader.presentation.ui.reader.components.SelectableTranslatableText
-import ireader.presentation.ui.reader.components.readerSettingsSurfaceColor
+import ireader.presentation.ui.reader.components.readerOverlayColor
 import ireader.presentation.ui.tts.components.TTSSettingsDrawer
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
@@ -457,7 +458,7 @@ class DesktopUiPreviewTest {
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f)
                 .background(
-                    readerSettingsSurfaceColor(),
+                    readerOverlayColor(),
                     androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                 )
         ) {
@@ -552,6 +553,58 @@ class DesktopUiPreviewTest {
         assertEquals(1, resets)
         onNodeWithTag("close_search").performClick()
         search.assertDoesNotExist()
+    }
+
+    @Test
+    fun profileKeepsAReadableColumnOnDesktop() = runComposeUiTest {
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings, LocalDensity provides Density(1f)) {
+                MaterialTheme {
+                    Box(Modifier.size(960.dp, 600.dp).testTag("preview")) { ProfilePreview() }
+                }
+            }
+        }
+        snapshot("profile-desktop", 960, 600)
+        val column = onAllNodes(hasScrollToIndexAction()).onFirst().getUnclippedBoundsInRoot()
+        assertEquals(720.dp, column.right - column.left)
+        assertEquals(480.dp, (column.left + column.right) / 2)
+    }
+
+    @Test
+    fun profileActionsWithLargeTextAndRtl() = runComposeUiTest {
+        showPage(null, dark = true, rtl = true, fontScale = 1.35f) { ProfilePreview() }
+        onNodeWithText("Guest Reader").assertIsDisplayed()
+        snapshot("profile-dark-rtl")
+    }
+
+    @Test
+    fun guestProfileAndLocalCovers() = runComposeUiTest {
+        showPage(null) { ProfilePreview() }
+        onNodeWithText("Guest Reader").assertIsDisplayed()
+        snapshot("profile")
+        onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(4)
+        onNodeWithText("Daylight").assertIsDisplayed()
+        snapshot("profile-books")
+    }
+
+    @Test
+    fun translationOverThePage() = runComposeUiTest {
+        showPage(null, dark = true) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                ReadingPreview(expanded = false)
+                TranslationProgressIndicator(
+                    isVisible = true,
+                    progress = { 0.42f },
+                    engineName = { "Local translation" },
+                    onCancel = {},
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+        }
+        onNodeWithText("42%").assertIsDisplayed()
+        val frame = snapshot("reader-translation").toPixelMap()
+        val brightest = (70..280).maxOf { x -> (322..331).maxOf { y -> frame[x, y].red } }
+        assertTrue(brightest < 0.22f, "Chapter text shows through the translation panel ($brightest)")
     }
 
     @Test

@@ -36,10 +36,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
-/** Limit page text behind the sheet while leaving the outer rim translucent. */
-@Composable
-fun readerSettingsSurfaceColor() = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)
-
 @Composable
 fun ReaderSettingsPanel(
     reducedMotion: Boolean,
