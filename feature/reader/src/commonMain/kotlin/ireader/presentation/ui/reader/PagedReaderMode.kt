@@ -187,8 +187,11 @@ internal fun pagedFooterTop(viewportHeightPx: Int, footerHeightPx: Int): Int =
 private data class IndexedParagraph(
     val originalIndex: Int,
     val page: Page,
-    val displayText: String = if (page is Text) page.text else ""
-)
+    val displayText: String = if (page is Text) page.text else "",
+    val sourceStart: Int = 0
+) {
+    fun highlight(match: ChapterMatch?) = match?.inFragment(originalIndex, sourceStart, displayText.length)
+}
 
 /**
  * Modern Horizontal Paged Reader Mode.
@@ -430,6 +433,13 @@ internal fun PagedReaderContent(
             restoredChapterId = chapterId
         }
 
+        val activeMatch = successState?.activeMatch
+        LaunchedEffect(activeMatch, contentPages, restoredChapterId, startPageOffset) {
+            if (activeMatch == null || restoredChapterId != currentChapterId) return@LaunchedEffect
+            val page = contentPages.indexOfFirst { items -> items.any { it.highlight(activeMatch) != null } }
+            if (page >= 0) pagerState.scrollToPage(page + startPageOffset)
+        }
+
         // Collect volume key / external page navigation events
         LaunchedEffect(pagerState, totalPagerCount, hasPrevChapter, hasNextChapter) {
             vm.pageNavigationEvents.collect { event ->
@@ -569,6 +579,7 @@ internal fun PagedReaderContent(
 
                             ContentPageView(
                                 paragraphs = pageParagraphs,
+                                activeMatch = activeMatch,
                                 vm = vm,
                                 preferences = preferences,
                                 styleParams = styleParams,
@@ -593,6 +604,7 @@ internal fun PagedReaderContent(
 @Composable
 private fun ContentPageView(
     paragraphs: List<IndexedParagraph>,
+    activeMatch: ChapterMatch?,
     vm: ReaderScreenViewModel,
     preferences: ReaderTextPreferencesState,
     styleParams: TextStyleParams,
@@ -626,6 +638,7 @@ private fun ContentPageView(
                         }
                         PagedParagraphView(
                             item = item,
+                            highlight = item.highlight(activeMatch),
                             vm = vm,
                             preferences = preferences,
                             styleParams = styleParams,
@@ -715,6 +728,7 @@ private fun ContentPageView(
 @Composable
 private fun PagedParagraphView(
     item: IndexedParagraph,
+    highlight: IntRange?,
     vm: ReaderScreenViewModel,
     preferences: ReaderTextPreferencesState,
     styleParams: TextStyleParams,
@@ -756,6 +770,7 @@ private fun PagedParagraphView(
                 }
                 BilingualText(
                     originalText = textToDisplay,
+                    highlight = highlight,
                     translatedText = translatedText,
                     mode = bilingualMode,
                     modifier = modifier.fillMaxWidth(),
@@ -788,7 +803,7 @@ private fun PagedParagraphView(
                     }
                 }
                 Text(
-                    text = bionicText,
+                    text = bionicText.withMatch(highlight),
                     modifier = modifier.fillMaxWidth().readerShadow(preferences),
                     fontSize = styleParams.fontSize.sp,
                     fontFamily = styleParams.fontFamily,
@@ -801,6 +816,7 @@ private fun PagedParagraphView(
             } else {
                 SelectableTranslatableText(
                     text = textToDisplay,
+                    highlight = highlight,
                     modifier = modifier.fillMaxWidth().readerShadow(preferences),
                     fontSize = styleParams.fontSize.sp,
                     fontFamily = styleParams.fontFamily,
@@ -1233,7 +1249,8 @@ private fun partitionContentWithMeasurer(
                             IndexedParagraph(
                                 originalIndex = originalIndex,
                                 page = page,
-                                displayText = textToMeasure
+                                displayText = textToMeasure,
+                                sourceStart = page.text.length - remainingText.length - indentStr.length
                             )
                         )
                         currentHeightOnPage += (if (currentPageItems.size > 1) paragraphSpacingPx else 0f) + measureResult.size.height
@@ -1278,7 +1295,8 @@ private fun partitionContentWithMeasurer(
                                 IndexedParagraph(
                                     originalIndex = originalIndex,
                                     page = page,
-                                    displayText = chunkDisplay
+                                    displayText = chunkDisplay,
+                                    sourceStart = page.text.length - remainingText.length - indentStr.length
                                 )
                             )
                             currentHeightOnPage += (if (currentPageItems.size > 1) paragraphSpacingPx else 0f) + chunkMeasure.size.height

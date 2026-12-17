@@ -209,6 +209,7 @@ internal fun MainText(
     isLastIndex: Boolean = false,
     preferences: ReaderTextPreferencesState,
     translatedText: String? = null,
+    activeMatch: ChapterMatch? = null,
     onTranslateRequest: (String) -> Unit = {},
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
@@ -224,6 +225,7 @@ internal fun MainText(
                     isLastIndex = isLastIndex,
                     preferences = preferences,
                     translatedText = translatedText,
+                    activeMatch = activeMatch,
                     onTranslateRequest = onTranslateRequest,
                 )
             }
@@ -286,6 +288,7 @@ internal fun StyleTextOptimized(
     isLastIndex: Boolean,
     preferences: ReaderTextPreferencesState,
     translatedText: String? = null,
+    activeMatch: ChapterMatch? = null,
     onTranslateRequest: (String) -> Unit = {},
 ) {
     val originalText = remember(
@@ -307,6 +310,13 @@ internal fun StyleTextOptimized(
             paragraphIndent = preferences.paragraphIndent
         )
     }
+
+    val highlight = if (activeMatch?.paragraph == index) {
+        val leading = if (index == 0) page.text.length - page.text.trimStart().length else 0
+        val extra = if (index == 0) preferences.topContentPadding.coerceAtLeast(0) else 0
+        val start = leading - extra - (preferences.paragraphIndent / 2).coerceAtLeast(0)
+        activeMatch.inFragment(index, start, originalText.length)
+    } else null
 
     val styleParams = remember(
         preferences.fontSize,
@@ -339,6 +349,7 @@ internal fun StyleTextOptimized(
 
         ireader.presentation.ui.reader.components.BilingualText(
             originalText = originalText,
+            highlight = highlight,
             translatedText = translatedText,
             mode = bilingualMode,
             modifier = modifier.fillMaxWidth(),
@@ -372,7 +383,7 @@ internal fun StyleTextOptimized(
         }
 
         Text(
-            text = bionicText,
+            text = bionicText.withMatch(highlight),
             modifier = modifier.fillMaxWidth().readerShadow(preferences),
             fontSize = styleParams.fontSize.sp,
             fontFamily = styleParams.fontFamily,
@@ -385,6 +396,7 @@ internal fun StyleTextOptimized(
     } else {
         SelectableTranslatableText(
             text = originalText,
+            highlight = highlight,
             modifier = modifier.fillMaxWidth().readerShadow(preferences),
             fontSize = styleParams.fontSize.sp,
             fontFamily = styleParams.fontFamily,

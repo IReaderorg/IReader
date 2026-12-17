@@ -27,12 +27,10 @@ import ireader.i18n.resources.Res
 @Stable
 data class FindInChapterState(
     val query: String = "",
-    val matches: List<IntRange> = emptyList(),
+    val totalMatches: Int = 0,
     val currentMatchIndex: Int = 0
 ) {
-    val totalMatches: Int get() = matches.size
-    val hasMatches: Boolean get() = matches.isNotEmpty()
-    val currentMatch: IntRange? get() = matches.getOrNull(currentMatchIndex)
+    val hasMatches: Boolean get() = totalMatches > 0
 }
 
 @Composable

@@ -39,6 +39,9 @@ internal fun ContinuousReaderContent(
     val chapter = successState?.currentChapter
     val hasNextChapter = vm.currentChapterIndex < vm.stateChapters.lastIndex
 
+    val activeMatch = successState?.activeMatch
+    ReaderMatchEffect(lazyListState, activeMatch)
+
     // Update reading time estimation efficiently on visible item change
     LaunchedEffect(lazyListState) {
         androidx.compose.runtime.snapshotFlow { 
@@ -102,6 +105,7 @@ internal fun ContinuousReaderContent(
                             modifier = modifier,
                             index = index,
                             page = page,
+                            activeMatch = activeMatch,
                             isLastIndex = index == content.lastIndex,
                             preferences = preferences,
                             translatedText = translatedText,

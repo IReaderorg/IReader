@@ -57,6 +57,9 @@ import ireader.presentation.ui.book.components.ModernBookBackdrop
 import ireader.presentation.ui.book.components.ModernBookHeader
 import ireader.presentation.ui.book.components.ModernBookSummary
 import ireader.presentation.ui.reader.ReaderToolbar
+import ireader.presentation.ui.reader.components.FindInChapterBar
+import ireader.presentation.ui.reader.components.FindInChapterState
+import ireader.presentation.ui.reader.components.SelectableTranslatableText
 import ireader.presentation.ui.reader.components.MainBottomSettingComposable
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
@@ -248,6 +251,36 @@ class DesktopUiPreviewTest {
         onNodeWithContentDescription("Find in chapter").assertIsDisplayed()
         onNodeWithText("Page 4 / 16").assertIsDisplayed()
         snapshot("reader-dark")
+    }
+
+    @Test
+    fun chapterSearchAndHighlightedResult() = runComposeUiTest {
+        showPage(null) {
+            val passage = "The ferryman laid his pencil down. For the first time that morning he looked out to sea.\n\n" +
+                "Where did you get that?\n\n" +
+                "Outside, the bell rang once. The tide was already high enough to wet the planks. " +
+                "A boat that had been empty a moment earlier was pulling at its ropes.\n\n" +
+                "Nell took her coat from the hook, put the coin in her pocket and opened the door."
+            val start = passage.indexOf("sea")
+            Column(Modifier.fillMaxSize()) {
+                FindInChapterBar(
+                    state = FindInChapterState("sea", 2, 1),
+                    onQueryChange = {}, onNext = {}, onPrevious = {}, onClose = {},
+                    pageColor = MaterialTheme.colorScheme.surface
+                )
+                SelectableTranslatableText(
+                    text = passage,
+                    modifier = Modifier.padding(horizontal = 22.dp),
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 19.sp,
+                    lineHeight = 30.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    highlight = start until start + 3
+                )
+            }
+        }
+        onNodeWithText("2/2").assertIsDisplayed()
+        snapshot("reader-search")
     }
 
     @Composable

@@ -47,7 +47,10 @@ import ireader.presentation.core.toComposeColor
 import ireader.presentation.core.toDomainColor
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
 import ireader.presentation.ui.reader.ReaderConstants
+import ireader.presentation.ui.reader.findInPages
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -678,7 +681,10 @@ class ReaderScreenViewModel(
 
     // ==================== Find in Chapter ====================
 
+    private var findJob: Job? = null
+
     fun toggleFindInChapter() {
+        findJob?.cancel()
         updateSuccessState { state ->
             val newShow = !state.showFindInChapter
             state.copy(
@@ -691,32 +697,18 @@ class ReaderScreenViewModel(
     }
 
     fun updateFindQuery(query: String) {
-        updateSuccessState { state ->
-            if (query.isEmpty()) {
-                return@updateSuccessState state.copy(
-                    findQuery = "",
-                    findMatches = emptyList(),
-                    currentFindMatchIndex = 0
-                )
+        val chapter = _state.value as? ReaderState.Success ?: return
+        findJob?.cancel()
+        updateSuccessState { it.copy(findQuery = query, findMatches = emptyList(), currentFindMatchIndex = 0) }
+        if (query.isEmpty()) return
+
+        findJob = scope.launch {
+            val matches = withContext(Dispatchers.Default) { findInPages(chapter.currentContent, query) }
+            updateSuccessState { state ->
+                if (state.currentChapter.id == chapter.currentChapter.id && state.findQuery == query && state.showFindInChapter) {
+                    state.copy(findMatches = matches)
+                } else state
             }
-
-            val fullText = state.currentContent.filterIsInstance<Text>()
-                .joinToString("\n") { it.text }
-
-            val matches = mutableListOf<IntRange>()
-            val regex = Regex(Regex.escape(query), RegexOption.IGNORE_CASE)
-            var matchResult = regex.find(fullText)
-
-            while (matchResult != null) {
-                matches.add(matchResult.range)
-                matchResult = matchResult.next()
-            }
-
-            state.copy(
-                findQuery = query,
-                findMatches = matches,
-                currentFindMatchIndex = if (matches.isNotEmpty()) 0 else 0
-            )
         }
     }
 
@@ -1112,15 +1104,6 @@ class ReaderScreenViewModel(
     
     val showFindInChapter: Boolean
         get() = (_state.value as? ReaderState.Success)?.showFindInChapter ?: false
-    
-    val findQuery: String
-        get() = (_state.value as? ReaderState.Success)?.findQuery ?: ""
-    
-    val findMatches: List<IntRange>
-        get() = (_state.value as? ReaderState.Success)?.findMatches ?: emptyList()
-    
-    val currentFindMatchIndex: Int
-        get() = (_state.value as? ReaderState.Success)?.currentFindMatchIndex ?: 0
     
     var showReadingTime: Boolean
         get() = scrollVM.showReadingTime

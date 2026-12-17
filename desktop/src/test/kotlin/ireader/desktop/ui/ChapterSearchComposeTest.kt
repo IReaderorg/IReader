@@ -34,7 +34,7 @@ class ChapterSearchComposeTest {
                             state = state.value,
                             pageColor = MaterialTheme.colorScheme.background,
                             onQueryChange = {
-                                val matches = if (it == "sea") listOf(0..2, 30..32) else emptyList()
+                                val matches = if (it == "sea") 2 else 0
                                 state.value = FindInChapterState(it, matches)
                             },
                             onNext = { next++ },

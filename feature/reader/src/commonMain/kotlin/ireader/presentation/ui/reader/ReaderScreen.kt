@@ -291,26 +291,43 @@ private fun ReadingScreenContent(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(if (vm.immersiveMode.value) PaddingValues() else paddingValues)
+                                .padding(if (vm.immersiveMode.value || state?.showFindInChapter == true) PaddingValues() else paddingValues)
                         ) {
-                            ReaderText(
-                                vm = readerScreenPreferencesState,
-                                onNext = onNextWithoutReset,
-                                swipeState = swipeState,
-                                onPrev = onPrevWithoutReset,
-                                scrollState = scrollState,
-                                toggleReaderMode = toggleReaderMode,
-                                uiState = vm,
-                                lazyListState = lazyListState,
-                                onChapterShown = onChapterShown,
-                                onShowComments = {
-                                    if (vm.book != null && chapter != null) {
-                                        showChapterReviews.value = true
-                                    }
-                                },
-                                onOpenDrawer = { scope.launch { drawerState.openRespectingPolicy() } },
-                                onCopyModeDone = onNavigateToQuoteCreation
-                            )
+                            Column(Modifier.fillMaxSize()) {
+                                if (state?.showFindInChapter == true) {
+                                    ireader.presentation.ui.component.IBackHandler(enabled = true) { vm.toggleFindInChapter() }
+                                    FindInChapterBar(
+                                        state = FindInChapterState(
+                                            query = state.findQuery,
+                                            totalMatches = state.findMatches.size,
+                                            currentMatchIndex = state.currentFindMatchIndex
+                                        ),
+                                        onQueryChange = { vm.updateFindQuery(it) },
+                                        onNext = { vm.findNext() },
+                                        onPrevious = { vm.findPrevious() },
+                                        onClose = { vm.toggleFindInChapter() },
+                                        pageColor = backgroundColor
+                                    )
+                                }
+                                ReaderText(
+                                    vm = readerScreenPreferencesState,
+                                    onNext = onNextWithoutReset,
+                                    swipeState = swipeState,
+                                    onPrev = onPrevWithoutReset,
+                                    scrollState = scrollState,
+                                    toggleReaderMode = toggleReaderMode,
+                                    uiState = vm,
+                                    lazyListState = lazyListState,
+                                    onChapterShown = onChapterShown,
+                                    onShowComments = {
+                                        if (vm.book != null && chapter != null) {
+                                            showChapterReviews.value = true
+                                        }
+                                    },
+                                    onOpenDrawer = { scope.launch { drawerState.openRespectingPolicy() } },
+                                    onCopyModeDone = onNavigateToQuoteCreation
+                                )
+                            }
 
                             // Settings Bottom Sheet
                             if (state?.showSettingsBottomSheet == true) {
@@ -448,24 +465,6 @@ private fun ReadingScreenContent(
                                         )
                                     }
                                 }
-                            }
-
-                            // Find in chapter bar
-                            if (state?.showFindInChapter == true) {
-                                ireader.presentation.ui.component.IBackHandler(enabled = true) { vm.toggleFindInChapter() }
-                                FindInChapterBar(
-                                    state = FindInChapterState(
-                                        query = vm.findQuery,
-                                        matches = vm.findMatches,
-                                        currentMatchIndex = vm.currentFindMatchIndex
-                                    ),
-                                    onQueryChange = { vm.updateFindQuery(it) },
-                                    onNext = { vm.findNext() },
-                                    onPrevious = { vm.findPrevious() },
-                                    onClose = { vm.toggleFindInChapter() },
-                                    pageColor = backgroundColor,
-                                    modifier = Modifier.align(Alignment.TopCenter)
-                                )
                             }
 
                             // Reading time estimator

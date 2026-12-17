@@ -183,6 +183,8 @@ fun InfiniteScrollReaderContent(
         }
     }
 
+    val activeMatch = successState.activeMatch
+    ReaderMatchEffect(lazyListState, activeMatch, firstParagraph = 1)
     val preferences = rememberReaderTextPreferencesState(vm)
 
     LazyColumn(
@@ -227,6 +229,7 @@ fun InfiniteScrollReaderContent(
                         modifier = Modifier,
                         index = index,
                         page = item.page,
+                        activeMatch = activeMatch?.copy(paragraph = activeMatch.paragraph + 1),
                         isLastIndex = index == chapterItems.lastIndex,
                         preferences = preferences,
                         translatedText = translatedText,
