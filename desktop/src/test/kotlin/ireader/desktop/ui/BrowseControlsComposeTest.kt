@@ -67,6 +67,7 @@ import ireader.presentation.ui.home.library.components.ScrollableTabs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 @OptIn(ExperimentalTestApi::class)
 class BrowseControlsComposeTest {
@@ -84,7 +85,7 @@ class BrowseControlsComposeTest {
             CompositionLocalProvider(LocalLocalizeHelper provides strings) {
                 MaterialTheme {
                     LibraryOptionsSheet(
-                        filters = filters,
+                        filters = filters.toImmutableList(),
                         sorting = sorting.value,
                         onToggleFilter = { changes.add(it) },
                         onToggleSort = { sorting.value = LibrarySort(it, !sorting.value.isAscending) },

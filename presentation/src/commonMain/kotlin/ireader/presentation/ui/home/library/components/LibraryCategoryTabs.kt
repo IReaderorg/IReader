@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import ireader.domain.models.entities.CategoryWithCount
-import ireader.i18n.resources.*
 import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
 import ireader.presentation.ui.component.components.ReaderScrollableTabs
 import ireader.presentation.ui.component.components.SegmentOption

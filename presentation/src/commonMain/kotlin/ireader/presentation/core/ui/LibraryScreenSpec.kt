@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -20,9 +21,21 @@ import ireader.core.icons.filled.AutoStories
 import ireader.core.startup.ScreenProfiler
 import ireader.i18n.LAST_CHAPTER
 import ireader.i18n.localize
-import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.resources.badge
+import ireader.i18n.resources.downloaded_chapters
+import ireader.i18n.resources.go_to_last_chapter
+import ireader.i18n.resources.hide_categorized_from_all
+import ireader.i18n.resources.language
 import ireader.i18n.resources.library_screen_label
+import ireader.i18n.resources.local_manga
+import ireader.i18n.resources.read_chapters
+import ireader.i18n.resources.show_all_category_tab
+import ireader.i18n.resources.show_category_tabs
+import ireader.i18n.resources.show_count_in_category_tab
+import ireader.i18n.resources.show_resume_card
+import ireader.i18n.resources.tabs
+import ireader.i18n.resources.unread_chapters
 import ireader.presentation.core.IModalSheets
 import ireader.presentation.core.LocalNavigator
 import ireader.presentation.core.LocalVisibleTabIndex
@@ -40,6 +53,7 @@ import ireader.presentation.ui.home.library.components.setting
 import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import ireader.presentation.ui.settings.advance.OnShowImportEpub
 import ireader.presentation.ui.settings.advance.OnShowImportPdf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -133,9 +147,10 @@ object LibraryScreenSpec {
             bottomSheetState = sheetState,
             sheetContent = { modifier ->
                 val columns = if (isLandscape()) vm.columnInLandscape else vm.columnInPortrait
+                val filters = vm.filters.value
                 LibraryOptionsSheet(
                     modifier = modifier,
-                    filters = vm.filters.value,
+                    filters = remember(filters) { filters.toImmutableList() },
                     sorting = vm.sorting.value,
                     onToggleFilter = vm::toggleFilter,
                     onToggleSort = vm::toggleSort,

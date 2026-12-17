@@ -24,8 +24,19 @@ import ireader.domain.models.library.LibraryFilter
 import ireader.domain.models.library.LibrarySort
 import ireader.i18n.asString
 import ireader.i18n.localize
-import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.resources.ascending
+import ireader.i18n.resources.auto
+import ireader.i18n.resources.columns
+import ireader.i18n.resources.completed
+import ireader.i18n.resources.descending
+import ireader.i18n.resources.display
+import ireader.i18n.resources.display_mode
+import ireader.i18n.resources.downloaded
+import ireader.i18n.resources.filter
+import ireader.i18n.resources.in_progress
+import ireader.i18n.resources.sort
+import ireader.i18n.resources.unread
 import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
 import ireader.presentation.ui.component.components.IrisSegmentedTabs
 import ireader.presentation.ui.component.components.ReaderFilterRow
@@ -38,13 +49,14 @@ import ireader.presentation.ui.component.text_related.RadioButton
 import ireader.presentation.ui.component.text_related.TextSection
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.ui.PreferenceMutableState
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 
 @Composable
 fun LibraryOptionsSheet(
-    filters: List<LibraryFilter>,
+    filters: ImmutableList<LibraryFilter>,
     sorting: LibrarySort,
     onToggleFilter: (LibraryFilter.Type) -> Unit,
     onToggleSort: (LibrarySort.Type) -> Unit,
@@ -82,7 +94,7 @@ fun LibraryOptionsSheet(
 }
 
 private fun LazyListScope.filterOptions(
-    filters: List<LibraryFilter>,
+    filters: ImmutableList<LibraryFilter>,
     onToggle: (LibraryFilter.Type) -> Unit
 ) {
     items(filters, key = { it.type.name }) { (type, value) ->
