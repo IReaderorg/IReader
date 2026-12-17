@@ -1061,7 +1061,6 @@ class ReaderScreenViewModel(
     fun applyPreset(preset: ireader.domain.models.reading.ReadingPreset) = settingsViewModel.applyPreset(preset)
     fun decreaseFontSize() = settingsViewModel.decreaseFontSize()
     fun increaseFontSize() = settingsViewModel.increaseFontSize()
-    fun toggleFontPicker() = settingsViewModel.toggleFontPicker()
     
     // Auto-scroll delegations (via scrollVM)
     var autoScrollMode: Boolean

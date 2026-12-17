@@ -418,7 +418,8 @@ fun TranslateButton(
  */
 @Composable
 fun FontPickerTab(
-    vm: ReaderScreenViewModel
+    vm: ReaderScreenViewModel,
+    onSelect: () -> Unit = {}
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     
@@ -471,6 +472,7 @@ fun FontPickerTab(
                 )
                 vm.selectFont(fontId)
             }
+            onSelect()
         },
         onImportFont = { /* Import button removed */ },
         onDeleteFont = { fontId ->

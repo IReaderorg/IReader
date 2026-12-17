@@ -90,7 +90,7 @@ fun ReaderScreenTab(
                 isActive = vm::isPresetActive,
                 onPreset = vm::applyPreset,
                 fontName = vm.font.value.name,
-                onFont = vm::toggleFontPicker,
+                fontPicker = { close -> FontPickerTab(vm, onSelect = close) },
                 fontSize = vm.fontSize.value,
                 onDecrease = vm::decreaseFontSize,
                 onIncrease = vm::increaseFontSize,

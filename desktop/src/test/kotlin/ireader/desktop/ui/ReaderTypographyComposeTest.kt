@@ -1,5 +1,10 @@
 package ireader.desktop.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
+import ireader.domain.models.fonts.CustomFont
+import ireader.presentation.ui.reader.components.FontPicker
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +20,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,11 +45,11 @@ class ReaderTypographyComposeTest {
     @Test
     fun presetsAlignmentAndFontControlsRemainAccessibleAtLargeScale() = runComposeUiTest {
         val strings = LocalizeHelper()
-        val presets = ReadingPreset.getDefaultPresets(false)
+        val presets = ReadingPreset.getDefaultPresets(false).toImmutableList()
         val selected = mutableStateOf(presets.first())
-        val size = mutableStateOf(8)
+        val size = mutableIntStateOf(8)
         val alignment = mutableStateOf(PreferenceTextAlignment.Left)
-        var opened = false
+        val font = mutableStateOf("Lora")
         setContent {
             CompositionLocalProvider(LocalLocalizeHelper provides strings, LocalDensity provides Density(1f, 1.35f)) {
                 MaterialTheme {
@@ -52,8 +58,8 @@ class ReaderTypographyComposeTest {
                             presets = presets,
                             isActive = { it == selected.value },
                             onPreset = { selected.value = it },
-                            fontName = "Lora",
-                            onFont = { opened = true },
+                            fontName = font.value,
+                            fontPicker = { dismiss -> TestFontPicker(font.value, { font.value = it }, dismiss) },
                             fontSize = size.value,
                             onDecrease = { size.value-- },
                             onIncrease = { size.value++ },
@@ -68,6 +74,13 @@ class ReaderTypographyComposeTest {
         onNodeWithText(presets[1].name).performScrollTo().performClick().assertIsSelected()
         onNodeWithText(presets[1].description).assertIsDisplayed()
         onNodeWithText("Lora").performClick()
+        onNode(hasSetTextAction()).assertIsDisplayed()
+        onNodeWithText("Roboto").performScrollTo().performClick()
+        onNode(hasSetTextAction()).assertDoesNotExist()
+        onNodeWithText("Roboto").assertIsDisplayed().performClick()
+        onNode(hasSetTextAction()).assertIsDisplayed()
+        onNodeWithText("Lora").performScrollTo().performClick()
+        onNode(hasSetTextAction()).assertDoesNotExist()
         val decrease = onNodeWithContentDescription(strings.localize(Res.string.decrease))
         decrease.assertIsNotEnabled()
         onNodeWithContentDescription(strings.localize(Res.string.increase))
@@ -77,9 +90,23 @@ class ReaderTypographyComposeTest {
         center.assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
         center.assertIsSelected()
         runOnIdle {
-            assertEquals(true, opened)
+            assertEquals("Lora", font.value)
             assertEquals(8, size.value)
             assertEquals(PreferenceTextAlignment.Center, alignment.value)
         }
     }
+}
+
+@Composable
+internal fun TestFontPicker(selected: String, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    FontPicker(
+        selectedFontId = selected,
+        customFonts = emptyList(),
+        systemFonts = listOf("Lora", "Roboto", "Open Sans").map {
+            CustomFont(id = it, name = it, filePath = "", isSystemFont = true, dateAdded = 0L)
+        },
+        onFontSelected = { onSelect(it); onDismiss() },
+        onImportFont = {},
+        onDeleteFont = {}
+    )
 }

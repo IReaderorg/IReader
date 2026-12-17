@@ -1,5 +1,6 @@
 package ireader.presentation.ui.reader.viewmodel
 
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +66,6 @@ class ReaderSettingsViewModel(
     val betweenLetterSpaces = readerPreferences.betweenLetterSpaces().asStateDebounced()
     val textWeight = readerPreferences.textWeight().asStateDebounced()
     var showFontSizeAdjuster by mutableStateOf(false)
-    var showFontPicker by mutableStateOf(false)
     
     // Font list (Google Fonts)
     var fonts by mutableStateOf<List<String>>(emptyList())
@@ -259,17 +259,10 @@ class ReaderSettingsViewModel(
 
     }
     
-    /**
-     * Toggle font picker
-     */
-    fun toggleFontPicker() {
-        showFontPicker = !showFontPicker
-    }
-    
     // ==================== Reading Presets ====================
     
     // Available reading presets based on device type
-    val presets: List<ReadingPreset> = ReadingPreset.getDefaultPresets(systemInteractionService.isTablet())
+    val presets = ReadingPreset.getDefaultPresets(systemInteractionService.isTablet()).toImmutableList()
     
     // Currently selected preset (null if custom settings)
     var selectedPreset by mutableStateOf<ReadingPreset?>(null)

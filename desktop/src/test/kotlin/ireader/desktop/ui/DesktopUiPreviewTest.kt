@@ -1,5 +1,10 @@
 package ireader.desktop.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -372,6 +377,16 @@ class DesktopUiPreviewTest {
     }
 
     @Test
+    fun tappingTheFontArrowInTheReaderSheetOpensThePicker() = runComposeUiTest {
+        showPage(null) { ReadingPreview(expanded = false, settings = true) }
+        onNodeWithText("Lora").assertIsDisplayed().performTouchInput { click(centerRight - Offset(16f, 0f)) }
+        onNode(hasSetTextAction()).assertIsDisplayed()
+        onNodeWithText("Roboto").performScrollTo().performTouchInput { click() }
+        onNode(hasSetTextAction()).assertDoesNotExist()
+        onNodeWithText("Roboto").assertIsDisplayed()
+    }
+
+    @Test
     fun readingAppearanceControlsInDarkMode() = runComposeUiTest {
         showPage(null, dark = true) { ReadingPreview(expanded = false, settings = true) }
         onNodeWithText("Lora").assertIsDisplayed()
@@ -425,7 +440,8 @@ class DesktopUiPreviewTest {
     private fun BoxScope.SettingsPreview() {
         val colors = MaterialTheme.colorScheme
         Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = 0.28f)))
-        val presets = remember { ReadingPreset.getDefaultPresets(false) }
+        val presets = remember { ReadingPreset.getDefaultPresets(false).toImmutableList() }
+        val font = remember { mutableStateOf("Lora") }
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f)
                 .background(
@@ -436,12 +452,14 @@ class DesktopUiPreviewTest {
             ReaderSettingsPanel(reducedMotion = true) {
                 ReaderTypographyControls(
                     presets = presets, isActive = { it.id == "default" }, onPreset = {},
-                    fontName = "Lora", onFont = {}, fontSize = 18,
+                    fontName = font.value,
+                    fontPicker = { close -> TestFontPicker(font.value, { font.value = it }, close) },
+                    fontSize = 18,
                     onDecrease = {}, onIncrease = {},
                     alignment = PreferenceValues.PreferenceTextAlignment.Left, onAlignment = {}
                 ) {
                     SliderPreference(
-                        mutablePreferences = remember { mutableStateOf(18f) }, title = "Font Size",
+                        mutablePreferences = remember { mutableFloatStateOf(18f) }, title = "Font Size",
                         trailingFormatter = { "${it.toInt()} sp" }, valueRange = 8f..180f
                     )
                 }

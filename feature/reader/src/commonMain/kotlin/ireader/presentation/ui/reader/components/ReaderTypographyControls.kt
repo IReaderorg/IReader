@@ -1,5 +1,12 @@
 package ireader.presentation.ui.reader.components
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import ireader.presentation.core.DropdownMenu
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,19 +67,20 @@ import ireader.presentation.ui.component.components.ReaderGlassSurface
 
 @Composable
 fun ReaderTypographyControls(
-    presets: List<ReadingPreset>,
+    presets: ImmutableList<ReadingPreset>,
     isActive: (ReadingPreset) -> Boolean,
     onPreset: (ReadingPreset) -> Unit,
     fontName: String,
-    onFont: () -> Unit,
+    fontPicker: @Composable (close: () -> Unit) -> Unit,
     fontSize: Int,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
     alignment: PreferenceTextAlignment,
     onAlignment: (PreferenceTextAlignment) -> Unit,
+    modifier: Modifier = Modifier,
     fontSlider: @Composable () -> Unit
 ) {
-    Column {
+    Column(modifier) {
         Text(
             localize(Res.string.reading_presets),
             Modifier.padding(start = 20.dp, top = 16.dp, bottom = 10.dp),
@@ -88,17 +96,7 @@ fun ReaderTypographyControls(
             SizeButton(increase = true, enabled = fontSize < 40, onClick = onIncrease)
         }
         SettingLine(localize(Res.string.font)) {
-            ReaderGlassSurface {
-                Row(
-                    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onFont)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(fontName, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.width(10.dp))
-                    Icon(Icons.Default.ExpandMore, null, Modifier.size(18.dp))
-                }
-            }
+            FontDropdown(fontName, fontPicker)
         }
         SettingLine(localize(Res.string.text_align)) {
             AlignmentOptions(alignment, onAlignment)
@@ -166,7 +164,7 @@ private fun AlignmentOptions(current: PreferenceTextAlignment, onSelect: (Prefer
 
 @Composable
 private fun ReadingPresets(
-    presets: List<ReadingPreset>,
+    presets: ImmutableList<ReadingPreset>,
     isActive: (ReadingPreset) -> Boolean,
     onPreset: (ReadingPreset) -> Unit
 ) {
@@ -207,6 +205,38 @@ private fun ReadingPresets(
                     style = MaterialTheme.typography.bodySmall,
                     color = if (selected) foreground else colors.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun FontDropdown(name: String, picker: @Composable (close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(24.dp)
+    Box {
+        ReaderGlassSurface {
+            Row(
+                Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { open = true }
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(10.dp))
+                Icon(Icons.Default.ExpandMore, null, Modifier.size(18.dp))
+            }
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = shape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.width(304.dp)
+        ) {
+            // The menu measures its children with unbounded height. Bound the lazy list inside it.
+            Box(Modifier.fillMaxWidth().height(344.dp)) {
+                picker { open = false }
             }
         }
     }
