@@ -49,11 +49,13 @@ fun BrowseTopAppBar(
     scrollBehavior: TopAppBarScrollBehavior?,
     searchQuery: String,
     isSearchMode: Boolean,
+    modifier: Modifier = Modifier,
     onOpenLocalFolder: (() -> Unit)? = null,
     onClearSearch: (() -> Unit)? = null
 ) {
     AnimatedContent(
         targetState = isSearchMode,
+        modifier = modifier,
         transitionSpec = { (navigationFadeIn() togetherWith navigationFadeOut()) using null },
         label = "Browse search"
     ) { searching ->

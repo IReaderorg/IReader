@@ -2,7 +2,6 @@ package ireader.presentation.ui.home.library.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PageSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,10 +48,12 @@ import ireader.presentation.ui.component.list.BookLayoutPicker
 import ireader.presentation.ui.component.list.bookGridColumns
 import ireader.presentation.ui.component.text_related.TextSection
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.core.ui.PreferenceMutableState
 import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -101,40 +101,40 @@ fun TabsContent(
     scaffoldPadding: PaddingValues
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val columns = if (isLandscape()) vm.columnInLandscape else vm.columnInPortrait
     HorizontalPager(
         modifier = Modifier.fillMaxSize(),
-        state = pagerState,
-        pageSpacing = 0.dp,
-        userScrollEnabled = true,
-        reverseLayout = false,
-        contentPadding = PaddingValues(0.dp),
-        pageSize = PageSize.Fill,
-        key = null,
-        pageContent =  { page->
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Top,
-                contentPadding = scaffoldPadding
-            ) {
-                when (page) {
-                    0 -> FiltersPage(filters, onClick = {
-                        vm.toggleFilter(it)
-                    })
-
-                    1 -> SortPage(
-                        vm.sorting.value,
-                        onClick = vm::toggleSort,
-                        localizeHelper
-                    )
-
-                    2 -> DisplayPage(
-                        onLayoutSelected = onLayoutSelected,
-                        vm = vm
-                    )
+        state = pagerState
+    ) { page ->
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = scaffoldPadding) {
+            when (page) {
+                0 -> FiltersPage(filters, onClick = vm::toggleFilter)
+                1 -> SortPage(vm.sorting.value, vm::toggleSort, localizeHelper)
+                2 -> {
+                    displayMode(vm.layouts, columns, onLayoutSelected)
+                    section(Res.string.badge)
+                    setting(Res.string.read_chapters, vm.readBadge)
+                    setting(Res.string.unread_chapters, vm.showUnreadChaptersBadge)
+                    setting(Res.string.downloaded_chapters, vm.showDownloadedChaptersBadge)
+                    setting(Res.string.go_to_last_chapter, vm.goToLastChapterBadge)
+                    setting(Res.string.local_manga, vm.showLocalMangaBadge)
+                    setting(Res.string.language, vm.showLanguageBadge)
+                    section(Res.string.tabs)
+                    setting(Res.string.show_category_tabs, vm.showCategoryTabs)
+                    setting(Res.string.show_all_category_tab, vm.showAllCategoryTab)
+                    setting(Res.string.hide_categorized_from_all, vm.hideCategorizedFromAll)
+                    setting(Res.string.show_count_in_category_tab, vm.showCountInCategory)
+                    item {
+                        ReaderSwitchRow(
+                            title = localize(Res.string.show_resume_card),
+                            checked = vm.showResumeReadingCard.value,
+                            onCheckedChange = vm::toggleResumeReadingCard,
+                        )
+                    }
                 }
             }
         }
-    )
+    }
 }
 
 private fun LazyListScope.FiltersPage(
@@ -212,21 +212,29 @@ private fun LazyListScope.SortPage(
     }
 }
 
-
-private fun LazyListScope.DisplayPage(
-        vm: LibraryViewModel,
-        onLayoutSelected: (DisplayMode) -> Unit
-) {
+private fun LazyListScope.section(label: StringResource) {
     item {
         TextSection(
-            text = localize(Res.string.display_mode),
+            text = localize(label),
             padding = PaddingValues(vertical = 12.dp, horizontal = 20.dp),
             style = MaterialTheme.typography.bodyMedium,
             toUpper = false
         )
     }
+}
+
+private fun LazyListScope.setting(label: StringResource, preference: PreferenceMutableState<Boolean>) {
+    item { SwitchPreference(preference = preference, title = localize(label)) }
+}
+
+private fun LazyListScope.displayMode(
+    layouts: PreferenceMutableState<Long>,
+    columns: PreferenceMutableState<Int>,
+    onLayoutSelected: (DisplayMode) -> Unit
+) {
+    section(Res.string.display_mode)
     item {
-        val selected = DisplayMode.getFlag(vm.layouts.value) ?: DisplayMode.CompactGrid
+        val selected = DisplayMode.getFlag(layouts.value) ?: DisplayMode.CompactGrid
         BookLayoutPicker(selected, onLayoutSelected)
     }
     item {
@@ -234,63 +242,10 @@ private fun LazyListScope.DisplayPage(
         val defaultColumns = bookGridColumns()
         SliderPreference(
             title = localize(Res.string.columns),
-            preferenceAsInt = if (isLandscape()) vm.columnInLandscape else vm.columnInPortrait,
+            preferenceAsInt = columns,
             valueRange = 0f..10f,
             steps = 9,
             trailingFormatter = { if (it == 0f) "$automatic ($defaultColumns)" else it.toInt().toString() },
-        )
-    }
-    item {
-        TextSection(
-            text = localize(Res.string.badge),
-            padding = PaddingValues(vertical = 12.dp, horizontal = 20.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            toUpper = false
-        )
-    }
-    item {
-        SwitchPreference(preference = vm.readBadge, title = localize(Res.string.read_chapters))
-    }
-    item {
-        SwitchPreference(preference = vm.showUnreadChaptersBadge, title = localize(Res.string.unread_chapters))
-    }
-    item {
-        SwitchPreference(preference = vm.showDownloadedChaptersBadge, title = localize(Res.string.downloaded_chapters))
-    }
-    item {
-        SwitchPreference(preference = vm.goToLastChapterBadge, title = localize(Res.string.go_to_last_chapter))
-    }
-    item {
-        SwitchPreference(preference = vm.showLocalMangaBadge, title = localize(Res.string.local_manga))
-    }
-    item {
-        SwitchPreference(preference = vm.showLanguageBadge, title = localize(Res.string.language))
-    }
-    item {
-        TextSection(
-            text = localize(Res.string.tabs),
-            padding = PaddingValues(vertical = 12.dp, horizontal = 20.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            toUpper = false
-        )
-    }
-    item {
-        SwitchPreference(preference = vm.showCategoryTabs, title = localize(Res.string.show_category_tabs))
-    }
-    item {
-        SwitchPreference(preference = vm.showAllCategoryTab, title = localize(Res.string.show_all_category_tab))
-    }
-    item {
-        SwitchPreference(preference = vm.hideCategorizedFromAll, title = localize(Res.string.hide_categorized_from_all))
-    }
-    item {
-        SwitchPreference(preference = vm.showCountInCategory, title = localize(Res.string.show_count_in_category_tab))
-    }
-    item {
-        ReaderSwitchRow(
-            title = localize(Res.string.show_resume_card),
-            checked = vm.showResumeReadingCard.value,
-            onCheckedChange = vm::toggleResumeReadingCard,
         )
     }
 }

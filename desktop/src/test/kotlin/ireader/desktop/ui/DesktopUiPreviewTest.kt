@@ -523,7 +523,8 @@ class DesktopUiPreviewTest {
                     alignment = PreferenceValues.PreferenceTextAlignment.Left, onAlignment = {}
                 ) {
                     SliderPreference(
-                        mutablePreferences = remember { mutableFloatStateOf(ReaderTextDefaults.FONT_SIZE.toFloat()) }, title = "Font Size",
+                        mutablePreferences = remember { mutableFloatStateOf(ReaderTextDefaults.FONT_SIZE.toFloat()) },
+                        title = "Font Size",
                         trailingFormatter = { "${it.toInt()} sp" }, valueRange = 8f..180f
                     )
                 }
