@@ -63,7 +63,8 @@ fun ModernBookBackdrop(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopCenter,
-                modifier = Modifier.fillMaxSize().then(if (config.enableBlurEffects) Modifier.blur(18.dp) else Modifier),
+                modifier = Modifier.fillMaxSize()
+                    .then(if (config.enableBlurEffects) Modifier.blur(18.dp) else Modifier),
                 alpha = if (config.enableBlurEffects) 0.45f else 0.21f,
                 onLoading = null,
                 onError = null

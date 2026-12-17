@@ -3,12 +3,17 @@ package ireader.presentation.ui.reader.components
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import ireader.presentation.ui.core.ui.rememberClipboardCopy
@@ -42,15 +47,7 @@ fun SelectableTranslatableText(
     var selectedText by remember(text, paragraphTranslationEnabled) { mutableStateOf<String?>(null) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
-    val target = if (highlight == null) null else remember { BringIntoViewRequester() }
-    if (target != null && highlight != null) {
-        LaunchedEffect(highlight, textLayoutResult) {
-            val layout = textLayoutResult ?: return@LaunchedEffect
-            if (highlight.first in text.indices && layout.layoutInput.text.text == text) {
-                target.bringIntoView(layout.getBoundingBox(highlight.first))
-            }
-        }
-    }
+    val target = if (highlight != null) rememberMatchTarget(text, highlight.first, textLayoutResult) else null
     Box(modifier = modifier) {
         val paragraph = @Composable {
             Text(
@@ -90,6 +87,17 @@ fun SelectableTranslatableText(
             )
         }
     }
+}
+
+@Composable
+private fun rememberMatchTarget(text: String, start: Int, layout: TextLayoutResult?): BringIntoViewRequester {
+    val target = remember { BringIntoViewRequester() }
+    LaunchedEffect(text, start, layout) {
+        if (layout != null && start in text.indices && layout.layoutInput.text.text == text) {
+            target.bringIntoView(layout.getBoundingBox(start))
+        }
+    }
+    return target
 }
 
 /**

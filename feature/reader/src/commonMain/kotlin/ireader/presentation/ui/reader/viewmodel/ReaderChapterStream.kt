@@ -52,25 +52,19 @@ internal class ReaderChapterStream(anchor: Chapter, index: Int, pages: List<Page
                 hasMore = false
                 return
             }
-            repeat(count) {
-                val next = chapters.getOrNull(++index)
-                if (next == null) {
-                    hasMore = false
-                    return
+            val end = index + count.coerceIn(0, chapters.lastIndex - index)
+            while (index < end) {
+                val next = chapters[index + 1]
+                val pages = runCatching { fetch(next) }.getOrElse { error ->
+                    if (error is CancellationException || error !is Exception) throw error
+                    Log.error("Could not load the following chapter", error)
+                    emptyList()
                 }
-                val pages = fetch(next)
-                if (pages.isEmpty()) {
-                    hasMore = false
-                    return
-                }
+                if (pages.isEmpty()) break
+                index++
                 sections += ReaderChapterSection(next, pages, index, sections.last().footer + 1)
             }
-            hasMore = index < chapters.lastIndex
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            hasMore = false
-            Log.error("Could not load the following chapter", e)
+            hasMore = index == end && end < chapters.lastIndex
         } finally {
             loading = false
         }

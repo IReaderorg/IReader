@@ -51,63 +51,7 @@ fun ChapterBar(
             onSort = onSortClick,
             onDownloadRange = { vm.showChapterRangeDownloadDialog() }
         ) { close ->
-            // Load all chapters option (only for paginated sources)
-            if (vm.isPaginated) {
-                DropdownMenuItem(
-                    text = { Text(localize(Res.string.load_all_chapters)) },
-                    onClick = {
-                        close()
-                        vm.loadAllChapters()
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.SelectAll,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                )
-                HorizontalDivider()
-            }
-
-            DropdownMenuItem(
-                text = { Text(localize(Res.string.download_all_unread)) },
-                onClick = {
-                    close()
-                    vm.downloadUnreadChapters()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(localize(Res.string.download_all_un_downloaded)) },
-                onClick = {
-                    close()
-                    vm.downloadUndownloadedChapters()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(localize(Res.string.download_chapter_range)) },
-                onClick = {
-                    close()
-                    vm.showChapterRangeDownloadDialog()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(localize(Res.string.download_next_chapters)) },
-                onClick = {
-                    close()
-                    vm.showDownloadNextChaptersDialog()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(localize(Res.string.download_all)) },
-                onClick = {
-                    close()
-                    vm.book?.let { book ->
-                        vm.startDownloadService(book)
-                    }
-                }
-            )
-
+            ChapterDownloadMenu(vm, close)
         }
         AnimatedChapterPaginationBar(
             visible = vm.isPaginated,
@@ -144,10 +88,15 @@ fun ChapterActions(
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(localize(Res.string.chapters), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    localize(Res.string.chapters),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
                 Text(
                     count.toString(),
-                    modifier = Modifier.background(colors.primaryContainer, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
+                    modifier = Modifier.background(colors.primaryContainer, CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onPrimaryContainer
                 )
@@ -219,5 +168,65 @@ fun ChapterSearchField(query: String, onQueryChange: (String) -> Unit, onClose: 
             focus.clearFocus()
         },
         onClose = onClose
+    )
+}
+
+@Composable
+private fun ChapterDownloadMenu(vm: BookDetailViewModel, close: () -> Unit) {
+    // Load all chapters option (only for paginated sources)
+    if (vm.isPaginated) {
+        DropdownMenuItem(
+            text = { Text(localize(Res.string.load_all_chapters)) },
+            onClick = {
+                close()
+                vm.loadAllChapters()
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.SelectAll,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        )
+        HorizontalDivider()
+    }
+
+    DropdownMenuItem(
+        text = { Text(localize(Res.string.download_all_unread)) },
+        onClick = {
+            close()
+            vm.downloadUnreadChapters()
+        }
+    )
+    DropdownMenuItem(
+        text = { Text(localize(Res.string.download_all_un_downloaded)) },
+        onClick = {
+            close()
+            vm.downloadUndownloadedChapters()
+        }
+    )
+    DropdownMenuItem(
+        text = { Text(localize(Res.string.download_chapter_range)) },
+        onClick = {
+            close()
+            vm.showChapterRangeDownloadDialog()
+        }
+    )
+    DropdownMenuItem(
+        text = { Text(localize(Res.string.download_next_chapters)) },
+        onClick = {
+            close()
+            vm.showDownloadNextChaptersDialog()
+        }
+    )
+    DropdownMenuItem(
+        text = { Text(localize(Res.string.download_all)) },
+        onClick = {
+            close()
+            vm.book?.let { book ->
+                vm.startDownloadService(book)
+            }
+        }
     )
 }

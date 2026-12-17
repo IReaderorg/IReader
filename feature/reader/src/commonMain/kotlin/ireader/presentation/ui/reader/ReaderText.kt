@@ -114,7 +114,9 @@ fun ReaderText(
     val successState = readerState as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success
     val mode = vm.readingMode.value
     LaunchedEffect(successState?.currentChapter?.id, mode) {
-        if (successState != null && ReaderPreloadPolicy.shouldShowTransitionSpinner(mode, successState.isInstantTransition)) {
+        if (successState != null &&
+            ReaderPreloadPolicy.shouldShowTransitionSpinner(mode, successState.isInstantTransition)
+        ) {
             ReaderPreloadPolicy.awaitTransition { isTransitioning = it }
         }
     }

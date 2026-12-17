@@ -95,7 +95,8 @@ fun InfiniteScrollReaderContent(
                     modifier = Modifier,
                     index = index,
                     page = content[index],
-                    activeMatch = activeMatch?.takeIf { it.paragraph == section.start + index }?.copy(paragraph = index),
+                    activeMatch = activeMatch?.takeIf { it.paragraph == section.start + index }
+                        ?.copy(paragraph = index),
                     isLastIndex = index == content.lastIndex,
                     preferences = preferences,
                     translatedText = translation,

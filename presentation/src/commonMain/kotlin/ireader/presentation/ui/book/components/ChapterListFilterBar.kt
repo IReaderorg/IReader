@@ -93,7 +93,8 @@ fun ChapterListFilterBar(
                             val (label, color) = when (filter.value) {
                                 ChaptersFilters.Value.Included -> Res.string.chapter_filter_only to colors.primary
                                 ChaptersFilters.Value.Excluded -> Res.string.hide to colors.error
-                                ChaptersFilters.Value.Missing -> Res.string.chapter_filter_show_all to colors.onSurfaceVariant
+                                ChaptersFilters.Value.Missing ->
+                                    Res.string.chapter_filter_show_all to colors.onSurfaceVariant
                             }
                             Text(localize(label), color = color, style = MaterialTheme.typography.labelMedium)
                         },

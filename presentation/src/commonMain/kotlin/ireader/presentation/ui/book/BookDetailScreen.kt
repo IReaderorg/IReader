@@ -574,38 +574,7 @@ private fun LazyListScope.bookChapterItems(
     item(key = "chapter_bar") {
         ChapterBar(vm, chapters, onMap, onSortClick)
     }
-    val switching = vm.sourceSwitchingState
-    val sourceName = switching.betterSourceName
-    val comparison = switching.sourceComparison
-    if (switching.showBanner && sourceName != null && comparison != null) {
-        item(key = "source_banner") {
-            ireader.presentation.ui.component.SourceSwitchingBanner(
-                sourceName = sourceName,
-                chapterDifference = comparison.chapterDifference,
-                onSwitch = { vm.migrateToSource() },
-                onDismiss = { vm.dismissSourceSwitchingBanner() }
-            )
-        }
-    }
-    item(key = "filter_bar") {
-        ChapterListFilterBar(
-            filters = vm.filters.value,
-            onToggleFilter = vm::toggleFilter,
-            onRemoveFilter = vm::removeFilter
-        )
-    }
-    if (vm.searchMode) {
-        item(key = "search_field") {
-            ChapterSearchField(
-                query = vm.query.orEmpty(),
-                onQueryChange = { vm.query = it },
-                onClose = {
-                    vm.query = null
-                    vm.searchMode = false
-                }
-            )
-        }
-    }
+    chapterListOptions(vm)
     if (chapters.isEmpty() && (!vm.query.isNullOrBlank() || vm.filters.value.any {
         it.value != ireader.presentation.ui.book.viewmodel.ChaptersFilters.Value.Missing
     })) {
@@ -698,3 +667,37 @@ private fun CharacterArtSectionWrapper(
     }
 }
 
+private fun LazyListScope.chapterListOptions(vm: BookDetailViewModel) {
+    val switching = vm.sourceSwitchingState
+    val sourceName = switching.betterSourceName
+    val comparison = switching.sourceComparison
+    if (switching.showBanner && sourceName != null && comparison != null) {
+        item(key = "source_banner") {
+            ireader.presentation.ui.component.SourceSwitchingBanner(
+                sourceName = sourceName,
+                chapterDifference = comparison.chapterDifference,
+                onSwitch = { vm.migrateToSource() },
+                onDismiss = { vm.dismissSourceSwitchingBanner() }
+            )
+        }
+    }
+    item(key = "filter_bar") {
+        ChapterListFilterBar(
+            filters = vm.filters.value,
+            onToggleFilter = vm::toggleFilter,
+            onRemoveFilter = vm::removeFilter
+        )
+    }
+    if (vm.searchMode) {
+        item(key = "search_field") {
+            ChapterSearchField(
+                query = vm.query.orEmpty(),
+                onQueryChange = { vm.query = it },
+                onClose = {
+                    vm.query = null
+                    vm.searchMode = false
+                }
+            )
+        }
+    }
+}

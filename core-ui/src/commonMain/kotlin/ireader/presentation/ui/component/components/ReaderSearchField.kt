@@ -117,11 +117,14 @@ fun ReaderSearchInput(
 private fun SearchDecoration(hint: String, empty: Boolean, showIcon: Boolean, input: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (showIcon) 14.dp else 2.dp, end = 8.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .padding(start = if (showIcon) 14.dp else 2.dp, end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (showIcon) Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.primary)
+        if (showIcon) {
+            Icon(Icons.Default.Search, null, Modifier.size(20.dp), tint = colors.primary)
+        }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (empty) {
                 Text(

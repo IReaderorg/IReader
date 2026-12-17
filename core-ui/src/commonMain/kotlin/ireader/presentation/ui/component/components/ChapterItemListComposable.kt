@@ -3,7 +3,15 @@ package ireader.presentation.ui.component.components
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -63,7 +71,8 @@ fun ChapterRow(
     val subtitle = remember(chapter.dateUpload, chapter.translator) {
         buildString {
             if (chapter.dateUpload > 0) {
-                append(chapter.dateUpload.toLocalDate().date.asRelativeTimeString(PreferenceValues.RelativeTime.Seconds))
+                val date = chapter.dateUpload.toLocalDate().date
+                append(date.asRelativeTimeString(PreferenceValues.RelativeTime.Seconds))
             }
             if (chapter.translator.isNotBlank()) {
                 if (isNotEmpty()) append("  \u2022  ")
@@ -95,7 +104,10 @@ fun ChapterRow(
         if (isSelected || isLastRead || numbered) {
             Box(
                 modifier = Modifier.defaultMinSize(36.dp, 36.dp)
-                    .background(if (isSelected || isLastRead) colors.primary else colors.surfaceContainerHigh, RoundedCornerShape(12.dp))
+                    .background(
+                        if (isSelected || isLastRead) colors.primary else colors.surfaceContainerHigh,
+                        RoundedCornerShape(12.dp)
+                    )
                     .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -133,7 +145,8 @@ fun ChapterRow(
                 overflow = TextOverflow.Ellipsis
             )
             val cached = chapter.content.isNotEmpty()
-            if (subtitle.isNotEmpty() || chapter.bookmark || cached || hasTranslation || isLoading) {
+            val hasIndicator = chapter.bookmark || cached || hasTranslation || isLoading
+            if (subtitle.isNotEmpty() || hasIndicator) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -149,9 +162,15 @@ fun ChapterRow(
                         )
                     }
                     val icon = Modifier.size(16.dp)
-                    if (chapter.bookmark) Icon(Icons.Default.Bookmark, strings.localize(Res.string.bookmarked), icon, colors.primary)
-                    if (cached) Icon(Icons.Default.CheckCircle, strings.localize(Res.string.cached), icon, colors.primary)
-                    if (hasTranslation) Icon(Icons.Default.Translate, strings.localize(Res.string.translated), icon, colors.tertiary)
+                    if (chapter.bookmark) {
+                        Icon(Icons.Default.Bookmark, strings.localize(Res.string.bookmarked), icon, colors.primary)
+                    }
+                    if (cached) {
+                        Icon(Icons.Default.CheckCircle, strings.localize(Res.string.cached), icon, colors.primary)
+                    }
+                    if (hasTranslation) {
+                        Icon(Icons.Default.Translate, strings.localize(Res.string.translated), icon, colors.tertiary)
+                    }
                     if (isLoading) CircularProgressIndicator(icon, strokeWidth = 2.dp)
                 }
             }

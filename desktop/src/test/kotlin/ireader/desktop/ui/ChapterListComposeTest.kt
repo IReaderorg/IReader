@@ -8,14 +8,44 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ireader.core.source.model.Text
 import ireader.domain.models.entities.Chapter
 import ireader.i18n.LocalizeHelper
-import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.bookmarked
+import ireader.i18n.resources.cached
+import ireader.i18n.resources.chapter_filter_duplicates
+import ireader.i18n.resources.chapter_filter_locked
+import ireader.i18n.resources.chapter_filter_remove
+import ireader.i18n.resources.clear_search
+import ireader.i18n.resources.close
+import ireader.i18n.resources.download_chapters
+import ireader.i18n.resources.downloaded
+import ireader.i18n.resources.filter_and_sort
+import ireader.i18n.resources.find_current_chapter
+import ireader.i18n.resources.more_filters
+import ireader.i18n.resources.read
+import ireader.i18n.resources.search
+import ireader.i18n.resources.translated
+import ireader.i18n.resources.unread
 import ireader.presentation.ui.book.components.ChapterActions
 import ireader.presentation.ui.book.components.ChapterSearchField
 import ireader.presentation.ui.book.components.ChapterListFilterBar
@@ -56,9 +86,12 @@ class ChapterListComposeTest {
         val row = onNodeWithText(chapter.name)
         row.assertHeightIsAtLeast(96.dp).assertIsNotSelected()
         onNodeWithText("Fern", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithContentDescription(strings.localize(Res.string.bookmarked), useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithContentDescription(strings.localize(Res.string.cached), useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithContentDescription(strings.localize(Res.string.translated), useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithContentDescription(strings.localize(Res.string.bookmarked), useUnmergedTree = true)
+            .assertIsDisplayed()
+        onNodeWithContentDescription(strings.localize(Res.string.cached), useUnmergedTree = true)
+            .assertIsDisplayed()
+        onNodeWithContentDescription(strings.localize(Res.string.translated), useUnmergedTree = true)
+            .assertIsDisplayed()
         row.performClick().performSemanticsAction(SemanticsActions.OnLongClick)
         row.assertIsSelected()
         runOnIdle { assertEquals(1, opens) }
@@ -101,13 +134,16 @@ class ChapterListComposeTest {
         val strings = LocalizeHelper()
         val removed = mutableListOf<ChaptersFilters.Type>()
         val filters = ChaptersFilters.Type.entries.map {
-            ChaptersFilters(it, if (it == ChaptersFilters.Type.Locked) ChaptersFilters.Value.Excluded else ChaptersFilters.Value.Included)
+            val locked = it == ChaptersFilters.Type.Locked
+            ChaptersFilters(it, if (locked) ChaptersFilters.Value.Excluded else ChaptersFilters.Value.Included)
         }
         setContent {
             CompositionLocalProvider(LocalLocalizeHelper provides strings, LocalDensity provides Density(1f, 1.3f)) {
                 MaterialTheme {
                     Box(Modifier.width(320.dp)) {
-                        ChapterListFilterBar(filters, onToggleFilter = { error("Wrong action") }, onRemoveFilter = { removed += it })
+                        ChapterListFilterBar(
+                            filters, onToggleFilter = { error("Wrong action") }, onRemoveFilter = { removed += it }
+                        )
                     }
                 }
             }
@@ -137,7 +173,9 @@ class ChapterListComposeTest {
             CompositionLocalProvider(LocalLocalizeHelper provides strings) {
                 MaterialTheme {
                     Box(Modifier.width(320.dp)) {
-                        ChapterSearchField(query = query.value, onQueryChange = { query.value = it }, onClose = { closed = true })
+                        ChapterSearchField(
+                            query = query.value, onQueryChange = { query.value = it }, onClose = { closed = true }
+                        )
                     }
                 }
             }

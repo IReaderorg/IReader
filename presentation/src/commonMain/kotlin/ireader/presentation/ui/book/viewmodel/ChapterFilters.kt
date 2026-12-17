@@ -27,7 +27,9 @@ internal fun prepareChapters(
     sort: ChapterSort
 ): List<Chapter> {
     val active = filters.filter { it.value != ChaptersFilters.Value.Missing }
-    val duplicate = if (active.any { it.type == ChaptersFilters.Type.Duplicate }) duplicateChapterFilter(chapters) else null
+    val duplicate = if (active.any { it.type == ChaptersFilters.Type.Duplicate }) {
+        duplicateChapterFilter(chapters)
+    } else null
     val visible = if (active.isEmpty()) chapters else chapters.filter { chapter ->
         active.all { filter ->
             val matches = when (filter.type) {
@@ -42,17 +44,7 @@ internal fun prepareChapters(
             matches == (filter.value == ChaptersFilters.Value.Included)
         }
     }
-    val comparator: Comparator<Chapter> = when (sort.type) {
-        ChapterSort.Type.Default -> return if (sort.isAscending) visible else visible.asReversed()
-        ChapterSort.Type.ByName -> ChapterSorting.ByName
-        ChapterSort.Type.BySource -> ChapterSorting.BySource
-        ChapterSort.Type.ByChapterNumber -> ChapterSorting.ByNumber
-        ChapterSort.Type.DateFetched -> compareBy { it.dateFetch }
-        ChapterSort.Type.DateUpload -> compareBy { it.dateUpload }
-        ChapterSort.Type.Bookmark -> compareByDescending { it.bookmark }
-        ChapterSort.Type.Read -> compareByDescending { it.read }
-    }
-    return visible.sortedWith(if (sort.isAscending) comparator else comparator.reversed())
+    return sortChapters(visible, sort)
 }
 
 internal fun List<Chapter>.matchingChapters(query: String?): List<Chapter> =
@@ -132,4 +124,18 @@ fun ChaptersFilters.Companion.deserializeList(
             )
         }
     }
+}
+
+private fun sortChapters(visible: List<Chapter>, sort: ChapterSort): List<Chapter> {
+    val comparator: Comparator<Chapter> = when (sort.type) {
+        ChapterSort.Type.Default -> return if (sort.isAscending) visible else visible.asReversed()
+        ChapterSort.Type.ByName -> ChapterSorting.ByName
+        ChapterSort.Type.BySource -> ChapterSorting.BySource
+        ChapterSort.Type.ByChapterNumber -> ChapterSorting.ByNumber
+        ChapterSort.Type.DateFetched -> compareBy { it.dateFetch }
+        ChapterSort.Type.DateUpload -> compareBy { it.dateUpload }
+        ChapterSort.Type.Bookmark -> compareByDescending { it.bookmark }
+        ChapterSort.Type.Read -> compareByDescending { it.read }
+    }
+    return visible.sortedWith(if (sort.isAscending) comparator else comparator.reversed())
 }

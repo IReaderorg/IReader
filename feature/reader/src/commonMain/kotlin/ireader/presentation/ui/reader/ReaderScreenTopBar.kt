@@ -1,6 +1,11 @@
 package ireader.presentation.ui.reader
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -122,7 +127,6 @@ fun ReaderToolbar(
     hasChapter: Boolean = true
 ) {
     val strings = requireNotNull(LocalLocalizeHelper.current)
-    val colors = MaterialTheme.colorScheme
     ReaderControlSurface(top = true, modifier = modifier, pageColor = pageColor) {
         Column(Modifier.padding(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -140,33 +144,9 @@ fun ReaderToolbar(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (hasChapter) {
-                    if (loaded) {
-                        AppIconButton(
-                            imageVector = if (bookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            contentDescription = strings.localize(Res.string.bookmark),
-                            tint = if (bookmarked) colors.primary else colors.onSurface,
-                            onClick = onBookmark
-                        )
-                    }
-                    AppIconButton(
-                        imageVector = Icons.Default.Autorenew,
-                        contentDescription = strings.localize(Res.string.refresh),
-                        onClick = onRefresh,
-                        onLongClick = onRefreshFromRemote
+                    ChapterToolbarActions(
+                        loaded, bookmarked, expanded, onBookmark, onRefresh, onRefreshFromRemote, onExpand, onWebView
                     )
-                    if (loaded) {
-                        AppIconButton(
-                            imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.MoreHoriz,
-                            contentDescription = strings.localize(if (expanded) Res.string.close else Res.string.expand_menu),
-                            onClick = onExpand
-                        )
-                    } else if (onWebView != null) {
-                        AppIconButton(
-                            imageVector = Icons.Default.Public,
-                            contentDescription = strings.localize(Res.string.webView),
-                            onClick = onWebView
-                        )
-                    }
                 }
             }
             AnimatedVisibility(
@@ -174,44 +154,103 @@ fun ReaderToolbar(
                 enter = fadeIn(tween(120)),
                 exit = fadeOut(tween(90))
             ) {
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    AppIconButton(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = strings.localize(Res.string.find_in_chapter),
-                        onClick = onFind
-                    )
-                    AppIconButton(
-                        imageVector = Icons.Default.Translate,
-                        contentDescription = strings.localize(Res.string.translate_action),
-                        tint = if (translating) colors.primary else colors.onSurface,
-                        onClick = onTranslate
-                    )
-                    AppIconButton(
-                        imageVector = Icons.Default.Brush,
-                        contentDescription = strings.localize(Res.string.generate_chapter_art),
-                        onClick = onArt
-                    )
-                    if (onPlugins != null) {
-                        AppIconButton(
-                            imageVector = Icons.Default.Extension,
-                            contentDescription = strings.localize(Res.string.plugins),
-                            onClick = onPlugins
-                        )
-                    }
-                    if (onWebView != null) {
-                        AppIconButton(
-                            imageVector = Icons.Default.Public,
-                            contentDescription = strings.localize(Res.string.webView),
-                            onClick = onWebView
-                        )
-                    }
-                    AppIconButton(
-                        imageVector = Icons.Default.Report,
-                        contentDescription = strings.localize(Res.string.report_broken_chapter),
-                        onClick = onReport
-                    )
-                }
+                ReaderTools(translating, onFind, onTranslate, onArt, onPlugins, onWebView, onReport)
             }
         }
+    }
+}
+
+@Composable
+private fun ReaderTools(
+    translating: Boolean,
+    onFind: () -> Unit,
+    onTranslate: () -> Unit,
+    onArt: () -> Unit,
+    onPlugins: (() -> Unit)?,
+    onWebView: (() -> Unit)?,
+    onReport: () -> Unit
+) {
+    val strings = requireNotNull(LocalLocalizeHelper.current)
+    val colors = MaterialTheme.colorScheme
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        AppIconButton(
+            imageVector = Icons.Default.Search,
+            contentDescription = strings.localize(Res.string.find_in_chapter),
+            onClick = onFind
+        )
+        AppIconButton(
+            imageVector = Icons.Default.Translate,
+            contentDescription = strings.localize(Res.string.translate_action),
+            tint = if (translating) colors.primary else colors.onSurface,
+            onClick = onTranslate
+        )
+        AppIconButton(
+            imageVector = Icons.Default.Brush,
+            contentDescription = strings.localize(Res.string.generate_chapter_art),
+            onClick = onArt
+        )
+        if (onPlugins != null) {
+            AppIconButton(
+                imageVector = Icons.Default.Extension,
+                contentDescription = strings.localize(Res.string.plugins),
+                onClick = onPlugins
+            )
+        }
+        if (onWebView != null) {
+            AppIconButton(
+                imageVector = Icons.Default.Public,
+                contentDescription = strings.localize(Res.string.webView),
+                onClick = onWebView
+            )
+        }
+        AppIconButton(
+            imageVector = Icons.Default.Report,
+            contentDescription = strings.localize(Res.string.report_broken_chapter),
+            onClick = onReport
+        )
+    }
+}
+
+@Composable
+private fun ChapterToolbarActions(
+    loaded: Boolean,
+    bookmarked: Boolean,
+    expanded: Boolean,
+    onBookmark: () -> Unit,
+    onRefresh: () -> Unit,
+    onRefreshFromRemote: () -> Unit,
+    onExpand: () -> Unit,
+    onWebView: (() -> Unit)?
+) {
+    val strings = requireNotNull(LocalLocalizeHelper.current)
+    val colors = MaterialTheme.colorScheme
+    if (loaded) {
+        AppIconButton(
+            imageVector = if (bookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+            contentDescription = strings.localize(Res.string.bookmark),
+            tint = if (bookmarked) colors.primary else colors.onSurface,
+            onClick = onBookmark
+        )
+    }
+    AppIconButton(
+        imageVector = Icons.Default.Autorenew,
+        contentDescription = strings.localize(Res.string.refresh),
+        onClick = onRefresh,
+        onLongClick = onRefreshFromRemote
+    )
+    if (loaded) {
+        AppIconButton(
+            imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.MoreHoriz,
+            contentDescription = strings.localize(
+                if (expanded) Res.string.close else Res.string.expand_menu
+            ),
+            onClick = onExpand
+        )
+    } else if (onWebView != null) {
+        AppIconButton(
+            imageVector = Icons.Default.Public,
+            contentDescription = strings.localize(Res.string.webView),
+            onClick = onWebView
+        )
     }
 }

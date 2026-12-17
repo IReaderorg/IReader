@@ -56,25 +56,7 @@ fun ChaptersSliderComposable(
     val title = chapters.getOrNull(target)?.name ?: currentChapter?.name.orEmpty()
     val ordinal = if (target >= 0) "${target + 1} / ${chapters.size}" else ""
     Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = ordinal,
-                modifier = Modifier.padding(start = 8.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
-            )
-        }
+        ChapterSliderHeading(title, ordinal)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AppIconButton(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -104,5 +86,28 @@ fun ChaptersSliderComposable(
                 onClick = onNext
             )
         }
+    }
+}
+
+@Composable
+private fun ChapterSliderHeading(title: String, ordinal: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = ordinal,
+            modifier = Modifier.padding(start = 8.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1
+        )
     }
 }

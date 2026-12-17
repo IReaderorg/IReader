@@ -158,21 +158,27 @@ private fun DestinationItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
-        Icon(
-            painter = icon,
-            contentDescription = if (showLabel) null else label,
-            modifier = Modifier.size(24.dp),
-            tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+        DestinationLabel(icon, label, selected, showLabel)
+    }
+}
+
+@Composable
+private fun DestinationLabel(icon: Painter, label: String, selected: Boolean, showLabel: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Icon(
+        painter = icon,
+        contentDescription = if (showLabel) null else label,
+        modifier = Modifier.size(24.dp),
+        tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+    )
+    if (showLabel) {
+        Text(
+            text = label,
+            color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-        if (showLabel) {
-            Text(
-                text = label,
-                color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
 }

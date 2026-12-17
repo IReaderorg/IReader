@@ -2,7 +2,14 @@ package ireader.presentation.ui.reader.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.Icon
@@ -25,7 +32,14 @@ import ireader.core.icons.filled.Pause
 import ireader.core.icons.filled.Speed
 import ireader.core.icons.filled.Tune
 import ireader.domain.models.entities.Chapter
-import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
+import ireader.i18n.resources.auto_scroll
+import ireader.i18n.resources.chapters
+import ireader.i18n.resources.page
+import ireader.i18n.resources.pause
+import ireader.i18n.resources.play
+import ireader.i18n.resources.reviews
+import ireader.i18n.resources.settings
 import ireader.presentation.ui.component.animations.openRespectingPolicy
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import kotlinx.coroutines.CoroutineScope

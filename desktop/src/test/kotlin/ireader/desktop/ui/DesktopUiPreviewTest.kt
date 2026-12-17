@@ -2,6 +2,7 @@ package ireader.desktop.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -271,7 +272,9 @@ class DesktopUiPreviewTest {
                             chapter = Chapter(
                                 id = index + 6L, bookId = 1, key = "part-$index", name = title,
                                 number = index + 6f, bookmark = index == 1, translator = "R. Bell",
-                                content = if (index < 3) listOf(ireader.core.source.model.Text("Sample")) else emptyList()
+                                content = if (index < 3) {
+                                    listOf(ireader.core.source.model.Text("Sample"))
+                                } else emptyList()
                             ),
                             isLastRead = index == 1, hasTranslation = index == 2, onItemClick = {}
                         )
@@ -312,14 +315,31 @@ class DesktopUiPreviewTest {
         snapshot("reader-dark")
     }
 
+    private val searchText = listOf(
+        "The ferryman laid his pencil down. For the first time that morning he looked out to sea.",
+        "Where did you get that?",
+        "Outside, the bell rang once. The tide was already high enough to wet the planks. A boat " +
+            "that had been empty a moment earlier was pulling at its ropes.",
+        "Nell took her coat from the hook, put the coin in her pocket and opened the door."
+    ).joinToString("\n\n")
+
+    private val readingText = listOf(
+        "Through the steamed windows of the ferry office, the sea looked green as bottle glass. " +
+            "Nell put a coin on the counter and waited for the ferryman to look up.",
+        "“Last crossing was an hour ago,” he said.",
+        "She turned the coin over. Someone had scratched a map into the soft copper. A little " +
+            "island sat just beyond the mouth of the bay.",
+        "The ferryman laid his pencil down. For the first time that morning he looked out to sea.",
+        "“Where did you get that?”",
+        "Outside, the bell rang once. The tide was already high enough to wet the planks. A boat " +
+            "that had been empty a moment earlier was pulling at its ropes.",
+        "Nell took her coat from the hook, put the coin in her pocket and opened the door."
+    ).joinToString("\n\n")
+
     @Test
     fun chapterSearchAndHighlightedResult() = runComposeUiTest {
         showPage(null) {
-            val passage = "The ferryman laid his pencil down. For the first time that morning he looked out to sea.\n\n" +
-                "Where did you get that?\n\n" +
-                "Outside, the bell rang once. The tide was already high enough to wet the planks. " +
-                "A boat that had been empty a moment earlier was pulling at its ropes.\n\n" +
-                "Nell took her coat from the hook, put the coin in her pocket and opened the door."
+            val passage = searchText
             val start = passage.indexOf("sea")
             Column(Modifier.fillMaxSize()) {
                 FindInChapterBar(
@@ -365,16 +385,7 @@ class DesktopUiPreviewTest {
         }
         Box(Modifier.fillMaxSize()) {
             Text(
-                text = "Through the steamed windows of the ferry office, the sea looked green as bottle glass. " +
-                    "Nell put a coin on the counter and waited for the ferryman to look up.\n\n" +
-                    "“Last crossing was an hour ago,” he said.\n\n" +
-                    "She turned the coin over. Someone had scratched a map into the soft copper. " +
-                    "A little island sat just beyond the mouth of the bay.\n\n" +
-                    "The ferryman laid his pencil down. For the first time that morning he looked out to sea.\n\n" +
-                    "“Where did you get that?”\n\n" +
-                    "Outside, the bell rang once. The tide was already high enough to wet the planks. " +
-                    "A boat that had been empty a moment earlier was pulling at its ropes.\n\n" +
-                    "Nell took her coat from the hook, put the coin in her pocket and opened the door.",
+                text = readingText,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 22.dp),
                 fontFamily = FontFamily.Serif,
@@ -382,30 +393,7 @@ class DesktopUiPreviewTest {
                 lineHeight = 30.sp
             )
             if (settings) {
-                val colors = MaterialTheme.colorScheme
-                Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = 0.28f)))
-                val presets = remember { ReadingPreset.getDefaultPresets(false) }
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f)
-                        .background(
-                            readerSettingsSurfaceColor(),
-                            androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-                        )
-                ) {
-                    ReaderSettingsPanel(reducedMotion = true) {
-                        ReaderTypographyControls(
-                            presets = presets, isActive = { it.id == "default" }, onPreset = {},
-                            fontName = "Lora", onFont = {}, fontSize = 18,
-                            onDecrease = {}, onIncrease = {},
-                            alignment = PreferenceValues.PreferenceTextAlignment.Left, onAlignment = {}
-                        ) {
-                            SliderPreference(
-                                mutablePreferences = remember { mutableStateOf(18f) }, title = "Font Size",
-                                trailingFormatter = { "${it.toInt()} sp" }, valueRange = 8f..180f
-                            )
-                        }
-                    }
-                }
+                SettingsPreview()
                 return@Box
             }
             ReaderToolbar(
@@ -430,6 +418,34 @@ class DesktopUiPreviewTest {
                 currentPage = if (expanded) 4 else 0,
                 totalPages = if (expanded) 16 else 0
             )
+        }
+    }
+
+    @Composable
+    private fun BoxScope.SettingsPreview() {
+        val colors = MaterialTheme.colorScheme
+        Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = 0.28f)))
+        val presets = remember { ReadingPreset.getDefaultPresets(false) }
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f)
+                .background(
+                    readerSettingsSurfaceColor(),
+                    androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                )
+        ) {
+            ReaderSettingsPanel(reducedMotion = true) {
+                ReaderTypographyControls(
+                    presets = presets, isActive = { it.id == "default" }, onPreset = {},
+                    fontName = "Lora", onFont = {}, fontSize = 18,
+                    onDecrease = {}, onIncrease = {},
+                    alignment = PreferenceValues.PreferenceTextAlignment.Left, onAlignment = {}
+                ) {
+                    SliderPreference(
+                        mutablePreferences = remember { mutableStateOf(18f) }, title = "Font Size",
+                        trailingFormatter = { "${it.toInt()} sp" }, valueRange = 8f..180f
+                    )
+                }
+            }
         }
     }
 

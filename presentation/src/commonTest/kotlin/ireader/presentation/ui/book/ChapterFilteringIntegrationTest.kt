@@ -23,8 +23,12 @@ class ChapterFilteringIntegrationTest {
     @Test
     fun chapterResultsShareSourceOrderAndRespectSearchSortAndActiveFilters() {
         val first = Chapter(1, 7, "a", "Part One", read = true, dateFetch = 4)
-        val second = first.copy(id = 2, name = "Part two", read = false, dateFetch = 5, content = listOf(Text("available")))
-        val last = first.copy(id = 3, name = " PART ONE ", read = false, dateFetch = 3, content = listOf(Text("available")))
+        val second = first.copy(
+            id = 2, name = "Part two", read = false, dateFetch = 5, content = listOf(Text("available"))
+        )
+        val last = first.copy(
+            id = 3, name = " PART ONE ", read = false, dateFetch = 3, content = listOf(Text("available"))
+        )
         val state = BookDetailState.Success.empty(7).copy(chapters = persistentListOf(first, second, last))
         assertTrue(state.chapters === state.getFilteredChapters())
         val sorted = state.copy(

@@ -291,11 +291,16 @@ private fun ReadingScreenContent(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(if (vm.immersiveMode.value || state?.showFindInChapter == true) PaddingValues() else paddingValues)
+                                .padding(
+                                    if (vm.immersiveMode.value || state?.showFindInChapter == true) PaddingValues()
+                                    else paddingValues
+                                )
                         ) {
                             Column(Modifier.fillMaxSize()) {
                                 if (state?.showFindInChapter == true) {
-                                    ireader.presentation.ui.component.IBackHandler(enabled = true) { vm.toggleFindInChapter() }
+                                    ireader.presentation.ui.component.IBackHandler(enabled = true) {
+                                        vm.toggleFindInChapter()
+                                    }
                                     FindInChapterBar(
                                         state = FindInChapterState(
                                             query = state.findQuery,
@@ -660,7 +665,8 @@ private fun ReadingScreenContent(
                                     onPrev = onPrevWithReset,
                                     onChapterSelected = onChapterSelected,
                                     onPlay = onReaderPlay,
-                                    onAutoScrollToggle = if (mode == ReadingMode.Continues) vm::toggleAutoScroll else null,
+                                    onAutoScrollToggle =
+                                        if (mode == ReadingMode.Continues) vm::toggleAutoScroll else null,
                                     autoScrolling = vm.autoScrollMode,
                                     pageColor = backgroundColor,
                                     onReviews = { showChapterReviews.value = true },

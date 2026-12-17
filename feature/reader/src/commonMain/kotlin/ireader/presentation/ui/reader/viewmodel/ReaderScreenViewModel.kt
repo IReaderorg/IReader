@@ -708,7 +708,9 @@ class ReaderScreenViewModel(
                 findInPages(section?.pages ?: chapter.currentContent, query, section?.start ?: 0)
             }
             updateSuccessState { state ->
-                if (state.currentChapter.id == chapter.currentChapter.id && state.findQuery == query && state.showFindInChapter) {
+                if (state.currentChapter.id == chapter.currentChapter.id &&
+                    state.findQuery == query && state.showFindInChapter
+                ) {
                     state.copy(findMatches = matches)
                 } else state
             }
@@ -1020,7 +1022,8 @@ class ReaderScreenViewModel(
         get() = (_state.value as? ReaderState.Success)?.chapterShell ?: emptyList()
     
     val currentChapterIndex: Int
-        get() = contentVM.displayedSection()?.chapterIndex ?: (_state.value as? ReaderState.Success)?.currentChapterIndex ?: 0
+        get() = contentVM.displayedSection()?.chapterIndex
+            ?: (_state.value as? ReaderState.Success)?.currentChapterIndex ?: 0
 
     val book: Book?
         get() = (_state.value as? ReaderState.Success)?.book

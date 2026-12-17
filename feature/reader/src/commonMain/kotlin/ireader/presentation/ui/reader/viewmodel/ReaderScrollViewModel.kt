@@ -28,7 +28,8 @@ class ReaderScrollViewModel(
         writePosition = readerUseCasesAggregate.chapterRepository::updateLastPageRead
     )
 
-    val scrollPosition: MutableStateFlow<Long> = MutableStateFlow(ireader.presentation.ui.reader.ReaderConstants.DEFAULT_SCROLL_POSITION)
+    val scrollPosition: MutableStateFlow<Long> =
+        MutableStateFlow(ireader.presentation.ui.reader.ReaderConstants.DEFAULT_SCROLL_POSITION)
     val autoScrollEnabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val autoScrollSpeed: MutableStateFlow<Float> = MutableStateFlow(0f)
     val readingTimeMs: MutableStateFlow<Long> = MutableStateFlow(0L)

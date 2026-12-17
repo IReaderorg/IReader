@@ -95,7 +95,8 @@ fun ModernBookHeader(
                             onClick = { if (book.title.isNotBlank()) onTitle(book.title) },
                             onLongClick = { if (book.title.isNotBlank()) onCopyTitle(book.title) }
                         ),
-                        style = if (largeType) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        style = if (largeType) MaterialTheme.typography.titleMedium
+                            else MaterialTheme.typography.titleLarge,
                         color = colors.onSurface,
                         fontWeight = FontWeight.Bold,
                         maxLines = 4,
@@ -153,7 +154,9 @@ private fun BookStatus(status: Long, archived: Boolean) {
                 else -> Icons.Default.Info
             }
             Icon(icon, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(14.dp))
-            Text(strings.localize(label), style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer)
+            Text(
+                strings.localize(label), style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer
+            )
         }
         if (archived) {
             Row(
@@ -162,8 +165,15 @@ private fun BookStatus(status: Long, archived: Boolean) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Icon(Icons.Default.Archive, contentDescription = null, tint = colors.onTertiaryContainer, modifier = Modifier.size(14.dp))
-                Text(strings.localize(Res.string.archived), style = MaterialTheme.typography.labelMedium, color = colors.onTertiaryContainer)
+                Icon(
+                    Icons.Default.Archive, contentDescription = null,
+                    tint = colors.onTertiaryContainer, modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    strings.localize(Res.string.archived),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onTertiaryContainer
+                )
             }
         }
     }

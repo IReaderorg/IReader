@@ -74,6 +74,8 @@ class ReaderToolbarComposeTest {
         onNodeWithContentDescription("Close").performClick()
         onNodeWithContentDescription("Plugins").assertDoesNotExist()
         onNodeWithContentDescription("Return to previous screen").performClick()
-        assertEquals(listOf("bookmark", "find", "translate", "report", "art", "plugins", "web", "remote", "back"), events)
+        assertEquals(
+            listOf("bookmark", "find", "translate", "report", "art", "plugins", "web", "remote", "back"), events
+        )
     }
 }

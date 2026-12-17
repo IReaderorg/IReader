@@ -118,7 +118,9 @@ fun ModernBookSummary(
 private fun ModernGenreChip(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+        modifier = modifier.background(
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f), RoundedCornerShape(12.dp)
+        )
             .padding(horizontal = 12.dp, vertical = 7.dp),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSecondaryContainer

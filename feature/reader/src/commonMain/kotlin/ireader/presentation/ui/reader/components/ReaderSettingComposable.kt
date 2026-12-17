@@ -42,17 +42,7 @@ import ireader.presentation.ui.component.components.Build
 import ireader.presentation.ui.component.components.Components
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
-
 import ireader.i18n.resources.Res
-
-// The settings screen and the reader edit the same stored values.
-object ReaderSliderRanges {
-    val fontSize = 8f..180f
-    val paragraphIndent = 0f..100f
-    val paragraphDistance = 0f..10f
-    val lineHeight = 22f..100f
-    val autoScrollOffset = 1f..20f
-}
 
 /**
  * The footer clock is only offered where it is most useful: page mode hides the
