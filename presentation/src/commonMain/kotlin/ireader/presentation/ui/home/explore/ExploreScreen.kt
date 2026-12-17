@@ -39,6 +39,7 @@ import ireader.presentation.ui.component.SimpleCategoryDialog
 import ireader.presentation.ui.component.components.BookShimmerLoading
 import ireader.presentation.ui.component.isLandscape
 import ireader.presentation.ui.component.list.BookViewportEffects
+import ireader.presentation.ui.component.list.bookGridColumns
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.viewmodel.ExploreDialog
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
@@ -104,18 +105,18 @@ fun ExploreScreen(
         }
     }
     
-    // Calculate columns based on layout and orientation
-    val columns by if (state.layout != DisplayMode.List) {
-        val isLandscape = isLandscape()
-        with(rememberCoroutineScope()) {
-            remember(isLandscape, state.layout) {
-                getColumnsForOrientation(isLandscape)
-            }.collectAsState(initial = 2)
-        }
+    val columns = if (state.layout == DisplayMode.List) {
+        0
     } else {
-        remember { mutableStateOf(0) }
+        val landscape = isLandscape()
+        key(state.layout, landscape) {
+            // Leave the old preference subscription behind when rotating or changing the layout.
+            val scope = rememberCoroutineScope()
+            val preferred by remember { scope.getColumnsForOrientation(landscape) }.collectAsState()
+            bookGridColumns(preferred)
+        }
     }
-    
+
     Scaffold(
         modifier = modifier,
         floatingActionButtonPosition = FabPosition.End,

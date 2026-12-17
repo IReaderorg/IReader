@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.first
 
 /** Observe only the displayed layout, outside composition. A page is requested once per batch of books. */
 @Composable
-internal fun BookViewportEffects(
+fun BookViewportEffects(
     list: LazyListState,
     grid: LazyGridState,
     isList: Boolean,

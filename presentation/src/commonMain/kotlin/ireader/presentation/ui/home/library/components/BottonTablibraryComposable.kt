@@ -1,5 +1,7 @@
 package ireader.presentation.ui.home.library.components
-import ireader.presentation.ui.component.components.IReaderSlider
+import ireader.presentation.ui.component.components.SliderPreference
+import ireader.presentation.ui.component.isLandscape
+import ireader.presentation.ui.component.list.bookGridColumns
 
 import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.ui.component.animations.expandVertically
@@ -313,21 +315,14 @@ private fun LazyListScope.DispalyPage(
         }
     }
     item {
-        TextSection(
-            text = localize(Res.string.columns),
-            padding = PaddingValues(vertical = 12.dp, horizontal = 20.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            toUpper = false
-        )
-    }
-    item {
-        IReaderSlider(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            value = vm.columnInPortrait.lazyValue.toFloat().coerceIn(1f, 10f),
-            onValueChange = {
-                vm.columnInPortrait.lazyValue = it.toInt().coerceIn(1, 10)
-            },
-            valueRange = 1f..10f
+        val automatic = localize(Res.string.auto)
+        val defaultColumns = bookGridColumns()
+        SliderPreference(
+            title = localize(Res.string.columns),
+            preferenceAsInt = if (isLandscape()) vm.columnInLandscape else vm.columnInPortrait,
+            valueRange = 0f..10f,
+            steps = 9,
+            trailingFormatter = { if (it == 0f) "$automatic ($defaultColumns)" else it.toInt().toString() },
         )
     }
     item {

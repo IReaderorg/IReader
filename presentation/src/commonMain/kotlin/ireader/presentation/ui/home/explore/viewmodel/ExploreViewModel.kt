@@ -25,7 +25,6 @@ import ireader.presentation.ui.core.viewmodel.BaseViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,15 +32,12 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.min
 
 /**
  * ViewModel for the Explore screen following Mihon's StateScreenModel pattern.
@@ -707,37 +703,12 @@ class ExploreViewModel(
         }
     }
     
-    /**
-     * Get columns for orientation with proper flow handling
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun getColumnsForOrientation(isLandscape: Boolean, scope: CoroutineScope): StateFlow<Int> {
-        val layout = _state.value.layout
-        val defaultColumns = if (isLandscape) {
-            if (layout == DisplayMode.ComfortableGrid) 3 else 2
-        } else {
-            2
-        }
-        
-        val columns = if (isLandscape) {
-            libraryPreferences.columnsInLandscape()
-        } else {
-            if (layout == DisplayMode.ComfortableGrid) {
-                libraryPreferences.columnsInPortrait()
-            } else {
-                libraryPreferences.columnsInPortraitCompact()
-            }
-        }.stateIn(scope)
-        
-        return if (layout != DisplayMode.ComfortableGrid) {
-            val maxColumns = if (isLandscape) 3 else 2
-            columns.mapLatest { min(it, maxColumns) }
-                .stateIn(scope, SharingStarted.Eagerly, defaultColumns)
-        } else {
-            columns
-        }
-    }
-    
+    fun getColumnsForOrientation(isLandscape: Boolean, scope: CoroutineScope): StateFlow<Int> =
+        libraryPreferences.gridColumns(
+            landscape = isLandscape,
+            compact = layout != DisplayMode.ComfortableGrid,
+        ).stateIn(scope)
+
     /**
      * Open local folder action
      */

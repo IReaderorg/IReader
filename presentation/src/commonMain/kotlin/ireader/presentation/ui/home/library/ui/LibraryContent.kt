@@ -12,13 +12,15 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.BookItem
+import ireader.presentation.ui.component.isLandscape
+import ireader.presentation.ui.component.list.bookGridColumns
 import ireader.presentation.ui.home.library.components.ScrollableTabs
 import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
 import ireader.presentation.ui.home.library.viewmodel.PaginationState
@@ -44,6 +46,7 @@ fun LibraryContent(
     onPrefetch: (List<Long>) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val columns = bookGridColumns(if (isLandscape()) state.columnsInLandscape else state.columnsInPortrait)
     Box(modifier.fillMaxSize()) {
         if (state.inSearchMode && !state.searchQuery.isNullOrBlank()) {
             LibrarySearchResults(
@@ -54,8 +57,7 @@ fun LibraryContent(
                 onLongClick = onLongBook,
                 goToLatestChapter = goToLatestChapter,
                 display = display,
-                columnsInPortrait = state.columnsInPortrait,
-                columnsInLandscape = state.columnsInLandscape
+                columns = columns
             )
             return@Box
         }
@@ -86,8 +88,7 @@ fun LibraryContent(
                 selection = state.selectedBookIds.toList(),
                 currentPage = state.selectedCategoryIndex,
                 display = display,
-                columnsInPortrait = state.columnsInPortrait,
-                columnsInLandscape = state.columnsInLandscape,
+                columns = columns,
                 onSaveScrollPosition = onSaveScrollPosition,
                 getScrollPosition = getScrollPosition,
                 onLoadMore = onLoadMore,

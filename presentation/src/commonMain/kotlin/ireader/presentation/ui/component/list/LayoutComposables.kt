@@ -7,11 +7,16 @@ import androidx.compose.ui.Modifier
 import ireader.core.source.Source
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
+import ireader.domain.preferences.prefs.LibraryPreferences
+import ireader.presentation.ui.component.isTableUi
 import ireader.presentation.ui.component.list.layouts.ComfortableGridLayout
 import ireader.presentation.ui.component.list.layouts.CompactGridLayoutComposable
 import ireader.presentation.ui.component.list.layouts.CoverOnlyGrid
 import ireader.presentation.ui.component.list.layouts.LinearListDisplay
 
+@Composable
+fun bookGridColumns(preference: Int = LibraryPreferences.AUTO_COLUMNS): Int =
+    LibraryPreferences.resolveColumns(preference, largeScreen = isTableUi())
 
 @Composable
 fun LayoutComposable(

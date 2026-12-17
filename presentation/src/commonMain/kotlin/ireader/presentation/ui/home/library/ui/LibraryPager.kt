@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.CategoryWithCount
-import ireader.presentation.ui.component.isLandscape
 import ireader.presentation.ui.component.list.BookViewportEffects
 import ireader.presentation.ui.component.list.LayoutComposable
 import ireader.presentation.ui.component.list.scrollbars.ILazyColumnScrollbar
@@ -41,8 +40,7 @@ internal fun LibraryPager(
     currentPage: Int,
     booksForPage: @Composable (page: Int) -> State<List<BookItem>>,
     display: LibraryDisplayOptions,
-    columnsInPortrait: Int = 3,
-    columnsInLandscape: Int = 5,
+    columns: Int,
     onSaveScrollPosition: (categoryId: Long, index: Int, offset: Int) -> Unit = { _, _, _ -> },
     getScrollPosition: (categoryId: Long) -> Pair<Int, Int> = { 0 to 0 },
     onPrefetch: (List<Long>) -> Unit,
@@ -50,7 +48,6 @@ internal fun LibraryPager(
     getPaginationState: (categoryId: Long) -> PaginationState = { PaginationState() },
 ) {
     val isList = layout == DisplayMode.List
-    val columns = if (isLandscape()) columnsInLandscape else columnsInPortrait
 
     HorizontalPager(
         state = pagerState,

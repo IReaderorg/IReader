@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
@@ -25,10 +26,10 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.library.ui.LibraryContent
 import ireader.presentation.ui.home.library.ui.LibraryDisplayOptions
 import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
-import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.collections.immutable.persistentListOf
 
 @OptIn(ExperimentalTestApi::class)
 class LibraryBrowsingComposeTest {
@@ -45,8 +46,6 @@ class LibraryBrowsingComposeTest {
             categories = persistentListOf(CategoryWithCount(Category(id = 5, name = "All"), 60)),
             isLoading = false,
             layout = layout,
-            columnsInPortrait = 3,
-            columnsInLandscape = 3
         )
         val page = mutableStateOf(library)
         val positions = mutableMapOf<Long, Pair<Int, Int>>()
@@ -74,6 +73,11 @@ class LibraryBrowsingComposeTest {
                     }
                 }
             }
+        }
+        if (layout == DisplayMode.CompactGrid) {
+            val first = onNodeWithText("Book 0").getUnclippedBoundsInRoot()
+            assertEquals(first.top, onNodeWithText("Book 2").getUnclippedBoundsInRoot().top)
+            assertTrue(onNodeWithText("Book 3").getUnclippedBoundsInRoot().top > first.top)
         }
         onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(24)
         onNodeWithText("Book 24").assertIsDisplayed()

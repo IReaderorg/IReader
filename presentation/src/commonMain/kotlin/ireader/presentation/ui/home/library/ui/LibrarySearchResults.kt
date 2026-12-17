@@ -11,7 +11,6 @@ import ireader.domain.models.entities.BookItem
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.no_results_found
-import ireader.presentation.ui.component.isLandscape
 import ireader.presentation.ui.component.list.LayoutComposable
 
 /**
@@ -27,8 +26,7 @@ internal fun LibrarySearchResults(
     onLongClick: (BookItem) -> Unit,
     goToLatestChapter: (BookItem) -> Unit,
     display: LibraryDisplayOptions,
-    columnsInPortrait: Int,
-    columnsInLandscape: Int
+    columns: Int
 ) {
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
@@ -55,6 +53,6 @@ internal fun LibrarySearchResults(
         showUnreadChaptersBadge = display.showUnreadChaptersBadge,
         showLocalMangaBadge = display.showLocalMangaBadge,
         showLanguageBadge = display.showLanguageBadge,
-        columns = if (isLandscape()) columnsInLandscape else columnsInPortrait
+        columns = columns
     )
 }
