@@ -6,7 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -374,11 +374,11 @@ class LibraryController(
     }
     
     /**
-     * Release all resources. Call when the controller is no longer needed.
+     * Cancel library work. Join the returned job before closing the underlying database.
      */
-    fun release() {
+    fun release(): Job {
         Log.debug { "$TAG: release()" }
         cleanup()
-        scope.cancel()
+        return scope.coroutineContext.job.also { it.cancel() }
     }
 }
