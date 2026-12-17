@@ -34,11 +34,16 @@ import ireader.presentation.core.di.presentationPlatformModule
 import ireader.presentation.ui.home.history.viewmodel.HistoryViewModel
 import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import ireader.presentation.ui.home.updates.viewmodel.UpdatesViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * Full-graph Koin DI verification across `:data`, `:domain`, `:presentation`, and `:desktop`.
@@ -83,6 +88,7 @@ class FullKoinGraphVerificationTest {
             )
         }
 
+        val screenJobs = mutableListOf<Job>()
         try {
             val koin = app.koin
 
@@ -101,12 +107,16 @@ class FullKoinGraphVerificationTest {
             assertNotNull(koin.get<CatalogStore>())
 
             // Presentation ViewModels (full multi-layer dependency chain)
-            assertNotNull(koin.get<LibraryViewModel>())
-            assertNotNull(koin.get<HistoryViewModel>())
-            assertNotNull(koin.get<UpdatesViewModel>())
+            screenJobs += koin.get<LibraryViewModel>().scope.coroutineContext.job
+            screenJobs += koin.get<HistoryViewModel>().scope.coroutineContext.job
+            screenJobs += koin.get<UpdatesViewModel>().scope.coroutineContext.job
         } finally {
+            // Resolving directly from Koin leaves these scopes without a ViewModelStore owner.
+            screenJobs.forEach { it.cancel() }
+            runBlocking { screenJobs.joinAll() }
             stopKoin()
             inMemoryDriver.close()
         }
+        assertTrue(screenJobs.all { it.isCompleted }, "Screen work outlived the in-memory database")
     }
 }
