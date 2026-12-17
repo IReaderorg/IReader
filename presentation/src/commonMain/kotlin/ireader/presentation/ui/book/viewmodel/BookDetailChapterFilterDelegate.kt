@@ -88,20 +88,19 @@ class BookDetailChapterFilterDelegate(
         readerPreferences.chapterSortAscending(bookId).set(sort.isAscending)
     }
 
-    fun toggleFilter(type: ChaptersFilters.Type) {
-        val newFilters = filters.value.map { filterState ->
-            if (type == filterState.type) {
-                ChaptersFilters(
-                    type,
-                    when (filterState.value) {
-                        ChaptersFilters.Value.Included -> ChaptersFilters.Value.Excluded
-                        ChaptersFilters.Value.Excluded -> ChaptersFilters.Value.Missing
-                        ChaptersFilters.Value.Missing -> ChaptersFilters.Value.Included
-                    },
-                )
-            } else {
-                filterState
-            }
+    fun removeFilter(type: ChaptersFilters.Type) = changeFilter(type) { ChaptersFilters.Value.Missing }
+
+    fun toggleFilter(type: ChaptersFilters.Type) = changeFilter(type) { value ->
+        when (value) {
+            ChaptersFilters.Value.Included -> ChaptersFilters.Value.Excluded
+            ChaptersFilters.Value.Excluded -> ChaptersFilters.Value.Missing
+            ChaptersFilters.Value.Missing -> ChaptersFilters.Value.Included
+        }
+    }
+
+    private fun changeFilter(type: ChaptersFilters.Type, change: (ChaptersFilters.Value) -> ChaptersFilters.Value) {
+        val newFilters = filters.value.map { filter ->
+            if (type == filter.type) filter.copy(value = change(filter.value)) else filter
         }
         filters.value = newFilters
         readerPreferences.chapterFilters(bookIdProvider()).set(newFilters.serialize())

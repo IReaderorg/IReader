@@ -1,173 +1,104 @@
 package ireader.presentation.ui.book.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.Close
-import ireader.core.icons.filled.FilterList
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Close
+import ireader.core.icons.filled.FilterList
 import ireader.i18n.localize
-import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.core.DropdownMenu
 import ireader.presentation.ui.book.viewmodel.ChaptersFilters
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.component.components.ReaderGlassSurface
 
 @Composable
 fun ChapterListFilterBar(
     filters: List<ChaptersFilters>,
     onToggleFilter: (ChaptersFilters.Type) -> Unit,
+    onRemoveFilter: (ChaptersFilters.Type) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    var showFilterMenu by remember { mutableStateOf(false) }
-    
-    // Cache filter lookup map for O(1) access instead of O(n) find on each iteration
-    val filtersByType = remember(filters) { filters.associateBy { it.type } }
-    
-    // Count active filters
-    val activeFilterCount = remember(filters) { filters.count { it.value != ChaptersFilters.Value.Missing } }
-    
-    // Only show if there are active filters or user wants to add filters
-    if (activeFilterCount > 0 || showFilterMenu) {
-        Surface(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-            tonalElevation = 0.dp
+    var expanded by remember { mutableStateOf(false) }
+    val active = remember(filters) { filters.filter { it.value != ChaptersFilters.Value.Missing } }
+    if (active.isEmpty() && !expanded) return
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Filter chips for quick access
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f)
+            active.forEach { filter ->
+                val label = filterLabel(filter.type)
+                val remove = localize(Res.string.chapter_filter_remove, label)
+                val excluded = filter.value == ChaptersFilters.Value.Excluded
+                val colors = MaterialTheme.colorScheme
+                ReaderGlassSurface(
+                    containerColor = if (excluded) colors.surfaceContainerHighest else colors.primaryContainer,
+                    contentColor = if (excluded) colors.onSurface else colors.onPrimaryContainer
                 ) {
-                    // Hide Read Chapters chip
-                    val hideReadFilter = filtersByType[ChaptersFilters.Type.Read]
-                    if (hideReadFilter?.value == ChaptersFilters.Value.Excluded) {
-                        CompactFilterChip(
-                            label = localizeHelper.localize(Res.string.hide_read),
-                            onClick = { onToggleFilter(ChaptersFilters.Type.Read) }
-                        )
-                    }
-                    
-                    // Hide Duplicate Chapters chip
-                    val hideDuplicateFilter = filtersByType[ChaptersFilters.Type.Duplicate]
-                    if (hideDuplicateFilter?.value == ChaptersFilters.Value.Excluded) {
-                        CompactFilterChip(
-                            label = localizeHelper.localize(Res.string.hide_duplicates),
-                            onClick = { onToggleFilter(ChaptersFilters.Type.Duplicate) }
-                        )
-                    }
-                    
-                    // Hide Locked Chapters chip
-                    val hideLockedFilter = filtersByType[ChaptersFilters.Type.Locked]
-                    if (hideLockedFilter?.value == ChaptersFilters.Value.Excluded) {
-                        CompactFilterChip(
-                            label = "Hide Locked",
-                            onClick = { onToggleFilter(ChaptersFilters.Type.Locked) }
-                        )
-                    }
-                    
-                    // Show other active filters
-                    filters.forEach { filter ->
-                        if (filter.value == ChaptersFilters.Value.Included && 
-                            filter.type != ChaptersFilters.Type.Read && 
-                            filter.type != ChaptersFilters.Type.Duplicate &&
-                            filter.type != ChaptersFilters.Type.Locked) {
-                            CompactFilterChip(
-                                label = getShortFilterLabel(filter.type),
-                                onClick = { onToggleFilter(filter.type) }
-                            )
-                        }
-                    }
-                }
-                
-                // Filter menu button with badge
-                Box {
-                    FilledTonalIconButton(
-                        onClick = { showFilterMenu = true },
-                        modifier = Modifier.size(32.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    ) {
-                        BadgedBox(
-                            badge = {
-                                if (activeFilterCount > 0) {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.offset(x = 4.dp, y = (-4).dp)
-                                    ) {
-                                        Text(
-                                            text = activeFilterCount.toString(),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontSize = 9.sp
-                                        )
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FilterList,
-                                contentDescription = localizeHelper.localize(Res.string.more_filters),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                    
-                    DropdownMenu(
-                        expanded = showFilterMenu,
-                        onDismissRequest = { showFilterMenu = false }
+                    Row(
+                        Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { onRemoveFilter(filter.type) }
+                            .semantics { contentDescription = remove }
+                            .padding(horizontal = 14.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = localizeHelper.localize(Res.string.chapter_filters),
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            if (excluded) localize(Res.string.chapter_filter_hide_item, label) else label,
+                            modifier = Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.labelLarge
                         )
-                        HorizontalDivider()
-                        
-                        filters.forEach { filter ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(getFilterLabel(filter.type))
-                                        Text(
-                                            text = getFilterValueLabel(filter.value),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = when (filter.value) {
-                                                ChaptersFilters.Value.Included -> MaterialTheme.colorScheme.primary
-                                                ChaptersFilters.Value.Excluded -> MaterialTheme.colorScheme.error
-                                                ChaptersFilters.Value.Missing -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            }
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    onToggleFilter(filter.type)
-                                }
-                            )
-                        }
+                        Icon(Icons.Default.Close, null, Modifier.size(16.dp))
                     }
+                }
+            }
+        }
+        Box {
+            ReaderGlassSurface(contentColor = MaterialTheme.colorScheme.primary) {
+                Row(
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .clickable(role = Role.Button) { expanded = true }
+                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.FilterList, localize(Res.string.more_filters), Modifier.size(20.dp))
+                    if (active.isNotEmpty()) Text(active.size.toString(), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                Text(
+                    localize(Res.string.chapter_filters),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                HorizontalDivider()
+                filters.forEach { filter ->
+                    DropdownMenuItem(
+                        text = { Text(filterLabel(filter.type)) },
+                        trailingIcon = {
+                            val colors = MaterialTheme.colorScheme
+                            val (label, color) = when (filter.value) {
+                                ChaptersFilters.Value.Included -> Res.string.chapter_filter_only to colors.primary
+                                ChaptersFilters.Value.Excluded -> Res.string.hide to colors.error
+                                ChaptersFilters.Value.Missing -> Res.string.chapter_filter_show_all to colors.onSurfaceVariant
+                            }
+                            Text(localize(label), color = color, style = MaterialTheme.typography.labelMedium)
+                        },
+                        onClick = { onToggleFilter(filter.type) }
+                    )
                 }
             }
         }
@@ -175,68 +106,13 @@ fun ChapterListFilterBar(
 }
 
 @Composable
-private fun CompactFilterChip(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontSize = 11.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
-            )
-            Icon(
-                imageVector = ireader.core.icons.Icons.Default.Close,
-                contentDescription = localizeHelper.localize(Res.string.remove_filter),
-                modifier = Modifier.size(12.dp)
-            )
-        }
+private fun filterLabel(type: ChaptersFilters.Type) = localize(
+    when (type) {
+        ChaptersFilters.Type.Unread -> Res.string.unread
+        ChaptersFilters.Type.Read -> Res.string.read
+        ChaptersFilters.Type.Bookmarked -> Res.string.bookmarked
+        ChaptersFilters.Type.Downloaded -> Res.string.downloaded
+        ChaptersFilters.Type.Duplicate -> Res.string.chapter_filter_duplicates
+        ChaptersFilters.Type.Locked -> Res.string.chapter_filter_locked
     }
-}
-
-@Composable
-private fun getFilterLabel(type: ChaptersFilters.Type): String {
-    return when (type) {
-        ChaptersFilters.Type.Unread -> "Unread Chapters"
-        ChaptersFilters.Type.Downloaded -> "Downloaded Chapters"
-        ChaptersFilters.Type.Bookmarked -> "Bookmarked Chapters"
-        ChaptersFilters.Type.Read -> "Read Chapters"
-        ChaptersFilters.Type.Duplicate -> "Duplicate Chapters"
-        ChaptersFilters.Type.Locked -> "Locked Chapters"
-    }
-}
-
-@Composable
-private fun getShortFilterLabel(type: ChaptersFilters.Type): String {
-    return when (type) {
-        ChaptersFilters.Type.Unread -> "Unread"
-        ChaptersFilters.Type.Downloaded -> "Downloaded"
-        ChaptersFilters.Type.Bookmarked -> "Bookmarked"
-        ChaptersFilters.Type.Read -> "Read"
-        ChaptersFilters.Type.Duplicate -> "Duplicates"
-        ChaptersFilters.Type.Locked -> "Locked"
-    }
-}
-
-@Composable
-private fun getFilterValueLabel(value: ChaptersFilters.Value): String {
-    return when (value) {
-        ChaptersFilters.Value.Included -> "Show Only"
-        ChaptersFilters.Value.Excluded -> "Hide"
-        ChaptersFilters.Value.Missing -> "Show All"
-    }
-}
+)

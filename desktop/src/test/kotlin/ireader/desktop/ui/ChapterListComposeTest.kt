@@ -17,10 +17,14 @@ import ireader.domain.models.entities.Chapter
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.resources.*
 import ireader.presentation.ui.book.components.ChapterActions
+import ireader.presentation.ui.book.components.ChapterSearchField
+import ireader.presentation.ui.book.components.ChapterListFilterBar
+import ireader.presentation.ui.book.viewmodel.ChaptersFilters
 import ireader.presentation.ui.component.components.ChapterRow
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ChapterListComposeTest {
@@ -90,5 +94,67 @@ class ChapterListComposeTest {
             .assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             .performSemanticsAction(SemanticsActions.OnLongClick)
         runOnIdle { assertEquals(listOf("search", "locate", "sort", "range"), invoked) }
+    }
+
+    @Test
+    fun activeFiltersWrapWithoutDroppingAnyStateAndEachChipClearsItsOwnFilter() = runComposeUiTest {
+        val strings = LocalizeHelper()
+        val removed = mutableListOf<ChaptersFilters.Type>()
+        val filters = ChaptersFilters.Type.entries.map {
+            ChaptersFilters(it, if (it == ChaptersFilters.Type.Locked) ChaptersFilters.Value.Excluded else ChaptersFilters.Value.Included)
+        }
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings, LocalDensity provides Density(1f, 1.3f)) {
+                MaterialTheme {
+                    Box(Modifier.width(320.dp)) {
+                        ChapterListFilterBar(filters, onToggleFilter = { error("Wrong action") }, onRemoveFilter = { removed += it })
+                    }
+                }
+            }
+        }
+        val labels = listOf(
+            Res.string.unread, Res.string.downloaded, Res.string.bookmarked, Res.string.read,
+            Res.string.chapter_filter_duplicates, Res.string.chapter_filter_locked
+        )
+        for (label in labels) {
+            val description = strings.localize(Res.string.chapter_filter_remove, strings.localize(label))
+            onNodeWithContentDescription(description).assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+        }
+        val more = strings.localize(Res.string.more_filters)
+        onNodeWithContentDescription(more).assertWidthIsAtLeast(48.dp)
+        val icon = onNodeWithContentDescription(more, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val count = onNodeWithText(filters.size.toString(), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(count.left >= icon.right + 4.dp, "The count must sit beside the filter icon at large text sizes")
+        runOnIdle { assertEquals(ChaptersFilters.Type.entries.toList(), removed) }
+    }
+
+    @Test
+    fun confirmingAChapterSearchKeepsTheMatchingRowsAndClearAndCloseAreDistinct() = runComposeUiTest {
+        val strings = LocalizeHelper()
+        val query = mutableStateOf("")
+        var closed = false
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    Box(Modifier.width(320.dp)) {
+                        ChapterSearchField(query = query.value, onQueryChange = { query.value = it }, onClose = { closed = true })
+                    }
+                }
+            }
+        }
+        val field = onNode(hasSetTextAction())
+        field.assertIsFocused().performTextInput("Harbour")
+        field.performImeAction()
+        runOnIdle {
+            assertEquals("Harbour", query.value)
+            assertEquals(false, closed)
+        }
+        onNodeWithContentDescription(strings.localize(Res.string.clear_search)).performClick()
+        field.assertIsFocused()
+        onNodeWithContentDescription(strings.localize(Res.string.close)).performClick()
+        runOnIdle {
+            assertEquals("", query.value)
+            assertEquals(true, closed)
+        }
     }
 }

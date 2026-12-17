@@ -886,6 +886,7 @@ class BookDetailViewModel(
     fun saveScrollPosition(index: Int, offset: Int) = chapterFilterDelegate.saveScrollPosition(index, offset)
     fun resetScrollPosition() = chapterFilterDelegate.resetScrollPosition()
     fun toggleFilter(type: ChaptersFilters.Type) = chapterFilterDelegate.toggleFilter(type)
+    fun removeFilter(type: ChaptersFilters.Type) = chapterFilterDelegate.removeFilter(type)
     fun toggleSort(type: ChapterSort.Type) = chapterFilterDelegate.toggleSort(type)
     
     // ==================== Summary & Recommendations ====================

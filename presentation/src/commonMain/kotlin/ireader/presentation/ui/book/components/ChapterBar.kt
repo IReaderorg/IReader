@@ -26,6 +26,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderSearchField
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 @Composable
 fun ChapterBar(
@@ -200,4 +203,21 @@ private fun ChapterAction(
     ) {
         Icon(icon, label, Modifier.size(20.dp), if (active) colors.onPrimary else colors.onSurface)
     }
+}
+
+@Composable
+fun ChapterSearchField(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    ReaderSearchField(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        query = query,
+        hint = localize(Res.string.chapter_search_hint),
+        onValueChange = onQueryChange,
+        onConfirm = {
+            keyboard?.hide()
+            focus.clearFocus()
+        },
+        onClose = onClose
+    )
 }

@@ -43,6 +43,25 @@ class BookDetailChapterFilterDelegateTest {
     }
 
     @Test
+    fun removingAnActiveFilterDoesNotReverseItOrChangeOtherFilters() = runTest {
+        val preferences = ReaderPreferences(InMemoryStore())
+        val delegate = BookDetailChapterFilterDelegate(
+            scope = this,
+            bookIdProvider = { 55L },
+            readerPreferences = preferences,
+            getTranslationsMapAction = { emptyMap() }
+        )
+        val include = ChaptersFilters(ChaptersFilters.Type.Downloaded, ChaptersFilters.Value.Included)
+        val exclude = ChaptersFilters(ChaptersFilters.Type.Locked, ChaptersFilters.Value.Excluded)
+        delegate.filters.value = listOf(include, exclude)
+        delegate.removeFilter(include.type)
+        assertEquals(listOf(include.copy(value = ChaptersFilters.Value.Missing), exclude), delegate.filters.value)
+        assertEquals(listOf(exclude).serialize(), preferences.chapterFilters(55L).get())
+        delegate.removeFilter(exclude.type)
+        assertEquals("", preferences.chapterFilters(55L).get())
+    }
+
+    @Test
     fun `toggleFilter cycles states and toggleSort flips ascending`() = runTest {
         val prefs = ReaderPreferences(InMemoryStore())
         val delegate = BookDetailChapterFilterDelegate(

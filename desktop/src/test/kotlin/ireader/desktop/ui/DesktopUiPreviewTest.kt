@@ -53,6 +53,11 @@ import androidx.compose.ui.text.font.FontFamily
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
 import ireader.presentation.ui.book.ModernRegularChapterDetailTopAppBar
+import ireader.presentation.ui.book.components.ChapterActions
+import ireader.presentation.ui.book.components.ChapterListFilterBar
+import ireader.presentation.ui.book.components.ChapterSearchField
+import ireader.presentation.ui.book.viewmodel.ChaptersFilters
+import ireader.presentation.ui.component.components.ChapterRow
 import ireader.presentation.ui.book.components.ModernActionButtons
 import ireader.presentation.ui.book.components.ModernBookBackdrop
 import ireader.presentation.ui.book.components.ModernBookHeader
@@ -239,6 +244,53 @@ class DesktopUiPreviewTest {
                 onCommand = {}, onInfo = {}, scrollBehavior = null
             )
         }
+    }
+
+    @Test
+    fun browsingBookChapters() = runComposeUiTest {
+        showPage(null) {
+            val titles = listOf(
+                "Old ferry tickets", "The Last Crossing", "Lighthouse at low tide",
+                "The harbour master", "A letter from Nell", "Returning to shore"
+            )
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.padding(top = 76.dp)) {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        ChapterActions(
+                            count = titles.size, currentPage = 1, totalPages = 0, searching = true,
+                            onToggleSearch = {}, onLocate = {}, onSort = {}, onDownloadRange = {}, downloadMenu = {}
+                        )
+                    }
+                    ChapterListFilterBar(
+                        filters = listOf(ChaptersFilters(ChaptersFilters.Type.Read, ChaptersFilters.Value.Excluded)),
+                        onToggleFilter = {}, onRemoveFilter = {}
+                    )
+                    ChapterSearchField(query = "", onQueryChange = {}, onClose = {})
+                    titles.forEachIndexed { index, title ->
+                        ChapterRow(
+                            chapter = Chapter(
+                                id = index + 6L, bookId = 1, key = "part-$index", name = title,
+                                number = index + 6f, bookmark = index == 1, translator = "R. Bell",
+                                content = if (index < 3) listOf(ireader.core.source.model.Text("Sample")) else emptyList()
+                            ),
+                            isLastRead = index == 1, hasTranslation = index == 2, onItemClick = {}
+                        )
+                        androidx.compose.material3.HorizontalDivider(
+                            Modifier.padding(horizontal = 20.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                            thickness = 0.5.dp
+                        )
+                    }
+                }
+                ModernRegularChapterDetailTopAppBar(
+                    title = "The Glass Harbour", source = null, onDownload = {}, onRefresh = {}, onPopBackStack = {},
+                    onCommand = {}, onInfo = {}, scrollBehavior = null
+                )
+            }
+        }
+        onNodeWithText("The Last Crossing", substring = true).assertIsDisplayed()
+        onNodeWithText("Returning to shore").assertIsDisplayed()
+        snapshot("book-chapters")
     }
 
     @Test
