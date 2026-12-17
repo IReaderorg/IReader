@@ -13,8 +13,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.Visibility
 import ireader.core.icons.filled.VisibilityOff
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -22,14 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.components.ChipPreference
 import ireader.presentation.ui.component.components.PreferenceRow
 import ireader.presentation.ui.component.components.SliderPreference
-import ireader.presentation.ui.component.components.SwitchPreference
 import ireader.presentation.ui.component.text_related.TextSection
 import ireader.presentation.ui.core.ui.PreferenceMutableState
 
@@ -127,8 +122,8 @@ sealed class Components(
         val title: String,
         val icon: ImageVector? = null,
         val painter: Painter? = null,
-        val onClick: () -> Unit = {},
-        val onLongClick: () -> Unit = {},
+        val onClick: (() -> Unit)? = null,
+        val onLongClick: (() -> Unit)? = null,
         val subtitle: String? = null,
         val action: @Composable (() -> Unit)? = null,
         val enabled: Boolean = true,
@@ -252,21 +247,11 @@ sealed class Components(
             visible: Boolean,
             onVisibilityChanged: (Boolean) -> Unit,
         ) {
-            IconButton(
-                onClick = { onVisibilityChanged(!visible) },
-                modifier = Modifier.semantics {
-                    contentDescription = if (visible) "Hide content" else "Show content"
-                    role = androidx.compose.ui.semantics.Role.Button
-                }
-            ) {
-                Icon(
-                    imageVector = if (visible) 
-                        Icons.Default.Visibility 
-                    else 
-                        Icons.Default.VisibilityOff,
-                    contentDescription = null  // Handled by parent semantics
-                )
-            }
+            AppIconButton(
+                imageVector = if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                contentDescription = if (visible) "Hide content" else "Show content",
+                onClick = { onVisibilityChanged(!visible) }
+            )
         }
         
         /**
@@ -343,7 +328,7 @@ sealed class Components(
             title: String,
             subtitle: String? = null,
             icon: ImageVector? = null,
-            onClick: () -> Unit = {},
+            onClick: (() -> Unit)? = null,
             visible: Boolean = true
         ): Row = Row(
             title = title,
@@ -712,8 +697,8 @@ class ComponentListBuilder {
         subtitle: String? = null,
         icon: ImageVector? = null,
         painter: Painter? = null,
-        onClick: () -> Unit = {},
-        onLongClick: () -> Unit = {},
+        onClick: (() -> Unit)? = null,
+        onLongClick: (() -> Unit)? = null,
         action: @Composable (() -> Unit)? = null,
         enabled: Boolean = true,
         visible: Boolean = true

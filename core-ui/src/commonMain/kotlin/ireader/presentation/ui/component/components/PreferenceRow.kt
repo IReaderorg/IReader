@@ -35,7 +35,6 @@ import ireader.i18n.resources.ok
 import ireader.presentation.ui.component.reusable_composable.CaptionTextComposable
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.core.modifier.supportDesktopHorizontalLazyListScroll
-import ireader.presentation.ui.core.theme.ContentAlpha
 import ireader.presentation.ui.core.ui.PreferenceMutableState
 
 @Composable
@@ -56,7 +55,7 @@ fun PreferenceRow(
     title: String,
     painter: Painter? = null,
     icon: ImageVector? = null,
-    onClick: () -> Unit = {},
+    onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     subtitle: String? = null,
     clickable: Boolean = true,
@@ -64,11 +63,11 @@ fun PreferenceRow(
     enable: Boolean = true,
     action: @Composable (() -> Unit)? = null,
 ) {
-    if (!enable) return
-    val row = if (clickable) {
+    val row = if (clickable && (onClick != null || onLongClick != null)) {
         modifier.combinedClickable(
+            enabled = enable,
             role = Role.Button,
-            onClick = onClick,
+            onClick = onClick ?: {},
             onLongClick = onLongClick
         )
     } else {
@@ -80,7 +79,7 @@ fun PreferenceRow(
         description = subtitle,
         icon = icon,
         painter = painter,
-        enabled = true
+        enabled = enable
     ) {
         if (action != null) {
             Box(Modifier.widthIn(min = 48.dp, max = 250.dp), contentAlignment = actionAlignment) {
@@ -129,97 +128,6 @@ fun SwitchPreference(
         painter = painter
     )
 }
-
-// @Composable
-// fun SliderPreference(
-//    preference: MutableState<Float>,
-//    title: String,
-//    subtitle: String? = null,
-//    icon: ImageVector? = null,
-//    trailing: String? = null,
-//    onValueChange: ((Float) -> Unit) = {},
-//    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
-//    onValueChangeFinished: ((Float) -> Unit)? = null,
-//    steps : Int = 0
-// ) {
-//
-//    val height = if (subtitle != null) 72.dp else 56.dp
-//
-//    Row(
-//        modifier = Modifier
-//            .fillMaxWidth()
-//            .requiredHeight(height),
-//        verticalAlignment = Alignment.CenterVertically
-//    ) {
-//        if (icon != null) {
-//            Icon(
-//                modifier = Modifier
-//                    .padding(horizontal = 16.dp)
-//                    .size(24.dp),
-//                contentDescription = null,
-//                imageVector = icon,
-//                tint = MaterialTheme.colorScheme.primary,
-//            )
-//        }
-//        Column(
-//            Modifier
-//                .padding(horizontal = 16.dp)
-//                .weight(3f),
-//            horizontalAlignment = Alignment.Start,
-//            verticalArrangement = Arrangement.Center
-//        ) {
-//            Text(
-//                modifier = Modifier,
-//                text = title,
-//                overflow = Ellipsis,
-//                maxLines = 1,
-//                style = MaterialTheme.typography.labelSmall,
-//                textAlign = TextAlign.Start,
-//                softWrap  = true,
-//            )
-//            if (subtitle != null) {
-//                Text(
-//                    modifier = Modifier,
-//                    text = subtitle,
-//                    overflow = Ellipsis,
-//                    maxLines = 1,
-//                    color = LocalContentColor.current.copy(alpha = ContentAlpha.medium),
-//                    style = MaterialTheme.typography.labelMedium,
-//                    softWrap  = true,
-//                )
-//            }
-//        }
-//        Slider(
-//            modifier = Modifier
-//                .weight(7f),
-//            value = preference.value,
-//            onValueChange = {
-//                preference.value = it
-//                onValueChange(it)
-//            },
-//            valueRange = valueRange,
-//            onValueChangeFinished = {
-//                if (onValueChangeFinished != null) {
-//                    onValueChangeFinished(preference.value)
-//                }
-//            },
-//            steps = steps
-//        )
-//        if (trailing != null) {
-//            Text(
-//                modifier = Modifier
-//                    .weight(.5f)
-//                    .padding(horizontal = 8.dp),
-//                text = trailing,
-//                overflow = Ellipsis,
-//                maxLines = 1,
-//                style = MaterialTheme.typography.labelSmall,
-//                textAlign = TextAlign.Start,
-//                softWrap  = true,
-//            )
-//        }
-//    }
-// }
 
 internal fun formatSliderValue(value: Float, unit: String? = null): String {
     val number = value.toString().removeSuffix(".0")

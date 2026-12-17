@@ -15,7 +15,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -33,11 +36,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import ireader.presentation.ui.component.components.Build
 import ireader.presentation.ui.component.components.ChoicePreference
+import ireader.presentation.ui.component.components.Components
 import ireader.presentation.ui.component.components.IAlertDialog
 import ireader.presentation.ui.component.components.PreferenceRow
 import ireader.presentation.ui.component.components.ReaderSwitchRow
+import ireader.presentation.ui.component.components.buildComponentList
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
+import ireader.presentation.ui.settings.components.SettingsItem
+import ireader.presentation.ui.settings.components.SettingsItemWithTrailing
 import ireader.presentation.ui.settings.components.SettingsSingleChoiceDialog
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -215,5 +223,41 @@ class SharedControlsComposeTest {
         }
         waitForIdle()
         assertEquals(mapOf("icon" to Color.Red, "title" to Color.Blue, "text" to Color.Green), colors)
+    }
+
+    @Test
+    fun componentRowsOnlyAdvertiseActionsTheyCanPerform() = runComposeUiTest {
+        val events = mutableListOf<String>()
+        val rows = buildComponentList {
+            row("Unavailable", enabled = false, onClick = { events += "disabled" })
+            row("Hidden", visible = false)
+            row("Storage used", action = { Text("25 MB") })
+            row("Translation", onClick = { events += "open" })
+            row("Sources", onClick = { events += "open" }, onLongClick = { events += "menu" })
+        }
+        setContent {
+            MaterialTheme {
+                Column(Modifier.width(300.dp)) {
+                    rows.forEach { it.Build() }
+                    Components.row("Information").Build()
+                    SettingsItemWithTrailing("Disk space") { Text("1 GB") }
+                    SettingsItem("Advanced", onClick = { events += "advanced" })
+                }
+            }
+        }
+
+        onNodeWithText("Unavailable").assertIsNotEnabled().performTouchInput { click() }
+        onNodeWithText("Hidden").assertDoesNotExist()
+        onNodeWithText("Storage used").assertHasNoClickAction()
+        onNodeWithText("25 MB").assertIsDisplayed()
+        onNodeWithText("Information").assertHasNoClickAction()
+        onNodeWithText("Disk space").assertHasNoClickAction()
+        onNodeWithText("1 GB").assertIsDisplayed()
+        onNodeWithText("Advanced").performClick()
+        onNodeWithText("Translation")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
+            .performClick()
+        onNodeWithText("Sources").performTouchInput { longClick() }
+        assertEquals(listOf("advanced", "open", "menu"), events)
     }
 }

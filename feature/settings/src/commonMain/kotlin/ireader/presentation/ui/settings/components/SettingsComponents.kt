@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import ireader.core.icons.Icons
-import ireader.presentation.ui.component.components.ReaderSettingsRow
+import ireader.presentation.ui.component.components.PreferenceRow
 import ireader.presentation.ui.component.components.ReaderSwitchRow
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
@@ -63,22 +63,26 @@ fun SettingsItem(
     enabled: Boolean = true,
     showNavigationIcon: Boolean = true
 ) {
-    ReaderSettingsRow(
+    PreferenceRow(
+        modifier = modifier,
         title = title,
-        description = description,
+        subtitle = description,
         icon = icon,
-        enabled = enabled,
-        modifier = modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-    ) {
-        if (showNavigationIcon) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.8f else 0.38f),
-                modifier = Modifier.size(20.dp)
-            )
+        enable = enabled,
+        onClick = onClick,
+        action = if (showNavigationIcon) {
+            {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.8f else 0.38f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        } else {
+            null
         }
-    }
+    )
 }
 
 @Composable
@@ -118,18 +122,19 @@ fun SettingsItemWithTrailing(
     title: String,
     description: String? = null,
     icon: ImageVector? = null,
-    onClick: () -> Unit = {},
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     trailingContent: @Composable () -> Unit
 ) {
-    ReaderSettingsRow(
+    PreferenceRow(
+        modifier = modifier,
         title = title,
-        description = description,
+        subtitle = description,
         icon = icon,
-        enabled = enabled,
-        modifier = modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        trailingContent = trailingContent
+        enable = enabled,
+        onClick = onClick,
+        action = trailingContent
     )
 }
 
@@ -167,7 +172,7 @@ fun SettingsHighlightCard(
             .clip(RoundedCornerShape(16.dp))
             .semantics {
                 contentDescription = contentDesc
-                role = androidx.compose.ui.semantics.Role.Button
+                role = Role.Button
             }
             .clickable(onClick = onClick),
         color = containerColor.copy(alpha = 0.3f),
