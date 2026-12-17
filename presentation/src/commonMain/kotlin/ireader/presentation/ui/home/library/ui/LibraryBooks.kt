@@ -71,7 +71,7 @@ fun LibraryBooks(
 @Composable
 private fun LibraryBookBadges(book: BookItem, display: LibraryDisplayOptions, inline: Boolean) {
     LibraryBadges(
-        unread = if (display.showUnreadBadge || display.showUnreadChaptersBadge) book.unread else null,
+        unread = if (display.showUnreadChaptersBadge) book.unread else null,
         read = if (display.showReadBadge) book.totalChapters - (book.unread ?: 0) else null,
         downloaded = if (display.showDownloadedChaptersBadge) {
             display.downloadCounts[book.id] ?: book.downloaded

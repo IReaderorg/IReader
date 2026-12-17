@@ -91,7 +91,7 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
     }
 
     fun showUnreadChaptersBadge(): Preference<Boolean> {
-        return preferenceStore.getBoolean("show_unread_chapters_badge", true)
+        return preferenceStore.getBoolean("show_unread_chapters_badge", unreadBadges().get())
     }
 
     fun showLocalMangaBadge(): Preference<Boolean> {

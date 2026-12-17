@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -46,8 +45,10 @@ import ireader.i18n.resources.Res
 import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
 import ireader.presentation.ui.component.components.IrisSegmentedTabs
 import ireader.presentation.ui.component.components.ReaderScrollableTabs
+import ireader.presentation.ui.component.components.ReaderSwitchRow
 import ireader.presentation.ui.component.components.SegmentOption
 import ireader.presentation.ui.component.components.SliderPreference
+import ireader.presentation.ui.component.components.SwitchPreference
 import ireader.presentation.ui.component.isLandscape
 import ireader.presentation.ui.component.list.bookGridColumns
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
@@ -57,6 +58,7 @@ import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun Tabs(libraryTabs: List<TabItem>, pagerState: androidx.compose.foundation.pager.PagerState) {
@@ -137,7 +139,7 @@ fun TabsContent(
                         localizeHelper
                     )
 
-                    2 -> DispalyPage(
+                    2 -> DisplayPage(
                         layouts = layouts,
                         onLayoutSelected = onLayoutSelected,
                         vm = vm
@@ -224,7 +226,7 @@ private fun LazyListScope.SortPage(
 }
 
 
-private fun LazyListScope.DispalyPage(
+private fun LazyListScope.DisplayPage(
         layouts: List<DisplayMode>,
         vm: LibraryViewModel,
         onLayoutSelected: (DisplayMode) -> Unit
@@ -292,95 +294,22 @@ private fun LazyListScope.DispalyPage(
         )
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.readBadge.value = !vm.readBadge.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.readBadge.value,
-                onCheckedChange = {
-                    vm.readBadge.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.read_chapters))
-        }
+        SwitchPreference(preference = vm.readBadge, title = localize(Res.string.read_chapters))
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.unreadBadge.value = !vm.unreadBadge.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.unreadBadge.value,
-                onCheckedChange = {
-                    vm.unreadBadge.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.unread_chapters))
-        }
+        SwitchPreference(preference = vm.showUnreadChaptersBadge, title = localize(Res.string.unread_chapters))
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.goToLastChapterBadge.value = !vm.goToLastChapterBadge.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.goToLastChapterBadge.value,
-                onCheckedChange = {
-                    vm.goToLastChapterBadge.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.go_to_last_chapter))
-        }
+        SwitchPreference(preference = vm.showDownloadedChaptersBadge, title = localize(Res.string.downloaded_chapters))
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.showDownloadedChaptersBadge.value = !vm.showDownloadedChaptersBadge.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.showDownloadedChaptersBadge.value,
-                onCheckedChange = {
-                    vm.showDownloadedChaptersBadge.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.downloaded_chapters))
-        }
+        SwitchPreference(preference = vm.goToLastChapterBadge, title = localize(Res.string.go_to_last_chapter))
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.showUnreadChaptersBadge.value = !vm.showUnreadChaptersBadge.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.showUnreadChaptersBadge.value,
-                onCheckedChange = {
-                    vm.showUnreadChaptersBadge.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.unread_chapters))
-        }
+        SwitchPreference(preference = vm.showLocalMangaBadge, title = localize(Res.string.local_manga))
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.showLocalMangaBadge.value = !vm.showLocalMangaBadge.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.showLocalMangaBadge.value,
-                onCheckedChange = {
-                    vm.showLocalMangaBadge.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.local_manga))
-        }
-    }
-    item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.showLanguageBadge.value = !vm.showLanguageBadge.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.showLanguageBadge.value,
-                onCheckedChange = {
-                    vm.showLanguageBadge.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.language))
-        }
+        SwitchPreference(preference = vm.showLanguageBadge, title = localize(Res.string.language))
     }
     item {
         TextSection(
@@ -391,68 +320,22 @@ private fun LazyListScope.DispalyPage(
         )
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.showCategoryTabs.value = !vm.showCategoryTabs.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.showCategoryTabs.value,
-                onCheckedChange = {
-                    vm.showCategoryTabs.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.show_category_tabs))
-        }
+        SwitchPreference(preference = vm.showCategoryTabs, title = localize(Res.string.show_category_tabs))
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.showAllCategoryTab.value = !vm.showAllCategoryTab.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.showAllCategoryTab.value,
-                onCheckedChange = {
-                    vm.showAllCategoryTab.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.show_all_category_tab))
-        }
+        SwitchPreference(preference = vm.showAllCategoryTab, title = localize(Res.string.show_all_category_tab))
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.hideCategorizedFromAll.value = !vm.hideCategorizedFromAll.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.hideCategorizedFromAll.value,
-                onCheckedChange = {
-                    vm.hideCategorizedFromAll.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.hide_categorized_from_all))
-        }
+        SwitchPreference(preference = vm.hideCategorizedFromAll, title = localize(Res.string.hide_categorized_from_all))
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.showCountInCategory.value = !vm.showCountInCategory.value }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.showCountInCategory.value,
-                onCheckedChange = {
-                    vm.showCountInCategory.value = it
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.show_count_in_category_tab))
-        }
+        SwitchPreference(preference = vm.showCountInCategory, title = localize(Res.string.show_count_in_category_tab))
     }
     item {
-        val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-        ClickableRow(onClick = { vm.toggleResumeReadingCard(!vm.showResumeReadingCard.value) }) {
-            Checkbox(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                checked = vm.showResumeReadingCard.value,
-                onCheckedChange = {
-                    vm.toggleResumeReadingCard(it)
-                }
-            )
-            MidSizeTextComposable(text = localizeHelper.localize(Res.string.show_resume_card))
-        }
+        ReaderSwitchRow(
+            title = localize(Res.string.show_resume_card),
+            checked = vm.showResumeReadingCard.value,
+            onCheckedChange = vm::toggleResumeReadingCard,
+        )
     }
 }

@@ -140,7 +140,7 @@ internal fun LibraryPreview(empty: Boolean, query: String? = null) {
             display = LibraryDisplayOptions(
                 showCategoryTabs = !empty,
                 showCountInCategory = true,
-                showUnreadBadge = true,
+                showUnreadChaptersBadge = true,
                 showGoToLastChapterBadge = true
             ),
             booksForPage = { books },

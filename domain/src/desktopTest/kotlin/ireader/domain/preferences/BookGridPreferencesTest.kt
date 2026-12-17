@@ -6,6 +6,18 @@ import kotlin.test.assertEquals
 
 class BookGridPreferencesTest {
     @Test
+    fun unreadBadgeHonorsLegacyChoiceUntilChangedInTheUnifiedControl() {
+        val preferences = LibraryPreferences(FakePreferenceStore())
+        preferences.unreadBadges().set(false)
+        assertEquals(false, preferences.showUnreadChaptersBadge().get())
+        preferences.showUnreadChaptersBadge().set(true)
+        assertEquals(true, preferences.showUnreadChaptersBadge().get())
+        preferences.unreadBadges().set(true)
+        preferences.showUnreadChaptersBadge().set(false)
+        assertEquals(false, preferences.showUnreadChaptersBadge().get())
+    }
+
+    @Test
     fun aFreshLibraryAndCatalogUseTheSameAutomaticColumnCount() {
         val preferences = LibraryPreferences(FakePreferenceStore())
         val settings = listOf(

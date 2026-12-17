@@ -129,7 +129,6 @@ class LibraryViewModel(
     val hideCategorizedFromAll = libraryPreferences.hideCategorizedFromAll().asState()
     val showCountInCategory = libraryPreferences.showCountInCategory().asState()
     val readBadge = libraryPreferences.downloadBadges().asState()
-    val unreadBadge = libraryPreferences.unreadBadges().asState()
     val goToLastChapterBadge = libraryPreferences.goToLastChapterBadges().asState()
     val downloadedChapterCounts by lazy {
         libraryUseCases.getLibraryCategory.subscribeDownloadedChapterCounts()

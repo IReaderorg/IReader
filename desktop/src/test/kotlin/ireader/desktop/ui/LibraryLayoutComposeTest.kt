@@ -107,7 +107,10 @@ class LibraryLayoutComposeTest {
                             onClick = { opened = it.id },
                             onLongClick = {},
                             goToLatestChapter = { resumed = it.id },
-                            display = LibraryDisplayOptions(showGoToLastChapterBadge = true, showUnreadBadge = true)
+                            display = LibraryDisplayOptions(
+                                showGoToLastChapterBadge = true,
+                                showUnreadChaptersBadge = true,
+                            )
                         )
                     }
                 }

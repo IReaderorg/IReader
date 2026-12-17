@@ -8,7 +8,6 @@ import kotlinx.collections.immutable.persistentMapOf
 data class LibraryDisplayOptions(
     val showCountInCategory: Boolean = false,
     val showCategoryTabs: Boolean = true,
-    val showUnreadBadge: Boolean = false,
     val showReadBadge: Boolean = false,
     val showGoToLastChapterBadge: Boolean = false,
     val downloadCounts: ImmutableMap<Long, Int> = persistentMapOf(),

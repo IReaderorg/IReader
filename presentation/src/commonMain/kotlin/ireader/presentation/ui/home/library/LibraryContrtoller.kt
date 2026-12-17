@@ -91,7 +91,6 @@ private fun LibraryViewModel.displayOptions() = LibraryDisplayOptions(
     } else persistentMapOf(),
     showCountInCategory = this.showCountInCategory.value,
     showCategoryTabs = this.showCategoryTabs.value,
-    showUnreadBadge = this.unreadBadge.value,
     showReadBadge = this.readBadge.value,
     showGoToLastChapterBadge = this.goToLastChapterBadge.value,
     showDownloadedChaptersBadge = this.showDownloadedChaptersBadge.value,
