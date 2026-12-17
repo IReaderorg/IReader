@@ -82,7 +82,7 @@ fun UpdateScreen(
         
         if (hasSelection) {
             UpdateEditBar(
-                state = state,
+                state = screenState,
                 onBottomBarDownload = onBottomBarDownload,
                 onBottomBarMarkAsRead = onBottomBarMarkAsRead,
                 onBottomBookMark = onBottomBookMark
