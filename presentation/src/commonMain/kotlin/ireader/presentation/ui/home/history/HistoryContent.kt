@@ -1,12 +1,12 @@
 package ireader.presentation.ui.home.history
 
+import ireader.presentation.ui.component.navigationContentPadding
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import ireader.presentation.ui.component.animations.spring
 import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -146,7 +146,7 @@ fun HistoryContent(
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp),
+            contentPadding = navigationContentPadding(horizontal = 16.dp, bottom = 84.dp),
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.Start

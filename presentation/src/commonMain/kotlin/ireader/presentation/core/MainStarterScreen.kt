@@ -1,5 +1,6 @@
 package ireader.presentation.core
 
+import ireader.presentation.ui.component.HomeTabViewport
 import ireader.presentation.ui.component.animations.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.layout.Box
@@ -11,9 +12,7 @@ import ireader.presentation.ui.component.animations.animateFloatAsState
 import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -302,13 +301,7 @@ object MainStarterScreen {
                     }
                 }
             ) { contentPadding ->
-                Box(
-                    modifier = Modifier
-                        .padding(contentPadding)
-                        .consumeWindowInsets(contentPadding)
-                        .fillMaxSize(),
-                ) {
-                    // Provide current tab index to child composables so they can detect visibility changes
+                HomeTabViewport(contentPadding, floating = !isTableUi() && bottomNavVisible) {
                     CompositionLocalProvider(LocalVisibleTabIndex provides currentTabIndex) {
                         // Optimized tab container with lazy init + memory retention
                         PersistentTabContainer(

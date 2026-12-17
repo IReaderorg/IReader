@@ -29,6 +29,10 @@ import ireader.presentation.core.theme.LocalEInkMode
 import ireader.presentation.ui.component.AnimationPolicy
 import ireader.presentation.ui.component.LocalPerformanceConfig
 
+@Composable
+internal fun glassEnabled(): Boolean =
+    !LocalEInkMode.current && !AnimationPolicy.animationsDisabled && LocalPerformanceConfig.current.animationDurationMs > 0
+
 /** A translucent surface for small controls. No backdrop snapshots or live blur while scrolling. */
 @Composable
 fun ReaderGlassSurface(
@@ -40,9 +44,8 @@ fun ReaderGlassSurface(
     content: @Composable () -> Unit
 ) {
     val config = LocalPerformanceConfig.current
-    val flat = LocalEInkMode.current || AnimationPolicy.animationsDisabled || config.animationDurationMs == 0
     val accent = MaterialTheme.colorScheme.primary
-    val layer = if (flat) {
+    val layer = if (!glassEnabled()) {
         Modifier.clip(shape).background(containerColor)
     } else {
         val shadow = if (elevated && config.enableShadows) Modifier.shadow(4.dp, shape, clip = false) else Modifier

@@ -1,5 +1,6 @@
 package ireader.presentation.ui.home.updates.component
 
+import ireader.presentation.ui.component.LocalNavigationOverlayHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -127,8 +128,9 @@ fun BoxScope.UpdateEditBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(80.dp)
             .align(Alignment.BottomCenter)
+            .padding(bottom = LocalNavigationOverlayHeight.current)
+            .height(80.dp)
             .padding(8.dp)
             .background(MaterialTheme.colorScheme.background)
             .border(

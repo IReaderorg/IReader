@@ -1,12 +1,12 @@
 package ireader.presentation.ui.home.updates.component
 
+import ireader.presentation.ui.component.navigationContentPadding
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import ireader.presentation.ui.component.animations.spring
 import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -77,9 +77,9 @@ fun UpdatesContent(
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(
-                bottom = 16.dp,
-                top = 8.dp
+            contentPadding = navigationContentPadding(
+                top = 8.dp,
+                bottom = if (selection.isEmpty()) 16.dp else 88.dp
             )
         ) {
             // New Updates Section

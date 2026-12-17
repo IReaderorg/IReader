@@ -1,5 +1,6 @@
 package ireader.presentation.ui.settings
 
+import ireader.presentation.ui.component.navigationContentPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,7 +72,7 @@ fun MoreScreen(
         LazyColumn(
             modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
             state = listState,
-            contentPadding = PaddingValues(bottom = 24.dp)
+            contentPadding = navigationContentPadding(bottom = 24.dp)
         ) {
             item(key = "header") { MoreHeader() }
             item(key = "preferences") {

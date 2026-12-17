@@ -1,5 +1,8 @@
 package ireader.presentation.ui.home.library
 
+import ireader.presentation.ui.component.LocalNavigationOverlayHeight
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,8 +44,13 @@ fun LibraryScreen(
 ) {
     val showResumeCard = state.isResumeCardVisible && !state.selectionMode
     Surface(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(scaffoldPadding).fillMaxSize()) {
-            Box(Modifier.weight(1f)) { content() }
+        val overlay = LocalNavigationOverlayHeight.current
+        val hasDock = state.selectionMode || (showResumeCard && state.lastReadInfo != null)
+        val reserved = if (hasDock) overlay else 0.dp
+        Column(Modifier.padding(scaffoldPadding).padding(bottom = reserved).fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                CompositionLocalProvider(LocalNavigationOverlayHeight provides overlay - reserved, content = content)
+            }
 
             ResumeReadingCard(
                 lastRead = state.lastReadInfo,

@@ -1,5 +1,6 @@
 package ireader.presentation.ui.home.history
 
+import ireader.presentation.ui.component.LocalNavigationOverlayHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -135,7 +136,7 @@ fun HistoryScreen(
                 onClick = { vm.deleteAllHistories(localizeHelper) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(16.dp),
+                    .padding(bottom = LocalNavigationOverlayHeight.current).padding(16.dp),
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 shape = CircleShape,
             ) {

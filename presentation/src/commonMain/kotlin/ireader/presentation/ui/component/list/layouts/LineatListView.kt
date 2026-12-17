@@ -1,5 +1,6 @@
 package ireader.presentation.ui.component.list.layouts
 
+import ireader.presentation.ui.component.navigationContentPadding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -141,7 +142,8 @@ fun LinearListDisplay(
     
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        state = scrollState
+        state = scrollState,
+        contentPadding = navigationContentPadding(bottom = 8.dp)
     ) {
         items(
             items = books,

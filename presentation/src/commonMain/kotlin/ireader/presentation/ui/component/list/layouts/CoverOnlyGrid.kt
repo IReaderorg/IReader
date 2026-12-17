@@ -1,9 +1,9 @@
 package ireader.presentation.ui.component.list.layouts
 
+import ireader.presentation.ui.component.navigationContentPadding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -69,8 +69,7 @@ fun CoverOnlyGrid(
         if (columns > 1) GridCells.Fixed(columns) else GridCells.Adaptive(160.dp)
     }
     
-    // Stable content padding
-    val contentPadding = remember { PaddingValues(horizontal = 14.dp, vertical = 10.dp) }
+    val contentPadding = navigationContentPadding(horizontal = 14.dp, top = 10.dp, bottom = 10.dp)
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(

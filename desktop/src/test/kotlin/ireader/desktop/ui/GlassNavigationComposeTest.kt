@@ -1,5 +1,13 @@
 package ireader.desktop.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performScrollToIndex
+import ireader.presentation.ui.component.HomeTabViewport
+import ireader.presentation.ui.component.navigationContentPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -41,6 +49,49 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class GlassNavigationComposeTest {
+    @Test
+    fun listsScrollBehindTheBarButEndAboveItsMeasuredHeight() = runComposeUiTest {
+        val height = mutableStateOf(76.dp)
+        val ink = mutableStateOf(false)
+        val floating = mutableStateOf(true)
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalEInkMode provides ink.value) {
+                    Box(Modifier.size(320.dp, 460.dp)) {
+                        HomeTabViewport(PaddingValues(top = 20.dp, bottom = height.value), floating.value) {
+                            LazyColumn(
+                                Modifier.fillMaxSize().testTag("list"),
+                                contentPadding = navigationContentPadding(bottom = 8.dp)
+                            ) {
+                                items(50) { Spacer(Modifier.height(40.dp).width(100.dp).testTag("book $it")) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val list = onNodeWithTag("list")
+        val last = onNodeWithTag("book 49")
+        fun checkBounds() {
+            val viewport = list.getUnclippedBoundsInRoot()
+            assertEquals(20.dp, viewport.top)
+            val bottom = if (ink.value || !floating.value) 460.dp - height.value else 460.dp
+            assertEquals(bottom, viewport.bottom)
+            list.performScrollToIndex(49)
+            assertEquals(460.dp - height.value - 8.dp, last.getUnclippedBoundsInRoot().bottom)
+        }
+        checkBounds()
+        height.value = 112.dp
+        checkBounds()
+        ink.value = true
+        checkBounds()
+        ink.value = false
+        floating.value = false
+        checkBounds()
+        height.value = 0.dp
+        checkBounds()
+    }
+
     @Test
     fun navigationFloatsAndFallsBackToSolidColorsForEInkAndPerformanceMode() = runComposeUiTest {
         val ink = mutableStateOf(false)

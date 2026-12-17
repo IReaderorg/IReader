@@ -1,5 +1,6 @@
 package ireader.presentation.ui.component.list.layouts
 
+import ireader.presentation.ui.component.navigationContentPadding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -80,10 +81,7 @@ fun ComfortableGridLayout(
         showUnreadChaptersBadge || showLocalMangaBadge || showLanguageBadge
     }
     
-    // Stable content padding
-    val contentPadding = remember {
-        androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-    }
+    val contentPadding = navigationContentPadding(horizontal = 14.dp, top = 10.dp, bottom = 10.dp)
     
     Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(

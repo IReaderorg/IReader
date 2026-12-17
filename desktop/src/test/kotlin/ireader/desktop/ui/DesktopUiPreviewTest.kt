@@ -1,5 +1,7 @@
 package ireader.desktop.ui
 
+import androidx.compose.material3.Scaffold
+import ireader.presentation.ui.component.HomeTabViewport
 import ireader.i18n.resources.fonts
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performTouchInput
@@ -45,7 +47,11 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -90,6 +96,7 @@ import ireader.domain.models.theme.ExtraColors
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
+import ireader.i18n.resources.support_development
 import ireader.i18n.resources.available
 import ireader.i18n.resources.browse_sources
 import ireader.i18n.resources.clear_search
@@ -143,6 +150,12 @@ class DesktopUiPreviewTest {
         val top = settings.getUnclippedBoundsInRoot().top.value.roundToInt()
         assertNotEquals(frame[40, top - 1], frame[180, top - 1], "Expected the inset rule above Settings")
         assertEquals(frame[40, top - 1], frame[40, top - 2], "The rule must clear the icon")
+        val preferences = onAllNodes(hasScrollToIndexAction()).onFirst()
+        assertEquals(760.dp, preferences.getUnclippedBoundsInRoot().bottom, "Scroll behind the navigation bar")
+        preferences.performScrollToIndex(4)
+        val last = onNodeWithText(strings.localize(Res.string.support_development))
+        val bottom = last.getUnclippedBoundsInRoot().bottom
+        assertTrue(bottom < 684.dp, "The end of More should clear the bar")
     }
 
     @Test
@@ -189,6 +202,11 @@ class DesktopUiPreviewTest {
         showPage(AppTab.Library, dark = true) { LibraryPreview(empty = false) }
         onNodeWithText("Winter Atlas").assertIsDisplayed()
         snapshot("library-dark")
+        val grid = onAllNodes(hasScrollToIndexAction()).onLast()
+        assertEquals(760.dp, grid.getUnclippedBoundsInRoot().bottom)
+        grid.performScrollToIndex(11)
+        val last = onNodeWithText("After Rain").assertIsDisplayed()
+        assertTrue(last.getUnclippedBoundsInRoot().bottom <= 684.dp, "The last book must clear the navigation bar")
     }
 
     @Test
@@ -592,7 +610,7 @@ class DesktopUiPreviewTest {
         val books = remember {
             val titles = if (empty) emptyList() else listOf(
                 "Winter Atlas", "Night Train", "The Blue Hour", "On the Coast", "A Map of Quiet Places", "Still Life",
-                "Wanderer", "Pine Valley", "The Far Shore"
+                "Wanderer", "Pine Valley", "The Far Shore", "Salt Air", "Cloud Shadow", "After Rain"
             )
             mutableStateOf(titles.mapIndexed { index, title ->
                 BookItem(id = index.toLong(), sourceId = 1, title = title, unread = index * 3)
@@ -672,18 +690,20 @@ class DesktopUiPreviewTest {
                     typography = MaterialTheme.typography,
                     shape = MaterialTheme.shapes
                 ) {
-                    Column(
-                        Modifier.size(360.dp, 760.dp).testTag("preview")
-                            .background(MaterialTheme.colorScheme.background)
-                    ) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-                        if (selected != null) {
-                            ModernBottomNavigationBar {
-                                AppTab.entries.forEach { tab ->
-                                    ModernNavigationItem(tab == selected, {}, tab.icon, tab.title)
+                    Scaffold(
+                        modifier = Modifier.size(360.dp, 760.dp).testTag("preview"),
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                        bottomBar = {
+                            if (selected != null) {
+                                ModernBottomNavigationBar {
+                                    AppTab.entries.forEach { tab ->
+                                        ModernNavigationItem(tab == selected, {}, tab.icon, tab.title)
+                                    }
                                 }
                             }
                         }
+                    ) { insets ->
+                        HomeTabViewport(insets, content = content)
                     }
                 }
             }

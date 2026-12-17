@@ -1,5 +1,7 @@
 package ireader.presentation.ui.home.sources.extension
 
+import ireader.presentation.ui.component.navigationContentPadding
+import ireader.presentation.ui.component.LocalNavigationOverlayHeight
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import ireader.presentation.ui.component.animations.spring
@@ -242,6 +244,7 @@ private fun InstalledSourcesContent(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = scrollState,
+            contentPadding = navigationContentPadding(bottom = 12.dp),
             verticalArrangement = Arrangement.Top,
         ) {
             if (onNavigateToUserSources != null) {
@@ -410,6 +413,7 @@ private fun AvailableSourcesContent(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = scrollState,
+            contentPadding = navigationContentPadding(bottom = 12.dp),
             verticalArrangement = Arrangement.Top,
         ) {
             items(
@@ -507,7 +511,7 @@ private fun EmptyStateView(
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().padding(bottom = LocalNavigationOverlayHeight.current),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -553,7 +557,7 @@ private fun NoRepositoryStateView(
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().padding(bottom = LocalNavigationOverlayHeight.current),
         contentAlignment = Alignment.Center
     ) {
         Column(
