@@ -44,6 +44,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
+import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -97,18 +98,7 @@ class FullKoinGraphVerificationTest {
         try {
             val koin = app.koin
 
-            // Core / Data layer
-            assertNotNull(koin.get<ireader.core.util.DispatcherProvider>())
-            assertNotNull(koin.get<HttpClients>())
-            assertNotNull(koin.get<DomainHttpClient>())
-            assertNotNull(koin.get<BookRepository>())
-            assertNotNull(koin.get<ChapterRepository>())
-            assertNotNull(koin.get<HistoryRepository>())
-
-            // Domain layer
-            assertNotNull(koin.get<AppPreferences>())
-            assertNotNull(koin.get<UiPreferences>())
-            assertNotNull(koin.get<ReaderPreferences>())
+            verifyRepositories(koin)
             catalogs = koin.get<CatalogStore>()
 
             // Presentation ViewModels (full multi-layer dependency chain)
@@ -129,6 +119,21 @@ class FullKoinGraphVerificationTest {
         }
         assertTrue(inMemoryDriver.listeners.isEmpty(), "Subscriptions still active: ${inMemoryDriver.listeners.values}")
         assertTrue(screenJobs.all { it.isCompleted }, "Screen work outlived the in-memory database")
+    }
+
+    private fun verifyRepositories(koin: Koin) {
+        // Core / Data layer
+        assertNotNull(koin.get<ireader.core.util.DispatcherProvider>())
+        assertNotNull(koin.get<HttpClients>())
+        assertNotNull(koin.get<DomainHttpClient>())
+        assertNotNull(koin.get<BookRepository>())
+        assertNotNull(koin.get<ChapterRepository>())
+        assertNotNull(koin.get<HistoryRepository>())
+
+        // Domain layer
+        assertNotNull(koin.get<AppPreferences>())
+        assertNotNull(koin.get<UiPreferences>())
+        assertNotNull(koin.get<ReaderPreferences>())
     }
 
     private class TrackingDriver(private val delegate: SqlDriver) : SqlDriver by delegate {
