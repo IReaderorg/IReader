@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,7 +20,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ireader.domain.models.BookCover
 import ireader.domain.models.entities.BaseBook
 import ireader.presentation.ui.component.LocalPerformanceConfig
 import ireader.presentation.ui.component.PerformanceConfig
@@ -40,7 +38,6 @@ fun LinearBookItem(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.small
-    val cover = remember(book) { BookCover.from(book) }
     Row(
         modifier = modifier.fillMaxWidth()
             .semantics { this.selected = selected }
@@ -50,7 +47,7 @@ fun LinearBookItem(
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         IBookImageComposable(
-            image = cover,
+            book = book,
             modifier = Modifier.size(56.dp, 84.dp)
                 .clip(shape)
                 .background(colors.surfaceContainerHigh)

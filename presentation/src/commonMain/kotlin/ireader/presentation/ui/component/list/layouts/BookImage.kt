@@ -7,12 +7,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.Check
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,10 +16,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ireader.domain.models.BookCover
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Check
 import ireader.domain.models.entities.BaseBook
 import ireader.presentation.ui.component.LocalPerformanceConfig
 import ireader.presentation.ui.component.PerformanceConfig
@@ -47,7 +46,6 @@ fun BookImage(
     performanceConfig: PerformanceConfig = LocalPerformanceConfig.current,
     badge: @Composable BoxScope.() -> Unit,
 ) {
-    val cover = remember(book) { BookCover.from(book) }
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
 
@@ -72,7 +70,7 @@ fun BookImage(
                 .then(if (selected) Modifier.border(3.dp, colors.primary, shape) else Modifier)
         ) {
             IBookImageComposable(
-                image = cover,
+                book = book,
                 modifier = Modifier.matchParentSize(),
                 headers = header,
                 crossfadeDurationMs = performanceConfig.crossfadeDurationMs,

@@ -6,8 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +26,8 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.explore.ExploreBooks
 import ireader.presentation.ui.home.explore.viewmodel.ExploreScreenState
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -39,6 +43,30 @@ class ExploreBooksComposeTest {
         status = Book.COMPLETED.toLong(),
         favorite = true,
     )
+
+    @Test
+    fun remoteBooksWithoutLocalIdsKeepDistinctArtAcrossReordering() = runComposeUiTest {
+        val first = tide.copy(id = 0, favorite = false)
+        val second = first.copy(key = "/books/dawn", title = "Dawn")
+        val books = mutableStateOf(listOf(first, second))
+        val strings = LocalizeHelper()
+        setContent {
+            CompositionLocalProvider(LocalLocalizeHelper provides strings) {
+                MaterialTheme {
+                    Box(Modifier.size(360.dp, 450.dp)) {
+                        ExploreBooks(ExploreScreenState(books = books.value), 2, {}, {}, { _, _ -> }, {})
+                    }
+                }
+            }
+        }
+        fun sky(book: Book) = onNodeWithText(book.title).captureToImage().toPixelMap()[40, 32]
+        val night = sky(first)
+        val morning = sky(second)
+        assertNotEquals(night, morning)
+        runOnIdle { books.value = listOf(second, first) }
+        assertEquals(night, sky(first))
+        assertEquals(morning, sky(second))
+    }
 
     @Test
     fun catalogOnlyReadsBooksNearTheViewport() = runComposeUiTest {
