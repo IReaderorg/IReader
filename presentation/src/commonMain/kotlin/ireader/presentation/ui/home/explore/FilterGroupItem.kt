@@ -6,10 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.ArrowDropDown
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,12 +14,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.ArrowDropDown
+import ireader.core.source.model.Filter
+import ireader.core.util.replace
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.component.reusable_composable.DropDownMenu
 import ireader.presentation.ui.component.reusable_composable.MidSizeTextComposable
 import ireader.presentation.ui.component.reusable_composable.TextField
-import ireader.core.source.model.Filter
-import ireader.core.util.replace
 
 @Composable
 fun FilterGroupItem(
@@ -76,28 +75,10 @@ fun FilterGroupItem(
                     MidSizeTextComposable(text = filter.name)
                 }
                 is Filter.Sort -> {
-                    var state by remember {
-                        mutableStateOf(filter.initialValue?.index)
+                    ChoiceFilter(filter.name, filter.options, filter.value?.index) { selection ->
+                        filter.value = Filter.Sort.Selection(selection, false)
+                        onUpdate(filters.replace(index, filter))
                     }
-                    LaunchedEffect(key1 = filter.value) {
-                        state = filter.value?.index
-                    }
-                    DropDownMenu(
-                        text = filter.name,
-                        onSelected = { value ->
-                            onUpdate(
-                                filters.replace(
-                                    index,
-                                    filter.apply {
-                                        this.value = Filter.Sort.Selection(value, false)
-                                    }
-                                )
-                            )
-                            state = value
-                        },
-                        currentValue = state?.let { filter.options.getOrNull(it) } ?: filter.options[0],
-                        items = filter.options.map { it }.toTypedArray()
-                    )
                 }
                 is Filter.Text -> {
                     TextField(
@@ -125,31 +106,27 @@ fun FilterGroupItem(
                     )
                 }
                 is Filter.Select -> {
-                    var state by remember {
-                        mutableStateOf(filter.value)
+                    ChoiceFilter(filter.name, filter.options, filter.value) { selection ->
+                        filter.value = selection
+                        onUpdate(filters.replace(index, filter))
                     }
-                    LaunchedEffect(key1 = filter.value) {
-                        state = filter.value
-                    }
-                    DropDownMenu(
-                        text = filter.name,
-                        onSelected = { value ->
-                            onUpdate(
-                                filters.replace(
-                                    index,
-                                    filter.apply {
-                                        this.value = value
-                                    }
-                                )
-                            )
-                            state = value
-                        },
-                        currentValue = filter.options.getOrElse(state) { filter.options[0] },
-                        items = filter.options
-                    )
                 }
                 else -> {}
             }
         }
     }
+}
+
+@Composable
+private fun ChoiceFilter(name: String, options: Array<String>, index: Int?, onSelect: (Int) -> Unit) {
+    var selected by remember(options, index) { mutableStateOf(index) }
+    DropDownMenu(
+        text = name,
+        currentValue = selected?.let { options.getOrNull(it) },
+        items = options,
+        onSelected = {
+            selected = it
+            onSelect(it)
+        }
+    )
 }
