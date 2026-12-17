@@ -72,8 +72,8 @@ class ChapterSliderComposeTest {
             }
         }
         val slider = onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
-        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.1f) }
-        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(8250.8f) }
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(0.1f)) }
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(8250.8f)) }
         runOnIdle { assertEquals(listOf(8252L), selected) }
     }
 

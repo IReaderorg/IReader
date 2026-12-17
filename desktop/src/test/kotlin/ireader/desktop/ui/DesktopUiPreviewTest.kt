@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberDrawerState
@@ -18,6 +20,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
@@ -43,6 +47,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontFamily
+import ireader.domain.models.entities.Chapter
+import ireader.presentation.ui.reader.ReaderToolbar
+import ireader.presentation.ui.reader.components.MainBottomSettingComposable
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.CatalogBundled
@@ -160,6 +169,73 @@ class DesktopUiPreviewTest {
         onNode(hasSetTextAction()).assertIsFocused()
         onNodeWithContentDescription(strings.localize(Res.string.clear_search)).assertIsDisplayed()
         snapshot("library-search")
+    }
+
+    @Test
+    fun readingToolsOverText() = runComposeUiTest {
+        showPage(null) { ReadingPreview(expanded = false) }
+        onNodeWithText("The Last Crossing").assertIsDisplayed()
+        onNodeWithText("7 / 28").assertIsDisplayed()
+        val frame = snapshot("reader").toPixelMap()
+        // The first line crosses the empty space just above the toolbar title.
+        val darkest = (60..300).minOf { x -> (12..18).minOf { y -> frame[x, y].red } }
+        assertTrue(darkest > 0.84f, "Body text competes with the toolbar at $darkest")
+    }
+
+    @Test
+    fun readerToolsExpandedInDarkMode() = runComposeUiTest {
+        showPage(null, dark = true) { ReadingPreview(expanded = true) }
+        onNodeWithContentDescription("Find in chapter").assertIsDisplayed()
+        onNodeWithText("Page 4 / 16").assertIsDisplayed()
+        snapshot("reader-dark")
+    }
+
+    @Composable
+    private fun ReadingPreview(expanded: Boolean) {
+        val chapters = remember {
+            (1L..28L).map { Chapter(it, 1, "part-$it", if (it == 7L) "The Last Crossing" else "Chapter $it") }
+        }
+        Box(Modifier.fillMaxSize()) {
+            Text(
+                text = "Through the steamed windows of the ferry office, the sea looked green as bottle glass. " +
+                    "Nell put a coin on the counter and waited for the ferryman to look up.\n\n" +
+                    "“Last crossing was an hour ago,” he said.\n\n" +
+                    "She turned the coin over. Someone had scratched a map into the soft copper. " +
+                    "A little island sat just beyond the mouth of the bay.\n\n" +
+                    "The ferryman laid his pencil down. For the first time that morning he looked out to sea.\n\n" +
+                    "“Where did you get that?”\n\n" +
+                    "Outside, the bell rang once. The tide was already high enough to wet the planks. " +
+                    "A boat that had been empty a moment earlier was pulling at its ropes.\n\n" +
+                    "Nell took her coat from the hook, put the coin in her pocket and opened the door.",
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 22.dp),
+                fontFamily = FontFamily.Serif,
+                fontSize = 19.sp,
+                lineHeight = 30.sp
+            )
+            ReaderToolbar(
+                title = "The Glass Harbour",
+                expanded = expanded,
+                bookmarked = true,
+                translating = false,
+                onExpand = {}, onBack = {}, onRefresh = {}, onRefreshFromRemote = {},
+                onBookmark = {}, onFind = {}, onTranslate = {}, onReport = {}, onArt = {},
+                onPlugins = {}, onWebView = {}
+            )
+            MainBottomSettingComposable(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                scope = rememberCoroutineScope(),
+                drawerState = rememberDrawerState(DrawerValue.Closed),
+                chapter = chapters[6],
+                chapters = chapters,
+                currentChapterIndex = 6,
+                onSetting = {}, onNext = {}, onPrev = {}, onPlay = {}, onChapterSelected = {},
+                onAutoScrollToggle = if (expanded) null else ({}),
+                onReviews = {},
+                currentPage = if (expanded) 4 else 0,
+                totalPages = if (expanded) 16 else 0
+            )
+        }
     }
 
     @Test

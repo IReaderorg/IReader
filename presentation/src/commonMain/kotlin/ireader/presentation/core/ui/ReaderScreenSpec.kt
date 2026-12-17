@@ -483,6 +483,8 @@ data class ReaderScreenSpec(
                     val padding = androidx.compose.foundation.layout.PaddingValues(0.dp)
 
                     ReadingScreen(
+                        readerState = readerState,
+                        chapter = chapter,
                         drawerState = drawerState,
                         vm = vm,
                         scrollState = scrollState,
@@ -650,6 +652,7 @@ data class ReaderScreenSpec(
                     ReaderScreenTopBar(
                         modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
                         isReaderModeEnable = successState?.isReaderModeEnabled ?: false,
+                        finding = successState?.showFindInChapter == true,
                         isLoaded = successState?.isChapterLoaded ?: false,
                         onRefresh = {
                             scope.launch {
@@ -691,7 +694,6 @@ data class ReaderScreenSpec(
                             }
                         },
                         vm = vm,
-                        state = vm,
                         onBookMark = {
                             vm.bookmarkChapter()
                         },

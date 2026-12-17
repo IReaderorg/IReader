@@ -5,6 +5,7 @@
  */
 package ireader.presentation.ui.component.components
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
@@ -47,7 +48,10 @@ fun ReaderGlassSurface(
         val shadow = if (elevated && config.enableShadows) Modifier.shadow(4.dp, shape, clip = false) else Modifier
         shadow.clip(shape).glassTint(shape, containerColor, accent)
     }
-    CompositionLocalProvider(LocalContentColor provides contentColor) {
+    CompositionLocalProvider(
+        LocalContentColor provides contentColor,
+        LocalIndication provides PillIndication(accent)
+    ) {
         Box(modifier.then(layer)) { content() }
     }
 }

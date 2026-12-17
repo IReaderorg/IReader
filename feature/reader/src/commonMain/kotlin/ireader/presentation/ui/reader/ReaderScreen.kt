@@ -6,8 +6,6 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.component.animations.fadeIn
 import ireader.presentation.ui.component.animations.fadeOut
-import ireader.presentation.ui.component.animations.slideInVertically
-import ireader.presentation.ui.component.animations.slideOutVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -17,13 +15,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,16 +29,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import coil3.compose.LocalPlatformContext
 import ireader.domain.models.entities.Chapter
 import ireader.domain.preferences.prefs.ReadingMode
 import ireader.i18n.resources.Res
@@ -69,11 +61,11 @@ import ireader.presentation.ui.reader.components.TranslationProgressIndicator
 import ireader.presentation.ui.reader.components.TranslationToggleButton
 import ireader.presentation.ui.reader.reverse_swip_refresh.SwipeRefreshState
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
+import ireader.presentation.ui.reader.viewmodel.ReaderState
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
 import ireader.presentation.ui.component.animations.openRespectingPolicy
-import ireader.presentation.ui.component.animations.closeRespectingPolicy
 import ireader.presentation.core.ModalBottomSheet
 /**
  * Pre-computed modifiers for ReaderScreen to avoid recreation on each recomposition
@@ -81,10 +73,6 @@ import ireader.presentation.core.ModalBottomSheet
 private object ReaderScreenModifiers {
     val fillMaxSize = Modifier.fillMaxSize()
     val loadingIndicator = Modifier.size(48.dp)
-    val bottomSheetHandle = Modifier
-        .width(40.dp)
-        .height(4.dp)
-        .clip(RoundedCornerShape(2.dp))
 }
 
 @ExperimentalAnimationApi
@@ -94,7 +82,9 @@ private object ReaderScreenModifiers {
 )
 @Composable
 fun ReadingScreen(
+    chapter: Chapter?,
     vm: ReaderScreenViewModel,
+    readerState: ReaderState,
     scrollState: ScrollState,
     lazyListState: LazyListState,
     swipeState: SwipeRefreshState,
@@ -119,16 +109,7 @@ fun ReadingScreen(
 ) {
 
     val scope = rememberCoroutineScope()
-    val context = LocalPlatformContext.current
-    val readerState by vm.state.collectAsState()
-    val infiniteScrollChapter by vm.contentVM.infiniteScrollVisibleChapter.collectAsState()
-    val chapter = if (vm.readingMode.value == ireader.domain.preferences.prefs.ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
-        infiniteScrollChapter
-    } else {
-        (readerState as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success)?.currentChapter ?: vm.stateChapter
-    }
-    var showChapterReviews =
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val showChapterReviews = remember { androidx.compose.runtime.mutableStateOf(false) }
 
     // Handle status bar for reading screen with proper colors based on background
     ireader.presentation.ui.core.theme.CustomSystemColor(
@@ -138,6 +119,7 @@ fun ReadingScreen(
     ) {
         ReadingScreenContent(
             vm = vm,
+            readerState = readerState,
             scrollState = scrollState,
             lazyListState = lazyListState,
             swipeState = swipeState,
@@ -172,6 +154,7 @@ fun ReadingScreen(
 @Composable
 private fun ReadingScreenContent(
     vm: ReaderScreenViewModel,
+    readerState: ReaderState,
     scrollState: ScrollState,
     lazyListState: LazyListState,
     swipeState: SwipeRefreshState,
@@ -199,12 +182,11 @@ private fun ReadingScreenContent(
         requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     val backgroundColor = vm.readerBackground
 
-    // Derive loading state for efficient Crossfade
-    val isContentLoading by remember(vm.isLoading, vm.readingMode.value, vm.chapterShell) {
-        derivedStateOf {
-            vm.isLoading && if (vm.readingMode.value == ReadingMode.Continues) vm.chapterShell.isEmpty() else true
-        }
-    }
+    val state = readerState as? ReaderState.Success
+    val controlsVisible = state != null && !state.isReaderModeEnabled &&
+        !state.showSettingsBottomSheet && !state.showFindInChapter
+    val isContentLoading = readerState is ReaderState.Loading || (state?.isLoadingContent == true &&
+        (vm.readingMode.value != ReadingMode.Continues || state.chapterShell.isEmpty()))
 
     // Use rememberUpdatedState to always have the latest callback references
     // This ensures the callbacks use the current state values, not stale captured values
@@ -223,9 +205,6 @@ private fun ReadingScreenContent(
             vm.updateReadingTimeEstimation(0f)
         }
     }
-
-    // No complex syncing needed - Material3 ModalBottomSheet is controlled by boolean condition
-    // The sheet visibility is controlled by !vm.isReaderModeEnable
 
     fun handleVolumeAction(isVolumeUp: Boolean) {
         val action = determineVolumeKeyAction(
@@ -284,7 +263,7 @@ private fun ReadingScreenContent(
         Crossfade(
             modifier = ReaderScreenModifiers.fillMaxSize,
             targetState = isContentLoading,
-            animationSpec = tween(durationMillis = 300)
+            animationSpec = tween(durationMillis = 120)
         ) { isLoading ->
 
             when (isLoading) {
@@ -334,7 +313,7 @@ private fun ReadingScreenContent(
                             )
 
                             // Settings Bottom Sheet
-                            if (vm.showSettingsBottomSheet) {
+                            if (state?.showSettingsBottomSheet == true) {
                                 ReaderSettingsBottomSheet(
                                     vm = vm,
                                     onDismiss = { vm.showSettingsBottomSheet = false },
@@ -371,13 +350,13 @@ private fun ReadingScreenContent(
 
                             // Translation toggle button (hidden during active reading)
                             AnimatedVisibility(
-                                visible = !vm.isReaderModeEnable,
+                                visible = controlsVisible && !vm.expandTopMenu,
                                 enter = fadeIn(),
                                 exit = fadeOut(),
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .statusBarsPadding()
-                                    .padding(top = 56.dp, end = 16.dp)
+                                    .padding(top = 76.dp, end = 16.dp)
                             ) {
                                 TranslationToggleButton(
                                     isTranslated = vm.showTranslatedContent.value,
@@ -471,21 +450,8 @@ private fun ReadingScreenContent(
                                 }
                             }
 
-                            // Autoscroll speed control
-                            AutoScrollSpeedControl(
-                                visible = vm.autoScrollMode,
-                                isScrolling = vm.autoScrollMode,
-                                scrollSpeed = vm.autoScrollOffset.value,
-                                onSpeedIncrease = { vm.increaseAutoScrollSpeed() },
-                                onSpeedDecrease = { vm.decreaseAutoScrollSpeed() },
-                                onToggleScroll = { vm.toggleAutoScroll() },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 80.dp)
-                            )
-
                             // Find in chapter bar
-                            if (vm.showFindInChapter) {
+                            if (state?.showFindInChapter == true) {
                                 FindInChapterBar(
                                     state = FindInChapterState(
                                         query = vm.findQuery,
@@ -664,71 +630,44 @@ private fun ReadingScreenContent(
                             )
                         }
 
-                        // Reader controls bottom bar (non-modal) with fast animation
-                        AnimatedVisibility(
-                            // Keep the parent menu from covering or blocking quick settings.
-                            visible = !vm.isReaderModeEnable && !vm.showSettingsBottomSheet,
-                            enter = slideInVertically(
-                                initialOffsetY = { fullHeight -> fullHeight },
-                                animationSpec = tween(
-                                    durationMillis = 150,
-                                    easing = androidx.compose.animation.core.FastOutSlowInEasing
-                                )
-                            ),
-                            exit = slideOutVertically(
-                                targetOffsetY = { fullHeight -> fullHeight },
-                                animationSpec = tween(
-                                    durationMillis = 100,
-                                    easing = androidx.compose.animation.core.FastOutLinearInEasing
-                                )
-                            ),
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                        Column(
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                shadowElevation = 16.dp,
+                            AutoScrollSpeedControl(
+                                visible = vm.autoScrollMode,
+                                isScrolling = vm.autoScrollMode,
+                                scrollSpeed = vm.autoScrollOffset.value,
+                                onSpeedIncrease = { vm.increaseAutoScrollSpeed() },
+                                onSpeedDecrease = { vm.decreaseAutoScrollSpeed() },
+                                onToggleScroll = { vm.toggleAutoScroll() }
+                            )
+                            AnimatedVisibility(
+                                visible = controlsVisible,
+                                enter = fadeIn(tween(120)),
+                                exit = fadeOut(tween(90))
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .navigationBarsPadding()
-                                        .padding(horizontal = 16.dp)
-                                ) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .width(40.dp)
-                                            .height(4.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(
-                                                MaterialTheme.colorScheme.onSurface.copy(
-                                                    alpha = 0.5f
-                                                )
-                                            )
-                                            .align(Alignment.CenterHorizontally)
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    val currentPage by vm.pagedCurrentPage.collectAsState()
-                                    val totalPages by vm.pagedTotalPages.collectAsState()
-                                    MainBottomSettingComposable(
-                                        scope = scope,
-                                        drawerState = drawerState,
-                                        chapter = chapter,
-                                        chapters = vm.stateChapters,
-                                        currentChapterIndex = vm.currentChapterIndex,
-                                        onSetting = { vm.showSettingsBottomSheet = true },
-                                        onNext = onNextWithReset,
-                                        onPrev = onPrevWithReset,
-                                        onChapterSelected = onChapterSelected,
-                                        onPlay = onReaderPlay,
-                                        onAutoScrollToggle = { vm.toggleAutoScroll() },
-                                        currentPage = currentPage,
-                                        totalPages = totalPages
-                                    )
-                                }
+                                val mode = vm.readingMode.value
+                                val currentPage by vm.pagedCurrentPage.collectAsState()
+                                val totalPages by vm.pagedTotalPages.collectAsState()
+                                MainBottomSettingComposable(
+                                    scope = scope,
+                                    drawerState = drawerState,
+                                    chapter = chapter,
+                                    chapters = state?.chapters.orEmpty(),
+                                    currentChapterIndex = state?.currentChapterIndex ?: -1,
+                                    onSetting = { vm.showSettingsBottomSheet = true },
+                                    onNext = onNextWithReset,
+                                    onPrev = onPrevWithReset,
+                                    onChapterSelected = onChapterSelected,
+                                    onPlay = onReaderPlay,
+                                    onAutoScrollToggle = if (mode == ReadingMode.Continues) vm::toggleAutoScroll else null,
+                                    autoScrolling = vm.autoScrollMode,
+                                    pageColor = backgroundColor,
+                                    onReviews = { showChapterReviews.value = true },
+                                    currentPage = if (mode == ReadingMode.Page) currentPage else 0,
+                                    totalPages = if (mode == ReadingMode.Page) totalPages else 0
+                                )
                             }
                         }
                     }
