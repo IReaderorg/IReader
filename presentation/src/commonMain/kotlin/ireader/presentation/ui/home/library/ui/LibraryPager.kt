@@ -20,9 +20,9 @@ import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.CategoryWithCount
 import ireader.presentation.ui.component.list.BookViewportEffects
-import ireader.presentation.ui.component.list.LayoutComposable
 import ireader.presentation.ui.component.list.scrollbars.ILazyColumnScrollbar
 import ireader.presentation.ui.home.library.viewmodel.PaginationState
+import kotlinx.collections.immutable.ImmutableSet
 
 private const val LOAD_AHEAD = 24
 
@@ -36,7 +36,7 @@ internal fun LibraryPager(
     categories: List<CategoryWithCount>,
     emptyContent: @Composable () -> Unit,
     layout: DisplayMode,
-    selection: List<Long> = emptyList<Long>(),
+    selection: ImmutableSet<Long>,
     currentPage: Int,
     booksForPage: @Composable (page: Int) -> State<List<BookItem>>,
     display: LibraryDisplayOptions,
@@ -88,23 +88,18 @@ internal fun LibraryPager(
             }
 
             ILazyColumnScrollbar(listState = listState, enable = isList) {
-                LayoutComposable(
-                    books = books,
+                LibraryBooks(
+                    itemCount = books.size,
+                    key = { books[it].id },
+                    bookAt = { books[it] },
                     layout = layout,
-                    isLocal = true,
                     gridState = gridState,
                     scrollState = listState,
                     selection = selection,
                     goToLatestChapter = goToLatestChapter,
                     onClick = onClick,
                     onLongClick = onLongClick,
-                    showGoToLastChapterBadge = display.showGoToLastChapterBadge,
-                    showReadBadge = display.showReadBadge,
-                    showUnreadBadge = display.showUnreadBadge,
-                    showDownloadedChaptersBadge = display.showDownloadedChaptersBadge,
-                    showUnreadChaptersBadge = display.showUnreadChaptersBadge,
-                    showLocalMangaBadge = display.showLocalMangaBadge,
-                    showLanguageBadge = display.showLanguageBadge,
+                    display = display,
                     columns = columns,
                     footer = if (pagination.isLoadingMore) { { PaginationFooter() } } else null
                 )

@@ -2,6 +2,8 @@ package ireader.desktop.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -15,17 +17,20 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
 import ireader.i18n.LocalizeHelper
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.an_image
 import ireader.i18n.resources.open_last_chapter
-import ireader.presentation.ui.component.list.layouts.LinearListDisplay
 import ireader.presentation.ui.component.list.layouts.BookImage
 import ireader.presentation.ui.component.list.layouts.GoToLastReadComposable
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.presentation.ui.home.library.ui.LibraryBooks
+import ireader.presentation.ui.home.library.ui.LibraryDisplayOptions
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.collections.immutable.persistentSetOf
 
 @OptIn(ExperimentalTestApi::class)
 class LibraryLayoutComposeTest {
@@ -90,15 +95,19 @@ class LibraryLayoutComposeTest {
             CompositionLocalProvider(LocalLocalizeHelper provides helper) {
                 MaterialTheme {
                     Box(Modifier.width(320.dp)) {
-                        LinearListDisplay(
-                            books = listOf(book),
-                            selection = listOf(book.id),
+                        LibraryBooks(
+                            itemCount = 1,
+                            key = { book.id },
+                            bookAt = { book },
+                            layout = DisplayMode.List,
+                            scrollState = rememberLazyListState(),
+                            gridState = rememberLazyGridState(),
+                            columns = 2,
+                            selection = persistentSetOf(book.id),
                             onClick = { opened = it.id },
-                            isLocal = true,
+                            onLongClick = {},
                             goToLatestChapter = { resumed = it.id },
-                            showGoToLastChapterBadge = true,
-                            showUnreadBadge = true,
-                            keys = { it.id }
+                            display = LibraryDisplayOptions(showGoToLastChapterBadge = true, showUnreadBadge = true)
                         )
                     }
                 }

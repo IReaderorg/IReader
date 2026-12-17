@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -50,9 +49,9 @@ fun LibraryContent(
     Box(modifier.fillMaxSize()) {
         if (state.inSearchMode && !state.searchQuery.isNullOrBlank()) {
             LibrarySearchResults(
-                books = remember(state.books) { state.books.map { it.toBookItem() } },
+                books = state.books,
                 layout = state.layout,
-                selection = state.selectedBookIds.toList(),
+                selection = state.selectedBookIds,
                 onClick = onBook,
                 onLongClick = onLongBook,
                 goToLatestChapter = goToLatestChapter,
@@ -85,7 +84,7 @@ fun LibraryContent(
                 emptyContent = emptyContent,
                 layout = state.layout,
                 booksForPage = booksForPage,
-                selection = state.selectedBookIds.toList(),
+                selection = state.selectedBookIds,
                 currentPage = state.selectedCategoryIndex,
                 display = display,
                 columns = columns,

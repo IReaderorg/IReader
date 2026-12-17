@@ -5,13 +5,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.SearchOff
-import ireader.presentation.ui.core.ui.EmptyScreen
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.BookItem
+import ireader.domain.models.entities.LibraryBook
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.no_results_found
-import ireader.presentation.ui.component.list.LayoutComposable
+import ireader.presentation.ui.core.ui.EmptyScreen
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 
 /**
  * Displays search results in a grid layout.
@@ -19,9 +21,9 @@ import ireader.presentation.ui.component.list.LayoutComposable
  */
 @Composable
 internal fun LibrarySearchResults(
-    books: List<BookItem>,
+    books: ImmutableList<LibraryBook>,
     layout: DisplayMode,
-    selection: List<Long>,
+    selection: ImmutableSet<Long>,
     onClick: (BookItem) -> Unit,
     onLongClick: (BookItem) -> Unit,
     goToLatestChapter: (BookItem) -> Unit,
@@ -36,23 +38,18 @@ internal fun LibrarySearchResults(
         return
     }
     
-    LayoutComposable(
-        books = books,
+    LibraryBooks(
+        itemCount = books.size,
+        key = { books[it].id },
+        bookAt = { books[it].toBookItem() },
         layout = layout,
         gridState = gridState,
         scrollState = listState,
         selection = selection,
         onClick = onClick,
         onLongClick = onLongClick,
-        isLocal = true,
         goToLatestChapter = goToLatestChapter,
-        showUnreadBadge = display.showUnreadBadge,
-        showReadBadge = display.showReadBadge,
-        showGoToLastChapterBadge = display.showGoToLastChapterBadge,
-        showDownloadedChaptersBadge = display.showDownloadedChaptersBadge,
-        showUnreadChaptersBadge = display.showUnreadChaptersBadge,
-        showLocalMangaBadge = display.showLocalMangaBadge,
-        showLanguageBadge = display.showLanguageBadge,
+        display = display,
         columns = columns
     )
 }

@@ -7,7 +7,7 @@ import ireader.core.icons.Icons
 import ireader.core.icons.filled.ImportContacts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +26,7 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 @Composable
 fun GoToLastReadComposable(modifier: Modifier = Modifier, size: Dp = 48.dp, onClick: () -> Unit) {
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
-        IconButton(onClick = onClick, modifier = Modifier.size(size.coerceAtLeast(48.dp))) {
+        AppIconButton(onClick = onClick, modifier = Modifier.size(size.coerceAtLeast(48.dp))) {
             Icon(
                 imageVector = Icons.Default.ImportContacts,
                 contentDescription = localize(Res.string.open_last_chapter),
