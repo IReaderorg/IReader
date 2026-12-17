@@ -314,7 +314,7 @@ class BookTest {
         assertEquals("Library Book", bookItem.title)
         assertEquals("lib-key", bookItem.key)
         assertEquals(3, bookItem.unread)
-        assertEquals(7, bookItem.downloaded)
+        assertNull(bookItem.downloaded, "Read chapters do not imply downloaded chapters")
         assertEquals(10, bookItem.totalChapters)
         assertEquals(1234567890L, bookItem.lastRead)
         assertTrue(bookItem.isPinned)
