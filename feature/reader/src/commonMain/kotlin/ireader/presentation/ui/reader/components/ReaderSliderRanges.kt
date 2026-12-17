@@ -4,7 +4,7 @@ package ireader.presentation.ui.reader.components
 object ReaderSliderRanges {
     val fontSize = 8f..180f
     val paragraphIndent = 0f..100f
-    val paragraphDistance = 0f..10f
-    val lineHeight = 22f..100f
+    val paragraphDistance = 0f..24f
+    val lineHeight = 12f..280f
     val autoScrollOffset = 1f..20f
 }

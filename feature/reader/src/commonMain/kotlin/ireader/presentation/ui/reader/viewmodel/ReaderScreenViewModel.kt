@@ -209,8 +209,8 @@ class ReaderScreenViewModel(
     val textColor = androidUiPreferences.textColorReader().asState()
     val screenAlwaysOn = readerPreferences.screenAlwaysOn().asState()
     val autoPreloadNextChapter = readerPreferences.autoPreloadNextChapter().asState()
-    val fontSize = readerPreferences.fontSize().asStateDebounced()
-    val lineHeight = readerPreferences.lineHeight().asStateDebounced()
+    val fontSize get() = settingsViewModel.fontSize
+    val lineHeight get() = settingsViewModel.lineHeight
     val textAlignment = readerPreferences.textAlign().asState()
     val orientation = androidUiPreferences.orientation().asState()
     val immersiveMode = readerPreferences.immersiveMode().asState()

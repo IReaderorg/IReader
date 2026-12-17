@@ -1,12 +1,22 @@
 package ireader.presentation.ui.reader
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import ireader.domain.preferences.prefs.ReadingMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class PagedReaderLayoutTest {
+    @Test
+    fun onlyScrollingModesApplyMarginsOutsideThePage() {
+        val margins = PaddingValues(start = 15.dp, top = 16.dp, end = 20.dp, bottom = 18.dp)
+        assertEquals(PaddingValues(0.dp), readerViewportPadding(ReadingMode.Page, margins))
+        assertEquals(margins, readerViewportPadding(ReadingMode.Continues, margins))
+        assertEquals(margins, readerViewportPadding(ReadingMode.InfiniteScroll, margins))
+    }
+
 
     @Test
     fun `bottom system inset reduces usable paged content height`() {

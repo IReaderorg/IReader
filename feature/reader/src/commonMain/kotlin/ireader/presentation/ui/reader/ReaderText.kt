@@ -1,11 +1,8 @@
 package ireader.presentation.ui.reader
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.animation.core.RepeatMode
-import ireader.presentation.ui.component.animations.animateFloat
-import ireader.presentation.ui.component.animations.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import ireader.presentation.ui.component.animations.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -16,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,9 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.KeyboardArrowDown
-import ireader.core.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,10 +40,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.KeyboardArrowDown
+import ireader.core.icons.filled.KeyboardArrowUp
 import ireader.domain.models.entities.Chapter
 import ireader.domain.preferences.prefs.ReadingMode
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.presentation.core.theme.LocalEInkMode
+import ireader.presentation.ui.component.animations.animateFloat
+import ireader.presentation.ui.component.animations.infiniteRepeatable
+import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.core.modifier.supportDesktopScroll
 import ireader.presentation.ui.reader.reverse_swip_refresh.ISwipeRefreshIndicator
 import ireader.presentation.ui.reader.reverse_swip_refresh.MultiSwipeRefresh
@@ -89,6 +90,10 @@ private fun getTapZone(x: Float, screenWidth: Float): TapZone {
         else -> TapZone.CENTER
     }
 }
+
+// The pager already includes the user's margins in both pagination and page rendering.
+internal fun readerViewportPadding(mode: ReadingMode, margins: PaddingValues): PaddingValues =
+    if (mode == ReadingMode.Page) PaddingValues(0.dp) else margins
 
 @Composable
 fun ReaderText(
@@ -213,15 +218,13 @@ fun ReaderText(
         // Use lazyValue for immediate UI updates during slider drag
         val refreshTriggerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
 
-        Box(
-            modifier = Modifier
-                .padding(
-                    top = vm.topMargin.lazyValue.dp,
-                    bottom = vm.bottomMargin.lazyValue.dp,
-                    start = vm.leftMargin.lazyValue.dp,
-                    end = vm.rightMargin.lazyValue.dp
-                )
-        ) {
+        val margins = PaddingValues(
+            top = vm.topMargin.lazyValue.dp,
+            bottom = vm.bottomMargin.lazyValue.dp,
+            start = vm.leftMargin.lazyValue.dp,
+            end = vm.rightMargin.lazyValue.dp,
+        )
+        Box(modifier = Modifier.padding(readerViewportPadding(mode, margins))) {
             MultiSwipeRefresh(
                 modifier = Modifier.fillMaxSize(),
                 state = swipeState,
