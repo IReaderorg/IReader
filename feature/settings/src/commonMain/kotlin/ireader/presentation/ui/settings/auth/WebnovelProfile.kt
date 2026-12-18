@@ -114,7 +114,7 @@ import ireader.presentation.ui.component.components.IBookImageComposable
 import ireader.presentation.ui.component.components.IDropdownMenuItem
 import ireader.presentation.ui.component.components.PreferenceRow
 import ireader.presentation.ui.component.components.ReaderButtonSurface
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderSurface
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.component.reusable_composable.AppTextField
 import ireader.presentation.ui.component.reusable_composable.TopAppBarBackButton
@@ -437,9 +437,9 @@ private fun PanelBox(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     content: @Composable () -> Unit,
 ) {
-    ReaderGlassSurface(
+    ReaderSurface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         containerColor = containerColor,
     ) {
         Box(Modifier.padding(padding)) { content() }

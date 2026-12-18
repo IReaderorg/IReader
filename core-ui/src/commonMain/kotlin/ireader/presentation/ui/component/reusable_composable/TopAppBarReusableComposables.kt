@@ -39,7 +39,6 @@ import ireader.core.icons.automirrored.filled.ArrowBack
 import ireader.i18n.localize
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
-import ireader.presentation.ui.component.components.PillIndication
 
 @Composable
 fun BigSizeTextComposable(
@@ -194,7 +193,7 @@ fun AppIconButton(
             .clip(CircleShape)
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = PillIndication(MaterialTheme.colorScheme.primary),
+                indication = ripple(),
                 enabled = enabled,
                 role = Role.Button,
                 onLongClick = onLongClick,

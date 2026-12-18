@@ -23,7 +23,6 @@ import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.animations.tween
-import ireader.presentation.ui.component.components.PillIndication
 import ireader.presentation.ui.core.modifier.clickableNoIndication
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
@@ -49,8 +48,6 @@ fun ModernBookSummary(
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(
                 role = Role.Button,
-                interactionSource = null,
-                indication = PillIndication(colors.primary),
                 onClick = onSummaryExpand
             ),
             verticalAlignment = Alignment.CenterVertically
@@ -100,8 +97,6 @@ fun ModernBookSummary(
                     Box(
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(
                             role = Role.Button,
-                            interactionSource = null,
-                            indication = PillIndication(colors.primary),
                             onClick = onSummaryExpand
                         ),
                         contentAlignment = Alignment.Center
@@ -119,7 +114,7 @@ private fun ModernGenreChip(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier.background(
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f), RoundedCornerShape(12.dp)
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f), MaterialTheme.shapes.small
         )
             .padding(horizontal = 12.dp, vertical = 7.dp),
         style = MaterialTheme.typography.labelMedium,

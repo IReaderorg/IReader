@@ -230,9 +230,10 @@ class DesktopUiPreviewTest {
         onNodeWithText("The Last Crossing").assertIsDisplayed()
         onNodeWithText("7 / 28").assertIsDisplayed()
         val frame = snapshot("reader").toPixelMap()
-        // The first line crosses the empty space just above the toolbar title.
-        val darkest = (60..300).minOf { x -> (12..18).minOf { y -> frame[x, y].red } }
-        assertTrue(darkest > 0.84f, "Body text competes with the toolbar at $darkest")
+        // Top and bottom bars are full-width opaque surfaces without outer side gutters.
+        assertEquals(frame[4, 4], frame[355, 4], "Top bar must span full width cleanly")
+        assertEquals(frame[4, 755], frame[355, 755], "Bottom bar must span full width cleanly")
+        assertTrue(frame[4, 4].red > 0.84f, "Opaque top bar keeps page text from bleeding through")
     }
 
     @Test

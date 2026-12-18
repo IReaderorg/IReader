@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.excluded
+import ireader.presentation.core.theme.LocalEInkMode
+import ireader.presentation.ui.component.AnimationPolicy
+import ireader.presentation.ui.component.LocalPerformanceConfig
 import ireader.presentation.ui.component.animations.animateFloatAsState
 import ireader.presentation.ui.component.animations.tween
 
@@ -104,7 +107,9 @@ fun ReaderFilterRow(
 private fun ReaderCheckboxMark(checked: Boolean) {
     val colors = MaterialTheme.colorScheme
     val target = if (checked) 1f else 0f
-    val animation = if (glassEnabled()) {
+    val animate = !LocalEInkMode.current && !AnimationPolicy.animationsDisabled &&
+        LocalPerformanceConfig.current.animationDurationMs > 0
+    val animation = if (animate) {
         animateFloatAsState(target, tween(150), label = "Checkbox")
     } else {
         null

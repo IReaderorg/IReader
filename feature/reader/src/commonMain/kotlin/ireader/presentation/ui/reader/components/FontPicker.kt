@@ -62,7 +62,6 @@ import ireader.i18n.resources.no_results_found
 import ireader.i18n.resources.popular_fonts
 import ireader.i18n.resources.search_fonts
 import ireader.i18n.resources.the_quick_brown_fox_jumps_over_the_lazy_dog
-import ireader.presentation.ui.component.components.PillIndication
 import ireader.presentation.ui.component.components.ReaderSearchField
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import kotlinx.collections.immutable.ImmutableList
@@ -163,7 +162,7 @@ private fun LazyListScope.fontSection(
 @Composable
 private fun FontItem(font: CustomFont, selected: Boolean, onClick: () -> Unit, onDelete: (() -> Unit)?) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MaterialTheme.shapes.medium
     Row(
         Modifier.fillMaxWidth().clip(shape).background(if (selected) colors.primaryContainer else Color.Transparent),
         verticalAlignment = Alignment.CenterVertically
@@ -171,8 +170,7 @@ private fun FontItem(font: CustomFont, selected: Boolean, onClick: () -> Unit, o
         Row(
             Modifier.weight(1f).heightIn(min = 56.dp)
                 .selectable(
-                    selected = selected, onClick = onClick, role = Role.RadioButton,
-                    interactionSource = null, indication = PillIndication(colors.primary)
+                    selected = selected, onClick = onClick, role = Role.RadioButton
                 ).padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically

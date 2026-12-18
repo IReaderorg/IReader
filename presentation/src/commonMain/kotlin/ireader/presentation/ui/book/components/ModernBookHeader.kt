@@ -31,7 +31,7 @@ import ireader.presentation.ui.core.coil.rememberBookCover
 import ireader.domain.models.entities.Book
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.components.IBookImageComposable
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderSurface
 import ireader.presentation.ui.core.modifier.clickableNoIndication
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
@@ -52,9 +52,10 @@ fun ModernBookHeader(
     val coverLabel = strings.localize(Res.string.book_cover)
     val cover = rememberBookCover(book)
     val colors = MaterialTheme.colorScheme
-    ReaderGlassSurface(
+    ReaderSurface(
         modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp)
+        shape = MaterialTheme.shapes.large,
+        containerColor = colors.surfaceContainerLow,
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
@@ -142,7 +143,7 @@ private fun BookStatus(status: Long, archived: Boolean) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
-            modifier = Modifier.background(colors.primaryContainer.copy(alpha = 0.68f), CircleShape)
+            modifier = Modifier.background(colors.primaryContainer.copy(alpha = 0.68f), MaterialTheme.shapes.small)
                 .padding(horizontal = 9.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -159,7 +160,7 @@ private fun BookStatus(status: Long, archived: Boolean) {
         }
         if (archived) {
             Row(
-                modifier = Modifier.background(colors.tertiaryContainer, CircleShape)
+                modifier = Modifier.background(colors.tertiaryContainer, MaterialTheme.shapes.small)
                     .padding(horizontal = 9.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)

@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ireader.i18n.resources.*
-import ireader.presentation.ui.component.components.PillIndication
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @Composable
@@ -39,8 +38,6 @@ fun BookStatsCard(
             Stat(strings.localize(Res.string.read), readCount.toString(), Modifier.weight(1f))
             val tracking = if (onTracking == null) Modifier else Modifier.clickable(
                 role = Role.Button,
-                interactionSource = null,
-                indication = PillIndication(colors.primary),
                 onClick = onTracking
             )
             Stat(

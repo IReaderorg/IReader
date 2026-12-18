@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -14,15 +13,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.ui.component.animations.fadeIn
 import ireader.presentation.ui.component.animations.fadeOut
 import ireader.presentation.ui.component.animations.tween
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderSurface
 import ireader.presentation.ui.reader.viewmodel.ReaderState
 
 /** Loading or replacing a chapter is never an implicit request to show the controls. */
@@ -47,7 +44,7 @@ fun ReaderBarVisibility(
     ) { content() }
 }
 
-/** Feather only the text behind the open controls. The reading column is never copied or blurred. */
+/** Full-width opaque Material 3 surface for the reader top and bottom control bars. */
 @Composable
 internal fun ReaderControlSurface(
     top: Boolean,
@@ -57,30 +54,25 @@ internal fun ReaderControlSurface(
 ) {
     val side = if (top) WindowInsetsSides.Top else WindowInsetsSides.Bottom
     val inset = WindowInsets.safeDrawing.only(side + WindowInsetsSides.Horizontal)
-    val fade = 28.dp
-    Box(
-        modifier = modifier.fillMaxWidth().drawWithCache {
-            val tint = pageColor.copy(alpha = 0.83f)
-            val clear = pageColor.copy(alpha = 0f)
-            val brush = Brush.verticalGradient(
-                colors = if (top) listOf(tint, clear) else listOf(clear, tint),
-                startY = if (top) size.height - fade.toPx() else 0f,
-                endY = if (top) size.height else fade.toPx()
-            )
-            onDrawBehind { drawRect(brush) }
-        }.windowInsetsPadding(inset).padding(
-            start = 12.dp, end = 12.dp,
-            top = if (top) 8.dp else fade,
-            bottom = if (top) fade else 10.dp
-        ),
-        contentAlignment = Alignment.Center
+    val shape = if (top) {
+        RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)
+    } else {
+        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    }
+    ReaderSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        elevated = true,
     ) {
-        ReaderGlassSurface(
-            modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            elevated = true,
-            content = content
-        )
+        Box(
+            modifier = Modifier.fillMaxWidth().windowInsetsPadding(inset),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+                content()
+            }
+        }
     }
 }
 

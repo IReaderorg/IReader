@@ -141,14 +141,14 @@ fun CleanCatalogCard(
                 }
                 if (typeBadge != null) {
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         Text(
                             text = typeBadge,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -178,16 +178,20 @@ private fun CleanSourceIcon(
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier.clip(RoundedCornerShape(12.dp))
-            .background(colors.secondaryContainer)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center
     ) {
         if (catalog is CatalogBundled) {
-            Icon(
-                imageVector = Icons.Default.FolderOpen,
-                contentDescription = null,
-                tint = colors.onSecondaryContainer
-            )
+            Box(
+                modifier = Modifier.fillMaxSize().background(colors.surfaceContainerHigh),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FolderOpen,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant
+                )
+            }
         } else {
             IImageLoader(
                 model = catalog,
@@ -198,13 +202,18 @@ private fun CleanSourceIcon(
                         catalog.name.split(' ').filter { it.isNotBlank() }.take(2)
                             .joinToString("") { it.take(1) }.uppercase()
                     }
-                    Text(
-                        text = initials,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.onSecondaryContainer,
-                        maxLines = 1
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(colors.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = initials,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
                 }
             )
         }

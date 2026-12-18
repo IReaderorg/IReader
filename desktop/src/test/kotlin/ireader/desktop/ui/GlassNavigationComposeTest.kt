@@ -3,7 +3,6 @@ package ireader.desktop.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -15,9 +14,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -32,75 +28,22 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.AutoStories
 import ireader.presentation.core.theme.LocalEInkMode
 import ireader.presentation.ui.component.HomeTabViewport
-import ireader.presentation.ui.component.LocalPerformanceConfig
-import ireader.presentation.ui.component.PerformanceConfig
 import ireader.presentation.ui.component.navigation.ModernBottomNavigationBar
 import ireader.presentation.ui.component.navigation.ModernNavigationItem
 import ireader.presentation.ui.component.navigationContentPadding
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class GlassNavigationComposeTest {
     @Test
-    fun softwareRenderingUsesATintedShieldInsteadOfUnfilteredTypeBehindTheLabels() = runComposeUiTest {
-        val config = PerformanceConfig.Default.copy(enableHardwareAcceleration = false)
-        setContent {
-            MaterialTheme {
-                CompositionLocalProvider(LocalPerformanceConfig provides config) {
-                    Box(Modifier.size(320.dp, 460.dp).testTag("page")) {
-                        HomeTabViewport(PaddingValues(bottom = 76.dp)) {
-                            Box(Modifier.fillMaxSize().background(Color.Black))
-                        }
-                    }
-                }
-            }
-        }
-        val image = onNodeWithTag("page").captureToImage().toPixelMap()
-        assertEquals(Color.Black, image[80, 200])
-        assertTrue(image[80, 420].red > 0.72f, "Keep the label area light enough when blur is unavailable")
-    }
-
-    @Test
-    fun glassSoftensOnlyTheBottomStripAndFollowsChangesBehindIt() = runComposeUiTest {
-        val color = mutableStateOf(Color.Red)
-        setContent {
-            MaterialTheme {
-                Box(Modifier.size(320.dp, 460.dp).testTag("page")) {
-                    HomeTabViewport(PaddingValues(bottom = 76.dp)) {
-                        Box(Modifier.fillMaxSize().drawBehind {
-                            drawRect(color.value)
-                            for (x in 0 until 160 step 8) {
-                                drawRect(Color.Black, Offset(x.toFloat(), 0f), Size(4f, size.height))
-                            }
-                        })
-                    }
-                }
-            }
-        }
-        val page = onNodeWithTag("page")
-        val red = page.captureToImage().toPixelMap()
-        assertEquals(Color.Black, red[41, 200])
-        assertEquals(Color.Red, red[45, 200])
-        val variation = (40..79).map { red[it, 420].red }
-        assertTrue(variation.max() - variation.min() < 0.06f, "Sharp edges still cross the navigation labels")
-        assertTrue(red[232, 420].red - red[232, 420].blue > 0.18f, "Keep the color of the page visible")
-        color.value = Color.Blue
-        val blue = page.captureToImage().toPixelMap()
-        assertTrue(blue[232, 420].blue - blue[232, 420].red > 0.18f, "The glass must follow scrolling content")
-    }
-
-    @Test
-    fun listsScrollBehindTheBarButEndAboveItsMeasuredHeight() = runComposeUiTest {
+    fun listsScrollBehindTheFloatingPillButEndAboveItsMeasuredHeight() = runComposeUiTest {
         val height = mutableStateOf(76.dp)
         val ink = mutableStateOf(false)
         val floating = mutableStateOf(true)
@@ -143,85 +86,26 @@ class GlassNavigationComposeTest {
     }
 
     @Test
-    fun navigationFloatsAndFallsBackToSolidColorsForEInkAndPerformanceMode() = runComposeUiTest {
-        val ink = mutableStateOf(false)
-        val config = mutableStateOf(PerformanceConfig.Default)
-        setContent {
-            CompositionLocalProvider(LocalEInkMode provides ink.value, LocalPerformanceConfig provides config.value) {
-                MaterialTheme {
-                    Box(Modifier.width(320.dp).background(Color.Black).testTag("bar")) {
-                        ModernBottomNavigationBar(containerColor = Color.White) {
-                            Spacer(Modifier.height(56.dp))
-                        }
-                    }
-                }
-            }
-        }
-        val bar = onNodeWithTag("bar")
-        val normal = bar.captureToImage().toPixelMap()
-        assertEquals(Color.Black, normal[1, normal.height / 2], "Outer gutter should show the page")
-        assertNotEquals(normal[160, 16], normal[160, normal.height - 16])
-        ink.value = true
-        val paper = bar.captureToImage().toPixelMap()
-        assertEquals(Color.White, paper[160, 16])
-        assertEquals(Color.White, paper[160, paper.height - 16])
-        ink.value = false
-        config.value = PerformanceConfig.MaxPerformance
-        val fast = bar.captureToImage().toPixelMap()
-        assertEquals(Color.White, fast[160, 16])
-        assertEquals(Color.White, fast[160, fast.height - 16])
-    }
-
-    @Test
-    fun glassShowsTheBackdropWithoutLosingTheLightSurface() = runComposeUiTest {
-        val page = mutableStateOf(Color.White)
+    fun navigationFloatsAsACenteredCurvedPillWithOpaqueMaterial3Surface() = runComposeUiTest {
+        val page = mutableStateOf(Color.Black)
         setContent {
             MaterialTheme {
-                Box(Modifier.width(320.dp).background(page.value).testTag("glass")) {
+                Box(Modifier.width(320.dp).background(page.value).testTag("bar")) {
                     ModernBottomNavigationBar(containerColor = Color.White) {
                         Spacer(Modifier.height(56.dp))
                     }
                 }
             }
         }
-        val glass = onNodeWithTag("glass")
-        val white = glass.captureToImage().toPixelMap()[160, 38]
-        page.value = Color.Black
-        val black = glass.captureToImage().toPixelMap()[160, 38]
-        assertTrue(white.red - black.red > 0.22f, "Let the backdrop color show through the lens")
-        assertTrue(black.red > 0.61f, "Keep a legible base over dark content")
-    }
+        val bar = onNodeWithTag("bar")
+        val overBlack = bar.captureToImage().toPixelMap()
+        assertEquals(Color.Black, overBlack[1, overBlack.height / 2], "Outer gutter should show the page")
+        assertEquals(Color.Black, overBlack[18, 10], "Curved pill corner should remain rounded")
+        assertEquals(overBlack[160, 20], overBlack[160, overBlack.height - 20], "Surface must be flat without glass sheen")
 
-    @Test
-    fun touchFeedbackStaysInsideTheCapsuleAndClearsOnCancel() = runComposeUiTest {
-        setContent {
-            MaterialTheme {
-                Row(Modifier.width(112.dp).background(Color.White)) {
-                    ModernNavigationItem(
-                        selected = false,
-                        onClick = {},
-                        icon = rememberVectorPainter(Icons.Default.AutoStories),
-                        label = "Books",
-                        modifier = Modifier.testTag("tab")
-                    )
-                }
-            }
-        }
-        val tab = onNodeWithTag("tab")
-        val idle = tab.captureToImage().toPixelMap()
-        tab.performTouchInput { down(centerLeft + Offset(12f, 0f)) }
-        mainClock.advanceTimeBy(400)
-        val held = tab.captureToImage().toPixelMap()
-        val y = held.height / 2
-        assertNotEquals(idle[9, y], held[9, y], "A press gives immediate feedback")
-        assertEquals(idle[2, 2], held[2, 2], "Feedback cannot reach the square corners")
-        assertEquals(held[9, y], held[held.width - 10, y], "The whole pill responds uniformly")
-        tab.performTouchInput {
-            moveTo(centerLeft - Offset(80f, 0f))
-            up()
-        }
-        mainClock.advanceTimeBy(400)
-        assertEquals(idle[9, y], tab.captureToImage().toPixelMap()[9, y])
+        page.value = Color.White
+        val overWhite = bar.captureToImage().toPixelMap()
+        assertEquals(overBlack[160, 38], overWhite[160, 38], "Opaque pill must not let backdrop bleed through")
     }
 
     @Test

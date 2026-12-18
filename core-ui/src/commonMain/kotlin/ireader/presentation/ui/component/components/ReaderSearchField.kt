@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -41,10 +42,7 @@ import ireader.i18n.resources.clear_search
 import ireader.i18n.resources.close
 import ireader.i18n.resources.search_hint
 
-/**
- * IrisSearchBar adapted for IReader's toolbar actions, keyboard and Material themes.
- * Iris UI Kit, Copyright 2026 Markus-Q, Apache-2.0.
- */
+/** Shared Material 3 search field for toolbars, pickers and screens. */
 @Composable
 fun ReaderSearchField(
     query: String,
@@ -57,7 +55,11 @@ fun ReaderSearchField(
     focusRequester: FocusRequester = remember { FocusRequester() },
     requestInitialFocus: Boolean = true
 ) {
-    ReaderGlassSurface(modifier.fillMaxWidth(), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    ReaderSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CircleShape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
         ReaderSearchInput(
             query, onValueChange, onConfirm, hint,
             onClose = onClose, onClear = onClear, focusRequester = focusRequester,

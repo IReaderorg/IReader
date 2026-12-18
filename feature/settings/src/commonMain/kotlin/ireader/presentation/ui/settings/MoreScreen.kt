@@ -39,6 +39,7 @@ import ireader.presentation.ui.component.animations.animateColorAsState
 import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.settings.components.SettingsSwitchItem
 import ireader.presentation.ui.component.components.PreferenceRow
+import ireader.presentation.ui.component.components.ReaderSurface
 import ireader.presentation.ui.settings.components.SettingsItem
 import ireader.presentation.ui.settings.components.SettingsList
 import ireader.presentation.ui.settings.components.SettingsSectionHeader
@@ -267,8 +268,6 @@ private fun MoreHeader() {
     }
 }
 
-// Adapted from IrisGroupedList in Iris UI Kit (Copyright 2026 Markus-Q, Apache-2.0).
-// The divider starts at IReader's text column and mirrors with the layout direction.
 private class MoreGroupScope {
     val rows = mutableListOf<@Composable () -> Unit>()
 
@@ -280,19 +279,21 @@ private class MoreGroupScope {
 @Composable
 private fun MoreGroup(content: MoreGroupScope.() -> Unit) {
     val rows = MoreGroupScope().apply(content).rows
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+    ReaderSurface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        rows.forEachIndexed { index, row ->
-            if (index > 0) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 64.dp, end = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    )
+                }
+                row()
             }
-            row()
         }
     }
 }

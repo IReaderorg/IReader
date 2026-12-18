@@ -1,5 +1,6 @@
 package ireader.presentation.core.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -7,11 +8,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,7 +23,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import ireader.presentation.ui.component.components.PillIndication
+import ireader.presentation.core.theme.LocalEInkMode
+import ireader.presentation.ui.component.LocalPerformanceConfig
 import ireader.presentation.ui.component.components.ReaderButtonSurface
 import ireader.presentation.ui.component.components.ReaderCountBadge
 
@@ -32,12 +36,23 @@ fun ReaderFloatingActionButton(
     modifier: Modifier = Modifier,
     count: Int = 0
 ) {
-    ReaderButtonSurface(modifier = modifier, emphasized = count > 0) {
+    val colors = MaterialTheme.colorScheme
+    val eInk = LocalEInkMode.current
+    val shadows = !eInk && LocalPerformanceConfig.current.enableShadows
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = CircleShape,
+        color = if (count > 0) colors.primaryContainer else colors.surfaceContainerHigh,
+        contentColor = if (count > 0) colors.onPrimaryContainer else colors.onSurface,
+        shadowElevation = if (shadows) 3.dp else 0.dp,
+        border = if (eInk) BorderStroke(1.dp, colors.outlineVariant) else null,
+    ) {
         ActionButtonContent(
             title = title,
             icon = icon,
             count = count,
-            modifier = Modifier.clickable(role = Role.Button, onClick = onClick)
+            modifier = Modifier
                 .heightIn(min = 52.dp)
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         )
@@ -61,12 +76,7 @@ fun ReaderFilterButton(
     ReaderButtonSurface(
         emphasized = count > 0,
         modifier = modifier
-            .clickable(
-                role = Role.Button,
-                interactionSource = null,
-                indication = PillIndication(MaterialTheme.colorScheme.primary),
-                onClick = onClick,
-            )
+            .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
             .padding(vertical = 6.dp)
     ) {

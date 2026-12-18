@@ -29,7 +29,7 @@ import ireader.i18n.resources.reader
 import ireader.presentation.ui.component.animations.scrollToPageRespectingPolicy
 import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.component.components.IrisSegmentedTabs
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderSurface
 import ireader.presentation.ui.component.components.SegmentOption
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import kotlinx.collections.immutable.persistentListOf
@@ -53,9 +53,10 @@ fun ReaderSettingsPanel(
     }
     val pager = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
-    ReaderGlassSurface(
+    ReaderSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(

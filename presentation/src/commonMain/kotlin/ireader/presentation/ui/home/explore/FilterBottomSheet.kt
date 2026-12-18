@@ -28,7 +28,7 @@ import ireader.i18n.resources.Res
 import ireader.presentation.core.ui.ActionButton
 import ireader.presentation.core.ui.OutlinedActionButton
 import ireader.presentation.ui.component.IBackHandler
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderSurface
 
 @Composable
 fun FilterBottomSheet(
@@ -73,10 +73,10 @@ fun FilterBottomSheet(
                 }
             )
         }
-        ReaderGlassSurface(
+        ReaderSurface(
             modifier = Modifier.fillMaxWidth().weight(1f, fill = false).padding(bottom = 12.dp),
-            shape = MaterialTheme.shapes.large,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            shape = MaterialTheme.shapes.medium,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             LazyColumn(contentPadding = PaddingValues(vertical = 4.dp)) {
                 items(rows, contentType = { it::class }) { filter ->

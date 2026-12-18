@@ -1,5 +1,6 @@
 package ireader.presentation.ui.component.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,8 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
@@ -35,29 +36,28 @@ import androidx.compose.ui.unit.dp
 import ireader.presentation.core.NAVIGATION_FADE_MILLIS
 import ireader.presentation.ui.component.animations.animateFloatAsState
 import ireader.presentation.ui.component.animations.tween
-import ireader.presentation.ui.component.components.PillIndication
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderSurface
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
+/** Centered pill-shaped Material 3 bottom navigation bar (opaque, no glass). */
 @Composable
 fun ModernBottomNavigationBar(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     content: @Composable RowScope.() -> Unit
 ) {
-    // Adapted from IrisBottomNavPill (Iris UI Kit, Copyright 2026 Markus-Q, Apache-2.0).
-    // Keep selectable children so shortcuts, keyboard activation and screen readers work.
     Box(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        ReaderGlassSurface(
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+        ReaderSurface(
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+            shape = CircleShape,
             containerColor = containerColor,
             contentColor = contentColor,
-            elevated = true
+            elevated = true,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 6.dp, vertical = 4.dp),
@@ -117,34 +117,19 @@ private fun DestinationItem(
     val showLabel = alwaysShowLabel || selected
     val timeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var lastTap by remember { mutableStateOf<TimeMark?>(null) }
-    val indicator = animateFloatAsState(
+    val indicator by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = tween(NAVIGATION_FADE_MILLIS),
         label = "Destination indicator"
     )
 
-    DestinationLabel(
-        icon = icon,
-        label = label,
-        selected = selected,
-        showLabel = showLabel,
+    Box(
         modifier = modifier
-            .drawBehind {
-                val alpha = indicator.value
-                if (alpha > 0f) {
-                    drawRoundRect(
-                        color = colors.primaryContainer,
-                        alpha = alpha,
-                        cornerRadius = CornerRadius(size.minDimension / 2)
-                    )
-                }
-            }
+            .clip(CircleShape)
             .selectable(
                 selected = selected,
                 enabled = enabled,
                 role = Role.Tab,
-                interactionSource = null,
-                indication = PillIndication(colors.primary)
             ) {
                 // The first tap navigates immediately. A second tap opens the tab's shortcut.
                 val elapsed = lastTap?.elapsedNow()?.inWholeMilliseconds
@@ -157,40 +142,37 @@ private fun DestinationItem(
                 }
             }
             .heightIn(min = 56.dp)
-            .padding(vertical = 5.dp)
             .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.38f }),
-    )
-}
-
-@Composable
-private fun DestinationLabel(
-    icon: Painter,
-    label: String,
-    selected: Boolean,
-    showLabel: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painter = icon,
-            contentDescription = if (showLabel) null else label,
-            modifier = Modifier.size(24.dp),
-            tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
-        )
-        if (showLabel) {
-            Text(
-                text = label,
-                color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        if (indicator > 0f) {
+            Box(
+                Modifier.matchParentSize()
+                    .graphicsLayer { alpha = indicator }
+                    .background(colors.primaryContainer, CircleShape)
             )
+        }
+        Column(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+        ) {
+            Icon(
+                painter = icon,
+                contentDescription = if (showLabel) null else label,
+                modifier = Modifier.size(22.dp),
+                tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+            )
+            if (showLabel) {
+                Text(
+                    text = label,
+                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

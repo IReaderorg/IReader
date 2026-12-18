@@ -174,9 +174,9 @@ private fun ReadingPresets(
             val selected = isActive(preset)
             val foreground = if (selected) colors.onPrimaryContainer else colors.onSurface
             Column(
-                modifier = Modifier.width(200.dp).clip(RoundedCornerShape(20.dp))
+                modifier = Modifier.width(200.dp).clip(MaterialTheme.shapes.medium)
                     .background(
-                        if (selected) colors.primaryContainer else colors.surfaceContainerHigh.copy(alpha = 0.7f)
+                        if (selected) colors.primaryContainer else colors.surfaceContainerHigh
                     )
                     .selectable(selected, role = Role.RadioButton) { onPreset(preset) }
                     .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -210,7 +210,7 @@ private fun ReadingPresets(
 @Composable
 private fun FontDropdown(name: String, picker: @Composable (close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(24.dp)
+    val shape = MaterialTheme.shapes.medium
     Box {
         ReaderButtonSurface {
             Row(

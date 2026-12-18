@@ -214,7 +214,7 @@ object MainStarterScreen {
                             exit = navigationFadeOut(),
                         ) {
                             Material3NavigationRail(
-                                containerColor = MaterialTheme.colorScheme.surface,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface
                             ) {
                                 NavigationRailTabItem(
@@ -261,7 +261,7 @@ object MainStarterScreen {
                             exit = navigationFadeOut(),
                         ) {
                             ModernBottomNavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surface,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface
                             ) {
                                 BottomNavTabItem(

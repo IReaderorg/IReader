@@ -7,12 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -83,11 +82,9 @@ fun ChapterRow(
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)
             .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(background)
             .combinedClickable(
-                interactionSource = null,
-                indication = PillIndication(colors.primary),
                 role = Role.Button,
                 onClick = onItemClick,
                 onLongClick = onLongClick
@@ -101,31 +98,29 @@ fun ChapterRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         val numbered = showNumber && chapter.isRecognizedNumber
-        if (isSelected || isLastRead || numbered) {
-            Box(
-                modifier = Modifier.defaultMinSize(36.dp, 36.dp)
-                    .background(
-                        if (isSelected || isLastRead) colors.primary else colors.surfaceContainerHigh,
-                        RoundedCornerShape(12.dp)
-                    )
-                    .padding(horizontal = 6.dp),
+        when {
+            isSelected -> Box(
+                modifier = Modifier.size(22.dp).background(colors.primary, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                if (isSelected || isLastRead) {
-                    Icon(
-                        imageVector = if (isSelected) Icons.Default.Check else Icons.Default.AutoStories,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = colors.onPrimary
-                    )
-                } else {
-                    Text(
-                        chapter.number.toString().removeSuffix(".0"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = colors.onPrimary
+                )
             }
+            isLastRead -> Icon(
+                imageVector = Icons.Default.AutoStories,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = colors.primary
+            )
+            numbered -> Text(
+                text = chapter.number.toString().removeSuffix(".0"),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+            )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val title = if (numbered && (isSelected || isLastRead)) {

@@ -1,6 +1,5 @@
 package ireader.presentation.ui.reader.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +31,7 @@ import ireader.presentation.ui.component.animations.AnimatedVisibility
 import ireader.presentation.ui.component.animations.animateFloatAsState
 import ireader.presentation.ui.component.animations.fadeIn
 import ireader.presentation.ui.component.animations.fadeOut
-import ireader.presentation.ui.component.components.ReaderGlassSurface
+import ireader.presentation.ui.component.components.ReaderSurface
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
 
 @Composable
@@ -56,10 +55,10 @@ fun TranslationProgressIndicator(
             targetValue = fraction,
             animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         )
-        val shape = MaterialTheme.shapes.extraLarge
-        ReaderGlassSurface(
-            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().background(readerOverlayColor(), shape),
-            shape = shape,
+        ReaderSurface(
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             elevated = true,
         ) {
             Column(Modifier.padding(16.dp)) {

@@ -1,5 +1,6 @@
 package ireader.desktop.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -41,6 +44,8 @@ import ireader.presentation.ui.component.components.ChoicePreference
 import ireader.presentation.ui.component.components.Components
 import ireader.presentation.ui.component.components.IAlertDialog
 import ireader.presentation.ui.component.components.PreferenceRow
+import ireader.presentation.ui.component.components.ReaderButtonSurface
+import ireader.presentation.ui.component.components.ReaderSurface
 import ireader.presentation.ui.component.components.ReaderSwitchRow
 import ireader.presentation.ui.component.components.buildComponentList
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
@@ -49,6 +54,7 @@ import ireader.presentation.ui.settings.components.SettingsItemWithTrailing
 import ireader.presentation.ui.settings.components.SettingsSingleChoiceDialog
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -259,5 +265,43 @@ class SharedControlsComposeTest {
             .performClick()
         onNodeWithText("Sources").performTouchInput { longClick() }
         assertEquals(listOf("advanced", "open", "menu"), events)
+    }
+
+    @Test
+    fun sharedSurfacesUseFlatOpaqueMaterial3FillsInsteadOfGlassSheen() = runComposeUiTest {
+        val backdrop = mutableStateOf(Color.Black)
+        setContent {
+            MaterialTheme {
+                Column(Modifier.background(backdrop.value)) {
+                    ReaderSurface(
+                        modifier = Modifier.size(160.dp, 64.dp).testTag("surface"),
+                        containerColor = Color.White,
+                    ) {
+                        Box(Modifier.size(160.dp, 64.dp))
+                    }
+                    ReaderButtonSurface(
+                        modifier = Modifier.size(160.dp, 48.dp).testTag("button-default"),
+                        emphasized = false,
+                    ) {
+                        Box(Modifier.size(160.dp, 48.dp))
+                    }
+                    ReaderButtonSurface(
+                        modifier = Modifier.size(160.dp, 48.dp).testTag("button-emphasized"),
+                        emphasized = true,
+                    ) {
+                        Box(Modifier.size(160.dp, 48.dp))
+                    }
+                }
+            }
+        }
+        val surface = onNodeWithTag("surface").captureToImage().toPixelMap()
+        assertEquals(Color.White, surface[80, 12], "Material 3 surface must remain opaque over dark backdrops")
+        assertEquals(surface[80, 12], surface[80, 52], "Material 3 surface must be flat without glass gradient")
+
+        val defaultBtn = onNodeWithTag("button-default").captureToImage().toPixelMap()
+        val emphasizedBtn = onNodeWithTag("button-emphasized").captureToImage().toPixelMap()
+        assertEquals(defaultBtn[40, 12], defaultBtn[120, 36], "Default button surface uses a flat Material 3 fill")
+        assertEquals(Color.Black, defaultBtn[1, 1], "Rounded button surface clips sharp square corners")
+        assertNotEquals(defaultBtn[80, 24], emphasizedBtn[80, 24], "Emphasized button surface uses distinct M3 token")
     }
 }

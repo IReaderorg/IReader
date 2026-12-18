@@ -147,16 +147,21 @@ fun ModernRegularChapterDetailTopAppBar(
             }
         },
         navigationIcon = {
-            ReaderButtonSurface(Modifier.padding(start = 8.dp)) {
+            val backButton = @Composable {
                 AppIconButton(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = localizeHelper.localize(Res.string.go_back),
                     onClick = onPopBackStack
                 )
             }
+            if (title == null) {
+                ReaderButtonSurface(Modifier.padding(start = 8.dp)) { backButton() }
+            } else {
+                backButton()
+            }
         },
         actions = {
-            ReaderButtonSurface(Modifier.padding(end = 8.dp)) {
+            val actionButtons = @Composable {
                 Row {
                     AppIconButton(
                         imageVector = Icons.Default.Autorenew,
@@ -185,6 +190,11 @@ fun ModernRegularChapterDetailTopAppBar(
                         )
                     }
                 }
+            }
+            if (title == null) {
+                ReaderButtonSurface(Modifier.padding(end = 8.dp)) { actionButtons() }
+            } else {
+                actionButtons()
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -338,25 +348,24 @@ private fun EditModeChapterDetailTopAppBar(
             )
         },
         actions = {
-            ReaderButtonSurface(modifier = Modifier.padding(end = 8.dp)) {
-                Row {
-                    AppIconButton(
-                        imageVector = Icons.Default.SelectAll,
-                        contentDescription = localize(Res.string.select_all),
-                        onClick = onClickSelectAll
-                    )
-                    AppIconButton(
-                        imageVector = Icons.Default.FlipToBack,
-                        contentDescription = localize(Res.string.select_inverted),
-                        onClick = onClickInvertSelection
-                    )
-                    AppIconButton(
-                        imageVector = Icons.Default.SyncAlt,
-                        contentDescription = localize(Res.string.select_between),
-                        onClick = onSelectBetween
-                    )
-                }
-            }
+            AppIconButton(
+                imageVector = Icons.Default.SelectAll,
+                contentDescription = localize(Res.string.select_all),
+                onClick = onClickSelectAll,
+                tint = colors.onPrimaryContainer
+            )
+            AppIconButton(
+                imageVector = Icons.Default.FlipToBack,
+                contentDescription = localize(Res.string.select_inverted),
+                onClick = onClickInvertSelection,
+                tint = colors.onPrimaryContainer
+            )
+            AppIconButton(
+                imageVector = Icons.Default.SyncAlt,
+                contentDescription = localize(Res.string.select_between),
+                onClick = onSelectBetween,
+                tint = colors.onPrimaryContainer
+            )
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = colors.primaryContainer,

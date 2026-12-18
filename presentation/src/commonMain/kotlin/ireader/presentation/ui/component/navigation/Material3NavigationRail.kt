@@ -2,7 +2,6 @@ package ireader.presentation.ui.component.navigation
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import ireader.presentation.ui.component.components.ReaderGlassSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -23,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ireader.presentation.ui.component.components.ReaderSurface
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
@@ -46,7 +46,7 @@ import ireader.presentation.ui.component.animations.animateFloatAsState
 @Composable
 fun Material3NavigationRail(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     header: @Composable (ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -57,16 +57,19 @@ fun Material3NavigationRail(
             .width(88.dp).padding(horizontal = 6.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        ReaderGlassSurface(
+        ReaderSurface(
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(36.dp),
             containerColor = containerColor,
             contentColor = contentColor,
-            shape = RoundedCornerShape(36.dp),
-            elevated = true
+            elevated = true,
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().selectableGroup()
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {

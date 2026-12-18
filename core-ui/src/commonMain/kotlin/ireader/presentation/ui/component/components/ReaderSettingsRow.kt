@@ -1,8 +1,6 @@
 package ireader.presentation.ui.component.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -75,21 +72,12 @@ fun ReaderSettingsRow(
     ) {
         val leading = painter ?: icon?.let { rememberVectorPainter(it) }
         if (leading != null) {
-            // IrisIconTile adapted for Material themes (Iris UI Kit, Copyright 2026 Markus-Q, Apache-2.0).
-            Box(
-                modifier = Modifier.size(36.dp).background(
-                    if (enabled) colors.primaryContainer else colors.surfaceContainerHigh,
-                    RoundedCornerShape(11.dp)
-                ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = leading,
-                    contentDescription = null,
-                    tint = if (enabled) colors.onPrimaryContainer else disabled,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            Icon(
+                painter = leading,
+                contentDescription = null,
+                tint = if (enabled) colors.onSurfaceVariant else disabled,
+                modifier = Modifier.size(24.dp)
+            )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
