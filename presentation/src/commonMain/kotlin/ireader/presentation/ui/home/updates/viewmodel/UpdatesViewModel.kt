@@ -5,6 +5,7 @@ import ireader.domain.models.entities.Chapter
 import ireader.domain.models.entities.UpdatesWithRelations
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.usecases.services.ServiceUseCases
+import ireader.domain.usecases.services.LibraryUpdateState
 import ireader.domain.usecases.updates.UpdateUseCases
 import ireader.domain.utils.extensions.ioDispatcher
 import ireader.domain.utils.extensions.toLocalDate
@@ -17,6 +18,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -56,6 +59,9 @@ class UpdatesViewModel(
     
     // Job for loading operations
     private var loadJob: Job? = null
+
+    // Job for the current refresh so overlapping refreshes are cancelled
+    private var refreshJob: Job? = null
     
     init {
         // Instant display from in-memory cache if available on cold boot
@@ -208,14 +214,26 @@ class UpdatesViewModel(
     }
     
     fun refreshUpdate() {
-        _state.update { it.copy(isRefreshing = true) }
-        serviceUseCases.startLibraryUpdateServicesUseCase.start(forceUpdate = true)
-        
-        scope.launch(ioDispatcher) {
-            kotlinx.coroutines.delay(3000)
-            // Reload from database after refresh
-            loadInitialPage()
-            _state.update { it.copy(isRefreshing = false) }
+        refreshJob?.cancel()
+        refreshJob = scope.launch {
+            _state.update { it.copy(isRefreshing = true) }
+            serviceUseCases.startLibraryUpdateServicesUseCase.start(forceUpdate = true)
+
+            // Wait for the library update to actually finish instead of guessing with a fixed delay.
+            // libraryUpdateState emits Running when the update starts, then Success/Error when done.
+            serviceUseCases.startLibraryUpdateServicesUseCase.libraryUpdateState
+                .filter { it !is LibraryUpdateState.Running && it !is LibraryUpdateState.Idle }
+                .first()
+                .let { result ->
+                    // Reload from database after refresh now that new chapters are persisted
+                    loadInitialPage()
+                    _state.update { it.copy(isRefreshing = false) }
+                    if (result is LibraryUpdateState.Error) {
+                        showSnackBar(ireader.i18n.UiText.DynamicString(
+                            "Library update failed: ${result.message}"
+                        ))
+                    }
+                }
         }
     }
     

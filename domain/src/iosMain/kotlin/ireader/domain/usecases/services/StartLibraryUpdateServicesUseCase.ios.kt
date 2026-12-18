@@ -4,6 +4,9 @@ import platform.BackgroundTasks.*
 import platform.Foundation.*
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import ireader.domain.catalogs.interactor.GetLocalCatalog
@@ -35,6 +38,9 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
     
     private var updateJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+    private val _libraryUpdateState = MutableStateFlow<LibraryUpdateState>(LibraryUpdateState.Idle)
+    actual val libraryUpdateState: StateFlow<LibraryUpdateState> = _libraryUpdateState.asStateFlow()
     
     companion object {
         const val LIBRARY_UPDATE_TASK_ID = "com.ireader.library.update"
@@ -55,6 +61,7 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
         BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(LIBRARY_UPDATE_TASK_ID)
         BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(LIBRARY_REFRESH_TASK_ID)
         forceUpdatePending = false
+        _libraryUpdateState.value = LibraryUpdateState.Idle
     }
     
     private fun scheduleBackgroundRefresh() {
@@ -87,10 +94,16 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
     }
     
     private fun startImmediateUpdate(forceUpdate: Boolean = forceUpdatePending) {
+        // Mark running synchronously so callers observing libraryUpdateState see a fresh run begin.
+        _libraryUpdateState.value = LibraryUpdateState.Running
+
         updateJob?.cancel()
         updateJob = scope.launch {
             try {
                 ireader.core.log.Log.debug { "[LibraryUpdate] Starting library update (force=$forceUpdate)" }
+                
+                var updatedBooks = 0
+                var skippedBooks = 0
                 
                 val result = runLibraryUpdateService(
                     getBookUseCases = getBookUseCases,
@@ -110,20 +123,30 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
                         ireader.core.log.Log.debug { "[LibraryUpdate] $subtitle" }
                     },
                     updateNotification = { /* iOS handles notifications differently */ },
-                    onSuccess = { bookSize, skippedBooks ->
-                        ireader.core.log.Log.debug { "[LibraryUpdate] Completed: $bookSize books updated, $skippedBooks skipped" }
+                    onSuccess = { bookSize, skippedBooksParam ->
+                        updatedBooks = bookSize
+                        skippedBooks = skippedBooksParam
+                        ireader.core.log.Log.debug { "[LibraryUpdate] Completed: $bookSize books updated, $skippedBooksParam skipped" }
                     },
                     onCancel = { error ->
                         ireader.core.log.Log.debug { "[LibraryUpdate] Cancelled: ${error.message}" }
                     }
                 )
                 
+                _libraryUpdateState.value = if (result) {
+                    LibraryUpdateState.Success(updatedBooks, skippedBooks)
+                } else {
+                    LibraryUpdateState.Error("Library update failed")
+                }
+                
                 ireader.core.log.Log.debug { "[LibraryUpdate] Library update finished with result: $result" }
                 
             } catch (e: CancellationException) {
+                _libraryUpdateState.value = LibraryUpdateState.Error("Library update cancelled")
                 ireader.core.log.Log.debug { "[LibraryUpdate] Update cancelled" }
                 throw e
             } catch (e: Exception) {
+                _libraryUpdateState.value = LibraryUpdateState.Error(e.message ?: "Library update error")
                 ireader.core.log.Log.debug { "[LibraryUpdate] Update error: ${e.message}" }
             }
         }
