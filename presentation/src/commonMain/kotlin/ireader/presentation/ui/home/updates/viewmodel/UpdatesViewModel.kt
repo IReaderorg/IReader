@@ -196,6 +196,8 @@ class UpdatesViewModel(
                 is ireader.domain.services.common.ServiceResult.Success -> {
                     showSnackBar(ireader.i18n.UiText.DynamicString("${chapterIds.size} chapters queued"))
                     clearSelection()
+                    // Refresh so the list reflects the queued/downloaded chapters without re-entering the screen
+                    loadInitialPage()
                 }
                 is ireader.domain.services.common.ServiceResult.Error -> {
                     showSnackBar(ireader.i18n.UiText.DynamicString("Download failed: ${result.message ?: "Unknown error"}"))

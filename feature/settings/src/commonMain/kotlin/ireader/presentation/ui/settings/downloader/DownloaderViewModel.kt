@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -216,6 +217,20 @@ class DownloaderViewModel(
         subscribeJob?.cancel()
         subscribeJob = scope.launch {
             downloadUseCases.subscribeDownloadsUseCase().collect { list ->
+                val filtered = list.filter { it.chapterId != 0L }
+                _dbDownloads.value = filtered
+                fetchBookCovers(filtered.map { it.bookId }.distinct())
+            }
+        }
+    }
+
+    /**
+     * Re-read the download queue from the database and republish it so the UI
+     * reflects additions/removals immediately without requiring a screen re-entry.
+     */
+    private fun refreshDownloads() {
+        scope.launch {
+            downloadUseCases.subscribeDownloadsUseCase().first().let { list ->
                 val filtered = list.filter { it.chapterId != 0L }
                 _dbDownloads.value = filtered
                 fetchBookCovers(filtered.map { it.bookId }.distinct())
@@ -419,6 +434,7 @@ class DownloaderViewModel(
         scope.launch {
             _sessionCompletedDownloads.value = emptyMap()
             downloadService.cancelAll()
+            refreshDownloads()
         }
     }
 
@@ -437,6 +453,7 @@ class DownloaderViewModel(
             toRemove.forEach { chapterId ->
                 downloadService.cancelDownload(chapterId)
             }
+            refreshDownloads()
         }
     }
 
@@ -456,12 +473,14 @@ class DownloaderViewModel(
         scope.launch {
             _sessionCompletedDownloads.value = emptyMap()
             downloadService.clearCompleted()
+            refreshDownloads()
         }
     }
 
     fun clearFailed() {
         scope.launch {
             downloadService.clearFailed()
+            refreshDownloads()
         }
     }
 
