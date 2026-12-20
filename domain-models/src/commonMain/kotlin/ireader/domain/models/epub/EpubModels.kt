@@ -14,8 +14,35 @@ data class ExportOptions(
     /** When true, export translated content instead of original content */
     val useTranslatedContent: Boolean = false,
     /** Target language for translated content (e.g., "en", "es") */
-    val translationTargetLanguage: String = "en"
+    val translationTargetLanguage: String = "en",
+    /** Chapter sort order for the exported EPUB. Default keeps repository order (gallery default view). */
+    val sortType: ChapterExportSort = ChapterExportSort.Default,
+    /** Whether the chapter sort is ascending. When false, the sort direction is reversed. */
+    val sortAscending: Boolean = true,
 )
+
+/**
+ * Chapter sort order for EPUB export. Mirrors the gallery's [ChapterSort.Type] so the exported
+ * EPUB reflects the reader's current chapter ordering without adding new export UI.
+ */
+enum class ChapterExportSort {
+    /** Keep input order (repository default: source_order ASC, chapter_number ASC, _id ASC) */
+    Default,
+    /** Sort by source order, then chapter number, then id */
+    BySource,
+    /** Sort by chapter name (natural), then source order, then id */
+    ByName,
+    /** Sort by parsed chapter number, then name, then id */
+    ByChapterNumber,
+    /** Sort by date fetched ascending */
+    DateFetched,
+    /** Sort by date uploaded ascending */
+    DateUpload,
+    /** Sort by bookmark descending */
+    Bookmark,
+    /** Sort by read status descending */
+    Read,
+}
 
 /**
  * EPUB metadata for content.opf generation
