@@ -9,6 +9,7 @@ import ireader.domain.catalogs.interactor.GetLocalCatalogs
 import ireader.domain.data.repository.CategoryRepository
 import ireader.domain.models.DisplayMode
 import ireader.domain.models.entities.Book
+import ireader.domain.models.entities.BookItem
 import ireader.domain.models.entities.Category
 import ireader.domain.models.entities.toBook
 import ireader.domain.preferences.prefs.LibraryPreferences
@@ -24,19 +25,24 @@ import ireader.presentation.ui.core.viewmodel.BaseViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.min
 
 /**
  * ViewModel for the Explore screen following Mihon's StateScreenModel pattern.
@@ -84,6 +90,9 @@ class ExploreViewModel(
     val error: UiText? get() = _state.value.error
     val layout: DisplayMode get() = _state.value.layout
     val isSearchModeEnable: Boolean get() = _state.value.isSearchModeEnabled
+    var searchQuery: String?
+        get() = _state.value.searchQuery
+        set(value) { _state.update { it.copy(searchQuery = value) } }
     val source: ireader.core.source.CatalogSource? get() = _state.value.source
     val catalog: ireader.domain.models.entities.CatalogLocal? get() = _state.value.catalog
     val isFilterEnable: Boolean get() = _state.value.isFilterEnabled
@@ -97,13 +106,18 @@ class ExploreViewModel(
     var stateFilters: List<Filter<*>>?
         get() = _state.value.appliedFilters
         set(value) { _state.update { it.copy(appliedFilters = value) } }
-    fun saveScrollPosition(index: Int, offset: Int) {
-        _state.update { state ->
-            if (index in state.books.indices) state.copy(savedScrollIndex = index, savedScrollOffset = offset)
-            else state
-        }
-    }
-
+    var stateListing: Listing?
+        get() = _state.value.currentListing
+        set(value) { _state.update { it.copy(currentListing = value) } }
+    var savedScrollIndex: Int
+        get() = _state.value.savedScrollIndex
+        set(value) { _state.update { it.copy(savedScrollIndex = value) } }
+    var savedScrollOffset: Int
+        get() = _state.value.savedScrollOffset
+        set(value) { _state.update { it.copy(savedScrollOffset = value) } }
+    
+    // Books state for backward compatibility
+    val booksState = BooksStateHolder(_state)
     
     init {
         initializeSource()
@@ -128,28 +142,62 @@ class ExploreViewModel(
         val source = _state.value.source
         if (sourceId != null && source != null) {
             try {
-                val filters = source.getFilters()
-                val listings = source.getListings()
-                val searching = !query.isNullOrBlank()
-                _state.update {
-                    it.copy(
-                        modifiedFilters = filters,
-                        listings = listings,
-                        currentListing = if (searching) null else listings.firstOrNull(),
-                        isSearchModeEnabled = searching,
-                        searchQuery = query?.takeIf { value -> value.isNotBlank() }
-                    )
+                // Initialize filters from source - wrapped in try-catch for plugin compatibility
+                val filters = try {
+                    source.getFilters()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Plugin compatibility error (IllegalAccessError, NoSuchMethodError, etc.)
+                    Log.error { "[ExploreViewModel] Plugin compatibility error loading filters: ${e.message}" }
+                    handlePluginCompatibilityError(catalog.name, e)
+                    return
                 }
-                scope.launch { readLayoutType() }
-                if (searching || listings.isNotEmpty()) {
+                
+                _state.update { it.copy(modifiedFilters = filters) }
+                
+                if (!query.isNullOrBlank()) {
+                    // Start in search mode with query
+                    _state.update { 
+                        it.copy(
+                            isSearchModeEnabled = true,
+                            searchQuery = query
+                        )
+                    }
                     loadItems()
                 } else {
-                    scope.launch { showSnackBar(UiText.MStringResource(Res.string.the_source_is_not_found)) }
+                    // Start with default listing - also wrapped for safety
+                    val listings = try {
+                        source.getListings()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.error { "[ExploreViewModel] Plugin error getting listings: ${e.message}" }
+                        handlePluginCompatibilityError(catalog.name, e)
+                        return
+                    }
+                    
+                    if (listings.isNotEmpty()) {
+                        _state.update { it.copy(currentListing = listings.first()) }
+                        loadItems()
+                        scope.launch { readLayoutType() }
+                    } else {
+                        scope.launch {
+                            showSnackBar(UiText.MStringResource(Res.string.the_source_is_not_found))
+                        }
+                    }
                 }
-            } catch (e: CancellationException) {
+            } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                handlePluginCompatibilityError(catalog.name, e)
+                // Catch-all for any other plugin errors
+                Log.error { "[ExploreViewModel] Unexpected error initializing source: ${e.message}" }
+                _state.update { 
+                    it.copy(
+                        error = UiText.DynamicString("Plugin error: ${e.message ?: "Unknown error"}"),
+                        isSourceBroken = true
+                    )
+                }
             }
         } else {
             scope.launch {
@@ -200,10 +248,11 @@ class ExploreViewModel(
         }
 
         val hasNoCatalog = currentState.catalog == null || currentState.source == null
+        val hasNoBooks = currentState.books.isEmpty() && !currentState.endReached && currentState.error == null
 
         if (hasNoCatalog) {
             initializeSource()
-        } else if (currentState.needsFirstPage) {
+        } else if (hasNoBooks) {
             if (currentState.currentListing != null || !currentState.searchQuery.isNullOrBlank()) {
                 loadItems(reset = true)
             } else {
@@ -217,8 +266,7 @@ class ExploreViewModel(
      * Following Mihon's pattern of efficient data loading.
      */
     fun loadItems(reset: Boolean = false) {
-        // A layout switch can report the end again while the next page is in flight.
-        if (!reset && loadJob?.isActive == true) return
+        // Cancel any existing load job
         loadJob?.cancel()
 
         if (reset) {
@@ -228,16 +276,13 @@ class ExploreViewModel(
                 it.copy(
                     page = 1,
                     books = emptyList(),
-                    savedScrollIndex = 0,
-                    savedScrollOffset = 0,
                     endReached = false,
                     error = null,
-                    isSourceBroken = false,
                     isLoading = true
                 )
             }
         } else {
-            _state.update { it.copy(isLoading = true, error = null, isSourceBroken = false) }
+            _state.update { it.copy(isLoading = true, error = null) }
         }
 
         loadJob = scope.launch {
@@ -273,14 +318,16 @@ class ExploreViewModel(
                     }
                 )
             } catch (e: TimeoutCancellationException) {
-                if (isActive) processErrorResult(e)
+                processErrorResult(e)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 processErrorResult(e)
             } finally {
-                // A cancelled search must not clear the loading flag of its replacement.
-                if (isActive) _state.update { it.copy(isLoading = false) }
+                // Always reset isLoading when this job finishes or is cancelled
+                withContext(NonCancellable) {
+                    _state.update { it.copy(isLoading = false) }
+                }
             }
         }
     }
@@ -365,13 +412,21 @@ class ExploreViewModel(
             pageInfo
         }
         
-        // Keep the source-local key set on the caller dispatcher. A cancelled search cannot
-        // add its keys to the catalog that replaced it while conversion was running.
-        val converted = withContext(Dispatchers.Default) {
-            translatedPageInfo.mangas.map { it.toBook(sourceId = sourceId) }
+        // Convert and deduplicate books efficiently (in-memory only)
+        val newBooks = withContext(Dispatchers.Default) {
+            translatedPageInfo.mangas
+                .filter { manga -> 
+                    // Deduplicate by URL (like Mihon's seenManga) - in-memory only
+                    val key = "${manga.key}_$sourceId"
+                    seenBooks.add(key)
+                }
+                .map { manga -> 
+                    // Just convert to Book, don't check database
+                    // Database check happens when user clicks on the book
+                    manga.toBook(sourceId = sourceId)
+                }
         }
-        val newBooks = converted.filter { seenBooks.add(it.key) }
-
+        
         _state.update { currentState ->
             currentState.copy(
                 books = currentState.books + newBooks,
@@ -386,9 +441,15 @@ class ExploreViewModel(
      * Process error result
      */
     private fun processErrorResult(error: Throwable) {
-        val errorText = error.catalogLoadError() ?: return
+        // Silently ignore cancellation exceptions - these are expected during navigation
+        if (error is CancellationException) {
+            return
+        }
+        
         Log.error { "[ExploreViewModel] Error loading books: ${error.message}" }
-
+        
+        val errorText = exceptionHandler(error)
+        
         // Detect if this is a broken source (parsing error vs network error)
         val isBrokenSource = isParsingError(error)
         
@@ -480,7 +541,8 @@ class ExploreViewModel(
      * - If adding new book and default category is set, auto-assign
      * - If adding new book and no default category, show category dialog
      */
-    suspend fun addToFavorite(book: Book) {
+    suspend fun addToFavorite(bookItem: BookItem, onFavorite: (Book) -> Unit) {
+        val book = bookItem.toBook()
         
         // First check if book already exists in library to get current favorite status
         val existingBook = exploreUseCases.exploreBook.promoteToLibrary.findExisting(book.key, book.sourceId)
@@ -503,6 +565,7 @@ class ExploreViewModel(
                     syncUseCases?.syncBookToRemote?.invoke(updatedBook)
                 }
                 
+                onFavorite(updatedBook)
             }
         } else {
             // New book - check default category preference
@@ -513,7 +576,7 @@ class ExploreViewModel(
             when {
                 // No user categories exist - just add to library directly (like detail screen)
                 userCategories.isEmpty() -> {
-                    addBookToLibraryWithCategories(book, emptyList())
+                    addBookToLibraryWithCategories(book, emptyList(), onFavorite)
                 }
                 // Default category is set (not "Always ask" which is UNCATEGORIZED_ID)
                 defaultCategoryId != Category.UNCATEGORIZED_ID -> {
@@ -522,7 +585,7 @@ class ExploreViewModel(
                     } else {
                         listOf(defaultCategoryId)
                     }
-                    addBookToLibraryWithCategories(book, categoryIds)
+                    addBookToLibraryWithCategories(book, categoryIds, onFavorite)
                 }
                 // Show category selection dialog only when user has created categories
                 else -> {
@@ -561,6 +624,7 @@ class ExploreViewModel(
     fun addBookToLibraryWithCategories(
         book: Book,
         categoryIds: List<Long>,
+        onFavorite: (Book) -> Unit
     ) {
         scope.launch {
             // First add book to library
@@ -584,6 +648,7 @@ class ExploreViewModel(
                 // Sync to remote
                 syncUseCases?.syncBookToRemote?.invoke(updatedBook)
                 
+                onFavorite(updatedBook)
             }
             
             // Dismiss dialog
@@ -591,51 +656,92 @@ class ExploreViewModel(
         }
     }
     
-    fun updateBookInState(book: Book) {
-        _state.update { it.withBookStatus(book) }
-    }
-
-    fun applySourceFilters() {
-        _state.update { it.applySourceFilters() }
-        loadItems(reset = true)
-    }
-
-    fun selectListing(listing: Listing?, filters: List<Filter<*>>) {
-        _state.update {
-            it.copy(
-                currentListing = listing ?: it.currentListing,
-                appliedFilters = filters,
-                searchQuery = null
-            )
+    /**
+     * Update a book in the current state
+     */
+    private fun updateBookInState(book: Book) {
+        _state.update { currentState ->
+            val updatedBooks = currentState.books.map { existingBook ->
+                if (existingBook.key == book.key) book else existingBook
+            }
+            currentState.copy(books = updatedBooks)
         }
-        loadItems(reset = true)
     }
-
+    
+    /**
+     * Toggle search mode
+     */
     fun toggleSearchMode(enabled: Boolean) {
-        if (enabled) _state.update { it.enterSearch() } else clearSearch(keepEditing = false)
-    }
+        val currentState = _state.value
 
-    fun submitSearch(query: String) {
-        if (query.isBlank()) return clearSearch()
-        _state.update { it.submitSearch(query) }
-        loadItems(reset = true)
-    }
-
-    fun clearSearch(keepEditing: Boolean = true) {
-        val submitted = _state.value.searchQuery != null
-        if (submitted) loadJob?.cancel()
-        _state.update { it.restoreCatalog(keepEditing) }
-        if (!submitted) return
-
-        val restored = _state.value
-        if (restored.needsFirstPage && restored.source != null) {
-            loadItems(reset = true)
+        if (enabled) {
+            // Save pre-search state before entering search mode
+            val preSearchState = PreSearchState(
+                books = currentState.books,
+                currentListing = currentState.currentListing,
+                appliedFilters = currentState.appliedFilters,
+                page = currentState.page,
+                endReached = currentState.endReached
+            )
+            _state.update {
+                it.copy(
+                    isSearchModeEnabled = true,
+                    preSearchState = preSearchState
+                )
+            }
         } else {
-            seenBooks.clear()
-            restored.books.mapTo(seenBooks) { it.key }
+            _state.update { it.copy(isSearchModeEnabled = false) }
+            if (source != null) {
+                exitSearchMode()
+            }
         }
     }
 
+    private fun exitSearchMode() {
+        val currentState = _state.value
+        val preSearchState = currentState.preSearchState
+
+        if (preSearchState != null) {
+            // Restore pre-search state without refetching
+            seenBooks.clear()
+            preSearchState.books.forEach { seenBooks.add(it.key) }
+
+            _state.update {
+                it.copy(
+                    searchQuery = null,
+                    appliedFilters = preSearchState.appliedFilters,
+                    currentListing = preSearchState.currentListing,
+                    isLoading = false,
+                    error = null,
+                    endReached = preSearchState.endReached,
+                    page = preSearchState.page,
+                    books = preSearchState.books,
+                    preSearchState = null
+                )
+            }
+        } else {
+            // Fallback: reload from default listing if no pre-search state saved
+            seenBooks.clear()
+            val defaultListing = source?.getListings()?.firstOrNull()
+
+            _state.update {
+                it.copy(
+                    searchQuery = null,
+                    appliedFilters = null,
+                    currentListing = defaultListing,
+                    isLoading = false,
+                    error = null,
+                    endReached = false,
+                    page = 1,
+                    books = emptyList(),
+                    preSearchState = null
+                )
+            }
+
+            loadItems(reset = true)
+        }
+    }
+    
     /**
      * Save layout type preference
      */
@@ -660,12 +766,37 @@ class ExploreViewModel(
         }
     }
     
-    fun getColumnsForOrientation(isLandscape: Boolean, scope: CoroutineScope): StateFlow<Int> =
-        libraryPreferences.gridColumns(
-            landscape = isLandscape,
-            compact = layout != DisplayMode.ComfortableGrid,
-        ).stateIn(scope)
-
+    /**
+     * Get columns for orientation with proper flow handling
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun getColumnsForOrientation(isLandscape: Boolean, scope: CoroutineScope): StateFlow<Int> {
+        val layout = _state.value.layout
+        val defaultColumns = if (isLandscape) {
+            if (layout == DisplayMode.ComfortableGrid) 3 else 2
+        } else {
+            2
+        }
+        
+        val columns = if (isLandscape) {
+            libraryPreferences.columnsInLandscape()
+        } else {
+            if (layout == DisplayMode.ComfortableGrid) {
+                libraryPreferences.columnsInPortrait()
+            } else {
+                libraryPreferences.columnsInPortraitCompact()
+            }
+        }.stateIn(scope)
+        
+        return if (layout != DisplayMode.ComfortableGrid) {
+            val maxColumns = if (isLandscape) 3 else 2
+            columns.mapLatest { min(it, maxColumns) }
+                .stateIn(scope, SharingStarted.Eagerly, defaultColumns)
+        } else {
+            columns
+        }
+    }
+    
     /**
      * Open local folder action
      */
@@ -717,9 +848,33 @@ class ExploreViewModel(
     }
 }
 
-// The general error mapper suppresses cancellations, including the source request deadline.
-internal fun Throwable.catalogLoadError(): UiText? = when (this) {
-    is TimeoutCancellationException -> UiText.MStringResource(Res.string.time_out_exception)
-    is CancellationException -> null
-    else -> exceptionHandler(this)
+/**
+ * Books state holder for backward compatibility with existing UI code.
+ * Provides mutable-like interface over immutable state.
+ */
+@Stable
+class BooksStateHolder(private val stateFlow: MutableStateFlow<ExploreScreenState>) {
+    
+    var books: List<Book>
+        get() = stateFlow.value.books
+        set(value) { stateFlow.update { it.copy(books = value) } }
+    
+    var book: Book? = null
+    
+    fun replaceBook(book: Book?) {
+        if (book != null) {
+            stateFlow.update { currentState ->
+                val updatedBooks = currentState.books.map { existingBook ->
+                    if (existingBook.key == book.key) book else existingBook
+                }
+                currentState.copy(books = updatedBooks)
+            }
+            this.book = book
+        }
+    }
+    
+    fun empty() {
+        stateFlow.update { it.copy(books = emptyList()) }
+        book = null
+    }
 }

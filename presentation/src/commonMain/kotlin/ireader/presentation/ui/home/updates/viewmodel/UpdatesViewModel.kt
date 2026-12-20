@@ -2,6 +2,7 @@ package ireader.presentation.ui.home.updates.viewmodel
 
 import androidx.compose.runtime.Stable
 import ireader.domain.models.entities.Chapter
+import ireader.domain.models.entities.UpdatesWithRelations
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.usecases.services.ServiceUseCases
 import ireader.domain.usecases.updates.UpdateUseCases
@@ -146,16 +147,17 @@ class UpdatesViewModel(
         }
     }
     
+    fun addUpdate(update: UpdatesWithRelations) {
+        toggleSelection(update.chapterId)
+    }
+    
     fun clearSelection() {
         _state.update { it.copy(selectedChapterIds = persistentSetOf()) }
     }
     
     fun selectAll() {
-        _state.update { it.selectLoaded() }
-    }
-
-    fun invertSelection() {
-        _state.update { it.selectLoaded(invert = true) }
+        val allChapterIds = _state.value.updates.values.flatMap { it }.map { it.chapterId }
+        _state.update { it.copy(selectedChapterIds = allChapterIds.toImmutableSet()) }
     }
 
     fun updateChapters(onChapter: Chapter.() -> Chapter) {

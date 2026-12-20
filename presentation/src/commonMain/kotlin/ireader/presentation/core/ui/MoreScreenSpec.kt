@@ -1,13 +1,11 @@
 package ireader.presentation.core.ui
 
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.padding
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.MoreHoriz
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalUriHandler
@@ -17,6 +15,7 @@ import ireader.i18n.resources.*
 import ireader.i18n.resources.more
 import ireader.presentation.core.LocalNavigator
 import ireader.presentation.core.NavigationRoutes
+import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.settings.MainSettingScreenViewModel
 import ireader.presentation.ui.settings.MoreScreen
 
@@ -31,66 +30,51 @@ object MoreScreenSpec {
     @Composable
     fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.MoreHoriz)
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun TabContent() {
         val uriHandler = LocalUriHandler.current
         val vm: MainSettingScreenViewModel = getIViewModel()
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
-
-        val initialPosition = remember(vm) { vm.savedScrollIndex to vm.savedScrollOffset }
-        val listState = rememberLazyListState(initialPosition.first, initialPosition.second)
-
-        fun savePosition() {
-            vm.saveScrollPosition(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        
+        IScaffold { padding ->
+            MoreScreen(
+                modifier = Modifier.padding(padding),
+                vm = vm,
+                onAbout = {
+                    navController.navigate(NavigationRoutes.about)
+                },
+                onSettings = {
+                    navController.navigate(NavigationRoutes.settings)
+                },
+                onBackupScreen = {
+                    navController.navigate(NavigationRoutes.backupRestore)
+                },
+                onDownloadScreen = {
+                    navController.navigate(NavigationRoutes.downloader)
+                },
+                onHelp = {
+                    uriHandler.openUri(discord)
+                },
+                onCategory = {
+                    navController.navigate(NavigationRoutes.category)
+                },
+                onDonation = {
+                    navController.navigate(NavigationRoutes.donation)
+                },
+                onWeb3Profile = {
+                    navController.navigate(NavigationRoutes.profile)
+                },
+                onCommunityHub = {
+                    navController.navigate(NavigationRoutes.communityHub)
+                },
+                onReadingBuddy = {
+                    navController.navigate(NavigationRoutes.readingHub)
+                },
+                onSpiritStoneShop = {
+                    navController.navigate(NavigationRoutes.spiritStones)
+                },
+            )
         }
-
-        LaunchedEffect(listState) {
-            snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
-                if (!scrolling) savePosition()
-            }
-        }
-        DisposableEffect(listState) {
-            onDispose { savePosition() }
-        }
-
-        MoreScreen(
-            incognitoEnabled = vm.incognitoMode.value,
-            cloudEnabled = vm.supabaseEnabled.value,
-            onIncognitoChange = { vm.incognitoMode.value = it },
-            listState = listState,
-            onAbout = {
-                navController.navigate(NavigationRoutes.about)
-            },
-            onSettings = {
-                navController.navigate(NavigationRoutes.settings)
-            },
-            onBackupScreen = {
-                navController.navigate(NavigationRoutes.backupRestore)
-            },
-            onDownloadScreen = {
-                navController.navigate(NavigationRoutes.downloader)
-            },
-            onHelp = {
-                uriHandler.openUri(discord)
-            },
-            onCategory = {
-                navController.navigate(NavigationRoutes.category)
-            },
-            onDonation = {
-                navController.navigate(NavigationRoutes.donation)
-            },
-            onWeb3Profile = {
-                navController.navigate(NavigationRoutes.profile)
-            },
-            onCommunityHub = {
-                navController.navigate(NavigationRoutes.communityHub)
-            },
-            onReadingBuddy = {
-                navController.navigate(NavigationRoutes.readingHub)
-            },
-            onSpiritStoneShop = {
-                navController.navigate(NavigationRoutes.spiritStones)
-            },
-        )
     }
 }

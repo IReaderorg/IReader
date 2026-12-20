@@ -2,7 +2,6 @@ package ireader.domain.services.preferences
 
 import ireader.core.log.Log
 import ireader.domain.models.prefs.PreferenceValues
-import ireader.domain.models.reading.ReadingPreset
 import ireader.domain.preferences.models.FontType
 import ireader.domain.preferences.prefs.ReaderPreferences
 import ireader.domain.preferences.prefs.ReadingMode
@@ -115,7 +114,6 @@ class ReaderPreferencesController(
     private suspend fun processCommand(command: PreferenceCommand) {
         when (command) {
             // Display preferences
-            is PreferenceCommand.ApplyPreset -> applyPreset(command.preset)
             is PreferenceCommand.SetFontSize -> setFontSize(command.size)
             is PreferenceCommand.SetLineHeight -> setLineHeight(command.height)
             is PreferenceCommand.SetTextAlignment -> setTextAlignment(command.alignment)
@@ -150,43 +148,12 @@ class ReaderPreferencesController(
     
     // ========== Display Preference Handlers ==========
     
-    private suspend fun applyPreset(preset: ReadingPreset) {
-        readerPreferences.fontSize().set(preset.fontSize)
-        if (preset.usesAutomaticSpacing) {
-            // Delete only the fields the preset owns. A manual page margin or padding still applies.
-            readerPreferences.lineHeight().delete()
-            readerPreferences.paragraphDistance().delete()
-        } else {
-            readerPreferences.lineHeight().set(preset.lineHeight)
-            readerPreferences.paragraphDistance().set(preset.paragraphDistance)
-        }
-        readerPreferences.paragraphIndent().set(preset.paragraphIndent)
-        readerPreferences.textWeight().set(preset.textWeight)
-        readerPreferences.betweenLetterSpaces().set(preset.letterSpacing)
-        readerPreferences.selectedFontId().set(preset.fontName)
-        val font = FontType(preset.fontName, preset.fontFamily)
-        _state.update { it.withTextLayout().copy(font = font, selectedFontId = preset.fontName) }
-        _events.emit(PreferenceEvent.PreferenceSaved("readingPreset"))
-    }
-
-    private fun PreferenceState.withTextLayout() = copy(
-        fontSize = readerPreferences.fontSize().get(),
-        lineHeight = readerPreferences.lineHeight().get(),
-        topMargin = readerPreferences.topMargin().get(),
-        bottomMargin = readerPreferences.bottomMargin().get(),
-        leftMargin = readerPreferences.leftMargin().get(),
-        rightMargin = readerPreferences.rightMargin().get(),
-        paragraphSpacing = readerPreferences.paragraphDistance().get(),
-        paragraphIndent = readerPreferences.paragraphIndent().get(),
-        error = null,
-    )
-
     private suspend fun setFontSize(size: Int) {
         Log.debug { "$TAG: setFontSize($size)" }
         
         try {
             readerPreferences.fontSize().set(size)
-            _state.update { it.withTextLayout() }
+            _state.update { it.copy(fontSize = size, error = null) }
             _events.emit(PreferenceEvent.PreferenceSaved("fontSize"))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -459,14 +426,24 @@ class ReaderPreferencesController(
             val font = fontRegistry[fontId]
             
             _state.update {
-                it.withTextLayout().copy(
+                it.copy(
                     // Display
+                    fontSize = readerPreferences.fontSize().get(),
+                    lineHeight = readerPreferences.lineHeight().get(),
                     textAlignment = readerPreferences.textAlign().get(),
                     font = font,
                     selectedFontId = fontId,
                     
                     // Theme
                     readerTheme = readerPreferences.readerTheme().get(),
+                    
+                    // Layout
+                    topMargin = readerPreferences.topMargin().get(),
+                    bottomMargin = readerPreferences.bottomMargin().get(),
+                    leftMargin = readerPreferences.leftMargin().get(),
+                    rightMargin = readerPreferences.rightMargin().get(),
+                    paragraphSpacing = readerPreferences.paragraphDistance().get(),
+                    paragraphIndent = readerPreferences.paragraphIndent().get(),
                     
                     // Screen
                     brightness = readerPreferences.brightness().get(),

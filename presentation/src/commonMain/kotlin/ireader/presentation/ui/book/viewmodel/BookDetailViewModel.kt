@@ -185,7 +185,6 @@ class BookDetailViewModel(
         bookProvider = { book },
         chaptersProvider = { chapters },
         dispatchChapterCommand = { chapterController.dispatch(it) },
-        updateChaptersAction = { insertUseCases.insertChapters(it) },
         deleteChaptersAction = { chapterUseCases.deleteChapters(it) },
         clearChapterContentAction = { chapterRepository.clearChapterContent(it) },
         queueChaptersDownload = { downloadService.queueChapters(it) },
@@ -887,7 +886,6 @@ class BookDetailViewModel(
     fun saveScrollPosition(index: Int, offset: Int) = chapterFilterDelegate.saveScrollPosition(index, offset)
     fun resetScrollPosition() = chapterFilterDelegate.resetScrollPosition()
     fun toggleFilter(type: ChaptersFilters.Type) = chapterFilterDelegate.toggleFilter(type)
-    fun removeFilter(type: ChaptersFilters.Type) = chapterFilterDelegate.removeFilter(type)
     fun toggleSort(type: ChapterSort.Type) = chapterFilterDelegate.toggleSort(type)
     
     // ==================== Summary & Recommendations ====================
@@ -941,6 +939,9 @@ class BookDetailViewModel(
         // Book selection placeholder; chapter selection is used here.
     }
 
+    fun selectBetween() = chapterActionsDelegate.selectBetween()
+    fun selectAllChapters() = chapterActionsDelegate.selectAllChapters()
+    fun invertSelection() = chapterActionsDelegate.invertSelection()
     fun clearSelection() = chapterActionsDelegate.clearSelection()
     fun toggleChapterSelection(chapterId: Long) = chapterActionsDelegate.toggleChapterSelection(chapterId)
 
@@ -1009,8 +1010,7 @@ class BookDetailViewModel(
 
     // ==================== Navigation Helpers ====================
     
-    fun getLastChapterIndex(visible: List<Chapter>, totalItemCount: Int): Int =
-        chapterFilterDelegate.getLastChapterIndex(visible, lastRead, totalItemCount)
+    fun getLastChapterIndex(): Int = chapterFilterDelegate.getLastChapterIndex(chapters, lastRead)
 
     // ==================== Snackbar ====================
     

@@ -11,7 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import ireader.presentation.ui.component.components.ReaderSwitchRow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ireader.domain.services.tts.VoiceConfiguration
@@ -381,14 +380,22 @@ private fun VoiceConfigurationSection(
         )
         
         // Streaming toggle
-        ReaderSwitchRow(
-            title = localizeHelper.localize(Res.string.enable_streaming),
-            compact = true,
-            checked = configuration.enableStreaming,
-            onCheckedChange = {
-                onConfigurationChanged(configuration.copy(enableStreaming = it))
-            }
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = localizeHelper.localize(Res.string.enable_streaming),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Switch(
+                checked = configuration.enableStreaming,
+                onCheckedChange = {
+                    onConfigurationChanged(configuration.copy(enableStreaming = it))
+                }
+            )
+        }
     }
 }
 

@@ -13,7 +13,6 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
-import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.datetime.LocalDateTime
 
 /**
@@ -102,13 +101,5 @@ data class UpdatesScreenState(
     val hasContent: Boolean get() = updates.isNotEmpty()
     
     val totalCount: Int get() = updates.values.sumOf { it.size }
-
-    fun selectLoaded(invert: Boolean = false): UpdatesScreenState {
-        val ids = updates.values.asSequence().flatten()
-            .map { it.chapterId }
-            .filter { !invert || it !in selectedChapterIds }
-            .toImmutableSet()
-        return copy(selectedChapterIds = ids)
-    }
     
 }

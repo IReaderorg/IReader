@@ -2,7 +2,7 @@ package ireader.presentation.core.ui
 
 import androidx.compose.foundation.layout.padding
 import ireader.core.icons.Icons
-import ireader.core.icons.filled.Notifications
+import ireader.core.icons.filled.NewReleases
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,29 +30,38 @@ object UpdateScreenSpec {
     fun getTitle(): String = localize(Res.string.updates_screen_label)
 
     @Composable
-    fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.Notifications)
+    fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.NewReleases)
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun TabContent() {
         val vm: UpdatesViewModel = getIViewModel()
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
-
+        
+        // Collect state reactively - this is the key fix!
         val state by vm.state.collectAsState()
         val updates = state.updates
+        val selection = state.selectedChapterIds
         val hasSelection = state.hasSelection
         val categories = state.categories
 
         IScaffold(
             topBar = { scrollBehavior ->
                 UpdatesToolbar(
-                    selectionSize = state.selectedCount,
-                    selectedCategoryId = state.selectedCategoryId,
+                    state = vm,
                     onClickCancelSelection = {
                         vm.clearSelection()
                     },
-                    onClickSelectAll = vm::selectAll,
-                    onClickFlipSelection = vm::invertSelection,
+                    onClickSelectAll = {
+                        vm.selectAll()
+                    },
+                    onClickFlipSelection = {
+                        // Flip selection - select unselected, deselect selected
+                        val allIds = updates.values.flatMap { list -> list.map { it.chapterId } }
+                        val currentSelection = selection
+                        vm.clearSelection()
+                        allIds.filterNot { it in currentSelection }.forEach { vm.toggleSelection(it) }
+                    },
                     onClickRefresh = {
                         vm.refreshUpdate()
                     },
@@ -83,11 +92,10 @@ object UpdateScreenSpec {
         ) { scaffoldPadding ->
             UpdateScreen(
                 modifier = Modifier.padding(scaffoldPadding),
-                state = state,
-                onCheckForMore = vm::checkAndLoadMore,
+                state = vm,
                 onUpdate = { update ->
                     if (hasSelection) {
-                        vm.toggleSelection(update.chapterId)
+                        vm.addUpdate(update)
                     } else {
                         navController.navigateTo(
                             ReaderScreenSpec(
@@ -98,7 +106,7 @@ object UpdateScreenSpec {
                     }
                 },
                 onLongUpdate = {
-                    vm.toggleSelection(it.chapterId)
+                    vm.addUpdate(it)
                 },
                 onCoverUpdate = { update ->
                     navController.navigateTo(
@@ -108,7 +116,7 @@ object UpdateScreenSpec {
                     )
                 },
                 onDownloadUpdate = {
-                    vm.toggleSelection(it.chapterId)
+                    vm.addUpdate(it)
                     vm.downloadChapters()
                 },
                 onBottomBarDownload = {

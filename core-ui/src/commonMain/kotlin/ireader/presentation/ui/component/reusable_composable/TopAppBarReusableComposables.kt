@@ -2,43 +2,51 @@ package ireader.presentation.ui.component.reusable_composable
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import ireader.core.icons.Icons
+import ireader.core.icons.automirrored.filled.ArrowBack
+import ireader.core.icons.filled.ArrowForward
+import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ireader.core.icons.Icons
-import ireader.core.icons.automirrored.filled.ArrowBack
 import ireader.i18n.localize
-import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
+import ireader.i18n.resources.*
 
 @Composable
 fun BigSizeTextComposable(
@@ -168,48 +176,39 @@ fun AppIcon(
         modifier = modifier,
         imageVector = imageVector,
         contentDescription = contentDescription,
-        tint = tint ?: LocalContentColor.current
+        tint = tint ?: MaterialTheme.colorScheme.onSurface
     )
 }
-internal val AppIconButtonSize = 48.dp
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppIconButton(
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null,
-    onLongClickLabel: String? = null,
     enabled: Boolean = true,
-    interactionSource: MutableInteractionSource? = null,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
     content: @Composable () -> Unit
 ) {
-    val container = if (enabled) colors.containerColor else colors.disabledContainerColor
-    val foreground = if (enabled) colors.contentColor else colors.disabledContentColor
     Box(
-        modifier = modifier
-            .size(AppIconButtonSize)
-            .clip(CircleShape)
+        modifier =
+        modifier
+            .size(48.dp) // Increased from 40dp to meet 48dp minimum touch target for accessibility
+            .background(color = MaterialTheme.colorScheme.background)
             .combinedClickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
+                onClick = onClick,
+                onLongClick = onLongClick,
                 enabled = enabled,
                 role = Role.Button,
-                onLongClick = onLongClick,
-                onLongClickLabel = onLongClickLabel,
-                onClick = onClick
             ),
         contentAlignment = Alignment.Center
     ) {
-        CompositionLocalProvider(LocalContentColor provides foreground) {
-            Box(Modifier.size(40.dp).background(container, CircleShape), contentAlignment = Alignment.Center) {
-                content()
-            }
-        }
+        val contentColor = MaterialTheme.colorScheme.background
+        CompositionLocalProvider(LocalContentColor provides contentColor, content = content)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppIconButton(
     modifier: Modifier = Modifier,
@@ -218,40 +217,90 @@ fun AppIconButton(
     contentDescription: String? = null,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
-    tint: Color = LocalContentColor.current,
-    enabled: Boolean = true,
-    active: Boolean? = null,
-    onLongClickLabel: String? = null
+    tint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    val colors = MaterialTheme.colorScheme
-    AppIconButton(
-        onClick = onClick,
-        onLongClick = onLongClick,
-        onLongClickLabel = onLongClickLabel,
-        modifier = if (active == null) modifier else modifier.semantics { selected = active },
-        enabled = enabled,
-        colors = IconButtonDefaults.iconButtonColors(
-            containerColor = if (active == true) colors.primaryContainer else Color.Transparent,
-            contentColor = if (active == true) colors.onPrimaryContainer else tint
+    val finalModifier = modifier
+        .size(48.dp)
+        .then(
+            if (onLongClick != null) {
+                Modifier.combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    role = Role.Button,
+                )
+            } else {
+                Modifier.clickable(onClick = onClick)
+            }
         )
+
+    Surface(
+        modifier = finalModifier,
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Transparent,
     ) {
-        val size = Modifier.size(22.dp)
-        when {
-            painter != null -> Icon(painter, contentDescription, size)
-            imageVector != null -> Icon(imageVector, contentDescription, size)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            when {
+                painter != null -> {
+                    Icon(
+                        modifier = Modifier.size(24.dp),
+                        painter = painter,
+                        contentDescription = contentDescription,
+                        tint = tint
+                    )
+                }
+                imageVector != null -> {
+                    Icon(
+                        modifier = Modifier.size(24.dp),
+                        imageVector = imageVector,
+                        contentDescription = contentDescription,
+                        tint = tint
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Debounced back button click handler to prevent rapid navigation.
+ * Wraps the onClick callback with debounce logic.
+ */
+@OptIn(kotlin.time.ExperimentalTime::class)
+@Composable
+private fun rememberDebouncedClick(onClick: () -> Unit): () -> Unit {
+    var lastClickTime by remember { mutableStateOf(0L) }
+    val debounceMs = 300L
+    
+    return remember(onClick) {
+        {
+            val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+            if (now - lastClickTime >= debounceMs) {
+                lastClickTime = now
+                onClick()
+            }
         }
     }
 }
 
 @Composable
-fun TopAppBarBackButton(tint: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
-    AppIconButton(
-        modifier = Modifier.testTag("back_button"),
-        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-        contentDescription = localize(Res.string.return_to_previous_screen),
-        tint = tint,
-        onClick = onClick
-    )
+fun TopAppBarBackButton(tint: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit,) {
+    val layoutDirection = LocalLayoutDirection.current
+    val isLeftToRight = remember {
+        derivedStateOf { layoutDirection == LayoutDirection.Ltr }
+    }
+    IconButton(
+        onClick = { onClick() },
+        modifier = Modifier.testTag("back_button")
+    ) {
+        Icon(
+            imageVector = if (isLeftToRight.value) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.ArrowForward,
+            contentDescription = localize(Res.string.return_to_previous_screen),
+            tint = tint,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

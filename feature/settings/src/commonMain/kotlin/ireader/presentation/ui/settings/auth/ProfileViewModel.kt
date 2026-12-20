@@ -7,7 +7,6 @@ import ireader.domain.models.remote.User
 import ireader.domain.usecases.remote.RemoteBackendUseCases
 import ireader.domain.data.repository.BadgeRepository
 import ireader.domain.data.repository.BookRepository
-import ireader.domain.models.entities.Book
 import ireader.domain.data.repository.DiscordShareRepository
 import ireader.domain.data.repository.DiscordWidgetRepository
 import ireader.domain.data.repository.GamificationRepository
@@ -49,6 +48,8 @@ class ProfileViewModel(
     init {
         val userLoad = loadCurrentUser()
         observeConnectionStatus()
+        loadFeaturedBadges()
+        loadAchievementBadges()
         loadGamification(userLoad)
         loadDiscordPresence()
         loadFavoriteBooks()
@@ -57,14 +58,11 @@ class ProfileViewModel(
     private fun loadFavoriteBooks() {
         val repo = bookRepository ?: return
         scope.launch {
-            val favorites = try {
-                repo.findAllBooks().asSequence().filter { it.favorite }.take(12).toList()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                return@launch
-            }
-            updateState { it.copy(favoriteBooks = favorites) }
+            runCatching { repo.findAllBooks().filter { it.favorite } }
+                .getOrNull()?.let { books ->
+                    val favs = books.take(12).map { FavoriteBook(it.id, it.title, it.cover) }
+                    updateState { it.copy(favoriteBooks = favs) }
+                }
         }
     }
 
@@ -81,7 +79,6 @@ class ProfileViewModel(
         remoteUseCases?.getCurrentUser?.invoke()?.fold(
             onSuccess = { user ->
                 updateState { it.copy(currentUser = user, isLoading = false) }
-                loadPersonalBadges()
             },
             onFailure = { error ->
                 updateState { it.copy(error = error.message, isLoading = false) }
@@ -342,10 +339,7 @@ class ProfileViewModel(
         }
     }
     
-    fun retryLoadBadges() = loadPersonalBadges()
-
-    private fun loadPersonalBadges() {
-        if (currentState.currentUser == null) return
+    fun retryLoadBadges() {
         loadFeaturedBadges()
         loadAchievementBadges()
     }
@@ -598,7 +592,7 @@ data class ProfileState(
     val joinedAt: String? = null,
     val showEditProfileDialog: Boolean = false,
     val comments: List<ProfileComment> = emptyList(),
-    val favoriteBooks: List<Book> = emptyList(),
+    val favoriteBooks: List<FavoriteBook> = emptyList(),
     val achievements: List<AchievementView> = emptyList(),
     val ownedTitles: List<OwnedTitle> = emptyList(),
     val followers: Int = 0,
@@ -606,3 +600,5 @@ data class ProfileState(
     val recentActivity: List<ReadingActivityItem> = emptyList(),
     val newlyUnlocked: List<UnlockedAchievement> = emptyList(),
 )
+
+data class FavoriteBook(val id: Long, val title: String, val cover: String)

@@ -209,6 +209,7 @@ data class LibraryBook(
             title = title,
             cover = cover,
             unread = unreadCount,
+            downloaded = readCount,
             key = key,
             customCover = customCover,
             lastRead = lastRead,

@@ -1,8 +1,19 @@
 package ireader.presentation.ui.settings.general
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.Autorenew
 import ireader.core.icons.filled.Code
@@ -22,14 +33,28 @@ import ireader.core.icons.filled.TouchApp
 import ireader.core.icons.filled.Translate
 import ireader.core.icons.filled.Update
 import ireader.core.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.prefs.PreferenceValues
 import ireader.domain.preferences.prefs.AppPreferences
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.i18n.resources.*
 import ireader.i18n.resources.add_novels_to_library_only
+import ireader.i18n.resources.allow_loading_lnreader_compatible_javascript
 import ireader.i18n.resources.api_settings
 import ireader.i18n.resources.app_updates_display
 import ireader.i18n.resources.auto_download
@@ -51,6 +76,7 @@ import ireader.i18n.resources.display_when_each_novel_was
 import ireader.i18n.resources.download_delay
 import ireader.i18n.resources.download_new_chapters
 import ireader.i18n.resources.download_settings
+import ireader.i18n.resources.enable_javascript_plugins
 import ireader.i18n.resources.global_search
 import ireader.i18n.resources.hybrid_installer
 import ireader.i18n.resources.installer_mode
@@ -133,12 +159,14 @@ fun GeneralSettingScreen(
                             }
                     )
                 },
-                Components.Row(
-                    title = localizeHelper.localize(Res.string.translation_settings),
-                    subtitle = localizeHelper.localize(Res.string.api_settings),
-                    icon = Icons.Filled.Translate,
-                    onClick = onTranslationSettingsClick
-                ),
+                Components.Dynamic {
+                    NavigationPreferenceCustom(
+                        title = localizeHelper.localize(Res.string.translation_settings),
+                        subtitle = localizeHelper.localize(Res.string.api_settings),
+                        icon = { Icon(Icons.Filled.Translate, contentDescription = null) },
+                        onClick = onTranslationSettingsClick
+                    )
+                },
                 
                 Components.Space,
                 
@@ -413,12 +441,14 @@ fun GeneralSettingScreen(
                         subtitle = localizeHelper.localize(Res.string.show_local_catalogs_subtitle),
                         icon = Icons.Filled.Storage
                 ),
-                Components.Row(
-                    title = localizeHelper.localize(Res.string.javascript_plugin_settings),
-                    subtitle = localizeHelper.localize(Res.string.configure_js_plugins_and_enable),
-                    icon = Icons.Filled.Code,
-                    onClick = onJSPluginSettingsClick
-                ),
+                Components.Dynamic {
+                    NavigationPreferenceCustom(
+                        title = localizeHelper.localize(Res.string.javascript_plugin_settings),
+                        subtitle = localizeHelper.localize(Res.string.configure_js_plugins_and_enable),
+                        icon = { Icon(Icons.Filled.Code, contentDescription = null) },
+                        onClick = onJSPluginSettingsClick
+                    )
+                },
                 Components.Switch(
                         preference = vm.autoInstaller,
                         title = localizeHelper.localize(Res.string.auto_installer),
@@ -476,12 +506,20 @@ fun GeneralSettingScreen(
                         subtitle = localizeHelper.localize(Res.string.only_show_similar_titles_in_explore_subtitle),
                         icon = Icons.Filled.Explore
                 ),
-                Components.Row(
-                    title = localizeHelper.localize(Res.string.similar_titles_settings),
-                    subtitle = localizeHelper.localize(Res.string.similar_titles_settings_subtitle),
-                    icon = Icons.Filled.Settings,
-                    onClick = onSimilarTitlesSettingsClick
-                ),
+                Components.Dynamic {
+                    NavigationPreferenceCustom(
+                        title = localizeHelper.localize(Res.string.similar_titles_settings),
+                        subtitle = localizeHelper.localize(Res.string.similar_titles_settings_subtitle),
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        },
+                        onClick = onSimilarTitlesSettingsClick
+                    )
+                },
         )
     }
 
@@ -489,6 +527,133 @@ fun GeneralSettingScreen(
             scaffoldPadding = scaffoldPadding,
             items = items
     )
+}
+
+/**
+ * Enhanced navigation preference component with Material Design 3 styling.
+ * 
+ * This component provides a consistent way to display navigation items with:
+ * - Support for leading icons
+ * - Optional subtitle text
+ * - Proper touch feedback with ripple effects
+ * - Long-press support
+ * - Full accessibility support
+ * - Material Design 3 styling with proper colors and typography
+ * 
+ * @param title The main text to display
+ * @param subtitle Optional secondary text displayed below the title
+ * @param icon Optional leading icon composable
+ * @param onClick Callback invoked when the row is clicked
+ * @param onLongClick Callback invoked when the row is long-clicked
+ * @param enabled Whether the row is enabled and interactive
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NavigationPreferenceCustom(
+    title: String,
+    subtitle: String? = null,
+    icon: @Composable (() -> Unit)? = null,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
+    enabled: Boolean = true
+) {
+    // Calculate height based on whether subtitle is present
+    val minHeight = if (subtitle != null) 72.dp else 56.dp
+    
+    // Build content description for accessibility
+    val contentDesc = buildString {
+        append(title)
+        if (subtitle != null) {
+            append(". ")
+            append(subtitle)
+        }
+    }
+    
+    // Create interaction source for ripple effect
+    val interactionSource = remember { MutableInteractionSource() }
+    
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeight)
+            .semantics {
+                contentDescription = contentDesc
+                role = Role.Button
+            }
+            .combinedClickable(
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple()
+            ),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Leading icon with proper tinting
+            if (icon != null) {
+                CompositionLocalProvider(
+                    LocalContentColor provides if (enabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .size(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        icon()
+                    }
+                }
+            }
+            
+            // Title and subtitle column
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(
+                        start = if (icon == null) 16.dp else 0.dp,
+                        end = 16.dp
+                    ),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (enabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                
+                if (subtitle != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (enabled) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
 }
 
 class GeneralSettingScreenViewModel(

@@ -89,7 +89,6 @@ import ireader.presentation.core.ui.IReaderScaffold
  * @param showTopBar whether to show the top bar
  * @param showBottomBar whether to show the bottom bar
  * @param topBarElevation whether to apply shadow elevation to the top bar
- * @param floatingBottomBar lets the navigation control draw its own surface above the system insets
  * @param content content of the screen. The lambda receives a [PaddingValues] that should be
  * applied to the content root via [Modifier.padding] and [Modifier.consumeWindowInsets] to
  * properly offset top and bottom bars. If using [Modifier.verticalScroll], apply this modifier to
@@ -117,7 +116,6 @@ fun IScaffold(
     showTopBar: Boolean = true,
     showBottomBar: Boolean = true,
     topBarElevation: Boolean = false,
-    floatingBottomBar: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val remainingWindowInsets = remember { MutableWindowInsets() }
@@ -169,9 +167,8 @@ fun IScaffold(
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
-                    color = if (floatingBottomBar) Color.Transparent else MaterialTheme.colorScheme.surface,
-                    tonalElevation = if (floatingBottomBar) 0.dp else 3.dp,
-                    shadowElevation = if (floatingBottomBar) 0.dp else 6.dp
+                    tonalElevation = 3.dp,
+                    shadowElevation = 6.dp
                 ) {
                     bottomBar()
                 }

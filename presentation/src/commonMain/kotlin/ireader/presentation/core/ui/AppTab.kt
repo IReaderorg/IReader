@@ -86,8 +86,7 @@ sealed class AppTab(
     }
     
     companion object {
-        // A tab can be accessed before its sealed superclass finishes JVM initialization.
-        val entries: List<AppTab> by lazy { listOf(Library, Updates, History, Extensions, More) }
+        val entries = listOf(Library, Updates, History, Extensions, More)
         
         fun fromRoute(route: String?): AppTab = when (route) {
             Library.route -> Library

@@ -12,14 +12,11 @@ import ireader.domain.models.entities.History
 import ireader.domain.services.chapter.ChapterCommand
 import ireader.domain.services.common.ServiceResult
 import ireader.i18n.UiText
-import ireader.i18n.resources.Res
-import ireader.i18n.resources.batch_update_failed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Delegate encapsulating chapter selection, destructive chapter actions, and batch/range download
@@ -32,7 +29,6 @@ class BookDetailChapterActionsDelegate(
     private val bookProvider: () -> Book?,
     private val chaptersProvider: () -> List<Chapter>,
     private val dispatchChapterCommand: (ChapterCommand) -> Unit,
-    private val updateChaptersAction: suspend (List<Chapter>) -> Unit,
     private val deleteChaptersAction: suspend (List<Chapter>) -> Unit,
     private val clearChapterContentAction: suspend (List<Long>) -> Unit,
     private val queueChaptersDownload: suspend (List<Long>) -> ServiceResult<Unit>,
@@ -58,30 +54,42 @@ class BookDetailChapterActionsDelegate(
 
     // ==================== Selection ====================
 
-    fun selectBetween(visible: List<Chapter>) {
-        val selected = selection.toSet()
-        val first = visible.indexOfFirst { it.id in selected }
-        val last = visible.indexOfLast { it.id in selected }
-        if (first >= 0 && last > first) selectAllChapters(visible.subList(first, last + 1))
+    fun selectBetween() {
+        val selectedIds = selection.toSet()
+        val chapterIds = chaptersProvider().map { it.id }
+        val filteredIds = chapterIds.filter { it in selectedIds }.sorted()
+
+        if (filteredIds.isNotEmpty()) {
+            val min = filteredIds.first()
+            val max = filteredIds.last()
+            dispatchChapterCommand(ChapterCommand.ClearSelection)
+            (min..max).forEach { id ->
+                dispatchChapterCommand(ChapterCommand.SelectChapter(id))
+            }
+        }
     }
 
-    fun selectAllChapters(visible: List<Chapter>) {
-        dispatchChapterCommand(ChapterCommand.ReplaceSelection(visible.mapTo(linkedSetOf()) { it.id }))
+    fun selectAllChapters() {
+        val allChapterIds = chaptersProvider().map { it.id }
+        dispatchChapterCommand(ChapterCommand.ClearSelection)
+        allChapterIds.forEach { id ->
+            dispatchChapterCommand(ChapterCommand.SelectChapter(id))
+        }
     }
 
-    fun invertSelection(visible: List<Chapter> = chaptersProvider()) {
-        val ids = visible.mapTo(linkedSetOf()) { it.id }
-        ids.removeAll(selection.toSet())
-        dispatchChapterCommand(ChapterCommand.ReplaceSelection(ids))
+    fun invertSelection() {
+        val allChapterIds = chaptersProvider().map { it.id }.toSet()
+        val currentSelection = selection.toSet()
+        val invertedSelection = allChapterIds - currentSelection
+        dispatchChapterCommand(ChapterCommand.ClearSelection)
+        invertedSelection.forEach { id ->
+            dispatchChapterCommand(ChapterCommand.SelectChapter(id))
+        }
     }
 
     fun clearSelection() {
         selection.clear()
         dispatchChapterCommand(ChapterCommand.ClearSelection)
-    }
-
-    private fun clearSelectionIfUnchanged(ids: Set<Long>) {
-        if (selection.size == ids.size && selection.all { it in ids }) clearSelection()
     }
 
     fun toggleChapterSelection(chapterId: Long) {
@@ -94,35 +102,11 @@ class BookDetailChapterActionsDelegate(
 
     // ==================== Chapter Actions ====================
 
-    fun updateSelectedChapters(includePrevious: Boolean = false, edit: Chapter.() -> Chapter) {
-        val ids = selection.toSet()
-        if (ids.isEmpty()) return
-        val chapters = chaptersProvider()
-        scope.launch {
-            try {
-                withContext(ioDispatcher) {
-                    val targets = if (includePrevious) {
-                        val ordered = chapters.sortedBy { it.sourceOrder }
-                        ordered.take(ordered.indexOfLast { it.id in ids } + 1)
-                    } else {
-                        chapters.filter { it.id in ids }
-                    }
-                    if (targets.isNotEmpty()) updateChaptersAction(targets.map(edit))
-                }
-                clearSelectionIfUnchanged(ids)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onSnackBar(UiText.MStringResource(Res.string.batch_update_failed, arrayOf(e.message.orEmpty())))
-            }
-        }
-    }
-
     fun deleteChapters(chapters: List<Chapter>) {
-        scope.launch {
+        scope.launch(ioDispatcher) {
             try {
-                withContext(ioDispatcher) { deleteChaptersAction(chapters) }
-                clearSelectionIfUnchanged(chapters.mapTo(mutableSetOf()) { it.id })
+                deleteChaptersAction(chapters)
+                selection.clear()
                 onMessage("Chapters deleted")
             } catch (e: CancellationException) {
                 throw e
@@ -133,11 +117,10 @@ class BookDetailChapterActionsDelegate(
     }
 
     fun deleteChapterContent(chapters: List<Chapter>) {
-        scope.launch {
+        scope.launch(ioDispatcher) {
             try {
-                val ids = chapters.map { it.id }
-                withContext(ioDispatcher) { clearChapterContentAction(ids) }
-                clearSelectionIfUnchanged(ids.toSet())
+                clearChapterContentAction(chapters.map { it.id })
+                selection.clear()
                 onMessage("Chapter content deleted")
             } catch (e: CancellationException) {
                 throw e
@@ -160,7 +143,7 @@ class BookDetailChapterActionsDelegate(
             when (val result = queueChaptersDownload(selectedIds)) {
                 is ServiceResult.Success -> {
                     onMessage("${selectedIds.size} chapters queued for download")
-                    clearSelectionIfUnchanged(selectedIds.toSet())
+                    selection.clear()
                 }
                 is ServiceResult.Error -> {
                     onMessage("Download failed: ${result.message ?: "Unknown error"}")
@@ -390,9 +373,9 @@ class BookDetailChapterActionsDelegate(
 
     private fun selectAndQueue(targets: List<Chapter>) {
         selection.clear()
-        val ids = targets.mapTo(linkedSetOf()) { it.id }
-        selection.addAll(ids)
-        dispatchChapterCommand(ChapterCommand.ReplaceSelection(ids))
+        targets.forEach { selection.add(it.id) }
+        dispatchChapterCommand(ChapterCommand.ClearSelection)
+        targets.forEach { dispatchChapterCommand(ChapterCommand.SelectChapter(it.id)) }
         downloadChapters()
     }
 }

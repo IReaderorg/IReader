@@ -6,132 +6,144 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ireader.domain.models.entities.BookItem
-import ireader.presentation.ui.component.components.BookShimmerLoading
-import ireader.presentation.ui.component.isLandscape
-import ireader.presentation.ui.component.list.bookGridColumns
 import ireader.presentation.ui.home.library.components.ScrollableTabs
-import ireader.presentation.ui.home.library.viewmodel.LibraryScreenState
+import ireader.presentation.ui.home.library.components.visibleName
+import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import ireader.presentation.ui.home.library.viewmodel.PaginationState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun LibraryContent(
-    state: LibraryScreenState,
-    display: LibraryDisplayOptions,
-    booksForPage: @Composable (Int) -> State<List<BookItem>>,
-    onBook: (book: BookItem) -> Unit,
-    onLongBook: (book: BookItem) -> Unit,
-    goToLatestChapter: (book: BookItem) -> Unit,
-    onPageChange: (Int) -> Unit,
-    onNavigateToSources: () -> Unit,
-    onShowFilterSheet: () -> Unit,
-    onImportEpub: () -> Unit,
-    onImportPdf: () -> Unit,
-    onSaveScrollPosition: (Long, Int, Int) -> Unit,
-    getScrollPosition: (Long) -> Pair<Int, Int>,
-    onLoadMore: (Long) -> Unit,
-    onPrefetch: (List<Long>) -> Unit,
-    modifier: Modifier = Modifier
+internal fun LibraryContent(
+        vm: LibraryViewModel,
+        onBook: (book: BookItem) -> Unit,
+        onLongBook: (book: BookItem) -> Unit,
+        goToLatestChapter: (book: BookItem) -> Unit,
+        onPageChanged: (Int) -> Unit,
+        getColumnsForOrientation: CoroutineScope.(Boolean) -> StateFlow<Int>,
+        onResumeReading: () -> Unit,
 ) {
-    val columns = bookGridColumns(if (isLandscape()) state.columnsInLandscape else state.columnsInPortrait)
-    Box(modifier.fillMaxSize()) {
-        if (state.inSearchMode && !state.searchQuery.isNullOrBlank()) {
-            LibrarySearchResults(
-                books = state.books,
-                layout = state.layout,
-                selection = state.selectedBookIds,
-                onClick = onBook,
-                onLongClick = onLongBook,
-                goToLatestChapter = goToLatestChapter,
-                display = display,
-                columns = columns
-            )
-            return@Box
+    // Collect state reactively
+    val state by vm.state.collectAsState()
+    val categories = state.categories
+    val selectedCategoryIndex = state.selectedCategoryIndex
+    val selectedBooks = state.selectedBookIds
+    val layout = state.layout
+    val isLoading = state.isLoading
+    val inSearchMode = state.inSearchMode
+    val searchBooks = state.books // This contains search results when in search mode
+    
+    // Show search results when in search mode
+    if (inSearchMode) {
+        val searchBookItems = remember(searchBooks) {
+            searchBooks.map { it.toBookItem() }
         }
-
-        val emptyContent: @Composable () -> Unit = {
-            if (state.isLoading) {
-                BookShimmerLoading(columns = columns, layout = state.layout)
-            } else {
-                LibraryEmptyState(
-                    filtered = state.activeFilters.isNotEmpty(),
-                    otherCategoriesHaveBooks = state.categories.any { it.bookCount > 0 },
-                    onFilter = onShowFilterSheet,
-                    onBrowse = onNavigateToSources,
-                    onImportEpub = onImportEpub,
-                    onImportPdf = onImportPdf,
-                )
-            }
-        }
-
-        CategoryPages(state, display, onPageChange, emptyContent) { pager ->
-            LibraryPager(
-                pagerState = pager,
-                onClick = onBook,
-                onLongClick = onLongBook,
-                goToLatestChapter = goToLatestChapter,
-                categories = state.categories,
-                emptyContent = emptyContent,
-                layout = state.layout,
-                booksForPage = booksForPage,
-                selection = state.selectedBookIds,
-                currentPage = state.selectedCategoryIndex,
-                display = display,
-                columns = columns,
-                onSaveScrollPosition = onSaveScrollPosition,
-                getScrollPosition = getScrollPosition,
-                onLoadMore = onLoadMore,
-                onPrefetch = onPrefetch,
-                getPaginationState = { state.categoryPaginationState[it] ?: PaginationState() }
-            )
-        }
-        if (state.isLoading && state.categories.isNotEmpty()) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
-        }
-    }
-}
-
-@Composable
-private fun CategoryPages(
-    state: LibraryScreenState,
-    display: LibraryDisplayOptions,
-    onPageChange: (Int) -> Unit,
-    emptyContent: @Composable () -> Unit,
-    content: @Composable (PagerState) -> Unit
-) {
-    if (state.categories.isEmpty()) {
-        emptyContent()
+        
+        LibrarySearchResults(
+            books = searchBookItems,
+            layout = layout,
+            selection = selectedBooks.toList(),
+            onClick = onBook,
+            onLongClick = onLongBook,
+            goToLatestChapter = goToLatestChapter,
+            showUnreadBadge = vm.unreadBadge.value,
+            showReadBadge = vm.readBadge.value,
+            showGoToLastChapterBadge = vm.goToLastChapterBadge.value,
+            getColumnsForOrientation = getColumnsForOrientation,
+            columnsInPortrait = state.columnsInPortrait,
+            columnsInLandscape = state.columnsInLandscape
+        )
         return
     }
+    
+    // If categories not ready yet, return calmly without jarring placeholders
+    val horizontalPager =
+        rememberPagerState(
+            initialPage = selectedCategoryIndex,
+            initialPageOffsetFraction = 0f
+        ) {
+            categories.size
+        }
+    LaunchedEffect(horizontalPager) {
+        snapshotFlow { horizontalPager.currentPage }.collect {
+            onPageChanged(it)
+        }
+    }
 
-    val pager = rememberPagerState(initialPage = state.selectedCategoryIndex.coerceIn(state.categories.indices)) {
-        state.categories.size
-    }
-    val reportPage by rememberUpdatedState(onPageChange)
-    LaunchedEffect(pager) {
-        snapshotFlow { pager.currentPage }.collect { reportPage(it) }
-    }
-    Column(Modifier.fillMaxSize()) {
-        ScrollableTabs(
-            modifier = Modifier.fillMaxWidth(),
-            libraryTabs = state.categories,
-            showCounts = display.showCountInCategory,
-            pagerState = pager,
-            visible = display.showCategoryTabs
-        )
-        content(pager)
+    Box(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            ScrollableTabs(
+                modifier = Modifier.fillMaxWidth(),
+                libraryTabs = categories
+                    .map { it.visibleName.plus(if (vm.showCountInCategory.value) " (${it.bookCount})" else "") },
+                pagerState = horizontalPager,
+                visible = vm.showCategoryTabs.value && categories.isNotEmpty()
+            )
+            
+            LibraryPager(
+                pagerState = horizontalPager,
+                onClick = onBook,
+                onLongClick = onLongBook,
+                goToLatestChapter = goToLatestChapter,
+                categories = categories,
+                pageCount = categories.size,
+                layout = layout,
+                onPageChange = { page ->
+                    vm.getLibraryForCategoryIndexAsState(categoryIndex = page)
+                },
+                selection = selectedBooks.toList(),
+                currentPage = selectedCategoryIndex,
+                showUnreadBadge = vm.unreadBadge.value,
+                showReadBadge = vm.readBadge.value,
+                showGoToLastChapterBadge = vm.goToLastChapterBadge.value,
+                showDownloadedChaptersBadge = vm.showDownloadedChaptersBadge.value,
+                showUnreadChaptersBadge = vm.showUnreadChaptersBadge.value,
+                showLocalMangaBadge = vm.showLocalMangaBadge.value,
+                showLanguageBadge = vm.showLanguageBadge.value,
+                getColumnsForOrientation = getColumnsForOrientation,
+                columnsInPortrait = state.columnsInPortrait,
+                columnsInLandscape = state.columnsInLandscape,
+                onSaveScrollPosition = { categoryId, index, offset ->
+                    vm.saveScrollPosition(categoryId, index, offset)
+                },
+                getScrollPosition = { categoryId ->
+                    vm.getScrollPosition(categoryId)
+                },
+                onLoadMore = { categoryId ->
+                    vm.loadMoreBooks(categoryId)
+                },
+                getPaginationState = { categoryId ->
+                    state.categoryPaginationState[categoryId] ?: PaginationState()
+                }
+            )
+        }
+
+        // Subtle top progress line overlay - zero layout shifts!
+        if (isLoading) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .align(Alignment.TopCenter)
+            )
+        }
     }
 }

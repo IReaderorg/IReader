@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -155,9 +154,6 @@ class CatalogStore(
         }
     }
     
-    /** Cancel persistent observers. Join the returned job before closing the catalog database. */
-    fun release(): Job = scope.coroutineContext.job.also { it.cancel() }
-
     /**
      * Retry loading JS plugins.
      * Call this after the J2V8 plugin becomes available.

@@ -4,18 +4,11 @@ import ireader.core.prefs.Preference
 import ireader.core.prefs.PreferenceStore
 import ireader.core.prefs.getEnum
 import ireader.domain.models.prefs.PreferenceValues
-import ireader.domain.models.reading.ReaderTextDefaults
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.stateIn
 
 class ReaderPreferences constructor(
     private val preferenceStore: PreferenceStore,
 ) {
     companion object PreferenceKeys {
-        private const val FOLLOW_FONT_SIZE = -1
         const val SAVED_FONT_SIZE_PREFERENCES = "reader_font_size"
         const val SELECTED_FONT_ID = "selected_font_id"
 
@@ -75,24 +68,7 @@ Visit.*for more chapters"""
     }
 
     fun fontSize(): Preference<Int> {
-        return preferenceStore.getInt(SAVED_FONT_SIZE_PREFERENCES, ReaderTextDefaults.FONT_SIZE)
-    }
-
-    // Keep the stored keys and distinguish an absent override from an intentional zero.
-    private fun relativeToFontSize(key: String, scale: (Int) -> Int): Preference<Int> {
-        val stored = preferenceStore.getInt(key, FOLLOW_FONT_SIZE)
-        val size = fontSize()
-        return object : Preference<Int> by stored {
-            override fun defaultValue() = scale(size.get())
-
-            override fun get() = stored.get().takeUnless { it == FOLLOW_FONT_SIZE } ?: defaultValue()
-
-            override fun changes() = combine(stored.changes(), size.changes()) { value, fontSize ->
-                if (value == FOLLOW_FONT_SIZE) scale(fontSize) else value
-            }.distinctUntilChanged()
-
-            override fun stateIn(scope: CoroutineScope) = changes().stateIn(scope, SharingStarted.Eagerly, get())
-        }
+        return preferenceStore.getInt(SAVED_FONT_SIZE_PREFERENCES, 18)
     }
 
     fun selectedFontId(): Preference<String> {
@@ -128,7 +104,9 @@ Visit.*for more chapters"""
         return preferenceStore.getEnum("tts_icons_alignments", PreferenceValues.PreferenceAlignment.TopLeft)
     }
 
-    fun lineHeight() = relativeToFontSize(SAVED_FONT_HEIGHT, ReaderTextDefaults::lineHeight)
+    fun lineHeight(): Preference<Int> {
+        return preferenceStore.getInt(SAVED_FONT_HEIGHT, 28)
+    }
 
     fun readingMode(): Preference<ReadingMode> {
         return preferenceStore.getEnum(READING_MODE, ReadingMode.Continues)
@@ -144,7 +122,9 @@ Visit.*for more chapters"""
         defaultReadingMode().set(mode)
     }
 
-    fun paragraphDistance() = relativeToFontSize(SAVED_PARAGRAPH_DISTANCE, ReaderTextDefaults::paragraphDistance)
+    fun paragraphDistance(): Preference<Int> {
+        return preferenceStore.getInt(SAVED_PARAGRAPH_DISTANCE, 4)
+    }
 
 
     fun sleepTime(): Preference<Long> {
@@ -167,31 +147,39 @@ Visit.*for more chapters"""
     }
 
     fun paragraphIndent(): Preference<Int> {
-        return preferenceStore.getInt(SAVED_PARAGRAPH_INDENT, ReaderTextDefaults.PARAGRAPH_INDENT)
+        return preferenceStore.getInt(SAVED_PARAGRAPH_INDENT, 8)
     }
 
-    fun topMargin() = relativeToFontSize("reader_top_margin", ReaderTextDefaults::verticalMargin)
+    fun topMargin(): Preference<Int> {
+        return preferenceStore.getInt("reader_top_margin", 12)
+    }
 
-    fun leftMargin() = relativeToFontSize("reader_left_margin", ReaderTextDefaults::sideMargin)
+    fun leftMargin(): Preference<Int> {
+        return preferenceStore.getInt("reader_left_margin", 16)
+    }
 
-    fun rightMargin() = relativeToFontSize("reader_right_margin", ReaderTextDefaults::sideMargin)
+    fun rightMargin(): Preference<Int> {
+        return preferenceStore.getInt("reader_right_margin", 16)
+    }
 
-    fun bottomMargin() = relativeToFontSize("reader_bottom_margin", ReaderTextDefaults::verticalMargin)
+    fun bottomMargin(): Preference<Int> {
+        return preferenceStore.getInt("reader_bottom_margin", 12)
+    }
 
     fun topContentPadding(): Preference<Int> {
-        return preferenceStore.getInt("reader_top_padding", 0)
+        return preferenceStore.getInt("reader_top_padding", 2)
     }
 
     fun bottomContentPadding(): Preference<Int> {
-        return preferenceStore.getInt("reader_bottom_padding", 0)
+        return preferenceStore.getInt("reader_bottom_padding", 2)
     }
 
     fun betweenLetterSpaces(): Preference<Int> {
-        return preferenceStore.getInt("reader_text_space", ReaderTextDefaults.LETTER_SPACING)
+        return preferenceStore.getInt("reader_text_space", 0)
     }
 
     fun textWeight(): Preference<Int> {
-        return preferenceStore.getInt("reader_text_weight", ReaderTextDefaults.TEXT_WEIGHT)
+        return preferenceStore.getInt("reader_text_weight", 400)
     }
 
     fun screenAlwaysOn(): Preference<Boolean> {

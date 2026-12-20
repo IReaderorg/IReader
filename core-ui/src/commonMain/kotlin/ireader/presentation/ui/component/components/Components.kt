@@ -13,7 +13,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.Visibility
 import ireader.core.icons.filled.VisibilityOff
-import ireader.presentation.ui.component.reusable_composable.AppIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -21,10 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ireader.presentation.ui.component.components.ChipPreference
 import ireader.presentation.ui.component.components.PreferenceRow
 import ireader.presentation.ui.component.components.SliderPreference
+import ireader.presentation.ui.component.components.SwitchPreference
 import ireader.presentation.ui.component.text_related.TextSection
 import ireader.presentation.ui.core.ui.PreferenceMutableState
 
@@ -122,8 +127,8 @@ sealed class Components(
         val title: String,
         val icon: ImageVector? = null,
         val painter: Painter? = null,
-        val onClick: (() -> Unit)? = null,
-        val onLongClick: (() -> Unit)? = null,
+        val onClick: () -> Unit = {},
+        val onLongClick: () -> Unit = {},
         val subtitle: String? = null,
         val action: @Composable (() -> Unit)? = null,
         val enabled: Boolean = true,
@@ -141,7 +146,7 @@ sealed class Components(
      * @property subtitle Optional descriptive text below the title
      * @property painter Optional leading painter
      * @property icon Optional leading icon
-     * @property onValue Handles the requested value instead of saving immediately, e.g. for a setup dialog.
+     * @property onValue Optional callback invoked when the value changes
      * @property enabled Whether the switch is interactive (default: true)
      * @property visible Whether the switch is visible (default: true)
      */
@@ -247,11 +252,21 @@ sealed class Components(
             visible: Boolean,
             onVisibilityChanged: (Boolean) -> Unit,
         ) {
-            AppIconButton(
-                imageVector = if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                contentDescription = if (visible) "Hide content" else "Show content",
-                onClick = { onVisibilityChanged(!visible) }
-            )
+            IconButton(
+                onClick = { onVisibilityChanged(!visible) },
+                modifier = Modifier.semantics {
+                    contentDescription = if (visible) "Hide content" else "Show content"
+                    role = androidx.compose.ui.semantics.Role.Button
+                }
+            ) {
+                Icon(
+                    imageVector = if (visible) 
+                        Icons.Default.Visibility 
+                    else 
+                        Icons.Default.VisibilityOff,
+                    contentDescription = null  // Handled by parent semantics
+                )
+            }
         }
         
         /**
@@ -328,7 +343,7 @@ sealed class Components(
             title: String,
             subtitle: String? = null,
             icon: ImageVector? = null,
-            onClick: (() -> Unit)? = null,
+            onClick: () -> Unit = {},
             visible: Boolean = true
         ): Row = Row(
             title = title,
@@ -526,15 +541,13 @@ fun Components.Build() {
         }
         is Components.Switch -> {
             if (this.visible) {
-                ReaderSwitchRow(
-                    title = title,
-                    checked = preference.value,
-                    onCheckedChange = onValue ?: { preference.value = it },
-                    modifier = modifier,
-                    icon = icon,
-                    painter = painter,
-                    description = subtitle,
-                    enabled = enabled
+                SwitchPreference(
+                    modifier = this.modifier,
+                    preference = this.preference,
+                    title = this.title,
+                    icon = this.icon,
+                    painter = this.painter,
+                    subtitle = this.subtitle
                 )
             }
         }
@@ -697,8 +710,8 @@ class ComponentListBuilder {
         subtitle: String? = null,
         icon: ImageVector? = null,
         painter: Painter? = null,
-        onClick: (() -> Unit)? = null,
-        onLongClick: (() -> Unit)? = null,
+        onClick: () -> Unit = {},
+        onLongClick: () -> Unit = {},
         action: @Composable (() -> Unit)? = null,
         enabled: Boolean = true,
         visible: Boolean = true

@@ -25,37 +25,37 @@ class ReaderScrollViewModel(
 
     private val scrollManager = ReaderScrollManager(
         scope = scope,
-        writePosition = readerUseCasesAggregate.chapterRepository::updateLastPageRead
+        chapterRepository = readerUseCasesAggregate.chapterRepository
     )
 
-    val scrollPosition: MutableStateFlow<Long> =
-        MutableStateFlow(ireader.presentation.ui.reader.ReaderConstants.DEFAULT_SCROLL_POSITION)
+    val scrollPosition: MutableStateFlow<Long> = MutableStateFlow(scrollManager.currentScrollPosition)
     val autoScrollEnabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val autoScrollSpeed: MutableStateFlow<Float> = MutableStateFlow(0f)
     val readingTimeMs: MutableStateFlow<Long> = MutableStateFlow(0L)
 
-    val currentScrollPosition: Long get() = scrollPosition.value
+    /** Current scroll position (delegated to scrollManager) */
+    val currentScrollPosition: Long get() = scrollManager.currentScrollPosition
 
     // ==================== Scroll Position Management ====================
 
     fun saveScrollPosition(position: Long) {
         val chapter = (getState() as? ReaderState.Success)?.currentChapter ?: return
 
-        saveChapterPosition(chapter.id, position)
+        scrollManager.updatePosition(position)
+        scrollPosition.value = position
+
+        updateSuccessState { state ->
+            state.copy(
+                currentChapter = state.currentChapter.copy(lastPageRead = position)
+            )
+        }
+
+        scrollManager.saveScrollPosition(chapter.id, position)
     }
 
-    fun saveChapterPosition(chapterId: Long, position: Long) {
-        // A final checkpoint can arrive after navigation has installed the next chapter.
-        val current = (getState() as? ReaderState.Success)?.currentChapter
-        if (current?.id == chapterId) {
-            scrollPosition.value = position
-            if (current.lastPageRead == position) return
-            updateSuccessState { state ->
-                if (state.currentChapter.id != chapterId) state
-                else state.copy(currentChapter = state.currentChapter.copy(lastPageRead = position))
-            }
-        }
-        scrollManager.saveScrollPosition(chapterId, position)
+    fun saveCurrentScrollPositionToDatabase() {
+        val chapter = (getState() as? ReaderState.Success)?.currentChapter ?: return
+        scrollManager.forceSaveScrollPosition(chapter.id)
     }
 
     // ==================== Scroll-to-Position ====================

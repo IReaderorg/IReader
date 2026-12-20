@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import ireader.core.icons.Icons
-import ireader.core.icons.filled.Explore
+import ireader.core.icons.filled.Source
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -71,7 +71,7 @@ object ExtensionScreenSpec {
     fun getTitle(): String = localize(Res.string.explore_screen_label)
 
     @Composable
-    fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.Explore)
+    fun getIcon(): Painter = rememberVectorPainter(Icons.Filled.Source)
 
     @OptIn(
         ExperimentalAnimationApi::class,

@@ -25,8 +25,6 @@ import ireader.presentation.ui.home.history.HistoryScreen
 import ireader.presentation.ui.home.history.HistoryTopAppBar
 import ireader.presentation.ui.home.history.viewmodel.HistoryViewModel
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import ireader.presentation.core.MainStarterScreen
 
 /**
  * History screen specification - provides tab metadata and content
@@ -49,7 +47,6 @@ object HistoryScreenSpec {
         val state by vm.state.collectAsState()
         val searchFocusRequester = remember { FocusRequester() }
         val host = SnackBarListener(vm)
-        val scope = rememberCoroutineScope()
         
         IScaffold(
             topBar = { scrollBehavior ->
@@ -72,7 +69,6 @@ object HistoryScreenSpec {
             snackbarHostState = host
         ) { scaffoldPadding ->
             HistoryScreen(
-                onOpenLibrary = { scope.launch { MainStarterScreen.switchToTab(AppTab.Library.index) } },
                 modifier = Modifier.padding(scaffoldPadding),
                 onHistory = { history ->
                     navController.navigateTo(

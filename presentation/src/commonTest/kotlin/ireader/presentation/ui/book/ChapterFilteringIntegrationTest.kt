@@ -4,10 +4,6 @@ import ireader.domain.models.entities.Chapter
 import ireader.domain.models.entities.isLockedChapter
 import ireader.presentation.ui.book.viewmodel.ChaptersFilters
 import ireader.presentation.ui.book.viewmodel.duplicateChapterFilter
-import ireader.presentation.ui.book.viewmodel.BookDetailState
-import ireader.presentation.ui.book.viewmodel.ChapterSort
-import kotlinx.collections.immutable.persistentListOf
-import ireader.core.source.model.Text
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -19,37 +15,6 @@ import kotlin.test.assertTrue
  * Tests the complete flow from chapter data to filtered results.
  */
 class ChapterFilteringIntegrationTest {
-
-    @Test
-    fun chapterResultsShareSourceOrderAndRespectSearchSortAndActiveFilters() {
-        val first = Chapter(1, 7, "a", "Part One", read = true, dateFetch = 4)
-        val second = first.copy(
-            id = 2, name = "Part two", read = false, dateFetch = 5, content = listOf(Text("available"))
-        )
-        val last = first.copy(
-            id = 3, name = " PART ONE ", read = false, dateFetch = 3, content = listOf(Text("available"))
-        )
-        val state = BookDetailState.Success.empty(7).copy(chapters = persistentListOf(first, second, last))
-        assertTrue(state.chapters === state.getFilteredChapters())
-        val sorted = state.copy(
-            sorting = ChapterSort(ChapterSort.Type.DateFetched, false),
-            searchQuery = "PART",
-            filters = persistentListOf(ChaptersFilters(ChaptersFilters.Type.Downloaded, ChaptersFilters.Value.Included))
-        )
-        assertEquals(listOf(second, last), sorted.getFilteredChapters())
-        assertEquals(listOf(last, first, second), state.copy(
-            sorting = ChapterSort(ChapterSort.Type.DateFetched, true)
-        ).getFilteredChapters())
-        val duplicates = sorted.copy(filters = persistentListOf(
-            ChaptersFilters(ChaptersFilters.Type.Duplicate, ChaptersFilters.Value.Included),
-            ChaptersFilters(ChaptersFilters.Type.Read, ChaptersFilters.Value.Excluded)
-        ))
-        assertEquals(listOf(last), duplicates.getFilteredChapters())
-        assertEquals(listOf(last, second, first), state.copy(
-            sorting = ChapterSort(ChapterSort.Type.Default, false)
-        ).getFilteredChapters())
-        assertEquals(emptyList(), duplicates.copy(searchQuery = "two").getFilteredChapters())
-    }
 
     @Test
     fun `duplicates use distinct ids across the whole book even after filtering`() {

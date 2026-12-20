@@ -43,25 +43,6 @@ class BookDetailChapterFilterDelegateTest {
     }
 
     @Test
-    fun removingAnActiveFilterDoesNotReverseItOrChangeOtherFilters() = runTest {
-        val preferences = ReaderPreferences(InMemoryStore())
-        val delegate = BookDetailChapterFilterDelegate(
-            scope = this,
-            bookIdProvider = { 55L },
-            readerPreferences = preferences,
-            getTranslationsMapAction = { emptyMap() }
-        )
-        val include = ChaptersFilters(ChaptersFilters.Type.Downloaded, ChaptersFilters.Value.Included)
-        val exclude = ChaptersFilters(ChaptersFilters.Type.Locked, ChaptersFilters.Value.Excluded)
-        delegate.filters.value = listOf(include, exclude)
-        delegate.removeFilter(include.type)
-        assertEquals(listOf(include.copy(value = ChaptersFilters.Value.Missing), exclude), delegate.filters.value)
-        assertEquals(listOf(exclude).serialize(), preferences.chapterFilters(55L).get())
-        delegate.removeFilter(exclude.type)
-        assertEquals("", preferences.chapterFilters(55L).get())
-    }
-
-    @Test
     fun `toggleFilter cycles states and toggleSort flips ascending`() = runTest {
         val prefs = ReaderPreferences(InMemoryStore())
         val delegate = BookDetailChapterFilterDelegate(
@@ -98,12 +79,7 @@ class BookDetailChapterFilterDelegateTest {
             Chapter(id = 1L, bookId = 99L, key = "1", name = "1"),
             Chapter(id = 2L, bookId = 99L, key = "2", name = "2"),
         )
-        assertEquals(1, delegate.getLastChapterIndex(chapters.asReversed(), 1L, 2))
-        assertEquals(0, delegate.getLastChapterIndex(chapters, 1L, 2))
-        assertEquals(7, delegate.getLastChapterIndex(chapters, 1L, 9))
-        assertEquals(8, delegate.getLastChapterIndex(chapters.asReversed(), 1L, 9))
-        assertEquals(-1, delegate.getLastChapterIndex(chapters.drop(1), 1L, 8))
-        assertEquals(-1, delegate.getLastChapterIndex(chapters, null, 9))
-        assertEquals(-1, delegate.getLastChapterIndex(chapters, 1L, 0))
+        assertEquals(1, delegate.getLastChapterIndex(chapters, 1L))
+        assertEquals(-1, delegate.getLastChapterIndex(chapters, null))
     }
 }

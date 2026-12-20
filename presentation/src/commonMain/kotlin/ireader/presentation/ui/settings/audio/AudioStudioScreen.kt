@@ -29,7 +29,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import ireader.presentation.ui.component.components.ReaderSwitchRow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -761,35 +760,56 @@ private fun PlaybackControlsSection(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Auto Next
-            ReaderSwitchRow(
-                title = localize(Res.string.auto_next_chapter_2),
-                description = localize(Res.string.seamlessly_continue_playback_into_next_chapter),
-                checked = state.autoNextChapter,
-                onCheckedChange = onToggleAutoNext,
-                compact = true
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleAutoNext(!state.autoNextChapter) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(localize(Res.string.auto_next_chapter_2), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        localize(Res.string.seamlessly_continue_playback_into_next_chapter),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = state.autoNextChapter, onCheckedChange = onToggleAutoNext)
+            }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 
             // Auto Scroll
-            ReaderSwitchRow(
-                title = localize(Res.string.auto_scroll_with_speech),
-                description = localize(Res.string.keep_currently_spoken_paragraph_centered_in_read),
-                checked = state.autoScrollWithSpeech,
-                onCheckedChange = onToggleAutoScroll,
-                compact = true
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleAutoScroll(!state.autoScrollWithSpeech) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(localize(Res.string.auto_scroll_with_speech), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        localize(Res.string.keep_currently_spoken_paragraph_centered_in_read),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = state.autoScrollWithSpeech, onCheckedChange = onToggleAutoScroll)
+            }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 
             // Skip Blank Lines
-            ReaderSwitchRow(
-                title = localize(Res.string.skip_blank_paragraphs),
-                description = localize(Res.string.instantly_jump_over_empty_lines_without_pauses),
-                checked = state.skipBlankLines,
-                onCheckedChange = onToggleSkipBlankLines,
-                compact = true
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleSkipBlankLines(!state.skipBlankLines) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(localize(Res.string.skip_blank_paragraphs), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        localize(Res.string.instantly_jump_over_empty_lines_without_pauses),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = state.skipBlankLines, onCheckedChange = onToggleSkipBlankLines)
+            }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 

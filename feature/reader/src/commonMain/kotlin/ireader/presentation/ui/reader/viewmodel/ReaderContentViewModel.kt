@@ -286,11 +286,26 @@ class ReaderContentViewModel(
         }
     }
 
+    fun refreshCurrentChapterFromDatabase() {
+        val currentState = getState() as? ReaderState.Success ?: return
+        scope.launch {
+            val freshChapter = getChapterUseCase.findChapterById(currentState.currentChapter.id)
+            if (freshChapter != null) {
+                updateSuccessState { state ->
+                    state.copy(
+                        currentChapter = freshChapter,
+                        content = if (freshChapter.content.isNotEmpty()) freshChapter.content else state.content
+                    )
+                }
+            }
+        }
+    }
+
     // ==================== Chapter Loading ====================
 
     /**
      * Load a chapter by ID.
-     * This is the core content loading method. Pre/post hooks (statistics, translation)
+     * This is the core content loading method. Pre/post hooks (statistics, translation, scroll save)
      * are handled via [onBeforeChapterLoad] and [onAfterChapterLoad] callbacks.
      */
     internal suspend fun loadChapter(
@@ -439,7 +454,7 @@ class ReaderContentViewModel(
                 triggerPreloadNextChapter()
             },
             onError = { message ->
-                updateSuccessState { it.onChapterLoadFailed() }
+                updateSuccessState { it.copy(isLoadingContent = false) }
                 if (message != null) {
                     showSnackBar(message)
                 }
@@ -456,7 +471,7 @@ class ReaderContentViewModel(
         val chapter = if (readingMode() == ReadingMode.Continues) {
             currentState.chapterShell.lastOrNull()
         } else {
-            displayedSection()?.chapter ?: currentState.currentChapter
+            currentState.currentChapter
         }
 
         val index = currentState.chapters.indexOfFirst { it.id == chapter?.id }
@@ -473,7 +488,7 @@ class ReaderContentViewModel(
         val chapter = if (readingMode() == ReadingMode.Continues) {
             currentState.chapterShell.firstOrNull()
         } else {
-            displayedSection()?.chapter ?: currentState.currentChapter
+            currentState.currentChapter
         }
 
         val index = currentState.chapters.indexOfFirst { it.id == chapter?.id }
@@ -488,7 +503,7 @@ class ReaderContentViewModel(
         if (currentState !is ReaderState.Success || currentState.isNavigating) return
 
         val chaptersList = currentState.chapters
-        val currentChapterIndex = displayedSection()?.chapterIndex ?: currentState.currentChapterIndex
+        val currentChapterIndex = currentState.currentChapterIndex
 
         if (currentChapterIndex < chaptersList.lastIndex) {
             val nextChapter = chaptersList.getOrNull(currentChapterIndex + 1)
@@ -506,7 +521,7 @@ class ReaderContentViewModel(
         if (currentState !is ReaderState.Success || currentState.isNavigating) return
 
         val chaptersList = currentState.chapters
-        val currentChapterIndex = displayedSection()?.chapterIndex ?: currentState.currentChapterIndex
+        val currentChapterIndex = currentState.currentChapterIndex
         val current = currentState.currentChapter
 
         Log.debug { "dispatchPrevChapter: currentChapter=${current.name}, currentIndex=$currentChapterIndex, totalChapters=${chaptersList.size}" }
@@ -595,7 +610,7 @@ class ReaderContentViewModel(
         }
 
         if (catalog?.source == null) {
-            updateSuccessState { it.onChapterLoadFailed() }
+            updateSuccessState { it.copy(isLoadingContent = false) }
             showSnackBar(UiText.DynamicString("Source not available — try again"))
             return null
         }
@@ -619,7 +634,7 @@ class ReaderContentViewModel(
             throw e
         } catch (e: Exception) {
             Log.error(e, "Failed to fetch chapter from remote")
-            updateSuccessState { it.onChapterLoadFailed() }
+            updateSuccessState { it.copy(isLoadingContent = false) }
             null
         }
     }
@@ -919,16 +934,22 @@ class ReaderContentViewModel(
         return result.await()
     }
 
-    // Separate from the anchor chapter so crossing a boundary never resets the list.
-    private val _visibleSection = MutableStateFlow<ReaderChapterSection?>(null)
-    val visibleSection: kotlinx.coroutines.flow.StateFlow<ReaderChapterSection?> = _visibleSection
-
-    internal fun updateVisibleSection(section: ReaderChapterSection?) {
-        _visibleSection.value = section
+    /**
+     * Track the currently visible chapter in infinite scroll mode WITHOUT
+     * triggering scroll restoration. Updates only the display-level state.
+     * 
+     * IMPORTANT: Must NOT call updateSuccessState — that triggers the scroll
+     * restoration logic in ReaderText.kt which would scroll away from the
+     * user's current position.
+     */
+    fun updateCurrentChapterForInfiniteScroll(chapter: Chapter) {
+        // Update the chapter index for display (chapter name in top bar, progress etc.)
+        // but DON'T touch currentChapter — that would trigger scroll restoration
+        _infiniteScrollVisibleChapter.value = chapter
     }
 
-    fun displayedSection(): ReaderChapterSection? =
-        if (readingMode() == ReadingMode.InfiniteScroll) _visibleSection.value else null
+    private val _infiniteScrollVisibleChapter = MutableStateFlow<Chapter?>(null)
+    val infiniteScrollVisibleChapter: kotlinx.coroutines.flow.StateFlow<Chapter?> = _infiniteScrollVisibleChapter
 
     fun cleanup() {
         preloadJob?.cancel()

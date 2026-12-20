@@ -1,18 +1,20 @@
 package ireader.presentation.core
 
-import ireader.presentation.ui.component.HomeTabViewport
 import ireader.presentation.ui.component.animations.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
+import ireader.presentation.ui.component.animations.expandVertically
+import ireader.presentation.ui.component.animations.fadeIn
+import ireader.presentation.ui.component.animations.fadeOut
+import ireader.presentation.ui.component.animations.shrinkVertically
+import ireader.presentation.ui.component.animations.slideInVertically
+import ireader.presentation.ui.component.animations.slideOutVertically
 import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.zIndex
-import ireader.presentation.ui.component.AnimationPolicy
-import ireader.presentation.ui.component.animations.animateFloatAsState
-import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -25,14 +27,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.delay
 import ireader.presentation.core.ui.AppTab
 import ireader.presentation.core.ui.GlobalSearchScreenSpec
 import ireader.presentation.core.ui.ReaderScreenSpec
@@ -44,6 +48,7 @@ import ireader.presentation.ui.component.navigation.Material3NavigationRail
 import ireader.presentation.ui.component.navigation.ModernBottomNavigationBar
 import ireader.presentation.ui.component.navigation.ModernNavigationItem
 import ireader.presentation.ui.component.navigation.ModernNavigationRailItem
+import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import ireader.presentation.ui.update.AppUpdateFullScreen
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
@@ -98,6 +103,26 @@ object MainStarterScreen {
     operator fun invoke() {
         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
         val vm: ScreenContentViewModel = getIViewModel()
+        
+        // Defer LibraryViewModel creation until after first frame (cold start only).
+        // Saveable so returning from detail/reader restores instantly - no spinner flash.
+        var libraryVmInitialized by rememberSaveable { mutableStateOf(false) }
+        val libraryVm: LibraryViewModel? = if (libraryVmInitialized) {
+            getIViewModel(key = "library")
+        } else {
+            null
+        }
+
+        // Initialize LibraryViewModel after first frame
+        LaunchedEffect(Unit) {
+            if (!libraryVmInitialized) {
+                delay(100)
+                libraryVmInitialized = true
+            }
+        }
+        
+        // Always-current reference for double-tap handlers
+        val currentLibraryVm by rememberUpdatedState(libraryVm)
         
         val scope = rememberCoroutineScope()
         
@@ -200,21 +225,20 @@ object MainStarterScreen {
             }
         }
         
-        val bottomNavVisible by produceState(initialValue = true) {
-            showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
-        }
         CompositionLocalProvider(LocalNavigator provides navController) {
             IScaffold(
-                floatingBottomBar = true,
                 startBar = {
                     if (isTableUi()) {
+                        val bottomNavVisible by produceState(initialValue = true) {
+                            showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
+                        }
                         AnimatedVisibility(
                             visible = bottomNavVisible,
-                            enter = navigationFadeIn(),
-                            exit = navigationFadeOut(),
+                            enter = expandVertically(),
+                            exit = shrinkVertically(),
                         ) {
                             Material3NavigationRail(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                containerColor = MaterialTheme.colorScheme.surface,
                                 contentColor = MaterialTheme.colorScheme.onSurface
                             ) {
                                 NavigationRailTabItem(
@@ -254,14 +278,17 @@ object MainStarterScreen {
                     }
                 },
                 bottomBar = {
+                    val bottomNavVisible by produceState(initialValue = true) {
+                        showBottomNavEvent.receiveAsFlow().collectLatest { value = it }
+                    }
                     if (!isTableUi()) {
                         AnimatedVisibility(
                             visible = bottomNavVisible,
-                            enter = navigationFadeIn(),
-                            exit = navigationFadeOut(),
+                            enter = expandVertically(),
+                            exit = shrinkVertically(),
                         ) {
                             ModernBottomNavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                containerColor = MaterialTheme.colorScheme.surface,
                                 contentColor = MaterialTheme.colorScheme.onSurface
                             ) {
                                 BottomNavTabItem(
@@ -301,7 +328,13 @@ object MainStarterScreen {
                     }
                 }
             ) { contentPadding ->
-                HomeTabViewport(contentPadding, floating = !isTableUi() && bottomNavVisible) {
+                Box(
+                    modifier = Modifier
+                        .padding(contentPadding)
+                        .consumeWindowInsets(contentPadding)
+                        .fillMaxSize(),
+                ) {
+                    // Provide current tab index to child composables so they can detect visibility changes
                     CompositionLocalProvider(LocalVisibleTabIndex provides currentTabIndex) {
                         // Optimized tab container with lazy init + memory retention
                         PersistentTabContainer(
@@ -323,8 +356,8 @@ object MainStarterScreen {
             
             AnimatedVisibility(
                 visible = appUpdateState.shouldShowDialog,
-                enter = navigationFadeIn(),
-                exit = navigationFadeOut()
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it }
             ) {
                 AppUpdateFullScreen(
                     state = appUpdateState,
@@ -372,7 +405,8 @@ private fun PersistentTabContainer(
     
     // Library tab (index 0) - always initialized
     key("tab_library") {
-        RetainedTab(
+        TabSlot(
+            tabIndex = 0,
             isVisible = currentTabIndex == 0,
             isInitialized = 0 in visitedTabs,
         ) {
@@ -383,7 +417,8 @@ private fun PersistentTabContainer(
     // Updates tab (index 1)
     if (showUpdates) {
         key("tab_updates") {
-            RetainedTab(
+            TabSlot(
+                tabIndex = 1,
                 isVisible = currentTabIndex == 1,
                 isInitialized = 1 in visitedTabs,
             ) {
@@ -395,7 +430,8 @@ private fun PersistentTabContainer(
     // History tab (index 2)
     if (showUpdates) {
         key("tab_history") {
-            RetainedTab(
+            TabSlot(
+                tabIndex = 2,
                 isVisible = currentTabIndex == 2,
                 isInitialized = 2 in visitedTabs,
             ) {
@@ -406,7 +442,8 @@ private fun PersistentTabContainer(
     
     // Extensions tab (index 3)
     key("tab_extensions") {
-        RetainedTab(
+        TabSlot(
+            tabIndex = 3,
             isVisible = currentTabIndex == 3,
             isInitialized = 3 in visitedTabs,
         ) {
@@ -416,7 +453,8 @@ private fun PersistentTabContainer(
     
     // More tab (index 4)
     key("tab_more") {
-        RetainedTab(
+        TabSlot(
+            tabIndex = 4,
             isVisible = currentTabIndex == 4,
             isInitialized = 4 in visitedTabs,
         ) {
@@ -425,36 +463,46 @@ private fun PersistentTabContainer(
     }
 }
 
-/** Fade a new tab in place. After the fade, inactive tabs retain state without layout or drawing. */
+/**
+ * Individual tab slot - lazy initialization with memory retention.
+ * Hidden tabs are kept in composition but made invisible and non-interactive.
+ * 
+ * Key optimization: Content is always composed once initialized (not removed from tree)
+ * to preserve scroll positions, loaded images, and other UI state.
+ * 
+ * Uses zIndex to layer tabs properly - visible tab on top receives all touches.
+ * Hidden tabs are pushed behind with zIndex 0, visible tab gets zIndex 1.
+ */
 @Composable
-fun RetainedTab(
+private inline fun TabSlot(
+    @Suppress("UNUSED_PARAMETER") tabIndex: Int, // Used for debugging/logging if needed
     isVisible: Boolean,
     isInitialized: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
+    crossinline content: @Composable () -> Unit
 ) {
-    // Observe the selection before the first visit, without composing the page itself.
-    val opacity = animateFloatAsState(
-        targetValue = if (isVisible) 1f else 0f,
-        animationSpec = tween(NAVIGATION_FADE_MILLIS, easing = LinearEasing),
-        label = "Home tab"
-    )
-    val transparent by remember(opacity) { derivedStateOf { opacity.value == 0f } }
-    val animate by AnimationPolicy.animationsEnabledState
-    val hidden = !isVisible && (!animate || transparent)
-    if (hidden && !isInitialized) return
-
-    val visibility = when {
-        hidden -> Modifier.clearAndSetSemantics {}
-            .layout { _, constraints -> layout(constraints.minWidth, constraints.minHeight) {} }
-        isVisible -> Modifier.zIndex(1f)
-        else -> Modifier.clearAndSetSemantics {}
+    // Only compose content if initialized or currently visible
+    // Once initialized, content stays in composition tree (just hidden)
+    if (!isInitialized && !isVisible) {
+        // Not initialized and not visible - don't compose anything
+        return
     }
+    
+    // Use zIndex to layer tabs properly - visible tab on top receives all touches
+    // Hidden tabs are pushed behind with zIndex 0, visible tab gets zIndex 1
     Box(
-        modifier = modifier.then(visibility).fillMaxSize()
-            .graphicsLayer { alpha = if (animate) opacity.value else 1f }
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(if (isVisible) 1f else 0f)
+            .graphicsLayer {
+                // Use alpha for visibility - keeps content in composition tree
+                alpha = if (isVisible) 1f else 0f
+            }
     ) {
-        content()
+        if (isInitialized) {
+            content()
+        } else if (isVisible) {
+            CenteredLoadingIndicator()
+        }
     }
 }
 
@@ -470,7 +518,7 @@ private fun NavigationRailTabItem(
         onClick = onClick,
         icon = tab.icon,
         label = tab.title,
-        alwaysShowLabel = true,
+        alwaysShowLabel = false,
         onDoubleClick = onDoubleClick
     )
 }
@@ -490,4 +538,18 @@ private fun RowScope.BottomNavTabItem(
         alwaysShowLabel = true,
         onDoubleClick = onDoubleClick
     )
+}
+
+/**
+ * Simple centered loading indicator - replaces shimmer loading.
+ * Shows a CircularProgressIndicator in the center of the screen.
+ */
+@Composable
+private fun CenteredLoadingIndicator() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator()
+    }
 }

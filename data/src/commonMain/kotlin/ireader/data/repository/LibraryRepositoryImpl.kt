@@ -13,7 +13,6 @@ import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.LibraryBook
 import ireader.domain.models.library.LibrarySort
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -289,11 +288,6 @@ class LibraryRepositoryImpl(
         // Return pinned books first, then unpinned books
         return sortedPinnedBooks + sortedUnpinnedBooks
     }
-
-    override fun subscribeDownloadedChapterCounts(): Flow<Map<Long, Int>> =
-        handler.subscribeToList {
-            chapterQueries.downloadedCountsByBook { id, count -> id to count.toInt() }
-        }.map { it.toMap() }.distinctUntilChanged()
 
     override suspend fun findDownloadedBooks(): List<Book> {
         return handler.awaitList {

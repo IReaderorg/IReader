@@ -88,19 +88,20 @@ class BookDetailChapterFilterDelegate(
         readerPreferences.chapterSortAscending(bookId).set(sort.isAscending)
     }
 
-    fun removeFilter(type: ChaptersFilters.Type) = changeFilter(type) { ChaptersFilters.Value.Missing }
-
-    fun toggleFilter(type: ChaptersFilters.Type) = changeFilter(type) { value ->
-        when (value) {
-            ChaptersFilters.Value.Included -> ChaptersFilters.Value.Excluded
-            ChaptersFilters.Value.Excluded -> ChaptersFilters.Value.Missing
-            ChaptersFilters.Value.Missing -> ChaptersFilters.Value.Included
-        }
-    }
-
-    private fun changeFilter(type: ChaptersFilters.Type, change: (ChaptersFilters.Value) -> ChaptersFilters.Value) {
-        val newFilters = filters.value.map { filter ->
-            if (type == filter.type) filter.copy(value = change(filter.value)) else filter
+    fun toggleFilter(type: ChaptersFilters.Type) {
+        val newFilters = filters.value.map { filterState ->
+            if (type == filterState.type) {
+                ChaptersFilters(
+                    type,
+                    when (filterState.value) {
+                        ChaptersFilters.Value.Included -> ChaptersFilters.Value.Excluded
+                        ChaptersFilters.Value.Excluded -> ChaptersFilters.Value.Missing
+                        ChaptersFilters.Value.Missing -> ChaptersFilters.Value.Included
+                    },
+                )
+            } else {
+                filterState
+            }
         }
         filters.value = newFilters
         readerPreferences.chapterFilters(bookIdProvider()).set(newFilters.serialize())
@@ -117,10 +118,8 @@ class BookDetailChapterFilterDelegate(
         saveSortingPreference(newSort)
     }
 
-    /** Chapters are the final block of the lazy list, after a variable number of header rows. */
-    fun getLastChapterIndex(visible: List<Chapter>, lastReadId: Long?, totalItemCount: Int): Int {
-        if (lastReadId == null || totalItemCount < visible.size) return -1
-        val index = visible.indexOfFirst { it.id == lastReadId }
-        return if (index < 0) -1 else totalItemCount - visible.size + index
+    fun getLastChapterIndex(chapters: List<Chapter>, lastReadId: Long?): Int {
+        if (lastReadId == null) return -1
+        return chapters.reversed().indexOfFirst { it.id == lastReadId }
     }
 }

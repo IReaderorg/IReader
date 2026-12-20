@@ -1,73 +1,86 @@
 package ireader.presentation.ui.component.navigation
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ireader.presentation.core.NAVIGATION_FADE_MILLIS
-import ireader.presentation.ui.component.animations.animateFloatAsState
+import androidx.compose.ui.unit.sp
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
+import ireader.i18n.resources.*
+import ireader.i18n.resources.Res
+import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.presentation.ui.component.animations.tween
-import ireader.presentation.ui.component.components.ReaderSurface
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
+import ireader.presentation.ui.component.animations.spring
+import ireader.presentation.ui.component.animations.fadeIn
+import ireader.presentation.ui.component.animations.fadeOut
+import ireader.presentation.ui.component.animations.expandVertically
+import ireader.presentation.ui.component.animations.shrinkVertically
+import ireader.presentation.ui.component.animations.AnimatedVisibility
+import ireader.presentation.ui.component.animations.animateFloatAsState
 
-/** Centered pill-shaped Material 3 bottom navigation bar (opaque, no glass). */
+/**
+ * Modern redesigned bottom navigation bar with enhanced visual design
+ * Features:
+ * - Smooth animations and transitions
+ * - Material You design principles
+ * - Elevated card-like appearance
+ * - Gradient backgrounds for selected items
+ * - Scale animations on selection
+ * - Better spacing and visual hierarchy
+ */
 @Composable
 fun ModernBottomNavigationBar(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     content: @Composable RowScope.() -> Unit
 ) {
-    Box(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+            ),
+        color = containerColor,
+        contentColor = contentColor,
+        tonalElevation = 3.dp,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
-        ReaderSurface(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-            shape = CircleShape,
-            containerColor = containerColor,
-            contentColor = contentColor,
-            elevated = true,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                content = content
-            )
-        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(80.dp)
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+            content = content
+        )
     }
 }
 
+/**
+ * Modern navigation item with enhanced animations and visual design
+ * Supports both single tap and double tap gestures
+ */
 @Composable
 fun RowScope.ModernNavigationItem(
     selected: Boolean,
@@ -79,12 +92,140 @@ fun RowScope.ModernNavigationItem(
     alwaysShowLabel: Boolean = true,
     onDoubleClick: (() -> Unit)? = null
 ) {
-    DestinationItem(
-        selected, onClick, icon, label, enabled, alwaysShowLabel, onDoubleClick,
-        modifier = modifier.weight(1f)
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val animatedScale by animateFloatAsState(
+        targetValue = if (selected) 1.05f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = localizeHelper.localize(Res.string.scale)
     )
+
+    val animatedAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.6f,
+        animationSpec = tween(durationMillis = 200),
+        label = localizeHelper.localize(Res.string.alpha)
+    )
+
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    
+    // Fast double-tap detection without delaying single tap
+    var lastClickTime by remember { mutableStateOf(0L) }
+    val doubleTapTimeout = 300L
+    
+    val handleClick: () -> Unit = remember(onClick, onDoubleClick) {
+        {
+            val currentTime = currentTimeToLong()
+            if (onDoubleClick != null && currentTime - lastClickTime < doubleTapTimeout) {
+                // Double tap detected
+                onDoubleClick()
+                lastClickTime = 0L // Reset to prevent triple-tap
+            } else {
+                // Single tap - execute immediately
+                onClick()
+                lastClickTime = currentTime
+            }
+        }
+    }
+
+    Surface(
+        modifier = modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .graphicsLayer { scaleX = animatedScale; scaleY = animatedScale }
+            .clickable(
+                enabled = enabled,
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = handleClick
+            ),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Transparent
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (selected) {
+                        Modifier.background(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    primaryColor.copy(alpha = 0.15f),
+                                    primaryColor.copy(alpha = 0.08f)
+                                )
+                            ),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                    } else {
+                        Modifier
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(vertical = 2.dp)
+                    .fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                // Icon with background circle for selected state
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .then(
+                            if (selected) {
+                                Modifier
+                                    .background(
+                                        color = primaryColor.copy(alpha = 0.2f),
+                                        shape = CircleShape
+                                    )
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = icon,
+                        contentDescription = label,
+                        modifier = Modifier.size(22.dp),
+                        tint = if (selected) primaryColor else onSurface.copy(alpha = animatedAlpha)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                // Label with animation
+                AnimatedVisibility(
+                    visible = alwaysShowLabel || selected,
+                    enter = fadeIn(animationSpec = tween(200)) + expandVertically(),
+                    exit = fadeOut(animationSpec = tween(200)) + shrinkVertically()
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = 11.sp
+                        ),
+                        color = if (selected) primaryColor else onSurface.copy(alpha = animatedAlpha),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+            }
+        }
+    }
 }
 
+/**
+ * Compact modern navigation item for tablets/navigation rail
+ * Supports both single tap and double tap gestures
+ */
 @Composable
 fun ModernNavigationRailItem(
     selected: Boolean,
@@ -96,79 +237,88 @@ fun ModernNavigationRailItem(
     alwaysShowLabel: Boolean = true,
     onDoubleClick: (() -> Unit)? = null
 ) {
-    DestinationItem(
-        selected, onClick, icon, label, enabled, alwaysShowLabel, onDoubleClick,
-        modifier = modifier.fillMaxWidth()
-    )
-}
-
-@Composable
-private fun DestinationItem(
-    selected: Boolean,
-    onClick: () -> Unit,
-    icon: Painter,
-    label: String,
-    enabled: Boolean,
-    alwaysShowLabel: Boolean,
-    onDoubleClick: (() -> Unit)?,
-    modifier: Modifier = Modifier
-) {
-    val colors = MaterialTheme.colorScheme
-    val showLabel = alwaysShowLabel || selected
-    val timeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    var lastTap by remember { mutableStateOf<TimeMark?>(null) }
-    val indicator by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(NAVIGATION_FADE_MILLIS),
-        label = "Destination indicator"
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val animatedScale by animateFloatAsState(
+        targetValue = if (selected) 1.05f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = localizeHelper.localize(Res.string.scale)
     )
 
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.Tab,
-            ) {
-                // The first tap navigates immediately. A second tap opens the tab's shortcut.
-                val elapsed = lastTap?.elapsedNow()?.inWholeMilliseconds
-                if (selected && onDoubleClick != null && elapsed != null && elapsed < timeout) {
-                    lastTap = null
-                    onDoubleClick()
-                } else {
-                    lastTap = TimeSource.Monotonic.markNow()
-                    onClick()
-                }
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    
+    // Fast double-tap detection without delaying single tap
+    var lastClickTime by remember { mutableStateOf(0L) }
+    val doubleTapTimeout = 300L
+    
+    val handleClick: () -> Unit = remember(onClick, onDoubleClick) {
+        {
+            val currentTime = currentTimeToLong()
+            if (onDoubleClick != null && currentTime - lastClickTime < doubleTapTimeout) {
+                // Double tap detected
+                onDoubleClick()
+                lastClickTime = 0L // Reset to prevent triple-tap
+            } else {
+                // Single tap - execute immediately
+                onClick()
+                lastClickTime = currentTime
             }
-            .heightIn(min = 56.dp)
-            .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.38f }),
-        contentAlignment = Alignment.Center
-    ) {
-        if (indicator > 0f) {
-            Box(
-                Modifier.matchParentSize()
-                    .graphicsLayer { alpha = indicator }
-                    .background(colors.primaryContainer, CircleShape)
-            )
         }
-        Column(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+    }
+
+    Surface(
+        modifier = modifier
+            .padding(vertical = 4.dp, horizontal = 8.dp)
+            .graphicsLayer { scaleX = animatedScale; scaleY = animatedScale }
+            .clickable(
+                enabled = enabled,
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = handleClick
+            ),
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) primaryColor.copy(alpha = 0.15f) else Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Start
         ) {
-            Icon(
-                painter = icon,
-                contentDescription = if (showLabel) null else label,
-                modifier = Modifier.size(22.dp),
-                tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
-            )
-            if (showLabel) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .then(
+                        if (selected) {
+                            Modifier.background(
+                                color = primaryColor.copy(alpha = 0.2f),
+                                shape = CircleShape
+                            )
+                        } else {
+                            Modifier
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = icon,
+                    contentDescription = label,
+                    modifier = Modifier.size(24.dp),
+                    tint = if (selected) primaryColor else onSurface.copy(alpha = 0.6f)
+                )
+            }
+
+            if (alwaysShowLabel || selected) {
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = label,
-                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    ),
+                    color = if (selected) primaryColor else onSurface.copy(alpha = 0.6f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

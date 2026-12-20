@@ -4,7 +4,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import ireader.domain.data.cache.HistoryDataCache
 import ireader.domain.models.entities.HistoryWithRelations
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.usecases.history.HistoryUseCase
@@ -13,6 +12,10 @@ import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.component.reusable_composable.WarningAlertData
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,7 +54,8 @@ class HistoryViewModel(
     val relativeFormat by uiPreferences.relativeTime().asState()
     var warningAlert by mutableStateOf(WarningAlertData())
 
-    private val pages = HistoryPageLoader(scope, _state, historyUseCase::findHistoriesPaginated)
+    // Job for loading operations
+    private var loadJob: Job? = null
     
     init {
         // Load preferences
@@ -61,8 +65,8 @@ class HistoryViewModel(
         }
         
         // Instant display from in-memory cache if available on cold boot
-        if (HistoryDataCache.hasCache()) {
-            val cached = HistoryDataCache.getCachedHistories()
+        if (ireader.domain.data.cache.HistoryDataCache.hasCache()) {
+            val cached = ireader.domain.data.cache.HistoryDataCache.getCachedHistories()
             val cachedCount = cached.values.sumOf { it.size }
             _state.update { current ->
                 current.copy(
@@ -77,17 +81,63 @@ class HistoryViewModel(
                 )
             }
         }
+
+        // Load initial page from database
+        loadInitialPage()
     }
-
-    fun onVisible() = pages.onVisible(HistoryDataCache.hasCache())
-
-    fun onSearchQueryChange(query: String) = pages.search(query)
+    
+    /**
+     * Load initial page of history from database.
+     */
+    private fun loadInitialPage() {
+        loadJob?.cancel()
+        loadJob = scope.launch {
+            if (!ireader.domain.data.cache.HistoryDataCache.hasCache()) {
+                _state.update { it.copy(isLoading = true) }
+            }
+            
+            try {
+                val query = _state.value.searchQuery
+                val (grouped, totalCount) = historyUseCase.findHistoriesPaginated(
+                    query = query,
+                    limit = HistoryPaginationState.INITIAL_PAGE_SIZE,
+                    offset = 0
+                )
+                
+                _state.update { current ->
+                    current.copy(
+                        histories = grouped.mapValues { (_, list) -> list.toImmutableList() }.toImmutableMap(),
+                        isLoading = false,
+                        paginationState = HistoryPaginationState(
+                            loadedCount = grouped.values.sumOf { it.size },
+                            isLoadingMore = false,
+                            hasMoreItems = grouped.values.sumOf { it.size } < totalCount,
+                            totalItems = totalCount
+                        )
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+    
+    fun onSearchQueryChange(query: String) {
+        _state.update { it.copy(searchQuery = query) }
+        // Reload from database with new search query
+        loadInitialPage()
+    }
 
     fun toggleSearchMode() {
         val newMode = !_state.value.isSearchMode
         _state.update { it.copy(isSearchMode = newMode) }
         
-        if (!newMode) pages.search("")
+        if (!newMode) {
+            _state.update { it.copy(searchQuery = "") }
+            loadInitialPage()
+        }
     }
     
     fun toggleGroupByNovel() {
@@ -100,6 +150,11 @@ class HistoryViewModel(
         _state.update { it.copy(dateFilter = filter) }
     }
     
+    fun applySearchFilter() {
+        // Now just triggers a database reload
+        loadInitialPage()
+    }
+
     fun deleteHistory(history: HistoryWithRelations, localizeHelper: LocalizeHelper) {
         _state.update { it.copy(dialog = HistoryDialog.DeleteHistory(history)) }
         
@@ -117,7 +172,7 @@ class HistoryViewModel(
                 try {
                     historyUseCase.deleteHistory(chapterIdToDelete)
                     // Reload to reflect deletion
-                    pages.refresh()
+                    loadInitialPage()
                 } finally {
                     warningAlert.enable = false
                     _state.update { it.copy(dialog = null) }
@@ -146,7 +201,7 @@ class HistoryViewModel(
                 try {
                     historyUseCase.deleteAllHistories()
                     // Reload to reflect deletion
-                    pages.refresh()
+                    loadInitialPage()
                 } finally {
                     warningAlert.enable = false
                     _state.update { it.copy(dialog = null) }
@@ -163,7 +218,7 @@ class HistoryViewModel(
     fun forceRefresh() {
         scope.launch {
             _state.update { it.copy(isRefreshing = true) }
-            pages.refresh()
+            loadInitialPage()
             _state.update { it.copy(isRefreshing = false) }
         }
     }
@@ -180,8 +235,62 @@ class HistoryViewModel(
     /**
      * Load more history items from database when user scrolls near the end.
      */
-    fun loadMoreHistory() = pages.loadMore()
-
+    fun loadMoreHistory() {
+        val currentPagination = getPaginationState()
+        
+        // Don't load if already loading or no more items
+        if (currentPagination.isLoadingMore || !currentPagination.hasMoreItems) return
+        
+        // Mark as loading
+        _state.update { current ->
+            current.copy(paginationState = currentPagination.copy(isLoadingMore = true))
+        }
+        
+        scope.launch {
+            try {
+                val query = _state.value.searchQuery
+                val currentLoadedCount = currentPagination.loadedCount
+                
+                // Load next page from database
+                val (newGrouped, totalCount) = historyUseCase.findHistoriesPaginated(
+                    query = query,
+                    limit = HistoryPaginationState.PAGE_SIZE,
+                    offset = currentLoadedCount
+                )
+                
+                // Merge with existing data
+                val existingHistories = _state.value.histories.toMutableMap()
+                newGrouped.forEach { (key, newList) ->
+                    val existing = existingHistories[key]?.toMutableList() ?: mutableListOf()
+                    existing.addAll(newList)
+                    existingHistories[key] = existing.toImmutableList()
+                }
+                
+                val newLoadedCount = existingHistories.values.sumOf { it.size }
+                
+                _state.update { current ->
+                    current.copy(
+                        histories = existingHistories.mapValues { (_, list) -> list }.toImmutableMap(),
+                        paginationState = HistoryPaginationState(
+                            loadedCount = newLoadedCount,
+                            isLoadingMore = false,
+                            hasMoreItems = newLoadedCount < totalCount,
+                            totalItems = totalCount
+                        )
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { current ->
+                    current.copy(
+                        paginationState = current.paginationState.copy(isLoadingMore = false)
+                    )
+                }
+            }
+        }
+    }
+    
     /**
      * Check if we should load more items based on scroll position.
      * Call this when user scrolls near the end of the list.

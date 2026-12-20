@@ -25,7 +25,6 @@ data class ExploreScreenState(
     val isFilterEnabled: Boolean = false,
     val modifiedFilters: List<Filter<*>> = emptyList(),
     val appliedFilters: List<Filter<*>>? = null,
-    val listings: List<Listing> = emptyList(),
     val currentListing: Listing? = null,
     val page: Int = 1,
     val endReached: Boolean = false,
@@ -42,69 +41,6 @@ data class ExploreScreenState(
     // Plugin incompatibility state - indicates plugin compiled with different Kotlin version
     val isPluginIncompatible: Boolean = false
 ) {
-    /** Search can return different metadata for a title. Share only its local library status. */
-    internal fun withBookStatus(book: Book): ExploreScreenState {
-        fun List<Book>.updated(): List<Book> {
-            val index = indexOfFirst { it.sourceId == book.sourceId && it.key == book.key }
-            if (index < 0) return this
-            val old = this[index]
-            if (old.id == book.id && old.favorite == book.favorite) return this
-            return toMutableList().apply { set(index, old.copy(id = book.id, favorite = book.favorite)) }
-        }
-
-        val visible = books.updated()
-        val saved = preSearchState?.let {
-            val booksWithStatus = if (it.books === books) visible else it.books.updated()
-            if (booksWithStatus === it.books) it else it.copy(books = booksWithStatus)
-        }
-        if (visible === books && saved === preSearchState) return this
-        return copy(books = visible, preSearchState = saved)
-    }
-
-    internal fun enterSearch(): ExploreScreenState = copy(isSearchModeEnabled = true)
-
-    // Until submission, a list can still gain pages, favorites and a new scroll position.
-    internal fun submitSearch(query: String): ExploreScreenState = copy(
-        isSearchModeEnabled = true,
-        searchQuery = query,
-        preSearchState = if (searchQuery != null) preSearchState else PreSearchState(
-            books = books,
-            currentListing = currentListing,
-            appliedFilters = appliedFilters,
-            page = page,
-            endReached = endReached,
-            savedScrollIndex = savedScrollIndex,
-            savedScrollOffset = savedScrollOffset,
-            error = error,
-            isSourceBroken = isSourceBroken,
-        )
-    )
-
-    internal fun restoreCatalog(keepEditing: Boolean = false): ExploreScreenState {
-        if (searchQuery == null) return copy(isSearchModeEnabled = keepEditing)
-
-        // An external search has no previous catalog. Start from its first listing.
-        val saved = preSearchState
-        return copy(
-            isSearchModeEnabled = keepEditing,
-            searchQuery = null,
-            books = saved?.books.orEmpty(),
-            currentListing = saved?.currentListing ?: listings.firstOrNull(),
-            appliedFilters = saved?.appliedFilters,
-            page = saved?.page ?: 1,
-            endReached = saved?.endReached ?: false,
-            savedScrollIndex = saved?.savedScrollIndex ?: 0,
-            savedScrollOffset = saved?.savedScrollOffset ?: 0,
-            isLoading = false,
-            error = saved?.error,
-            isSourceBroken = saved?.isSourceBroken ?: false,
-            preSearchState = null,
-        )
-    }
-
-    internal val needsFirstPage: Boolean
-        get() = !hasContent && !endReached && error == null
-
     /**
      * Derived property for the source from catalog
      */
@@ -126,39 +62,58 @@ data class ExploreScreenState(
     val hasContent: Boolean
         get() = books.isNotEmpty()
     
+    /**
+     * Check if we're in error state with no content (network error, not broken source)
+     */
     val isErrorWithNoContent: Boolean
-        get() = error != null && !hasContent && !isLoading && !isBrokenSourceError
-
-    // The fetcher distinguishes parsing failures from transport failures. A bad second
-    // page must never replace a shelf that the reader can still browse.
+        get() = error != null && books.isEmpty() && !isLoading && !isSourceBroken && !isLikelyBrokenSource
+    
+    /**
+     * Check if the source is likely broken.
+     * This is true when:
+     * - An error occurred (or explicitly marked broken)
+     * - No books were loaded on first page
+     * - Not in search mode (browsing default listing)
+     * - Not currently loading
+     * - NOT a built-in source (Community Source, Local Source)
+     */
     val isLikelyBrokenSource: Boolean
-        get() = isSourceBroken && (catalog?.sourceId ?: 0L) >= 0 && !hasContent
-
+        get() {
+            // Built-in sources should never be marked as broken
+            val sourceId = catalog?.sourceId ?: 0L
+            if (sourceId < 0) return false
+            
+            // If explicitly marked as broken
+            if (isSourceBroken) return true
+            
+            // If we're loading or have content, not broken
+            if (isLoading || books.isNotEmpty()) return false
+            
+            // If in search mode, empty results are normal
+            if (isSearchModeEnabled && !searchQuery.isNullOrBlank()) return false
+            
+            // Only considered broken if an error occurred or explicitly broken while browsing
+            return (error != null || isSourceBroken) && !isLoading && books.isEmpty() && !isSearchModeEnabled
+        }
+    
+    /**
+     * Check if the source is broken (parsing error, not network error).
+     * Uses isLikelyBrokenSource for detection.
+     */
     val isBrokenSourceError: Boolean
         get() = isLikelyBrokenSource && !isLoading
-
-    internal fun applySourceFilters(): ExploreScreenState = copy(
-        appliedFilters = modifiedFilters.filter { it.activeSelections() > 0 },
-        searchQuery = null,
-        preSearchState = null,
-        isSearchModeEnabled = false,
-    )
-
+        
+    /**
+     * Number of filters actively applied (non-default value).
+     */
     val activeFilterCount: Int
-        get() = appliedFilters.orEmpty().sumOf { it.activeSelections() }
+        get() = appliedFilters?.count { !it.isDefaultValue() } ?: 0
 
     /**
      * Whether any non-default filters are currently applied.
      */
     val hasActiveFilters: Boolean
         get() = activeFilterCount > 0
-}
-
-// A group's own value is Unit. Sources need the group instance with its selected children.
-private fun Filter<*>.activeSelections(): Int = when {
-    this is Filter.Group -> filters.sumOf { it.activeSelections() }
-    isDefaultValue() -> 0
-    else -> 1
 }
 
 /**
@@ -170,11 +125,7 @@ data class PreSearchState(
     val currentListing: Listing?,
     val appliedFilters: List<Filter<*>>?,
     val page: Int,
-    val endReached: Boolean,
-    val savedScrollIndex: Int,
-    val savedScrollOffset: Int,
-    val error: UiText?,
-    val isSourceBroken: Boolean,
+    val endReached: Boolean
 )
 
 /**

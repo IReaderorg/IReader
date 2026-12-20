@@ -1,5 +1,7 @@
 package ireader.presentation.ui.book.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import ireader.core.icons.Icons
 import ireader.core.icons.filled.Download
@@ -13,157 +15,228 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ireader.domain.models.entities.Chapter
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import ireader.presentation.ui.component.components.AppIconMenu
-import ireader.presentation.ui.component.components.IDropdownMenuItem
-import ireader.presentation.ui.component.components.ToolbarActions
 import ireader.presentation.ui.component.reusable_composable.AppIconButton
-import ireader.presentation.ui.component.components.ReaderSearchField
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChapterBar(
-    vm: BookDetailViewModel,
-    chapters: List<Chapter>,
-    onMap: () -> Unit,
-    onSortClick: () -> Unit,
-    modifier: Modifier = Modifier
+        vm: BookDetailViewModel,
+        chapters:List<Chapter>,
+        onMap: () -> Unit,
+        onSortClick: () -> Unit
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        ChapterActions(
-            count = chapters.size,
-            currentPage = vm.chapterCurrentPage,
-            totalPages = if (vm.isPaginated) vm.chapterTotalPages else 0,
-            searching = vm.searchMode,
-            onToggleSearch = {
-                vm.searchMode = !vm.searchMode
-                if (!vm.searchMode) vm.query = null
-            },
-            onLocate = onMap,
-            onSort = onSortClick,
-            onDownloadRange = vm::showChapterRangeDownloadDialog
-        ) { close ->
-            if (vm.isPaginated) {
-                IDropdownMenuItem(
-                    localize(Res.string.load_all_chapters), close, vm::loadAllChapters, icon = Icons.Default.SelectAll
-                )
-                HorizontalDivider()
-            }
-            IDropdownMenuItem(localize(Res.string.download_all_unread), close, vm::downloadUnreadChapters)
-            IDropdownMenuItem(localize(Res.string.download_all_un_downloaded), close, vm::downloadUndownloadedChapters)
-            IDropdownMenuItem(localize(Res.string.download_chapter_range), close, vm::showChapterRangeDownloadDialog)
-            IDropdownMenuItem(localize(Res.string.download_next_chapters), close, vm::showDownloadNextChaptersDialog)
-            IDropdownMenuItem(localize(Res.string.download_all), close, { vm.book?.let(vm::startDownloadService) })
-        }
-        AnimatedChapterPaginationBar(
-            visible = vm.isPaginated,
-            currentPage = vm.chapterCurrentPage,
-            totalPages = vm.chapterTotalPages,
-            isLoading = vm.isLoadingChapterPage,
-            onPageSelected = { vm.loadChapterPage(it) },
-            onPreviousPage = { vm.previousChapterPage() },
-            onNextPage = { vm.nextChapterPage() },
-            modifier = Modifier.padding(top = 8.dp)
-        )
-    }
-}
-
-@Composable
-fun ChapterActions(
-    count: Int,
-    currentPage: Int,
-    totalPages: Int,
-    searching: Boolean,
-    onToggleSearch: () -> Unit,
-    onLocate: () -> Unit,
-    onSort: () -> Unit,
-    onDownloadRange: () -> Unit,
-    modifier: Modifier = Modifier,
-    downloadMenu: @Composable ColumnScope.(close: () -> Unit) -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    FlowRow(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    var showDownloadMenu by remember { mutableStateOf(false) }
+    
+    // Memoize pagination callbacks
+    val onPageSelected = remember(vm) { { page: Int -> vm.loadChapterPage(page) } }
+    val onPreviousPage = remember(vm) { { vm.previousChapterPage() } }
+    val onNextPage = remember(vm) { { vm.nextChapterPage() } }
+    val onLoadAll = remember(vm) { { vm.loadAllChapters() } }
+    
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+        // Header row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Chapter count
+            Column {
                 Text(
-                    localize(Res.string.chapters),
+                    text = localizeHelper.localize(Res.string.chapters),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 16.sp
                 )
                 Text(
-                    count.toString(),
-                    modifier = Modifier.background(colors.primaryContainer, CircleShape)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onPrimaryContainer
+                    text = if (vm.isPaginated) {
+                        "${chapters.size} chapters • Page ${vm.chapterCurrentPage}/${vm.chapterTotalPages}"
+                    } else {
+                        "${chapters.size} ${if (chapters.size == 1) "chapter" else "chapters"}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    fontSize = 12.sp
                 )
             }
-            if (totalPages > 0) {
-                Text(
-                    "${localize(Res.string.page)} $currentPage / $totalPages",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant
-                )
+            
+            // Action buttons
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                // Bulk download menu
+                Box {
+                    Surface(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .combinedClickable(
+                                onClick = { showDownloadMenu = true },
+                                onLongClick = { 
+                                    vm.showChapterRangeDownloadDialog()
+                                }
+                            ),
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = localizeHelper.localize(Res.string.download_chapters),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    
+                    DropdownMenu(
+                        expanded = showDownloadMenu,
+                        onDismissRequest = { showDownloadMenu = false }
+                    ) {
+                        // Load all chapters option (only for paginated sources)
+                        if (vm.isPaginated) {
+                            DropdownMenuItem(
+                                text = { Text(localize(Res.string.load_all_chapters)) },
+                                onClick = {
+                                    showDownloadMenu = false
+                                    onLoadAll()
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.SelectAll,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            )
+                            HorizontalDivider()
+                        }
+                        
+                        DropdownMenuItem(
+                            text = { Text(localizeHelper.localize(Res.string.download_all_unread)) },
+                            onClick = {
+                                showDownloadMenu = false
+                                vm.downloadUnreadChapters()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(localizeHelper.localize(Res.string.download_all_un_downloaded)) },
+                            onClick = {
+                                showDownloadMenu = false
+                                vm.downloadUndownloadedChapters()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(localize(Res.string.download_chapter_range)) },
+                            onClick = {
+                                showDownloadMenu = false
+                                vm.showChapterRangeDownloadDialog()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(localize(Res.string.download_next_chapters)) },
+                            onClick = {
+                                showDownloadMenu = false
+                                vm.showDownloadNextChaptersDialog()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(localizeHelper.localize(Res.string.download_all)) },
+                            onClick = {
+                                showDownloadMenu = false
+                                vm.book?.let { book ->
+                                    vm.startDownloadService(book)
+                                }
+                            }
+                        )
+                    }
+                }
+                
+                FilledTonalIconButton(
+                    onClick = { vm.searchMode = !vm.searchMode },
+                    modifier = Modifier.size(36.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = localize(Res.string.search),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                
+                FilledTonalIconButton(
+                    onClick = onMap,
+                    modifier = Modifier.size(36.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Place,
+                        contentDescription = localize(Res.string.find_current_chapter),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                
+                FilledTonalIconButton(
+                    onClick = onSortClick,
+                    modifier = Modifier.size(36.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Sort,
+                        contentDescription = localizeHelper.localize(Res.string.sort),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
-        ToolbarActions {
-            AppIconMenu(
-                icon = Icons.Default.Download,
-                contentDescription = localize(Res.string.download_chapters),
-                onLongClick = onDownloadRange,
-                onLongClickLabel = localize(Res.string.download_chapter_range),
-                content = downloadMenu
+        
+            // Pagination bar (only shown when source supports pagination)
+            AnimatedChapterPaginationBar(
+                visible = vm.isPaginated,
+                currentPage = vm.chapterCurrentPage,
+                totalPages = vm.chapterTotalPages,
+                isLoading = vm.isLoadingChapterPage,
+                onPageSelected = onPageSelected,
+                onPreviousPage = onPreviousPage,
+                onNextPage = onNextPage,
+                modifier = Modifier.padding(top = 8.dp)
             )
-            AppIconButton(
-                imageVector = Icons.Default.Search,
-                contentDescription = localize(Res.string.search),
-                onClick = onToggleSearch,
-                active = searching
-            )
-            AppIconButton(
-                imageVector = Icons.Filled.Place,
-                contentDescription = localize(Res.string.find_current_chapter),
-                onClick = onLocate
-            )
-            AppIconButton(
-                imageVector = Icons.Default.Sort,
-                contentDescription = localize(Res.string.filter_and_sort),
-                onClick = onSort
+        
+            // Divider
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                thickness = 1.dp
             )
         }
     }
-}
-
-@Composable
-fun ChapterSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val focus = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    ReaderSearchField(
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        query = query,
-        hint = localize(Res.string.chapter_search_hint),
-        onValueChange = onQueryChange,
-        onConfirm = {
-            keyboard?.hide()
-            focus.clearFocus()
-        },
-        onClose = onClose
-    )
 }

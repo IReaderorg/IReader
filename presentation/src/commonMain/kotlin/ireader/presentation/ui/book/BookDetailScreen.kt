@@ -2,66 +2,79 @@ package ireader.presentation.ui.book
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.foundation.isSystemInDarkTheme
+import ireader.presentation.ui.component.animations.spring
+import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ireader.core.source.Source
-import ireader.presentation.ui.core.coil.rememberBookCover
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
+import ireader.domain.models.BookCover
 import ireader.domain.models.entities.Recommendation
-import ireader.domain.preferences.prefs.UiPreferences
-import ireader.i18n.localize
-import ireader.i18n.resources.Res
-import ireader.i18n.resources.no_results_found
 import ireader.presentation.core.theme.AppThemeViewModel
+import ireader.domain.preferences.prefs.ChapterDisplayMode
+import ireader.domain.preferences.prefs.UiPreferences
 import ireader.presentation.core.ui.TwoPanelBoxStandalone
 import ireader.presentation.ui.book.components.BookReviewsIntegration
+import ireader.presentation.ui.book.components.BookStatsCard
 import ireader.presentation.ui.book.components.ChapterBar
+import ireader.presentation.ui.book.components.ChapterDetailBottomBar
 import ireader.presentation.ui.book.components.ChapterListFilterBar
-import ireader.presentation.ui.book.components.ChapterSearchField
-import ireader.presentation.ui.book.components.CharacterArtSection
+import ireader.presentation.ui.book.components.EditInfoAlertDialog
+import ireader.presentation.ui.book.components.EpubExportDialog
+import ireader.presentation.ui.book.components.EpubExportProgressDialog
+import ireader.presentation.ui.book.components.MigrationSourceDialog
 import ireader.presentation.ui.book.components.ModernActionButtons
 import ireader.presentation.ui.book.components.ModernBookBackdrop
 import ireader.presentation.ui.book.components.ModernBookHeader
 import ireader.presentation.ui.book.components.ModernBookSummary
-import ireader.presentation.ui.book.components.NovelInfoFab
 import ireader.presentation.ui.book.components.RecommendationsSection
+import ireader.presentation.ui.book.components.NovelInfoFab
+import ireader.presentation.ui.book.components.TranslationWarningDialog
+import ireader.presentation.ui.book.components.ChapterRangeDownloadDialog
+import ireader.presentation.ui.book.components.DownloadNextChaptersDialog
+import ireader.presentation.ui.book.components.CharacterArtSection
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
-import ireader.presentation.ui.component.animations.spring
-import ireader.presentation.ui.component.animations.tween
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import ireader.presentation.ui.component.components.ChapterRow
 import ireader.presentation.ui.component.isTableUi
 import ireader.presentation.ui.component.list.scrollbars.IVerticalFastScroller
+import ireader.presentation.ui.component.reusable_composable.AppTextField
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 private val ChapterItemPlacementSpec = spring<IntOffset>(
@@ -70,30 +83,49 @@ private val ChapterItemPlacementSpec = spring<IntOffset>(
 )
 private val ChapterItemFadeOutSpec = tween<Float>(durationMillis = 180, easing = FastOutSlowInEasing)
 
+/**
+ * Stable holder for chapter item click handlers to prevent recomposition
+ */
+@Stable
+private class ChapterClickHandlers(
+    val onItemClick: (Chapter) -> Unit,
+    val onLongItemClick: (Chapter) -> Unit
+)
+
+/**
+ * Immutable data class for chapter display configuration
+ * Helps reduce recomposition by grouping related display settings
+ */
+@Immutable
+private data class ChapterDisplayConfig(
+    val showNumber: Boolean,
+    val dividerColor: Color,
+    val lastReadId: Long?
+)
+
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalComposeUiApi::class,
 )
 @Composable
 fun BookDetailScreen(
+    vm: BookDetailViewModel,
     onSummaryExpand: () -> Unit,
     book: Book,
     onTitle: (String) -> Unit,
     source: Source?,
     isSummaryExpanded: Boolean,
     appbarPadding: Dp,
-    chapterContent: LazyListScope.() -> Unit,
-    selectionBar: @Composable BoxScope.() -> Unit,
-    hasSelection: Boolean,
-    chapterCount: Int,
-    readCount: Int,
+    bottomPadding: Dp = 0.dp,
+    onItemClick: (Chapter) -> Unit,
+    onLongItemClick: (Chapter) -> Unit,
+    onSortClick: () -> Unit,
+    chapters: State<List<Chapter>>,
     scrollState: LazyListState,
-    onMigrate: () -> Unit,
+    onMap: () -> Unit,
     onFavorite: () -> Unit,
     onWebView: () -> Unit,
     onCopyTitle: (bookTitle: String) -> Unit,
-    modifier: Modifier = Modifier,
-    bottomPadding: Dp = 0.dp,
     onEditInfo: () -> Unit = {},
     onPickLocalCover: () -> Unit = {},
     onShowCoverPreview: () -> Unit = {},
@@ -108,6 +140,8 @@ fun BookDetailScreen(
     onViewMore: () -> Unit = {},
     uiPreferences: UiPreferences = koinInject(),
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     
     // Collect appearance preferences with stable initial values
     val hideBackdrop by uiPreferences.hideNovelBackdrop().changes().collectAsState(initial = false)
@@ -117,7 +151,10 @@ fun BookDetailScreen(
     // AppThemeViewModel; the root AppTheme applies the resulting scheme globally.
     val appThemeViewModel: AppThemeViewModel = koinInject()
     val coverOwner = remember { Any() }  // composition-scoped claim token
-    val effectiveCoverUrl = rememberBookCover(book).cover?.takeIf { it.isNotBlank() }
+    val rawCoverUrl = BookCover.from(book).cover
+    val effectiveCoverUrl = remember(book.id, rawCoverUrl) {
+        rawCoverUrl?.takeIf { it.isNotBlank() }
+    }
     val isSystemDark = isSystemInDarkTheme()
     DisposableEffect(effectiveCoverUrl, isSystemDark) {
         // Re-runs on every resume of this back-stack entry, so returning from the
@@ -131,14 +168,143 @@ fun BookDetailScreen(
     // Cache tablet check - computed once per composition
     val isTablet = isTableUi()
     
+    // Pre-compute static modifiers to avoid recreation on each recomposition
+    val dividerModifier = remember { Modifier.padding(horizontal = 16.dp) }
+    val searchFieldModifier = remember { Modifier.padding(horizontal = 16.dp, vertical = 8.dp) }
+    
+    // Memoize chapter click handlers - stable reference
+    val chapterClickHandlers = remember(onItemClick, onLongItemClick) {
+        ChapterClickHandlers(onItemClick, onLongItemClick)
+    }
+    
+    // Use chapters directly - sorting is already handled by BookDetailScreenSpec
+    val displayChapters by remember(chapters) {
+        derivedStateOf { chapters.value }
+    }
+    
+    // Derive chapter count for efficient updates
+    val chapterCount by remember(chapters) {
+        derivedStateOf { chapters.value.size }
+    }
+    
+    // Create immutable display config to reduce recomposition
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+    val displayConfig by remember(vm.layout, vm.lastRead, dividerColor) {
+        derivedStateOf {
+            ChapterDisplayConfig(
+                showNumber = vm.layout == ChapterDisplayMode.ChapterNumber || vm.layout == ChapterDisplayMode.Default,
+                dividerColor = dividerColor,
+                lastReadId = vm.lastRead
+            )
+        }
+    }
+    
+    // Pre-compute selection set for O(1) lookup instead of O(n) list contains
+    val selectionSet by remember { derivedStateOf { vm.selection.toSet() } }
+    
+    // OPTIMIZATION: Defer chapter list rendering by one frame to improve initial navigation speed
+    // This allows the book header and action buttons to render first, making the screen feel responsive
+    val showChapterList by produceState(initialValue = false) {
+        // Wait for the next frame before showing chapters
+        kotlinx.coroutines.delay(16) // ~1 frame at 60fps
+        value = true
+    }
+
+    // All dialogs
+    if (vm.showDialog) {
+        EditInfoAlertDialog(
+            onStateChange = { vm.showDialog = it },
+            book = book,
+            onConfirm = {
+                vm.scope.launch {
+                    vm.insertUseCases.insertBook(it)
+                }
+            }
+        )
+    }
+    
+    if (vm.showMigrationDialog) {
+        MigrationSourceDialog(
+            sources = vm.availableMigrationSources,
+            onSourceSelected = { targetSource, flags ->
+                vm.showMigrationDialog = false
+                vm.startMigration(targetSource.sourceId, flags)
+            },
+            onDismiss = { vm.showMigrationDialog = false }
+        )
+    }
+    
+    if (vm.sourceSwitchingState.showMigrationDialog) {
+        vm.sourceSwitchingState.migrationProgress?.let { progress ->
+            ireader.presentation.ui.component.MigrationProgressDialog(
+                currentStep = progress.currentStep,
+                progress = progress.progress,
+                onDismiss = {
+                    vm.sourceSwitchingState.showMigrationDialog = false
+                },
+                error = progress.error,
+                errorType = progress.errorType,
+                canRetry = progress.canRetry,
+                onRetry = if (progress.canRetry) {
+                    { vm.retryMigration() }
+                } else null,
+                detailedInfo = progress.detailedInfo
+            )
+        }
+    }
+    
+    if (vm.showEpubExportDialog) {
+        EpubExportDialog(
+            book = book,
+            chapters = chapters.value,
+            hasTranslations = vm.hasTranslationsForExport,
+            translationTargetLanguage = vm.translationExportTargetLanguage,
+            onExport = { options ->
+                vm.showEpubExportDialog = false
+                vm.exportAsEpub(options)
+            },
+            onDismiss = { vm.showEpubExportDialog = false }
+        )
+    }
+    
+    // EPUB Export Progress Dialog
+    val epubExportProgress by vm.epubExportProgress.collectAsState()
+    EpubExportProgressDialog(
+        progress = epubExportProgress,
+        onDismiss = { vm.dismissEpubExportProgress() }
+    )
+    
+    // Translation rate limit warning dialog
+    if (vm.showTranslationWarningDialog) {
+        TranslationWarningDialog(
+            chapterCount = vm.translationWarningChapterCount,
+            estimatedMinutes = vm.translationWarningEstimatedTime,
+            onConfirm = { vm.confirmMassTranslation() },
+            onDismiss = { vm.showTranslationWarningDialog = false }
+        )
+    }
+    
+    // Chapter range download dialog
+    ChapterRangeDownloadDialog(
+        vm = vm,
+        totalChapters = chapters.value.size
+    )
+    
+    // Download next chapters dialog
+    DownloadNextChaptersDialog(
+        vm = vm,
+        totalChapters = chapters.value.size,
+        currentChapterIndex = vm.currentChapterIndex
+    )
+
+    // Responsive layout: tablet uses two-panel, phone uses single column
     if (isTablet) {
         TwoPanelBoxStandalone(
-            modifier = modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
             isExpandedWidth = true,
             startContent = {
                 // Left panel: Book info with modern UI
                 BookInfoPanel(
-                    topPadding = appbarPadding,
                     book = book,
                     source = source,
                     isSummaryExpanded = isSummaryExpanded,
@@ -146,11 +312,10 @@ fun BookDetailScreen(
                     onFavorite = onFavorite,
                     onWebView = onWebView,
                     onCopyTitle = onCopyTitle,
-                    onMigrate = onMigrate,
+                    onMigrate = { vm.loadMigrationSources() },
                     onShowCoverPreview = onShowCoverPreview,
                     hideBackdrop = hideBackdrop,
-                    chapterCount = chapterCount,
-                    readCount = readCount,
+                    chapterCount = chapters.value.size,
                     uiPreferences = uiPreferences,
                     onCharacterArtGallery = onCharacterArtGallery,
                     onCharacterArtDetail = onCharacterArtDetail,
@@ -164,18 +329,42 @@ fun BookDetailScreen(
                 )
             },
             endContent = {
-                ChapterListPanel(
-                    topPadding = appbarPadding,
-                    bottomPadding = bottomPadding,
-                    scrollState = scrollState,
-                    selectionBar = selectionBar,
-                    content = chapterContent
-                )
+                // Right panel: Chapters with bottom bar overlay
+                Box(modifier = Modifier.fillMaxSize()) {
+                    ChapterListPanel(
+                        vm = vm,
+                        chapters = chapters.value,
+                        scrollState = scrollState,
+                        onItemClick = onItemClick,
+                        onLongItemClick = onLongItemClick,
+                        onMap = onMap,
+                        onSortClick = onSortClick,
+                        focusManager = focusManager,
+                        keyboardController = keyboardController,
+                        bottomPadding = bottomPadding
+                    )
+                    
+                    // Bottom bar for chapter selection actions (desktop/tablet)
+                    ChapterDetailBottomBar(
+                        vm,
+                        onDownload = {},
+                        onBookmark = {},
+                        onMarkAsRead = {},
+                        onTranslate = { 
+                            vm.quickTranslateSelectedChapters()
+                        },
+                        onTranslateLongPress = {
+                            vm.showMassTranslationDialog()
+                        },
+                        visible = vm.hasSelection,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
             }
         )
     } else {
         // Phone layout: single scrollable column with modern UI
-        Box(modifier = modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
             // Backdrop behind everything
             ModernBookBackdrop(
                 book = book,
@@ -194,7 +383,7 @@ fun BookDetailScreen(
                     contentPadding = PaddingValues(bottom = bottomPadding + 80.dp) // Scaffold bottom padding + extra space for bottom bar
                 ) {
                     item(key = "spacer_top") {
-                        Spacer(modifier = Modifier.height(appbarPadding))
+                        Spacer(modifier = Modifier.height(appbarPadding + 16.dp))
                     }
                     item(key = "book_header") {
                         ModernBookHeader(
@@ -202,9 +391,13 @@ fun BookDetailScreen(
                             source = source,
                             onTitle = onTitle,
                             onCopyTitle = onCopyTitle,
-                            onCoverClick = onShowCoverPreview,
+                            onCoverClick = onShowCoverPreview
+                        )
+                    }
+                    item(key = "book_stats") {
+                        BookStatsCard(
+                            book = book,
                             chapterCount = chapterCount,
-                            readCount = readCount,
                             onTracking = onTracking,
                             isTracked = isTracked
                         )
@@ -216,7 +409,7 @@ fun BookDetailScreen(
                                 source = source,
                                 onFavorite = onFavorite,
                                 onWebView = onWebView,
-                                onMigrate = onMigrate
+                                onMigrate = { vm.loadMigrationSources() }
                             )
                         } else {
                             Spacer(modifier = Modifier.height(8.dp))
@@ -257,16 +450,126 @@ fun BookDetailScreen(
                             )
                         }
                     }
-                    chapterContent()
+                    item(key = "chapter_bar") {
+                        ChapterBar(
+                            vm = vm,
+                            chapters = chapters.value,
+                            onMap = onMap,
+                            onSortClick = onSortClick
+                        )
+                    }
+                
+                // Source switching banner
+                if (vm.sourceSwitchingState.showBanner) {
+                    val sourceName = vm.sourceSwitchingState.betterSourceName
+                    val comparison = vm.sourceSwitchingState.sourceComparison
+                    if (sourceName != null && comparison != null) {
+                        item(key = "source_banner") {
+                            ireader.presentation.ui.component.SourceSwitchingBanner(
+                                sourceName = sourceName,
+                                chapterDifference = comparison.chapterDifference,
+                                onSwitch = { vm.migrateToSource() },
+                                onDismiss = { vm.dismissSourceSwitchingBanner() }
+                            )
+                        }
+                    }
+                }
+                
+                item(key = "filter_bar") {
+                    ChapterListFilterBar(
+                        filters = vm.filters.value,
+                        onToggleFilter = { filterType ->
+                            vm.toggleFilter(filterType)
+                        }
+                    )
+                }
+                
+                if (vm.searchMode) {
+                    item(key = "search_field") {
+                        AppTextField(
+                            modifier = Modifier.padding(
+                                horizontal = 16.dp,
+                                vertical = 8.dp
+                            ),
+                            query = vm.query ?: "",
+                            onValueChange = { query ->
+                                vm.query = query
+                            },
+                            onConfirm = {
+                                vm.searchMode = false
+                                vm.query = null
+                                keyboardController?.hide()
+                                focusManager.clearFocus()
+                            },
+                        )
+                    }
+                }
+                
+                    // OPTIMIZATION: Only render chapter list after initial frame
+                    // This makes the screen appear faster by showing header first
+                    if (showChapterList) {
+                        items(
+                            items = displayChapters,
+                            key = { chapter -> chapter.id },
+                            contentType = { "chapter_item" }
+                        ) { chapter ->
+                            // Use stable click handlers with chapter reference
+                            val itemClickHandler = remember(chapter.id) { { chapterClickHandlers.onItemClick(chapter) } }
+                            val longClickHandler = remember(chapter.id) { { chapterClickHandlers.onLongItemClick(chapter) } }
+                            
+                            // Use pre-computed selection set for O(1) lookup
+                            val isSelected = chapter.id in selectionSet
+                            
+                            // Check if chapter has translation
+                            val hasTranslation = remember(chapter.id, vm.chapterTranslationsMap) {
+                                vm.chapterTranslationsMap[chapter.id] == true
+                            }
+                            
+                            ChapterRow(
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = null,
+                                    placementSpec = ChapterItemPlacementSpec,
+                                    fadeOutSpec = ChapterItemFadeOutSpec
+                                ),
+                                chapter = chapter,
+                                onItemClick = itemClickHandler,
+                                isLastRead = chapter.id == displayConfig.lastReadId,
+                                isSelected = isSelected,
+                                onLongClick = longClickHandler,
+                                showNumber = displayConfig.showNumber,
+                                hasTranslation = hasTranslation
+                            )
+                            HorizontalDivider(
+                                modifier = dividerModifier,
+                                color = displayConfig.dividerColor,
+                                thickness = 0.5.dp
+                            )
+                        }
+                    }
                 }
             }
             
             // Bottom bar and FAB overlay
             Box(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-                selectionBar()
-
+                ChapterDetailBottomBar(
+                    vm,
+                    onDownload = {},
+                    onBookmark = {},
+                    onMarkAsRead = {},
+                    onTranslate = { 
+                        // Quick translate with default settings
+                        vm.quickTranslateSelectedChapters()
+                    },
+                    onTranslateLongPress = {
+                        // Open translation options dialog
+                        vm.showMassTranslationDialog()
+                    },
+                    visible = vm.hasSelection,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+                
                 // Show FAB when enabled and no selection is active
-                if (useFab && !hasSelection) {
+                if (useFab && !vm.hasSelection) {
                     NovelInfoFab(
                         favorite = book.favorite,
                         source = source,
@@ -288,7 +591,6 @@ fun BookDetailScreen(
  */
 @Composable
 private fun BookInfoPanel(
-    topPadding: Dp,
     book: Book,
     source: Source?,
     isSummaryExpanded: Boolean,
@@ -299,8 +601,7 @@ private fun BookInfoPanel(
     onMigrate: () -> Unit,
     onShowCoverPreview: () -> Unit,
     hideBackdrop: Boolean,
-    chapterCount: Int,
-    readCount: Int,
+    chapterCount: Int = 0,
     uiPreferences: UiPreferences,
     onCharacterArtGallery: () -> Unit,
     onCharacterArtDetail: (String) -> Unit,
@@ -322,8 +623,12 @@ private fun BookInfoPanel(
         
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = topPadding, bottom = 16.dp)
+            contentPadding = PaddingValues(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
+            item {
+                Spacer(modifier = Modifier.height(24.dp))
+            }
             
             item {
                 ModernBookHeader(
@@ -331,9 +636,14 @@ private fun BookInfoPanel(
                     source = source,
                     onTitle = onCopyTitle,
                     onCopyTitle = onCopyTitle,
-                    onCoverClick = onShowCoverPreview,
+                    onCoverClick = onShowCoverPreview
+                )
+            }
+            
+            item {
+                BookStatsCard(
+                    book = book,
                     chapterCount = chapterCount,
-                    readCount = readCount,
                     onTracking = onTracking,
                     isTracked = isTracked
                 )
@@ -391,75 +701,162 @@ private fun BookInfoPanel(
     }
 }
 
+/**
+ * Chapter list panel for tablet layout - shows chapters on the right side
+ * Optimized for low-end devices with memoized callbacks and efficient state derivation
+ */
 @Composable
 private fun ChapterListPanel(
-    topPadding: Dp,
-    bottomPadding: Dp,
-    scrollState: LazyListState,
-    selectionBar: @Composable BoxScope.() -> Unit,
-    content: LazyListScope.() -> Unit
-) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        IVerticalFastScroller(listState = scrollState, endContentPadding = 16.dp) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = scrollState,
-                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 80.dp),
-                content = content
-            )
-        }
-        selectionBar()
-    }
-}
-
-internal fun LazyListScope.bookChapterItems(
     vm: BookDetailViewModel,
     chapters: List<Chapter>,
-    selectedIds: Set<Long>,
-    lastReadId: Long?,
-    showNumber: Boolean,
+    scrollState: LazyListState,
     onItemClick: (Chapter) -> Unit,
     onLongItemClick: (Chapter) -> Unit,
     onMap: () -> Unit,
-    onSortClick: () -> Unit
+    onSortClick: () -> Unit,
+    focusManager: androidx.compose.ui.focus.FocusManager,
+    keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?,
+    bottomPadding: Dp = 0.dp
 ) {
-    item(key = "chapter_bar") {
-        ChapterBar(vm, chapters, onMap, onSortClick)
+    // Pre-compute static modifiers - created once
+    val dividerModifier = remember { Modifier.padding(horizontal = 16.dp) }
+    val searchFieldModifier = remember { Modifier.padding(horizontal = 16.dp, vertical = 8.dp) }
+    
+    // Use chapters directly - sorting is already handled by BookDetailScreenSpec
+    val displayChapters = remember(chapters) { chapters }
+    
+    // Memoize click handlers - stable reference
+    val chapterClickHandlers = remember(onItemClick, onLongItemClick) {
+        ChapterClickHandlers(onItemClick, onLongItemClick)
     }
-    chapterListOptions(vm)
-    if (chapters.isEmpty() && (!vm.query.isNullOrBlank() || vm.filters.value.any {
-        it.value != ireader.presentation.ui.book.viewmodel.ChaptersFilters.Value.Missing
-    })) {
-        item(key = "no_matching_chapters") {
-            Box(Modifier.fillParentMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Text(
-                    localize(Res.string.no_results_found),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+    
+    // Create immutable display config for efficient chapter rendering
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+    val displayConfig by remember(vm.layout, vm.lastRead, dividerColor) {
+        derivedStateOf {
+            ChapterDisplayConfig(
+                showNumber = vm.layout == ChapterDisplayMode.ChapterNumber || vm.layout == ChapterDisplayMode.Default,
+                dividerColor = dividerColor,
+                lastReadId = vm.lastRead
+            )
         }
     }
-    items(chapters, key = { it.id }, contentType = { "chapter_item" }) { chapter ->
-        ChapterRow(
-            modifier = Modifier.animateItem(
-                fadeInSpec = null,
-                placementSpec = ChapterItemPlacementSpec,
-                fadeOutSpec = ChapterItemFadeOutSpec
-            ),
-            chapter = chapter,
-            onItemClick = { onItemClick(chapter) },
-            onLongClick = { onLongItemClick(chapter) },
-            isLastRead = chapter.id == lastReadId,
-            isSelected = chapter.id in selectedIds,
-            showNumber = showNumber,
-            hasTranslation = vm.chapterTranslationsMap[chapter.id] == true
-        )
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-            thickness = 0.5.dp
-        )
+    
+    // Pre-compute selection set for O(1) lookup
+    val selectionSet by remember { derivedStateOf { vm.selection.toSet() } }
+    
+    // Memoize filter toggle callback
+    val onToggleFilterCallback = remember { { filterType: ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type -> vm.toggleFilter(filterType) } }
+    
+    // Memoize search callbacks
+    val onQueryChangeCallback = remember { { query: String -> vm.query = query } }
+    val onSearchConfirmCallback = remember(keyboardController, focusManager) {
+        {
+            vm.searchMode = false
+            vm.query = null
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        }
+    }
+    
+    // Memoize source switching callbacks
+    val onMigrateCallback = remember { { vm.migrateToSource() } }
+    val onDismissBannerCallback = remember { { vm.dismissSourceSwitchingBanner() } }
+    
+    // OPTIMIZATION: Defer chapter list rendering by one frame to improve initial navigation speed
+    val showChapterList by produceState(initialValue = false) {
+        kotlinx.coroutines.delay(16) // ~1 frame at 60fps
+        value = true
+    }
+    
+    IVerticalFastScroller(
+        listState = scrollState,
+        endContentPadding = 16.dp // Add padding to prevent scrollbar overlap
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Top,
+            state = scrollState,
+            contentPadding = PaddingValues(top = 72.dp, bottom = bottomPadding + 80.dp) // Scaffold bottom padding + extra space
+        ) {
+            item(key = "chapter_bar") {
+                ChapterBar(
+                    vm = vm,
+                    chapters = chapters,
+                    onMap = onMap,
+                    onSortClick = onSortClick
+                )
+            }
+            
+            // Source switching banner - only compose when needed
+            if (vm.sourceSwitchingState.showBanner) {
+                val sourceName = vm.sourceSwitchingState.betterSourceName
+                val comparison = vm.sourceSwitchingState.sourceComparison
+                if (sourceName != null && comparison != null) {
+                    item(key = "source_banner") {
+                        ireader.presentation.ui.component.SourceSwitchingBanner(
+                            sourceName = sourceName,
+                            chapterDifference = comparison.chapterDifference,
+                            onSwitch = onMigrateCallback,
+                            onDismiss = onDismissBannerCallback
+                        )
+                    }
+                }
+            }
+            
+            item(key = "filter_bar") {
+                ChapterListFilterBar(
+                    filters = vm.filters.value,
+                    onToggleFilter = onToggleFilterCallback
+                )
+            }
+            
+            if (vm.searchMode) {
+                item(key = "search_field") {
+                    AppTextField(
+                        modifier = searchFieldModifier,
+                        query = vm.query ?: "",
+                        onValueChange = onQueryChangeCallback,
+                        onConfirm = onSearchConfirmCallback,
+                    )
+                }
+            }
+            
+            // OPTIMIZATION: Only render chapter list after initial frame
+            if (showChapterList) {
+                items(
+                    items = displayChapters,
+                    key = { chapter -> chapter.id },
+                    contentType = { "chapter_item" }
+                ) { chapter ->
+                    // Use stable click handlers with chapter id as key
+                    val itemClickHandler = remember(chapter.id) { { chapterClickHandlers.onItemClick(chapter) } }
+                    val longClickHandler = remember(chapter.id) { { chapterClickHandlers.onLongItemClick(chapter) } }
+                    
+                    // Use pre-computed selection set for O(1) lookup
+                    val isSelected = chapter.id in selectionSet
+                    
+                    ChapterRow(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = null,
+                            placementSpec = ChapterItemPlacementSpec,
+                            fadeOutSpec = ChapterItemFadeOutSpec
+                        ),
+                        chapter = chapter,
+                        onItemClick = itemClickHandler,
+                        isLastRead = chapter.id == displayConfig.lastReadId,
+                        isSelected = isSelected,
+                        onLongClick = longClickHandler,
+                        showNumber = displayConfig.showNumber
+                    )
+                    HorizontalDivider(
+                        modifier = dividerModifier,
+                        color = displayConfig.dividerColor,
+                        thickness = 0.5.dp
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -519,37 +916,3 @@ private fun CharacterArtSectionWrapper(
     }
 }
 
-private fun LazyListScope.chapterListOptions(vm: BookDetailViewModel) {
-    val switching = vm.sourceSwitchingState
-    val sourceName = switching.betterSourceName
-    val comparison = switching.sourceComparison
-    if (switching.showBanner && sourceName != null && comparison != null) {
-        item(key = "source_banner") {
-            ireader.presentation.ui.component.SourceSwitchingBanner(
-                sourceName = sourceName,
-                chapterDifference = comparison.chapterDifference,
-                onSwitch = { vm.migrateToSource() },
-                onDismiss = { vm.dismissSourceSwitchingBanner() }
-            )
-        }
-    }
-    item(key = "filter_bar") {
-        ChapterListFilterBar(
-            filters = vm.filters.value,
-            onToggleFilter = vm::toggleFilter,
-            onRemoveFilter = vm::removeFilter
-        )
-    }
-    if (vm.searchMode) {
-        item(key = "search_field") {
-            ChapterSearchField(
-                query = vm.query.orEmpty(),
-                onQueryChange = { vm.query = it },
-                onClose = {
-                    vm.query = null
-                    vm.searchMode = false
-                }
-            )
-        }
-    }
-}

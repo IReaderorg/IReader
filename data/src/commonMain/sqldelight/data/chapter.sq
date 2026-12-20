@@ -47,13 +47,6 @@ CREATE INDEX IF NOT EXISTS idx_chapter_has_content ON chapter(book_id) WHERE LEN
 -- Unique constraint to prevent duplicate chapters per book (based on URL/key)
 CREATE UNIQUE INDEX IF NOT EXISTS idx_chapter_book_url_unique ON chapter(book_id, url);
 
--- Match the light chapter queries and the partial index on chapters with stored content.
-downloadedCountsByBook:
-SELECT book_id, COUNT(*) AS downloaded_count
-FROM chapter
-WHERE LENGTH(content) > 10
-GROUP BY book_id;
-
 getChapterById:
 SELECT *
 FROM chapter

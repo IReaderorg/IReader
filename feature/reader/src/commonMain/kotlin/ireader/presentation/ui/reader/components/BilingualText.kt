@@ -6,8 +6,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.AnnotatedString
-import ireader.presentation.ui.reader.withMatch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -37,13 +35,12 @@ fun BilingualText(
     translatedColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     lineHeight: TextUnit = TextUnit.Unspecified,
     letterSpacing: TextUnit = TextUnit.Unspecified,
-    fontWeight: FontWeight? = null,
-    highlight: IntRange? = null
+    fontWeight: FontWeight? = null
 ) {
     when (mode) {
         BilingualMode.SIDE_BY_SIDE -> {
             SideBySideText(
-                originalText = originalText.withMatch(highlight),
+                originalText = originalText,
                 translatedText = translatedText,
                 modifier = modifier,
                 fontSize = fontSize,
@@ -58,7 +55,7 @@ fun BilingualText(
         }
         BilingualMode.PARAGRAPH_BY_PARAGRAPH -> {
             ParagraphByParagraphText(
-                originalText = originalText.withMatch(highlight),
+                originalText = originalText,
                 translatedText = translatedText,
                 modifier = modifier,
                 fontSize = fontSize,
@@ -76,7 +73,7 @@ fun BilingualText(
 
 @Composable
 private fun SideBySideText(
-    originalText: AnnotatedString,
+    originalText: String,
     translatedText: String,
     modifier: Modifier = Modifier,
     fontSize: TextUnit,
@@ -166,7 +163,7 @@ private fun SideBySideText(
 
 @Composable
 private fun ParagraphByParagraphText(
-    originalText: AnnotatedString,
+    originalText: String,
     translatedText: String,
     modifier: Modifier = Modifier,
     fontSize: TextUnit,

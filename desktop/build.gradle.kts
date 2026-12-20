@@ -1,4 +1,3 @@
-import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -49,7 +48,6 @@ dependencies {
     testImplementation(libs.sqldelight.jvm)
     testImplementation(project(Modules.coreUi))
     testImplementation(project(Modules.coreIcons))
-    testImplementation(project(Modules.featureReader))
 }
 
 val isPreview: Boolean
@@ -154,62 +152,11 @@ compose.desktop {
     }
 }
 
-// A running JVM keeps an index of each open JAR. Rebuilding a module in place can
-// make classes first used later (for example a profile cover) appear to be missing.
-// Only a new desktop launch refreshes these copies. Packaging and hot reload are untouched.
-val projectJars = files(tasks.jar, configurations.runtimeClasspath.map { runtime ->
-    runtime.incoming.artifactView {
-        componentFilter { it is ProjectComponentIdentifier }
-    }.files
-})
-val runLibs = layout.buildDirectory.dir("desktopRun/lib")
-val stageDesktopRunJars = tasks.register<Sync>("stageDesktopRunJars") {
-    from(projectJars)
-    into(runLibs)
-    duplicatesStrategy = DuplicatesStrategy.FAIL
-}
-
-// Compose registers its JavaExec after the application DSL has been evaluated.
-afterEvaluate {
-    val original = files(tasks.jar, configurations.runtimeClasspath)
-    val destination = runLibs.get()
-    val runJars = original.elements.zip(projectJars.elements) { jars, local ->
-        jars.filter { it.asFile.extension == "jar" }.map { jar ->
-            if (jar in local) destination.file(jar.asFile.name).asFile else jar.asFile
-        }
-    }
-    val staged = files(runJars).builtBy(stageDesktopRunJars)
-    tasks.named<JavaExec>("run") {
-        classpath = staged
-    }
-}
-
 tasks.register<JavaExec>("verifyDatabase") {
     group = "database"
     description = "Verifies and repairs the IReader database"
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("ireader.desktop.DatabaseVerifier")
-}
-
-// Render the shared Compose screens without a device or a visible desktop window.
-tasks.register<Test>("uiPreviews") {
-    group = "verification"
-    description = "Render IReader UI screenshots and a local HTML gallery"
-    val tests = sourceSets["test"]
-    testClassesDirs = tests.output.classesDirs
-    classpath = tests.runtimeClasspath
-    filter { includeTestsMatching("ireader.desktop.ui.*UiPreviewTest") }
-    systemProperty("java.awt.headless", "true")
-    maxParallelForks = 1
-
-    val gallery = layout.projectDirectory.file("src/test/compose-ui/index.html")
-    val report = layout.buildDirectory.dir("reports/compose-ui")
-    inputs.file(gallery)
-    outputs.dir(report)
-    doLast {
-        val index = gallery.asFile.copyTo(report.get().file("index.html").asFile, overwrite = true)
-        logger.lifecycle("IReader previews at ${index.toURI()}")
-    }
 }
 
 // Keep the full Koin graph's background database work out of other test classes.

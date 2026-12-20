@@ -8,24 +8,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
-import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
-import ireader.presentation.ui.book.viewmodel.BookDetailChapterActionsDelegate
-import ireader.presentation.ui.component.components.IAlertDialog
+import ireader.i18n.resources.*
+import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @Composable
 fun ChapterRangeDownloadDialog(
-    actions: BookDetailChapterActionsDelegate,
-    totalChapters: Int,
-    modifier: Modifier = Modifier
+    vm: BookDetailViewModel,
+    totalChapters: Int
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     
-    if (actions.showChapterRangeDownloadDialog) {
-        IAlertDialog(
-            modifier = modifier,
-            onDismissRequest = { actions.hideChapterRangeDownloadDialog() },
+    if (vm.showChapterRangeDownloadDialog) {
+        AlertDialog(
+            onDismissRequest = { vm.hideChapterRangeDownloadDialog() },
             title = {
                 Text(text = localize(Res.string.download_chapter_range))
             },
@@ -41,8 +38,8 @@ fun ChapterRangeDownloadDialog(
                     )
                     
                     OutlinedTextField(
-                        value = actions.chapterRangeStart,
-                        onValueChange = { actions.updateChapterRangeStart(it) },
+                        value = vm.chapterRangeStart,
+                        onValueChange = { vm.updateChapterRangeStart(it) },
                         label = { Text(localize(Res.string.start_chapter)) },
                         placeholder = { Text("1") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -51,8 +48,8 @@ fun ChapterRangeDownloadDialog(
                     )
                     
                     OutlinedTextField(
-                        value = actions.chapterRangeEnd,
-                        onValueChange = { actions.updateChapterRangeEnd(it) },
+                        value = vm.chapterRangeEnd,
+                        onValueChange = { vm.updateChapterRangeEnd(it) },
                         label = { Text(localize(Res.string.end_chapter)) },
                         placeholder = { Text(totalChapters.toString()) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -63,14 +60,14 @@ fun ChapterRangeDownloadDialog(
             },
             confirmButton = {
                 TextButton(
-                    onClick = { actions.downloadChapterRange() }
+                    onClick = { vm.downloadChapterRange() }
                 ) {
                     Text(localizeHelper.localize(Res.string.download))
                 }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { actions.hideChapterRangeDownloadDialog() }
+                    onClick = { vm.hideChapterRangeDownloadDialog() }
                 ) {
                     Text(localizeHelper.localize(Res.string.cancel))
                 }

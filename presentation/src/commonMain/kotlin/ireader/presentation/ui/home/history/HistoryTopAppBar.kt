@@ -1,24 +1,44 @@
 package ireader.presentation.ui.home.history
 
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalFocusManager
+import ireader.presentation.ui.component.animations.AnimatedVisibility
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import ireader.core.icons.Icons
 import ireader.core.icons.automirrored.filled.ArrowBack
+import ireader.core.icons.filled.Check
+import ireader.core.icons.filled.Clear
 import ireader.core.icons.filled.Delete
 import ireader.core.icons.filled.FilterList
 import ireader.core.icons.filled.MoreVert
 import ireader.core.icons.outlined.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.all_time
+import ireader.i18n.resources.clear
 import ireader.i18n.resources.close
 import ireader.i18n.resources.delete_all_histories
 import ireader.i18n.resources.filter
@@ -30,12 +50,7 @@ import ireader.i18n.resources.relative_time_today
 import ireader.i18n.resources.search
 import ireader.i18n.resources.search_history
 import ireader.i18n.resources.yesterday
-import ireader.presentation.ui.component.components.AppIconMenu
-import ireader.presentation.ui.component.components.IDropdownMenuItem
-import ireader.presentation.ui.component.components.ReaderSearchField
-import ireader.presentation.ui.component.components.Toolbar
-import ireader.presentation.ui.component.reusable_composable.AppIconButton
-import ireader.presentation.ui.home.HomeTitle
+import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.home.history.viewmodel.DateFilter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,64 +70,152 @@ fun HistoryTopAppBar(
     hasHistory: Boolean,
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    val interactionSource = remember { MutableInteractionSource() }
+    var showFilterMenu by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
 
     if (searchMode) {
-        val focusManager = LocalFocusManager.current
-        Toolbar(
-            scrollBehavior = scrollBehavior,
-            title = {
-                ReaderSearchField(
-                    query = searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    onConfirm = { focusManager.clearFocus() },
-                    hint = localize(Res.string.search_history),
-                    onClear = onClearClick,
-                    focusRequester = focusRequester
-                )
-            },
-            navigationIcon = {
-                AppIconButton(onClick = onSearchModeChange) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localize(Res.string.close))
+        TextField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .focusRequester(focusRequester),
+            placeholder = { Text(localize(Res.string.search_history)) },
+            leadingIcon = { 
+                IconButton(onClick = onSearchModeChange) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = localize(Res.string.close)
+                    )
                 }
-            }
+            },
+            trailingIcon = {
+                AnimatedVisibility(
+                    visible = searchQuery.isNotEmpty(),
+                ) {
+                    IconButton(onClick = onClearClick) {
+                        Icon(
+                            imageVector = Icons.Default.Clear,
+                            contentDescription = localize(Res.string.clear)
+                        )
+                    }
+                }
+            },
+            singleLine = true,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent
+            )
         )
     } else {
-        Toolbar(
-            title = { HomeTitle(localize(Res.string.history)) },
+        TopAppBar(
+            title = { Text(localize(Res.string.history)) },
             scrollBehavior = scrollBehavior,
             actions = {
-                AppIconButton(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = localize(Res.string.search),
-                    onClick = onSearchModeChange
-                )
-                AppIconMenu(
-                    icon = Icons.Default.FilterList,
-                    contentDescription = localize(Res.string.filter),
-                    active = dateFilter != null
-                ) { dismiss ->
-                    @Composable
-                    fun Option(value: DateFilter?, label: String) {
-                        IDropdownMenuItem(label, dismiss, { onDateFilterChange(value) }, checked = dateFilter == value)
-                    }
-                    Option(null, localize(Res.string.all_time))
-                    Option(DateFilter.TODAY, localize(Res.string.relative_time_today))
-                    Option(DateFilter.YESTERDAY, localize(Res.string.yesterday))
-                    Option(DateFilter.PAST_7_DAYS, localize(Res.string.past_7_days))
-                }
-                AppIconMenu(Icons.Default.MoreVert, localize(Res.string.more_options_1)) { dismiss ->
-                    IDropdownMenuItem(
-                        label = localize(Res.string.group_by_novel),
-                        onDismiss = dismiss,
-                        onClick = onToggleGroupByNovel,
-                        checked = groupByNovel
+                IconButton(onClick = onSearchModeChange) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = localize(Res.string.search)
                     )
+                }
+                
+                IconButton(onClick = { showFilterMenu = true }) {
+                    Icon(
+                        imageVector = Icons.Default.FilterList,
+                        contentDescription = localize(Res.string.filter),
+                        tint = if (dateFilter != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                
+                DropdownMenu(
+                    expanded = showFilterMenu,
+                    onDismissRequest = { showFilterMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(localizeHelper.localize(Res.string.all_time)) },
+                        onClick = {
+                            onDateFilterChange(null)
+                            showFilterMenu = false
+                        },
+                        trailingIcon = {
+                            if (dateFilter == null) {
+                                Icon(Icons.Default.Check, contentDescription = null)
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(localizeHelper.localize(Res.string.relative_time_today)) },
+                        onClick = {
+                            onDateFilterChange(DateFilter.TODAY)
+                            showFilterMenu = false
+                        },
+                        trailingIcon = {
+                            if (dateFilter == DateFilter.TODAY) {
+                                Icon(Icons.Default.Check, contentDescription = null)
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(localizeHelper.localize(Res.string.yesterday)) },
+                        onClick = {
+                            onDateFilterChange(DateFilter.YESTERDAY)
+                            showFilterMenu = false
+                        },
+                        trailingIcon = {
+                            if (dateFilter == DateFilter.YESTERDAY) {
+                                Icon(Icons.Default.Check, contentDescription = null)
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(localizeHelper.localize(Res.string.past_7_days)) },
+                        onClick = {
+                            onDateFilterChange(DateFilter.PAST_7_DAYS)
+                            showFilterMenu = false
+                        },
+                        trailingIcon = {
+                            if (dateFilter == DateFilter.PAST_7_DAYS) {
+                                Icon(Icons.Default.Check, contentDescription = null)
+                            }
+                        }
+                    )
+                }
+                
+                IconButton(onClick = { showMoreMenu = true }) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = localize(Res.string.more_options_1)
+                    )
+                }
+                
+                DropdownMenu(
+                    expanded = showMoreMenu,
+                    onDismissRequest = { showMoreMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(localizeHelper.localize(Res.string.group_by_novel)) },
+                        onClick = {
+                            onToggleGroupByNovel()
+                            showMoreMenu = false
+                        },
+                        trailingIcon = {
+                            if (groupByNovel) {
+                                Icon(Icons.Default.Check, contentDescription = null)
+                            }
+                        }
+                    )
+                    
                     if (hasHistory) {
                         HorizontalDivider()
-                        IDropdownMenuItem(
-                            text = { Text(localize(Res.string.delete_all_histories)) },
+                        DropdownMenuItem(
+                            text = { Text(localizeHelper.localize(Res.string.delete_all_histories)) },
                             onClick = {
-                                dismiss()
+                                showMoreMenu = false
                                 onClearAll()
                             },
                             leadingIcon = {
@@ -122,7 +225,9 @@ fun HistoryTopAppBar(
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             },
-                            colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error)
+                            colors = MenuDefaults.itemColors(
+                                textColor = MaterialTheme.colorScheme.error
+                            )
                         )
                     }
                 }

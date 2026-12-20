@@ -452,3 +452,13 @@ private fun DisplaySection(
         }
     }
 }
+
+@Composable
+private fun getFilterLabel(type: LibraryFilter.Type): String {
+    return when (type) {
+        LibraryFilter.Type.Unread -> localize(Res.string.unread)
+        LibraryFilter.Type.Completed -> localize(Res.string.completed)
+        LibraryFilter.Type.Downloaded -> localize(Res.string.downloaded)
+        LibraryFilter.Type.InProgress -> localize(Res.string.in_progress)
+    }
+}

@@ -9,7 +9,6 @@ import ireader.domain.models.entities.Chapter
 import ireader.domain.models.entities.LibraryBook
 import ireader.domain.models.library.LibraryFilter
 import ireader.domain.models.library.LibrarySort
-import ireader.domain.preferences.prefs.LibraryPreferences
 import ireader.i18n.UiText
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
@@ -184,8 +183,8 @@ data class LibraryScreenState(
     val isSyncAvailable: Boolean = false,
     
     // Column settings - defaults optimized for phones, tablets/desktop use adaptive sizing
-    val columnsInPortrait: Int = LibraryPreferences.AUTO_COLUMNS,
-    val columnsInLandscape: Int = LibraryPreferences.AUTO_COLUMNS,
+    val columnsInPortrait: Int = 3,
+    val columnsInLandscape: Int = 5,
     
 
 ) {

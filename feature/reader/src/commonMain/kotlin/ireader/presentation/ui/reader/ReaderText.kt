@@ -1,8 +1,11 @@
 package ireader.presentation.ui.reader
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.ScrollState
+import androidx.compose.animation.core.RepeatMode
+import ireader.presentation.ui.component.animations.animateFloat
+import ireader.presentation.ui.component.animations.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import ireader.presentation.ui.component.animations.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -13,7 +16,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,10 +23,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.KeyboardArrowDown
+import ireader.core.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,23 +46,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.KeyboardArrowDown
-import ireader.core.icons.filled.KeyboardArrowUp
 import ireader.domain.models.entities.Chapter
 import ireader.domain.preferences.prefs.ReadingMode
 import ireader.domain.utils.extensions.currentTimeToLong
 import ireader.presentation.core.theme.LocalEInkMode
-import ireader.presentation.ui.component.animations.animateFloat
-import ireader.presentation.ui.component.animations.infiniteRepeatable
-import ireader.presentation.ui.component.animations.tween
 import ireader.presentation.ui.core.modifier.supportDesktopScroll
 import ireader.presentation.ui.reader.reverse_swip_refresh.ISwipeRefreshIndicator
 import ireader.presentation.ui.reader.reverse_swip_refresh.MultiSwipeRefresh
 import ireader.presentation.ui.reader.reverse_swip_refresh.SwipeRefreshState
 import ireader.presentation.ui.reader.viewmodel.ReaderPreloadPolicy
 import ireader.presentation.ui.reader.viewmodel.ReaderScreenViewModel
-import ireader.presentation.ui.reader.viewmodel.ReaderState
 import kotlinx.coroutines.launch
 
 /**
@@ -91,36 +90,173 @@ private fun getTapZone(x: Float, screenWidth: Float): TapZone {
     }
 }
 
-// The pager already includes the user's margins in both pagination and page rendering.
-internal fun readerViewportPadding(mode: ReadingMode, margins: PaddingValues): PaddingValues =
-    if (mode == ReadingMode.Page) PaddingValues(0.dp) else margins
-
 @Composable
 fun ReaderText(
+    modifier: Modifier = Modifier,
     vm: ReaderScreenViewModel,
-    successState: ReaderState.Success?,
+    uiState: ReaderScreenViewModel, // Using ViewModel directly for state access
     onNext: () -> Unit,
     onPrev: () -> Unit,
     swipeState: SwipeRefreshState,
     scrollState: ScrollState,
     lazyListState: LazyListState,
     toggleReaderMode: () -> Unit,
+    onChapterShown: (chapter: Chapter) -> Unit,
     onShowComments: (chapter: Chapter) -> Unit,
-    modifier: Modifier = Modifier,
+    onOpenDrawer: () -> Unit = {},
     onCopyModeDone: ((ireader.domain.models.quote.QuoteCreationParams) -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val scope = rememberCoroutineScope()
 
+    // Transition loading state — shows loading during chapter navigation flicker
     var isTransitioning by remember { mutableStateOf(false) }
-    val mode = vm.readingMode.value
-    LaunchedEffect(successState?.currentChapter?.id, mode) {
-        if (successState != null &&
-            ReaderPreloadPolicy.shouldShowTransitionSpinner(mode, successState.isInstantTransition)
-        ) {
+
+    // ==================== Scroll Position Restoration ====================
+    // This logic restores scroll position from lastPageRead when opening a chapter
+    // Works for both Page and Continues reading modes
+
+    // Track the last chapter ID to detect chapter changes
+    var lastScrolledChapterId by remember { mutableStateOf<Long?>(null) }
+
+    // Track if we've done initial scroll restoration for this screen instance  
+    var hasRestoredInitialPosition by remember { mutableStateOf(false) }
+
+    // Collect state from ViewModel's StateFlow for reliable observation
+    val readerState by vm.state.collectAsState()
+    val successState = readerState as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success
+    val currentChapterId = successState?.currentChapter?.id
+    val lastPageRead = successState?.currentChapter?.lastPageRead ?: 0L
+
+    // Refresh chapter from database when screen is entered
+    // This ensures we have the fresh lastPageRead even if ViewModel is cached
+    LaunchedEffect(Unit) {
+        // Wait a brief moment for state to stabilize
+        kotlinx.coroutines.delay(50)
+        vm.refreshCurrentChapterFromDatabase()
+    }
+
+    // Single LaunchedEffect to handle initial scroll position restoration
+    // Only active for Continuous mode — Page and InfiniteScroll handle their own scroll
+    LaunchedEffect(key1 = currentChapterId, key2 = vm.readingMode.value) {
+        val mode = vm.readingMode.value
+        val chapterId = currentChapterId ?: return@LaunchedEffect
+
+        // Check if this is the same chapter we already processed
+        if (chapterId == lastScrolledChapterId) {
+            return@LaunchedEffect
+        }
+
+        // Mark that we're processing this chapter
+        val isFirstChapterOfSession = lastScrolledChapterId == null
+        lastScrolledChapterId = chapterId
+
+        // Show loading only when the chapter is not already available locally.
+        // Infinite scroll has its own bottom loading indicator.
+        val instantTransition = successState?.isInstantTransition == true
+        if (ReaderPreloadPolicy.shouldShowTransitionSpinner(mode, instantTransition)) {
             ReaderPreloadPolicy.awaitTransition { isTransitioning = it }
         }
+
+        if (mode != ReadingMode.Continues) return@LaunchedEffect
+
+        // Rest of scroll restoration only for Continuous mode
+        // Wait for LazyColumn to have items
+        val freshState = vm.state.value as? ireader.presentation.ui.reader.viewmodel.ReaderState.Success
+        val currentLastPageRead = freshState?.currentChapter?.lastPageRead ?: 0L
+        val shouldScrollToEnd = freshState?.scrollToEndOnChapterChange ?: false
+
+        // Wait for LazyColumn to have items
+        var totalItems = 0
+        repeat(50) {
+            kotlinx.coroutines.delay(16)
+            totalItems = lazyListState.layoutInfo.totalItemsCount
+            if (totalItems > 0) return@repeat
+        }
+
+        if (totalItems == 0) {
+            hasRestoredInitialPosition = true
+            return@LaunchedEffect
+        }
+
+        // Decide what scroll action to take
+        when {
+            shouldScrollToEnd -> {
+                val targetIndex = (totalItems - 1).coerceAtLeast(0)
+                lazyListState.scrollToItem(targetIndex)
+                vm.scrollToEndOnChapterChange = false
+            }
+            isFirstChapterOfSession && currentLastPageRead > 0 -> {
+                val targetIndex = currentLastPageRead.toInt().coerceIn(0, totalItems - 1)
+                lazyListState.scrollToItem(targetIndex)
+            }
+            !isFirstChapterOfSession -> {
+                lazyListState.scrollToItem(0)
+            }
+            else -> {
+                lazyListState.scrollToItem(0)
+            }
+        }
+
+        hasRestoredInitialPosition = true
     }
+
+    // Separate LaunchedEffect for scrollToEnd changes (when navigating to previous chapter in Continuous mode)
+    LaunchedEffect(key1 = successState?.scrollToEndOnChapterChange, key2 = vm.readingMode.value) {
+        val mode = vm.readingMode.value
+        if (mode != ReadingMode.Continues) return@LaunchedEffect
+        val shouldScrollToEnd = successState?.scrollToEndOnChapterChange ?: false
+        if (!shouldScrollToEnd) return@LaunchedEffect
+
+        // Continuous mode: scroll LazyColumn to end
+        if (lastScrolledChapterId == currentChapterId && hasRestoredInitialPosition) {
+            repeat(20) {
+                kotlinx.coroutines.delay(16)
+                val totalItems = lazyListState.layoutInfo.totalItemsCount
+                if (totalItems > 0) {
+                    lazyListState.scrollToItem(totalItems - 1)
+                    vm.scrollToEndOnChapterChange = false
+                    return@LaunchedEffect
+                }
+            }
+        }
+    }
+
+    // ==================== Periodic Scroll Position Saving ====================
+    // Save scroll position periodically as user scrolls to prevent data loss
+    // This ensures progress is saved even if app crashes or screen is disposed abruptly
+
+    var lastSavedScrollPosition by remember { mutableStateOf(-1) }
+
+    // Immediately update ViewModel's tracked position on every scroll
+    // This ensures the position is available even if the debounced save hasn't completed
+    LaunchedEffect(key1 = lazyListState.firstVisibleItemIndex) {
+        val currentPosition = lazyListState.firstVisibleItemIndex
+        if (hasRestoredInitialPosition && currentPosition >= 0) {
+            // Update ViewModel's in-memory tracking immediately (no DB write yet)
+            vm.saveScrollPosition(currentPosition.toLong())
+        }
+    }
+
+    // Debounced save to database - saves after user stops scrolling
+    LaunchedEffect(key1 = lazyListState.firstVisibleItemIndex, key2 = successState?.currentChapter?.id) {
+        val chapter = successState?.currentChapter ?: return@LaunchedEffect
+        val currentPosition = lazyListState.firstVisibleItemIndex
+
+        // Only save if position has actually changed and we've finished initial restoration
+        if (hasRestoredInitialPosition && currentPosition != lastSavedScrollPosition) {
+            // Debounce: wait a bit before saving to database to avoid too many writes
+            kotlinx.coroutines.delay(500) // 500ms debounce (reduced from 1s for better reliability)
+
+            // Check again if position is still the same (user stopped scrolling)
+            if (lazyListState.firstVisibleItemIndex == currentPosition) {
+
+                lastSavedScrollPosition = currentPosition
+            }
+        }
+    }
+
+    // ==================== Toggle Mode Debounce ====================
 
     // Add debounce mechanism for toggleReaderMode
     var lastToggleTime by remember { mutableStateOf(0L) }
@@ -137,7 +273,7 @@ fun ReaderText(
     }
 
     BoxWithConstraints(
-        modifier = modifier
+        modifier = Modifier
             .clickable(
                 enabled = shouldToggleReaderModeOnParentTap(vm.readingMode.value),
                 interactionSource = interactionSource,
@@ -162,6 +298,9 @@ fun ReaderText(
             ReaderBackdropImage(vm.readerBackgroundId.value)
         }
 
+        val maxHeight = remember {
+            constraints.maxHeight.toFloat()
+        }
         // Check if at boundaries for swipe refresh
         // Both Page and Continues modes now use LazyColumn
         val isAtTop by remember { derivedStateOf {
@@ -185,7 +324,16 @@ fun ReaderText(
                 val isLastItemFullyVisible = if (lastVisibleItem != null) {
                     lastVisibleItem.offset + lastVisibleItem.size <= viewportEnd + 20
                 } else false
-                isLastItemVisible && isLastItemFullyVisible
+                val result = isLastItemVisible && isLastItemFullyVisible
+                // Debug logging
+                if (isLastItemVisible) {
+                    ireader.core.log.Log.debug { "isAtBottom check: lastIndex=${lastVisibleItem.index}, totalItems=$totalItems, viewportEnd=$viewportEnd, itemEnd=${lastVisibleItem.offset + lastVisibleItem.size}, result=$result" }
+                }
+
+
+
+
+                result
             }
         }}
 
@@ -203,7 +351,8 @@ fun ReaderText(
                 val isFirstVisible = firstItem?.index == 0
                 val isLastVisible = lastItem?.index == totalItems - 1
                 val viewportHeight = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
-                isFirstVisible && isLastVisible && layoutInfo.visibleItemsInfo.sumOf { it.size } <= viewportHeight
+                val contentHeight = layoutInfo.visibleItemsInfo.sumOf { it.size }
+                isFirstVisible && isLastVisible && contentHeight <= viewportHeight
             }
         }}
 
@@ -218,13 +367,15 @@ fun ReaderText(
         // Use lazyValue for immediate UI updates during slider drag
         val refreshTriggerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 80.dp.toPx() }
 
-        val margins = PaddingValues(
-            top = vm.topMargin.lazyValue.dp,
-            bottom = vm.bottomMargin.lazyValue.dp,
-            start = vm.leftMargin.lazyValue.dp,
-            end = vm.rightMargin.lazyValue.dp,
-        )
-        Box(modifier = Modifier.padding(readerViewportPadding(mode, margins))) {
+        Box(
+            modifier = Modifier
+                .padding(
+                    top = vm.topMargin.lazyValue.dp,
+                    bottom = vm.bottomMargin.lazyValue.dp,
+                    start = vm.leftMargin.lazyValue.dp,
+                    end = vm.rightMargin.lazyValue.dp
+                )
+        ) {
             MultiSwipeRefresh(
                 modifier = Modifier.fillMaxSize(),
                 state = swipeState,

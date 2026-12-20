@@ -47,10 +47,7 @@ import ireader.presentation.core.toComposeColor
 import ireader.presentation.core.toDomainColor
 import ireader.presentation.ui.core.viewmodel.BaseViewModel
 import ireader.presentation.ui.reader.ReaderConstants
-import ireader.presentation.ui.reader.findInPages
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,6 +137,7 @@ class ReaderScreenViewModel(
         updateSuccessState = { update -> updateSuccessState(update) },
         showSnackBar = { msg -> showSnackBar(msg) },
         onBeforeChapterLoad = {
+            saveCurrentScrollPositionToDatabase()
             statisticsViewModel.onChapterClosed()
             translationViewModel.translationState.reset()
         },
@@ -209,8 +207,8 @@ class ReaderScreenViewModel(
     val textColor = androidUiPreferences.textColorReader().asState()
     val screenAlwaysOn = readerPreferences.screenAlwaysOn().asState()
     val autoPreloadNextChapter = readerPreferences.autoPreloadNextChapter().asState()
-    val fontSize get() = settingsViewModel.fontSize
-    val lineHeight get() = settingsViewModel.lineHeight
+    val fontSize = readerPreferences.fontSize().asStateDebounced()
+    val lineHeight = readerPreferences.lineHeight().asStateDebounced()
     val textAlignment = readerPreferences.textAlign().asState()
     val orientation = androidUiPreferences.orientation().asState()
     val immersiveMode = readerPreferences.immersiveMode().asState()
@@ -403,6 +401,14 @@ class ReaderScreenViewModel(
     val currentScrollPosition: Long get() = scrollVM.currentScrollPosition
 
     /**
+     * Force save the current scroll position to the database immediately.
+     * Delegates to scrollVM.
+     */
+    fun saveCurrentScrollPositionToDatabase() {
+        scrollVM.saveCurrentScrollPositionToDatabase()
+    }
+    
+    /**
      * Load custom fonts asynchronously.
      * Separated from init to ensure customFonts property delegate is fully initialized.
      */
@@ -418,6 +424,14 @@ class ReaderScreenViewModel(
             }
         }
     }
+    
+    // ==================== ChapterController Integration ====================
+    // ChapterController events now managed by contentVM
+
+    // ==================== ChapterNotifier Integration ====================
+    // ChapterNotifier subscription now managed by contentVM
+    
+    fun refreshCurrentChapterFromDatabase() = contentVM.refreshCurrentChapterFromDatabase()
     
     // ==================== ReaderPreferencesController Integration ====================
     // Requirements: 4.1, 4.2, 4.4, 4.5, 5.4
@@ -681,10 +695,7 @@ class ReaderScreenViewModel(
 
     // ==================== Find in Chapter ====================
 
-    private var findJob: Job? = null
-
     fun toggleFindInChapter() {
-        findJob?.cancel()
         updateSuccessState { state ->
             val newShow = !state.showFindInChapter
             state.copy(
@@ -697,23 +708,32 @@ class ReaderScreenViewModel(
     }
 
     fun updateFindQuery(query: String) {
-        val chapter = _state.value as? ReaderState.Success ?: return
-        findJob?.cancel()
-        updateSuccessState { it.copy(findQuery = query, findMatches = emptyList(), currentFindMatchIndex = 0) }
-        if (query.isEmpty()) return
+        updateSuccessState { state ->
+            if (query.isEmpty()) {
+                return@updateSuccessState state.copy(
+                    findQuery = "",
+                    findMatches = emptyList(),
+                    currentFindMatchIndex = 0
+                )
+            }
 
-        val section = contentVM.displayedSection()
-        findJob = scope.launch {
-            val matches = withContext(Dispatchers.Default) {
-                findInPages(section?.pages ?: chapter.currentContent, query, section?.start ?: 0)
+            val fullText = state.currentContent.filterIsInstance<Text>()
+                .joinToString("\n") { it.text }
+
+            val matches = mutableListOf<IntRange>()
+            val regex = Regex(Regex.escape(query), RegexOption.IGNORE_CASE)
+            var matchResult = regex.find(fullText)
+
+            while (matchResult != null) {
+                matches.add(matchResult.range)
+                matchResult = matchResult.next()
             }
-            updateSuccessState { state ->
-                if (state.currentChapter.id == chapter.currentChapter.id &&
-                    state.findQuery == query && state.showFindInChapter
-                ) {
-                    state.copy(findMatches = matches)
-                } else state
-            }
+
+            state.copy(
+                findQuery = query,
+                findMatches = matches,
+                currentFindMatchIndex = if (matches.isNotEmpty()) 0 else 0
+            )
         }
     }
 
@@ -894,17 +914,12 @@ class ReaderScreenViewModel(
     // ==================== Bookmark ====================
 
     fun bookmarkChapter() {
-        val section = contentVM.displayedSection()
-        val chapter = section?.chapter ?: stateChapter ?: return
         scope.launch(ioDispatcher) {
-            // A prefetched section may only carry metadata or display a translation.
-            val source = getChapterUseCase.findChapterById(chapter.id) ?: return@launch
-            val updated = bookMarkChapterUseCase.bookMarkChapter(source) ?: return@launch
-            section?.updateBookmark(updated)
-            updateSuccessState { state ->
-                if (state.currentChapter.id == updated.id) {
-                    state.copy(currentChapter = state.currentChapter.copy(bookmark = updated.bookmark))
-                } else state
+            val currentState = _state.value
+            if (currentState !is ReaderState.Success) return@launch
+
+            bookMarkChapterUseCase.bookMarkChapter(currentState.currentChapter)?.let { updated ->
+                updateSuccessState { it.copy(currentChapter = updated) }
             }
         }
     }
@@ -997,8 +1012,15 @@ class ReaderScreenViewModel(
     
     // These properties are required by platform-specific code (ReaderPrefFunctions.kt)
     val stateChapter: Chapter?
-        get() = contentVM.displayedSection()?.chapter ?: (_state.value as? ReaderState.Success)?.currentChapter
-
+        get() {
+            val infiniteScrollChapter = contentVM.infiniteScrollVisibleChapter.value
+            return if (readingMode.value == ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
+                infiniteScrollChapter
+            } else {
+                (_state.value as? ReaderState.Success)?.currentChapter
+            }
+        }
+    
     val stateChapters: List<Chapter>
         get() = (_state.value as? ReaderState.Success)?.chapters ?: emptyList()
     
@@ -1022,9 +1044,16 @@ class ReaderScreenViewModel(
         get() = (_state.value as? ReaderState.Success)?.chapterShell ?: emptyList()
     
     val currentChapterIndex: Int
-        get() = contentVM.displayedSection()?.chapterIndex
-            ?: (_state.value as? ReaderState.Success)?.currentChapterIndex ?: 0
-
+        get() {
+            val infiniteScrollChapter = contentVM.infiniteScrollVisibleChapter.value
+            return if (readingMode.value == ReadingMode.InfiniteScroll && infiniteScrollChapter != null) {
+                val chapters = (_state.value as? ReaderState.Success)?.chapters ?: emptyList()
+                chapters.indexOfFirst { it.id == infiniteScrollChapter.id }.coerceAtLeast(0)
+            } else {
+                (_state.value as? ReaderState.Success)?.currentChapterIndex ?: 0
+            }
+        }
+    
     val book: Book?
         get() = (_state.value as? ReaderState.Success)?.book
     
@@ -1061,6 +1090,7 @@ class ReaderScreenViewModel(
     fun applyPreset(preset: ireader.domain.models.reading.ReadingPreset) = settingsViewModel.applyPreset(preset)
     fun decreaseFontSize() = settingsViewModel.decreaseFontSize()
     fun increaseFontSize() = settingsViewModel.increaseFontSize()
+    fun toggleFontPicker() = settingsViewModel.toggleFontPicker()
     
     // Auto-scroll delegations (via scrollVM)
     var autoScrollMode: Boolean
@@ -1099,6 +1129,15 @@ class ReaderScreenViewModel(
     
     val showFindInChapter: Boolean
         get() = (_state.value as? ReaderState.Success)?.showFindInChapter ?: false
+    
+    val findQuery: String
+        get() = (_state.value as? ReaderState.Success)?.findQuery ?: ""
+    
+    val findMatches: List<IntRange>
+        get() = (_state.value as? ReaderState.Success)?.findMatches ?: emptyList()
+    
+    val currentFindMatchIndex: Int
+        get() = (_state.value as? ReaderState.Success)?.currentFindMatchIndex ?: 0
     
     var showReadingTime: Boolean
         get() = scrollVM.showReadingTime
@@ -1342,7 +1381,7 @@ class ReaderScreenViewModel(
                         fontFamily = ireader.domain.models.common.FontFamilyModel.Custom(fontName)
                     )
                 )
-                selectedFontId.value = ""
+
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

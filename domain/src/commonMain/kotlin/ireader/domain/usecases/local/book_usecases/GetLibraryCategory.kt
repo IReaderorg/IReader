@@ -25,8 +25,6 @@ class GetLibraryCategory  internal constructor(
     private val bookCategoryRepository: ireader.domain.data.repository.BookCategoryRepository,
     private val libraryPreferences: ireader.domain.preferences.prefs.LibraryPreferences
 ) {
-    fun subscribeDownloadedChapterCounts(): Flow<Map<Long, Int>> =
-        libraryRepository.subscribeDownloadedChapterCounts()
 
     /**
      * When "hide categorized from All" is enabled, the ALL category behaves like

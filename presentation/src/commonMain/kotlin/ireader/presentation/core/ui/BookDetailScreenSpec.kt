@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import ireader.presentation.core.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -28,18 +31,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.PlayArrow
 import ireader.core.source.CatalogSource
 import ireader.core.source.HttpSource
 import ireader.core.startup.ScreenProfiler
 import ireader.domain.models.entities.Chapter
-import ireader.domain.preferences.prefs.ChapterDisplayMode
+import ireader.domain.models.entities.isLockedChapter
 import ireader.domain.preferences.prefs.UiPreferences
 import ireader.domain.services.processstate.BookDetailProcessState
 import ireader.domain.services.processstate.ProcessStateManager
@@ -48,7 +48,6 @@ import ireader.i18n.LAST_CHAPTER
 import ireader.i18n.UiText
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
-import ireader.i18n.resources.current_chapter_not_in_list
 import ireader.i18n.resources.go_back
 import ireader.i18n.resources.no_chapter_is_available
 import ireader.i18n.resources.resume
@@ -56,29 +55,22 @@ import ireader.i18n.resources.source_not_available
 import ireader.i18n.resources.start
 import ireader.presentation.core.IModalSheets
 import ireader.presentation.core.LocalNavigator
-import ireader.presentation.core.ModalBottomSheet
 import ireader.presentation.core.NavigationRoutes
 import ireader.presentation.core.ensureAbsoluteUrlForWebView
 import ireader.presentation.core.hasExploreInBackStack
 import ireader.presentation.core.navigateTo
 import ireader.presentation.core.safePopBackStack
-import ireader.presentation.core.util.shouldExpandFAB
 import ireader.presentation.ui.book.BookDetailScreen
 import ireader.presentation.ui.book.BookDetailTopAppBar
-import ireader.presentation.ui.book.bookChapterItems
 import ireader.presentation.ui.book.components.ChapterCommandBottomSheet
-import ireader.presentation.ui.book.components.ChapterDetailBottomBar
-import ireader.presentation.ui.book.components.ChapterRangeDownloadDialog
 import ireader.presentation.ui.book.components.ChapterScreenBottomTabComposable
-import ireader.presentation.ui.book.components.DownloadNextChaptersDialog
-import ireader.presentation.ui.book.components.TranslationWarningDialog
 import ireader.presentation.ui.book.viewmodel.BookDetailEvent
 import ireader.presentation.ui.book.viewmodel.BookDetailState
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
-import ireader.presentation.ui.book.viewmodel.matchingChapters
-import ireader.presentation.ui.book.viewmodel.prepareChapters
+import ireader.presentation.ui.book.viewmodel.duplicateChapterFilter
 import ireader.presentation.ui.component.IScaffold
 import ireader.presentation.ui.component.isTableUi
+import ireader.presentation.core.util.shouldExpandFAB
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.core.theme.TransparentStatusBar
 
@@ -420,17 +412,6 @@ data class BookDetailScreenSpec constructor(
                 bottomSheetState = sheetState
             ) {
                 val isTablet = isTableUi()
-                val readCount = remember(state.chapters) { state.chapters.count { it.read } }
-                val chapterActions = vm.chapterActionsDelegate
-                val filters = vm.filters.value
-                val sorting = vm.sorting.value
-                val ordered = remember(state.chapters, filters, sorting) {
-                    prepareChapters(state.chapters, filters, sorting)
-                }
-                val chaptersState = remember(ordered, vm) {
-                    derivedStateOf { ordered.matchingChapters(vm.query) }
-                }
-
                 // Use pinned scroll behavior for modern toolbar design
                 // This keeps the back button and action buttons always accessible
                 // and prevents scrollbar overlap issues
@@ -440,11 +421,7 @@ data class BookDetailScreenSpec constructor(
                         topBarScrollBehavior = scrollBehavior,
                         snackbarHostState = snackbarHostState,
                         topBar = { scrollBehavior ->
-                            val showTitle by remember(scrollState, isTablet) {
-                                derivedStateOf { !isTablet && scrollState.firstVisibleItemIndex > 1 }
-                            }
                             BookDetailTopAppBar(
-                                title = state.book.title.takeIf { showTitle },
                                 scrollBehavior = scrollBehavior,
                                 onRefresh = onRefresh,
                                 onPopBackStack = navigationCallbacks.onPopBackStack,
@@ -455,9 +432,9 @@ data class BookDetailScreenSpec constructor(
                                 },
                                 hasSelection = vm.hasSelection,
                                 selectionSize = vm.selection.size,
-                                onSelectBetween = { chapterActions.selectBetween(chaptersState.value) },
-                                onClickSelectAll = { chapterActions.selectAllChapters(chaptersState.value) },
-                                onClickInvertSelection = { chapterActions.invertSelection(chaptersState.value) },
+                                onSelectBetween = { vm.selectBetween() },
+                                onClickSelectAll = { vm.selectAllChapters() },
+                                onClickInvertSelection = { vm.invertSelection() },
                                 onClickCancelSelection = { vm.clearSelection() },
                                 paddingValues = PaddingValues(0.dp),
                                 onDownload = { vm.startDownloadService(state.book) },
@@ -474,7 +451,12 @@ data class BookDetailScreenSpec constructor(
                         },
                         floatingActionButton = {
                             if (!vm.hasSelection) {
-                                val fabTextRes = if (readCount > 0) Res.string.resume else Res.string.start
+                                val fabTextRes by remember(state.chapters) {
+                                    derivedStateOf {
+                                        if (state.hasReadChapters) Res.string.resume else Res.string.start
+                                    }
+                                }
+                                
                                 val isExpanded = scrollState.shouldExpandFAB()
                                 
                                 ExtendedFloatingActionButton(
@@ -489,7 +471,7 @@ data class BookDetailScreenSpec constructor(
                                     onClick = {
                                         if (state.catalogSource != null) {
                                             when {
-                                                readCount > 0 -> {
+                                                state.hasReadChapters && state.hasChapters -> {
                                                     navigationCallbacks.onNavigateToReader(state.book.id, LAST_CHAPTER)
                                                 }
                                                 state.hasChapters -> {
@@ -517,87 +499,128 @@ data class BookDetailScreenSpec constructor(
                         val appbarPadding = scaffoldPadding.calculateTopPadding()
                         val bottomPadding = scaffoldPadding.calculateBottomPadding()
                         
+                        // Apply filtering and sorting based on vm.query, vm.filters, vm.sorting, and read status
+                        // Note: Use vm.sorting (State object) not vm.sorting.value to properly track changes
+                        val currentSorting = vm.sorting.value
+                        val currentFilters = vm.filters.value
+                        val filteredChapters by remember(state.chapters, vm.query, currentFilters, currentSorting, state.hasReadChapters) {
+                            derivedStateOf {
+                                var result = state.chapters.toList()
+                                
+                                // Apply search filter
+                                val query = vm.query
+                                if (!query.isNullOrBlank()) {
+                                    result = result.filter { it.name.contains(query, ignoreCase = true) }
+                                }
+                                
+                                // Apply chapter filters
+                                for (filter in currentFilters) {
+                                    if (filter.value == ireader.presentation.ui.book.viewmodel.ChaptersFilters.Value.Missing) continue
+                                    
+                                    val predicate: (Chapter) -> Boolean = when (filter.type) {
+                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Unread -> { ch -> !ch.read }
+                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Read -> { ch -> ch.read }
+                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Bookmarked -> { ch -> ch.bookmark }
+                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Downloaded -> { ch -> ch.content.joinToString("").isNotBlank() }
+                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Duplicate ->
+                                            duplicateChapterFilter(state.chapters)
+                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Type.Locked -> { ch -> ch.isLockedChapter() }
+                                    }
+                                    
+                                    result = when (filter.value) {
+                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Value.Included -> result.filter(predicate)
+                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Value.Excluded -> result.filterNot(predicate)
+                                        ireader.presentation.ui.book.viewmodel.ChaptersFilters.Value.Missing -> result
+                                    }
+                                }
+                                
+                                // Apply sorting based on captured sorting preference
+                                // For Default sort: just reverse the original order when isAscending is false
+                                // For other sorts: use the appropriate comparator
+                                if (currentSorting.type == ireader.presentation.ui.book.viewmodel.ChapterSort.Type.Default) {
+                                    // Default sort: keep original order, reverse if not ascending
+                                    result = if (currentSorting.isAscending) {
+                                        result
+                                    } else {
+                                        result.reversed()
+                                    }
+                                } else {
+                                    val comparator: Comparator<Chapter> = when (currentSorting.type) {
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.Default -> compareBy { it.sourceOrder } // Won't be used
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.ByName -> ireader.domain.models.entities.ChapterSorting.ByName
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.BySource -> ireader.domain.models.entities.ChapterSorting.BySource
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.ByChapterNumber -> ireader.domain.models.entities.ChapterSorting.ByNumber
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.DateFetched -> compareBy { it.dateFetch }
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.DateUpload -> compareBy { it.dateUpload }
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.Bookmark -> compareByDescending { it.bookmark }
+                                        ireader.presentation.ui.book.viewmodel.ChapterSort.Type.Read -> compareByDescending { it.read }
+                                    }
+                                    
+                                    result = if (currentSorting.isAscending) {
+                                        result.sortedWith(comparator)
+                                    } else {
+                                        result.sortedWith(comparator.reversed())
+                                    }
+                                }
+                                
+                                result
+                            }
+                        }
+                        
+                        // Create chapters state for BookDetailScreen
+                        val chaptersState = remember { mutableStateOf<List<Chapter>>(emptyList()) }
+                        LaunchedEffect(filteredChapters) {
+                            chaptersState.value = filteredChapters
+                        }
+                        
                         val navController = requireNotNull(LocalNavigator.current) { "LocalNavigator not provided" }
                         val onRecommendationClick: (ireader.domain.models.entities.Recommendation) -> Unit = { recommendation ->
                             vm.openRecommendation(recommendation)
                         }
                         
-                        val selectedIds by remember(vm) { derivedStateOf { vm.selection.toSet() } }
-                        val selectedChapters by remember(state.chapters, vm) {
-                            derivedStateOf {
-                                if (selectedIds.isEmpty()) emptyList()
-                                else state.chapters.filter { it.id in selectedIds }
-                            }
-                        }
                         BookDetailScreen(
-                            onSummaryExpand = vm::toggleSummaryExpansion,
+                            onSummaryExpand = { vm.toggleSummaryExpansion() },
                             book = state.book,
-                            onTitle = navigationCallbacks.onNavigateToGlobalSearch,
+                            vm = vm,
+                            onTitle = { title -> navigationCallbacks.onNavigateToGlobalSearch(title) },
                             isSummaryExpanded = state.isSummaryExpanded,
                             source = state.source,
                             appbarPadding = appbarPadding,
                             bottomPadding = bottomPadding,
-                            chapterCount = state.chapters.size,
-                            readCount = readCount,
-                            scrollState = scrollState,
-                            hasSelection = vm.hasSelection,
-                            onMigrate = { vm.loadMigrationSources() },
-                            chapterContent = {
-                                bookChapterItems(
-                                    vm = vm,
-                                    chapters = chaptersState.value,
-                                    selectedIds = selectedIds,
-                                    lastReadId = vm.lastRead,
-                                    showNumber = vm.layout == ChapterDisplayMode.ChapterNumber ||
-                                        vm.layout == ChapterDisplayMode.Default,
-                                    onItemClick = { chapter ->
-                                        if (vm.hasSelection) vm.toggleChapterSelection(chapter.id)
-                                        else navigationCallbacks.onNavigateToReader(state.book.id, chapter.id)
-                                    },
-                                    onLongItemClick = { vm.toggleChapterSelection(it.id) },
-                                    onSortClick = {
-                                        chapterMode.value = true
-                                        scope.launch { sheetState.partialExpand() }
-                                    },
-                                    onMap = {
-                                        scope.launch {
-                                            val layout = scrollState.layoutInfo
-                                            val index = vm.getLastChapterIndex(
-                                                chaptersState.value, layout.totalItemsCount
-                                            )
-                                            if (index >= 0) {
-                                                scrollState.scrollToItem(index, -layout.viewportSize.height / 2)
-                                            } else {
-                                                vm.showSnackBar(
-                                                    UiText.MStringResource(Res.string.current_chapter_not_in_list)
-                                                )
-                                            }
-                                        }
+                            onItemClick = { chapter ->
+                                if (vm.selection.isEmpty()) {
+                                    navigationCallbacks.onNavigateToReader(state.book.id, chapter.id)
+                                } else {
+                                    if (chapter.id in vm.selection) {
+                                        vm.selection.remove(chapter.id)
+                                    } else {
+                                        vm.selection.add(chapter.id)
                                     }
-                                )
+                                }
                             },
-                            selectionBar = {
-                                ChapterDetailBottomBar(
-                                    modifier = Modifier.align(Alignment.BottomCenter),
-                                    visible = vm.hasSelection,
-                                    allRead = selectedChapters.isNotEmpty() && selectedChapters.all { it.read },
-                                    onDownload = vm::downloadChapters,
-                                    onBookmark = {
-                                        chapterActions.updateSelectedChapters { copy(bookmark = !bookmark) }
-                                    },
-                                    onMarkAsRead = {
-                                        chapterActions.updateSelectedChapters { copy(read = !read) }
-                                    },
-                                    onMarkPrevious = {
-                                        chapterActions.updateSelectedChapters(includePrevious = true) {
-                                            copy(read = true)
+                            onLongItemClick = { chapter ->
+                                if (chapter.id in vm.selection) {
+                                    vm.selection.remove(chapter.id)
+                                } else {
+                                    vm.selection.add(chapter.id)
+                                }
+                            },
+                            onSortClick = {
+                                chapterMode.value = true
+                                scope.launch { sheetState.partialExpand() }
+                            },
+                            chapters = chaptersState,
+                            scrollState = scrollState,
+                            onMap = {
+                                scope.launch {
+                                    try {
+                                        val index = vm.getLastChapterIndex()
+                                        if (index >= 0) {
+                                            val offset = -scrollState.layoutInfo.viewportEndOffset / 2
+                                            scrollState.scrollToItem(index, offset)
                                         }
-                                    },
-                                    onDeleteContent = { vm.deleteChapterContent(selectedChapters) },
-                                    onDeleteChapters = { vm.deleteChapters(selectedChapters) },
-                                    onTranslate = vm::quickTranslateSelectedChapters,
-                                    onTranslateLongPress = vm::showMassTranslationDialog
-                                )
+                                    } catch (_: Throwable) {}
+                                }
                             },
                             onWebView = {
                                 val source = state.source
@@ -628,21 +651,7 @@ data class BookDetailScreenSpec constructor(
                 }
             }
         
-        // Dialogs are owned by the route, independent of the phone or tablet layout.
-        if (vm.showTranslationWarningDialog) {
-            TranslationWarningDialog(
-                chapterCount = vm.translationWarningChapterCount,
-                estimatedMinutes = vm.translationWarningEstimatedTime,
-                onConfirm = { vm.confirmMassTranslation() },
-                onDismiss = { vm.showTranslationWarningDialog = false }
-            )
-        }
-        ChapterRangeDownloadDialog(actions = vm.chapterActionsDelegate, totalChapters = state.chapters.size)
-        DownloadNextChaptersDialog(
-            actions = vm.chapterActionsDelegate,
-            totalChapters = state.chapters.size,
-            currentChapterIndex = vm.currentChapterIndex
-        )
+        // Dialogs
         if (vm.showMigrationDialog) {
             ireader.presentation.ui.book.components.MigrationSourceDialog(
                 sources = vm.availableMigrationSources,

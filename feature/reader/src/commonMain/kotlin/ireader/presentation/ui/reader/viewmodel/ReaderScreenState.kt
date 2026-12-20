@@ -4,12 +4,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import ireader.core.source.Source
 import ireader.core.source.model.Page
-import ireader.core.source.model.Text
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.CatalogLocal
 import ireader.domain.models.entities.Chapter
 import ireader.i18n.UiText
-import ireader.presentation.ui.reader.ChapterMatch
 
 /**
  * Sealed interface representing the overall reader screen state.
@@ -64,7 +62,7 @@ sealed interface ReaderState {
         // Find in chapter
         val showFindInChapter: Boolean = false,
         val findQuery: String = "",
-        val findMatches: List<ChapterMatch> = emptyList(),
+        val findMatches: List<IntRange> = emptyList(),
         val currentFindMatchIndex: Int = 0,
         
         // Chapter health
@@ -97,6 +95,7 @@ sealed interface ReaderState {
         // Quick controls
         val showBrightnessControl: Boolean = false,
         val showFontSizeAdjuster: Boolean = false,
+        val showFontPicker: Boolean = false,
         
         // Scroll target when chapter changes (null = start, true = end)
         val scrollToEndOnChapterChange: Boolean = false,
@@ -114,22 +113,12 @@ sealed interface ReaderState {
         val source: Source?
             get() = catalog?.source
         
-        val activeMatch: ChapterMatch?
-            get() = if (showFindInChapter) findMatches.getOrNull(currentFindMatchIndex) else null
-
         /**
          * Check if chapter has actual content (not just placeholder)
          */
         val isChapterLoaded: Boolean
             get() = currentContent.isNotEmpty()
         
-        /** Expose recovery actions on a failed first load. A failed refresh leaves readable text undisturbed. */
-        fun onChapterLoadFailed(): Success = copy(
-            isLoadingContent = false,
-            isReaderModeEnabled = isChapterLoaded && isReaderModeEnabled,
-            isMainBottomModeEnabled = !isChapterLoaded || isMainBottomModeEnabled,
-        )
-
         /**
          * Get drawer chapters (respects sort order)
          */
@@ -140,18 +129,24 @@ sealed interface ReaderState {
          * Get current content (original or translated based on preference).
          * Filters out any placeholder content that should never be displayed to users.
          */
-        val currentContent: List<Page> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-            val pages = if (showTranslatedContent && hasTranslation && translatedContent.isNotEmpty()) {
-                translatedContent
-            } else {
-                content
+        val currentContent: List<Page>
+            get() {
+                val baseContent = if (showTranslatedContent && hasTranslation && translatedContent.isNotEmpty()) {
+                    translatedContent
+                } else {
+                    content
+                }
+                // Filter out placeholder content that should never be displayed
+                return baseContent.filter { page ->
+                    when (page) {
+                        is ireader.core.source.model.Text -> {
+                            !page.text.contains("PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER")
+                        }
+                        else -> true
+                    }
+                }
             }
-            fun isPlaceholder(page: Page) =
-                page is Text && page.text.contains("PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER")
-
-            if (pages.none(::isPlaceholder)) pages else pages.filterNot(::isPlaceholder)
-        }
-
+        
         /**
          * Check if initial loading (no content yet)
          */

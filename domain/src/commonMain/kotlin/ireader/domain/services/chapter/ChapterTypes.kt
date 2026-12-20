@@ -40,8 +40,6 @@ sealed class ChapterCommand {
     data class SelectChapter(val chapterId: Long) : ChapterCommand()
     /** Remove a chapter from the selection set. */
     data class DeselectChapter(val chapterId: Long) : ChapterCommand()
-    /** Apply the caller's ordered, filtered selection in one state update. */
-    data class ReplaceSelection(val chapterIds: Set<Long>) : ChapterCommand()
     /** Select all chapters in the current filtered list. */
     object SelectAll : ChapterCommand()
     /** Clear all chapter selections. */

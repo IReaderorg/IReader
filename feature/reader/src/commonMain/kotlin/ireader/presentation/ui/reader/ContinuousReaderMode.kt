@@ -39,8 +39,17 @@ internal fun ContinuousReaderContent(
     val chapter = successState?.currentChapter
     val hasNextChapter = vm.currentChapterIndex < vm.stateChapters.lastIndex
 
-    val activeMatch = successState?.activeMatch
-    ReaderMatchEffect(lazyListState, activeMatch)
+    // Scroll to end when entering a new chapter (from "previous chapter" navigation)
+    LaunchedEffect(vm.scrollToEndOnChapterChange) {
+        if (vm.scrollToEndOnChapterChange) {
+            kotlinx.coroutines.delay(150)
+            val totalItems = lazyListState.layoutInfo.totalItemsCount
+            if (totalItems > 0) {
+                lazyListState.scrollToItem(totalItems - 1)
+            }
+            vm.scrollToEndOnChapterChange = false
+        }
+    }
 
     // Update reading time estimation efficiently on visible item change
     LaunchedEffect(lazyListState) {
@@ -102,10 +111,9 @@ internal fun ContinuousReaderContent(
                     if (page != null) {
                         val translatedText = if (preferences.bilingualModeEnabled) vm.getTranslationForParagraph(index) else null
                         MainText(
-                            modifier = Modifier,
+                            modifier = modifier,
                             index = index,
                             page = page,
-                            activeMatch = activeMatch,
                             isLastIndex = index == content.lastIndex,
                             preferences = preferences,
                             translatedText = translatedText,

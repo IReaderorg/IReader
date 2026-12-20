@@ -1,31 +1,25 @@
 package ireader.presentation.ui.book.components
 
+import ireader.presentation.ui.component.animations.animateColorAsState
+import ireader.presentation.ui.component.animations.spring
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.Favorite
-import ireader.core.icons.filled.FavoriteBorder
-import ireader.core.icons.filled.Public
-import ireader.core.icons.filled.SwapHoriz
+import androidx.compose.ui.unit.sp
 import ireader.core.source.HttpSource
 import ireader.core.source.Source
+import ireader.i18n.localize
+import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
-import ireader.presentation.ui.component.animations.animateColorAsState
-import ireader.presentation.ui.component.animations.tween
-import ireader.presentation.ui.component.components.ReaderButtonSurface
-import ireader.presentation.ui.component.reusable_composable.AppIconButton
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @Composable
@@ -37,52 +31,117 @@ fun ModernActionButtons(
     onMigrate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val strings = requireNotNull(LocalLocalizeHelper.current)
-    val colors = MaterialTheme.colorScheme
-    val background = animateColorAsState(
-        targetValue = if (favorite) colors.primaryContainer else colors.primary,
-        animationSpec = tween(120)
-    )
-    val status = strings.localize(if (favorite) Res.string.in_library_1 else Res.string.book_not_in_library)
-    val foreground = if (favorite) colors.onPrimaryContainer else colors.onPrimary
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        FilledTonalButton(
+        // Primary action - Add to Library / In Library
+        PrimaryActionButton(
+            title = if (favorite) localize(Res.string.in_library) else localize(Res.string.add_to_library),
+            icon = if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+            isActive = favorite,
             onClick = onFavorite,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                .semantics { stateDescription = status },
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = background.value,
-                contentColor = foreground,
-            ),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Icon(
-                imageVector = if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = strings.localize(if (favorite) Res.string.in_library_1 else Res.string.add_to_library),
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+            modifier = Modifier.weight(1f)
+        )
+        
+        // WebView button
         if (source is HttpSource) {
-            SecondaryActionButton(Icons.Default.Public, strings.localize(Res.string.webView), onWebView)
+            SecondaryActionButton(
+                icon = Icons.Default.Public,
+                onClick = onWebView,
+                contentDescription = localize(Res.string.webView)
+            )
         }
-        SecondaryActionButton(Icons.Default.SwapHoriz, strings.localize(Res.string.migrate), onMigrate)
+        
+        // Migrate button
+        SecondaryActionButton(
+            icon = Icons.Default.SwapHoriz,
+            onClick = onMigrate,
+            contentDescription = localizeHelper.localize(Res.string.migrate)
+        )
     }
 }
 
 @Composable
-private fun SecondaryActionButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    ReaderButtonSurface {
-        AppIconButton(imageVector = icon, contentDescription = label, onClick = onClick)
+private fun PrimaryActionButton(
+    title: String,
+    icon: ImageVector,
+    isActive: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (isActive) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        },
+        animationSpec = spring()
+    )
+    
+    val contentColor by animateColorAsState(
+        targetValue = if (isActive) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        },
+        animationSpec = spring()
+    )
+    
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(50.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = if (isActive) 3.dp else 1.dp,
+            pressedElevation = 6.dp
+        )
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun SecondaryActionButton(
+    icon: ImageVector,
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier.size(50.dp),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }

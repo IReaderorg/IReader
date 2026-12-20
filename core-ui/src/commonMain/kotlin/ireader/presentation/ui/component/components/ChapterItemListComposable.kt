@@ -8,12 +8,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import ireader.core.icons.Icons
+import ireader.core.icons.filled.Bookmark
+import ireader.core.icons.filled.CheckCircle
+import ireader.core.icons.filled.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,24 +27,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ireader.core.icons.Icons
-import ireader.core.icons.filled.AutoStories
-import ireader.core.icons.filled.Bookmark
-import ireader.core.icons.filled.Check
-import ireader.core.icons.filled.CheckCircle
-import ireader.core.icons.filled.Translate
 import ireader.domain.models.entities.Chapter
 import ireader.domain.models.prefs.PreferenceValues
 import ireader.domain.utils.extensions.asRelativeTimeString
 import ireader.domain.utils.extensions.toLocalDate
 import ireader.i18n.resources.*
+import ireader.i18n.resources.bookmarked
+import ireader.i18n.resources.cached
 import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -55,118 +53,153 @@ fun ChapterRow(
         showNumber: Boolean = true,
         hasTranslation: Boolean = false,
 ) {
-    val strings = requireNotNull(LocalLocalizeHelper.current)
-    val colors = MaterialTheme.colorScheme
-    val background = when {
-        isSelected -> colors.primaryContainer.copy(alpha = 0.8f)
-        isLastRead -> colors.primary.copy(alpha = 0.1f)
-        else -> Color.Transparent
+    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
+    // Use remember to cache computed values and minimize recomposition
+    val hasBookmark = remember(chapter.bookmark) { chapter.bookmark }
+    val hasTranslator = remember(chapter.translator) { chapter.translator.isNotBlank() }
+    val hasDateUpload = remember(chapter.dateUpload) { chapter.dateUpload > 0 }
+    
+    // Check if chapter has downloaded content
+    val isCached = remember(chapter.content) { 
+        chapter.content.isNotEmpty()
     }
-    val progress = when {
-        isLastRead -> strings.localize(Res.string.last_read)
-        chapter.read -> strings.localize(Res.string.read)
-        else -> strings.localize(Res.string.unread)
-    }
-    val subtitle = remember(chapter.dateUpload, chapter.translator) {
-        buildString {
-            if (chapter.dateUpload > 0) {
-                val date = chapter.dateUpload.toLocalDate().date
-                append(date.asRelativeTimeString(PreferenceValues.RelativeTime.Seconds))
-            }
-            if (chapter.translator.isNotBlank()) {
-                if (isNotEmpty()) append("  \u2022  ")
-                append(chapter.translator)
-            }
+    
+    // PERFORMANCE FIX: Use static background color instead of animated
+    // Animation on every row causes significant jank during scroll on low-end devices
+    // Get theme colors once
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
+    
+    // Calculate background color without animation - much faster
+    val backgroundColor = remember(isSelected, isLastRead, chapter.read, surfaceColor, primaryContainerColor, primaryColor, surfaceVariantColor) {
+        when {
+            isSelected -> primaryContainerColor.copy(alpha = 0.3f).compositeOver(surfaceColor)
+            isLastRead -> primaryColor.copy(alpha = 0.08f).compositeOver(surfaceColor)
+            chapter.read -> surfaceVariantColor.copy(alpha = 0.5f).compositeOver(surfaceColor)
+            else -> surfaceColor
         }
     }
+    
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)
-            .heightIn(min = 64.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(background)
-            .combinedClickable(
-                role = Role.Button,
-                onClick = onItemClick,
-                onLongClick = onLongClick
-            )
-            .semantics {
-                selected = isSelected
-                stateDescription = progress
-            }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .background(backgroundColor)
+            .combinedClickable(onClick = onItemClick, onLongClick = onLongClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        val numbered = showNumber && chapter.isRecognizedNumber
-        when {
-            isSelected -> Box(
-                modifier = Modifier.size(22.dp).background(colors.primary, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = colors.onPrimary
-                )
-            }
-            isLastRead -> Icon(
-                imageVector = Icons.Default.AutoStories,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = colors.primary
-            )
-            numbered -> Text(
-                text = chapter.number.toString().removeSuffix(".0"),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant,
+        // Bookmark indicator
+        if (hasBookmark) {
+            Icon(
+                imageVector = Icons.Default.Bookmark,
+                contentDescription = localizeHelper.localize(Res.string.bookmarked),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
             )
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val title = if (numbered && (isSelected || isLastRead)) {
-                "${chapter.number.toString().removeSuffix(".0")}.  ${chapter.name}"
-            } else chapter.name
+        
+        // Chapter content
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            // Chapter title with number - use remember for text building
+            val titleText = remember(chapter.number, chapter.name, showNumber) {
+                buildAnnotatedString {
+                    if (chapter.number != -1f && showNumber) {
+                        append("${chapter.number.toInt()}.  ")
+                    }
+                    append(chapter.name)
+                }
+            }
+            
             Text(
-                text = title,
+                titleText,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isLastRead || isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (isLastRead) FontWeight.SemiBold else FontWeight.Normal,
                 color = when {
-                    isSelected -> colors.onPrimaryContainer
-                    isLastRead -> colors.primary
-                    chapter.read -> colors.onSurfaceVariant.copy(alpha = 0.82f)
-                    else -> colors.onSurface
+                    isLastRead -> MaterialTheme.colorScheme.primary
+                    chapter.read -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) // Gray text for read chapters
+                    else -> LocalContentColor.current
                 },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 2
             )
-            val cached = chapter.content.isNotEmpty()
-            val hasIndicator = chapter.bookmark || cached || hasTranslation || isLoading
-            if (subtitle.isNotEmpty() || hasIndicator) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (subtitle.isNotEmpty()) {
-                        Text(
-                            text = subtitle,
-                            modifier = Modifier.weight(1f, fill = false),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+            
+            // Chapter metadata - use remember for subtitle building
+            val subtitleStr = remember(chapter.dateUpload, chapter.translator) {
+                buildAnnotatedString {
+                    if (hasDateUpload) {
+                        append(chapter.dateUpload.toLocalDate().date
+                            .asRelativeTimeString(PreferenceValues.RelativeTime.Seconds))
+                    }
+                    if (hasTranslator) {
+                        if (length > 0) append(" • ")
+                        append(chapter.translator)
+                    }
+                }
+            }
+            
+            if (subtitleStr.text.isNotBlank()) {
+                Text(
+                    subtitleStr,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (chapter.read) {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) // Gray text for read chapters
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant // Normal subtitle color
+                    }
+                )
+            }
+        }
+        
+        // Status indicators - only render if needed
+        if (isLoading || isCached || hasTranslation) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                if (isCached) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = localizeHelper.localize(Res.string.cached),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
-                    val icon = Modifier.size(16.dp)
-                    if (chapter.bookmark) {
-                        Icon(Icons.Default.Bookmark, strings.localize(Res.string.bookmarked), icon, colors.primary)
+                }
+                if (hasTranslation) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Translate,
+                            contentDescription = "Has translation",
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
-                    if (cached) {
-                        Icon(Icons.Default.CheckCircle, strings.localize(Res.string.cached), icon, colors.primary)
-                    }
-                    if (hasTranslation) {
-                        Icon(Icons.Default.Translate, strings.localize(Res.string.translated), icon, colors.tertiary)
-                    }
-                    if (isLoading) CircularProgressIndicator(icon, strokeWidth = 2.dp)
                 }
             }
         }

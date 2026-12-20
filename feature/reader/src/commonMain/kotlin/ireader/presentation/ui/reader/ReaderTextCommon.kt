@@ -202,14 +202,13 @@ internal data class TextStyleParams(
 }
 
 @Composable
-fun MainText(
+internal fun MainText(
+    modifier: Modifier,
     index: Int,
     page: Page,
-    preferences: ReaderTextPreferencesState,
-    modifier: Modifier = Modifier,
     isLastIndex: Boolean = false,
+    preferences: ReaderTextPreferencesState,
     translatedText: String? = null,
-    activeMatch: ChapterMatch? = null,
     onTranslateRequest: (String) -> Unit = {},
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
@@ -225,7 +224,6 @@ fun MainText(
                     isLastIndex = isLastIndex,
                     preferences = preferences,
                     translatedText = translatedText,
-                    activeMatch = activeMatch,
                     onTranslateRequest = onTranslateRequest,
                 )
             }
@@ -254,7 +252,7 @@ fun MainText(
 }
 
 @Composable
-fun MainText(
+internal fun MainText(
     modifier: Modifier,
     index: Int,
     page: Page,
@@ -288,25 +286,27 @@ internal fun StyleTextOptimized(
     isLastIndex: Boolean,
     preferences: ReaderTextPreferencesState,
     translatedText: String? = null,
-    activeMatch: ChapterMatch? = null,
     onTranslateRequest: (String) -> Unit = {},
 ) {
-    // Layout spacing must never become part of the selectable text or search offsets.
-    val paragraph = modifier.fillMaxWidth().padding(
-        top = (if (index == 0) preferences.topContentPadding else preferences.distanceBetweenParagraphs)
-            .coerceAtLeast(0).dp,
-        bottom = if (isLastIndex) preferences.bottomContentPadding.coerceAtLeast(0).dp else 0.dp,
-    )
-    val indent = (preferences.paragraphIndent / 2).coerceAtLeast(0)
-    val originalText = remember(page.text, index, indent) {
-        val text = if (index == 0) page.text.trimStart() else page.text
-        if (indent == 0 || text.isEmpty()) text else " ".repeat(indent) + text
+    val originalText = remember(
+        page.text,
+        index,
+        isLastIndex,
+        preferences.topContentPadding,
+        preferences.distanceBetweenParagraphs,
+        preferences.bottomContentPadding,
+        preferences.paragraphIndent
+    ) {
+        setText(
+            text = page.text,
+            index = index,
+            isLast = isLastIndex,
+            topContentPadding = preferences.topContentPadding,
+            contentPadding = preferences.distanceBetweenParagraphs,
+            bottomContentPadding = preferences.bottomContentPadding,
+            paragraphIndent = preferences.paragraphIndent
+        )
     }
-
-    val highlight = if (activeMatch?.paragraph == index) {
-        val start = page.text.length - originalText.length
-        activeMatch.inFragment(index, start, originalText.length)
-    } else null
 
     val styleParams = remember(
         preferences.fontSize,
@@ -339,10 +339,9 @@ internal fun StyleTextOptimized(
 
         ireader.presentation.ui.reader.components.BilingualText(
             originalText = originalText,
-            highlight = highlight,
             translatedText = translatedText,
             mode = bilingualMode,
-            modifier = paragraph,
+            modifier = modifier.fillMaxWidth(),
             fontSize = styleParams.fontSize.sp,
             fontFamily = styleParams.fontFamily,
             textAlign = mapTextAlign(styleParams.textAlignment).toComposeTextAlign(),
@@ -373,8 +372,8 @@ internal fun StyleTextOptimized(
         }
 
         Text(
-            text = bionicText.withMatch(highlight),
-            modifier = paragraph.readerShadow(preferences),
+            text = bionicText,
+            modifier = modifier.fillMaxWidth().readerShadow(preferences),
             fontSize = styleParams.fontSize.sp,
             fontFamily = styleParams.fontFamily,
             textAlign = mapTextAlign(styleParams.textAlignment).toComposeTextAlign(),
@@ -386,8 +385,7 @@ internal fun StyleTextOptimized(
     } else {
         SelectableTranslatableText(
             text = originalText,
-            highlight = highlight,
-            modifier = paragraph.readerShadow(preferences),
+            modifier = modifier.fillMaxWidth().readerShadow(preferences),
             fontSize = styleParams.fontSize.sp,
             fontFamily = styleParams.fontFamily,
             textAlign = mapTextAlign(styleParams.textAlignment).toComposeTextAlign(),
@@ -694,4 +692,49 @@ internal fun getHighlightColor(backgroundColor: Color): Color {
     } else {
         Color(0xFFFFEB3B).copy(alpha = 0.35f)
     }
+}
+
+internal fun setText(
+    text: String,
+    index: Int,
+    isLast: Boolean,
+    topContentPadding: Int,
+    bottomContentPadding: Int,
+    contentPadding: Int,
+    paragraphIndent: Int = 0,
+): String {
+    if (text.isEmpty()) {
+        return ""
+    }
+
+    val stringBuilder = StringBuilder()
+
+    if (index == 0 && topContentPadding > 0) {
+        stringBuilder.append("\n".repeat(topContentPadding.coerceAtLeast(0)))
+    }
+
+    val cleanedText = if (index == 0) {
+        text.trimStart()
+    } else {
+        text
+    }
+
+    val indentSpaces = if (paragraphIndent > 0) {
+        " ".repeat((paragraphIndent / 2).coerceAtLeast(0))
+    } else {
+        ""
+    }
+
+    stringBuilder.append(indentSpaces)
+    stringBuilder.append(cleanedText)
+
+    if (isLast && bottomContentPadding > 0) {
+        stringBuilder.append("\n".repeat(bottomContentPadding.coerceAtLeast(0)))
+    }
+
+    if (index > 0 && contentPadding > 0) {
+        stringBuilder.append("\n".repeat(contentPadding.coerceAtLeast(0)))
+    }
+
+    return stringBuilder.toString()
 }
