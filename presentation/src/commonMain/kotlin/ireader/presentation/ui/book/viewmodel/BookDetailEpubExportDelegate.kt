@@ -13,7 +13,6 @@ import ireader.domain.models.epub.ChapterExportSort
 import ireader.presentation.ui.book.components.EpubExportProgress
 import ireader.presentation.ui.book.components.ExportOptions
 import ireader.presentation.ui.book.components.Typography
-import ireader.presentation.ui.book.viewmodel.ChapterSort
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +28,6 @@ class BookDetailEpubExportDelegate(
     private val scope: CoroutineScope,
     private val bookProvider: () -> Book?,
     private val chaptersProvider: () -> List<Chapter>,
-    private val sortProvider: () -> ChapterSort,
     private val getTranslatedChapters: suspend (Long) -> List<TranslatedChapter>,
     private val createExportUri: suspend (title: String, author: String) -> String?,
     private val exportBookAsEpub: suspend (
@@ -104,17 +102,8 @@ class BookDetailEpubExportDelegate(
                     fontSize = 16,
                     useTranslatedContent = options.useTranslatedContent,
                     translationTargetLanguage = options.translationTargetLanguage,
-                    sortType = when (sortProvider().type) {
-                        ChapterSort.Type.Default -> ChapterExportSort.Default
-                        ChapterSort.Type.ByName -> ChapterExportSort.ByName
-                        ChapterSort.Type.BySource -> ChapterExportSort.BySource
-                        ChapterSort.Type.ByChapterNumber -> ChapterExportSort.ByChapterNumber
-                        ChapterSort.Type.DateFetched -> ChapterExportSort.DateFetched
-                        ChapterSort.Type.DateUpload -> ChapterExportSort.DateUpload
-                        ChapterSort.Type.Bookmark -> ChapterExportSort.Bookmark
-                        ChapterSort.Type.Read -> ChapterExportSort.Read
-                    },
-                    sortAscending = sortProvider().isAscending,
+                    sortType = options.sortType,
+                    sortAscending = options.sortAscending,
                 )
 
                 val totalChapters = if (options.selectedChapters.isEmpty()) {

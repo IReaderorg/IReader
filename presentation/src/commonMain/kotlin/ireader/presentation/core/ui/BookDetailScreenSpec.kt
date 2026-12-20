@@ -686,6 +686,7 @@ data class BookDetailScreenSpec constructor(
             ireader.presentation.ui.book.components.EpubExportDialog(
                 book = state.book,
                 chapters = state.chapters,
+                defaultSort = vm.sorting.value,
                 hasTranslations = vm.hasTranslationsForExport,
                 translationTargetLanguage = vm.translationExportTargetLanguage,
                 onExport = { options ->

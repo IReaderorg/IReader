@@ -17,10 +17,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
+import ireader.domain.models.epub.ChapterExportSort
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
 import ireader.presentation.core.PerformanceExposedDropdownMenu
+import ireader.presentation.ui.book.viewmodel.ChapterSort
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * Data class representing EPUB export options
@@ -32,7 +35,11 @@ data class ExportOptions(
     /** When true, export translated content instead of original content */
     val useTranslatedContent: Boolean = false,
     /** Target language for translated content */
-    val translationTargetLanguage: String = "en"
+    val translationTargetLanguage: String = "en",
+    /** Chapter sort order for the exported EPUB */
+    val sortType: ChapterExportSort = ChapterExportSort.Default,
+    /** Whether the chapter sort is ascending */
+    val sortAscending: Boolean = true,
 )
 
 /**
@@ -69,6 +76,7 @@ enum class Typography {
 fun EpubExportDialog(
     book: Book,
     chapters: List<Chapter>,
+    defaultSort: ChapterSort = ChapterSort.default,
     hasTranslations: Boolean = false,
     translationTargetLanguage: String = "en",
     onExport: (ExportOptions) -> Unit,
@@ -81,6 +89,10 @@ fun EpubExportDialog(
     var paragraphSpacing by remember { mutableStateOf(1.0f) }
     var chapterHeadingSize by remember { mutableStateOf(2.0f) }
     var typography by remember { mutableStateOf(Typography.DEFAULT) }
+    var sortType by remember { mutableStateOf(defaultSort.toChapterExportSort()) }
+    var sortAscending by remember { mutableStateOf(defaultSort.isAscending) }
+    var sortExpanded by remember { mutableStateOf(false) }
+    var sortDirectionExpanded by remember { mutableStateOf(false) }
     
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -177,6 +189,88 @@ fun EpubExportDialog(
                                     checked = useTranslatedContent,
                                     onCheckedChange = { useTranslatedContent = it }
                                 )
+                            }
+                        }
+                    }
+                    
+                    // Sort chapters
+                    item {
+                        Column {
+                            Text(
+                                text = localize(Res.string.sort),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            ExposedDropdownMenuBox(
+                                expanded = sortExpanded,
+                                onExpandedChange = { sortExpanded = it }
+                            ) {
+                                OutlinedTextField(
+                                    value = localize(sortType.toSortStringRes()),
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sortExpanded) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                )
+                                PerformanceExposedDropdownMenu(
+                                    expanded = sortExpanded,
+                                    onDismissRequest = { sortExpanded = false }
+                                ) {
+                                    ChapterExportSort.values().forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Text(localize(option.toSortStringRes())) },
+                                            onClick = {
+                                                sortType = option
+                                                sortExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = localize(Res.string.sort_direction),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Spacer(modifier = Modifier.width(16.dp))
+                                ExposedDropdownMenuBox(
+                                    expanded = sortDirectionExpanded,
+                                    onExpandedChange = { sortDirectionExpanded = it }
+                                ) {
+                                    OutlinedTextField(
+                                        value = if (sortAscending) localize(Res.string.ascending) else localize(Res.string.descending),
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sortDirectionExpanded) },
+                                        modifier = Modifier
+                                            .widthIn(min = 100.dp, max = 200.dp)
+                                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                    )
+                                    PerformanceExposedDropdownMenu(
+                                        expanded = sortDirectionExpanded,
+                                        onDismissRequest = { sortDirectionExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(localize(Res.string.ascending)) },
+                                            onClick = {
+                                                sortAscending = true
+                                                sortDirectionExpanded = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(localize(Res.string.descending)) },
+                                            onClick = {
+                                                sortAscending = false
+                                                sortDirectionExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -364,7 +458,9 @@ fun EpubExportDialog(
                                     typography = typography
                                 ),
                                 useTranslatedContent = useTranslatedContent,
-                                translationTargetLanguage = translationTargetLanguage
+                                translationTargetLanguage = translationTargetLanguage,
+                                sortType = sortType,
+                                sortAscending = sortAscending,
                             )
                             onExport(options)
                         },
@@ -378,3 +474,29 @@ fun EpubExportDialog(
         }
     }
 }
+
+/** Maps a [ChapterSort] to its corresponding [ChapterExportSort]. */
+private fun ChapterSort.toChapterExportSort(): ChapterExportSort =
+    when (type) {
+        ChapterSort.Type.Default -> ChapterExportSort.Default
+        ChapterSort.Type.ByName -> ChapterExportSort.ByName
+        ChapterSort.Type.BySource -> ChapterExportSort.BySource
+        ChapterSort.Type.ByChapterNumber -> ChapterExportSort.ByChapterNumber
+        ChapterSort.Type.DateFetched -> ChapterExportSort.DateFetched
+        ChapterSort.Type.DateUpload -> ChapterExportSort.DateUpload
+        ChapterSort.Type.Bookmark -> ChapterExportSort.Bookmark
+        ChapterSort.Type.Read -> ChapterExportSort.Read
+    }
+
+/** Returns the string resource for a [ChapterExportSort] display name. */
+private fun ChapterExportSort.toSortStringRes(): StringResource =
+    when (this) {
+        ChapterExportSort.Default -> Res.string.system_default
+        ChapterExportSort.ByName -> Res.string.by_name
+        ChapterExportSort.BySource -> Res.string.by_source
+        ChapterExportSort.ByChapterNumber -> Res.string.by_chapter_number
+        ChapterExportSort.DateFetched -> Res.string.date_fetched
+        ChapterExportSort.DateUpload -> Res.string.by_date_uploaded
+        ChapterExportSort.Bookmark -> Res.string.by_bookmark
+        ChapterExportSort.Read -> Res.string.by_date_read
+    }

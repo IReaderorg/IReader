@@ -198,7 +198,6 @@ class BookDetailViewModel(
         scope = scope,
         bookProvider = { book },
         chaptersProvider = { chapters },
-        sortProvider = { sorting.value },
         getTranslatedChapters = { getTranslatedChaptersByBookIdUseCase(it) },
         createExportUri = { title, author -> platformHelper.createEpubExportUri(title, author) },
         exportBookAsEpub = { bookId, uri, opts, onProgress ->
