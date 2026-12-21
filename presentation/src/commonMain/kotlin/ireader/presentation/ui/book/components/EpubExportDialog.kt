@@ -209,7 +209,9 @@ fun EpubExportDialog(
                                     value = localize(sortType.toSortStringRes()),
                                     onValueChange = {},
                                     readOnly = true,
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sortExpanded) },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = sortExpanded)
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -243,10 +245,16 @@ fun EpubExportDialog(
                                     onExpandedChange = { sortDirectionExpanded = it }
                                 ) {
                                     OutlinedTextField(
-                                        value = if (sortAscending) localize(Res.string.ascending) else localize(Res.string.descending),
+                                        value = if (sortAscending) {
+                                            localize(Res.string.ascending)
+                                        } else {
+                                            localize(Res.string.descending)
+                                        },
                                         onValueChange = {},
                                         readOnly = true,
-                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sortDirectionExpanded) },
+                                        trailingIcon = {
+                                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = sortDirectionExpanded)
+                                        },
                                         modifier = Modifier
                                             .widthIn(min = 100.dp, max = 200.dp)
                                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)

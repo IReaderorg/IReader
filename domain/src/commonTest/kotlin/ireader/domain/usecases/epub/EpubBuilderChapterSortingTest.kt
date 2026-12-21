@@ -8,7 +8,6 @@ import ireader.domain.models.entities.Chapter
 import ireader.domain.models.epub.ChapterExportSort
 import ireader.domain.models.epub.ExportOptions
 import java.io.BufferedReader
-import java.io.File
 import java.io.InputStreamReader
 import java.util.zip.ZipFile
 import kotlin.test.ExperimentalKotlinTestApi
@@ -19,6 +18,8 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.runBlocking
 import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
 
 /**
  * Regression test: chapters must be exported in the configured sort order regardless of
@@ -80,10 +81,10 @@ class EpubBuilderChapterSortingTest {
         builder: EpubBuilder,
         chapters: List<Chapter>,
         sortType: ChapterExportSort,
-        tempDir: File,
+        tempDir: Path,
         sortAscending: Boolean = true,
     ): List<String> {
-        val outputFile = File(tempDir, "export.epub")
+        val outputFile = tempDir / "export.epub"
         val result = builder.createEpub(
             book = book,
             chapters = chapters,
@@ -93,17 +94,18 @@ class EpubBuilderChapterSortingTest {
                 sortType = sortType,
                 sortAscending = sortAscending,
             ),
-            outputUri = outputFile.absolutePath,
+            outputUri = outputFile.toString(),
         )
         assertTrue(result.isSuccess) { "Export failed: ${result.exceptionOrNull()?.message}" }
-        assertTrue(outputFile.exists())
-        return ZipFile(outputFile).use { extractTitles(it) }
+        assertTrue(FileSystem.SYSTEM.exists(outputFile))
+        return ZipFile(outputFile.toString()).use { extractTitles(it) }
     }
 
-    private fun createTempDir(): File {
-        return File(System.getProperty("java.io.tmpdir")).resolve("epub_sort_test_${Clock.System.now().toEpochMilliseconds()}").also { dir ->
-            dir.mkdirs()
-        }
+    private fun createTempDir(): Path {
+        val tempDir = System.getProperty("java.io.tmpdir")
+            .toPath() / "epub_sort_test_${Clock.System.now().toEpochMilliseconds()}"
+        FileSystem.SYSTEM.createDirectories(tempDir)
+        return tempDir
     }
 
     @Test
