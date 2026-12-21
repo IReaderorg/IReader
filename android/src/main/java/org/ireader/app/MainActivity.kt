@@ -47,6 +47,7 @@ import ireader.i18n.SHORTCUTS.SHORTCUT_DOWNLOAD
 import ireader.i18n.SHORTCUTS.SHORTCUT_DOWNLOADS
 import ireader.i18n.SHORTCUTS.SHORTCUT_HISTORY
 import ireader.i18n.SHORTCUTS.SHORTCUT_LIBRARY
+import ireader.i18n.SHORTCUTS.SHORTCUT_LIBRARY_UPDATE_ERRORS
 import ireader.i18n.SHORTCUTS.SHORTCUT_READER
 import ireader.i18n.SHORTCUTS.SHORTCUT_SEARCH
 import ireader.i18n.SHORTCUTS.SHORTCUT_TTS
@@ -433,6 +434,12 @@ class MainActivity : ComponentActivity(), SecureActivityDelegate by SecureActivi
             }
             SHORTCUT_DOWNLOADS -> {
                 navController.navigate(NavigationRoutes.downloader) {
+                    launchSingleTop = true
+                }
+                true
+            }
+            SHORTCUT_LIBRARY_UPDATE_ERRORS -> {
+                navController.navigate(NavigationRoutes.libraryUpdateErrors) {
                     launchSingleTop = true
                 }
                 true

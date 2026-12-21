@@ -140,6 +140,7 @@ actual val DomainModule = module {
     single <TTSStateImpl> { ireader.domain.services.tts_service.TTSStateImpl() }
 
     factory  { ireader.domain.usecases.services.StartDownloadServicesUseCase(get()) }
+    single { ireader.domain.services.library_update_service.LibraryUpdateErrorStore(get()) }
     factory  { ireader.domain.usecases.services.StartLibraryUpdateServicesUseCase(get()) }
     factory  { ireader.domain.usecases.services.StartTTSServicesUseCase(get()) }
     factory  {

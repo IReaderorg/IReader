@@ -29,6 +29,7 @@ import ireader.i18n.resources.library_screen_label
 import ireader.presentation.core.IModalSheets
 import ireader.presentation.core.LocalNavigator
 import ireader.presentation.core.LocalVisibleTabIndex
+import ireader.presentation.core.NavigationRoutes
 import ireader.presentation.core.MainStarterScreen
 import ireader.presentation.core.navigateTo
 import ireader.presentation.ui.component.IScaffold
@@ -164,6 +165,9 @@ object LibraryScreenSpec {
                         onUpdateLibrary = { vm.updateLibrary() },
                         onUpdateAllBooks = { vm.updateAllBooks() },
                         onUpdateCategory = { vm.showUpdateCategoryDialog() },
+                        onLibraryUpdateErrors = {
+                            navController.navigate(NavigationRoutes.libraryUpdateErrors)
+                        },
                         onImportEpub = { vm.setShowImportEpubDialog(true) },
                         onImportPdf = { vm.setShowImportPdfDialog(true) },
                         onBrowseOpds = { showOpds = true },

@@ -99,6 +99,7 @@ actual val DomainModule: Module = module {
     // - StartLibraryUpdateServicesUseCase: Uses runLibraryUpdateService with all required dependencies
     // - StartTTSServicesUseCase: Full TTS with chapter reading, paragraph navigation, and remote controls
     single { StartDownloadServicesUseCase() }
+    single { ireader.domain.services.library_update_service.LibraryUpdateErrorStore(get()) }
     single { StartLibraryUpdateServicesUseCase() }
     single { StartTTSServicesUseCase() }
     single {
