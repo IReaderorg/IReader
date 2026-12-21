@@ -8,6 +8,7 @@ import ireader.domain.utils.extensions.launchIO
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import ireader.domain.services.library_update_service.LibraryUpdateErrorStore
 
 
 actual class StartLibraryUpdateServicesUseCase(
@@ -17,6 +18,7 @@ private val remoteUseCases: RemoteUseCases ,
 private val getLocalCatalog: GetLocalCatalog ,
 private val insertUseCases: ireader.domain.usecases.local.LocalInsertUseCases ,
 private val notificationManager: PlatformNotificationManager,
+private val errorStore: LibraryUpdateErrorStore,
 )  {
 
     private val workerJob = Job()
@@ -49,7 +51,8 @@ private val notificationManager: PlatformNotificationManager,
                 forceUpdate = forceUpdate,
                 getBookUseCases = getBookUseCases,
                 getChapterUseCase = getChapterUseCase,
-                getLocalCatalog = getLocalCatalog
+                getLocalCatalog = getLocalCatalog,
+                errorStore = errorStore
             )
         }
     }

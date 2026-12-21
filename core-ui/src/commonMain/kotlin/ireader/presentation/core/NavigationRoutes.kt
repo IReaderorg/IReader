@@ -84,6 +84,7 @@ object NavigationRoutes {
     const val legadoSourceImport = "legadoSourceImport"
     const val PLUGIN_DETAILS = "pluginDetails/{pluginId}"
     const val PLUGIN_DETAILS_BASE = "pluginDetails"
+    const val libraryUpdateErrors = "libraryUpdateErrors"
     const val pluginManagement = "pluginManagement"
     const val quoteCreation = "quoteCreation"
     const val myQuotes = "myQuotes"
@@ -204,3 +205,4 @@ object NavigationRoutes {
     const val SOURCE_DETAIL_BASE = "sourceDetail"
     const val SOURCE_MIGRATION_BASE = "sourceMigration"
 }
+

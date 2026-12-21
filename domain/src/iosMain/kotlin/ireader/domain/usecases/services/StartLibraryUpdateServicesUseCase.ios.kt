@@ -7,6 +7,7 @@ import kotlinx.coroutines.*
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import ireader.domain.catalogs.interactor.GetLocalCatalog
+import ireader.domain.services.library_update_service.LibraryUpdateErrorStore
 import ireader.domain.services.library_update_service.runLibraryUpdateService
 import ireader.domain.usecases.remote.RemoteUseCases
 import ireader.domain.notification.PlatformNotificationManager
@@ -32,6 +33,7 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
     private val getLocalCatalog: GetLocalCatalog by inject()
     private val insertUseCases: ireader.domain.usecases.local.LocalInsertUseCases by inject()
     private val notificationManager: PlatformNotificationManager by inject()
+    private val errorStore: LibraryUpdateErrorStore by inject()
     
     private var updateJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -115,7 +117,8 @@ actual class StartLibraryUpdateServicesUseCase : KoinComponent {
                     },
                     onCancel = { error ->
                         ireader.core.log.Log.debug { "[LibraryUpdate] Cancelled: ${error.message}" }
-                    }
+                    },
+                    errorStore = errorStore
                 )
                 
                 ireader.core.log.Log.debug { "[LibraryUpdate] Library update finished with result: $result" }

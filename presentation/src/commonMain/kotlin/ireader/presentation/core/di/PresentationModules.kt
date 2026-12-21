@@ -9,6 +9,7 @@ import ireader.presentation.di.syncPresentationModule
 import ireader.presentation.ui.book.viewmodel.BookDetailViewModel
 import ireader.presentation.ui.home.explore.viewmodel.ExploreViewModel
 import ireader.presentation.ui.home.history.viewmodel.HistoryViewModel
+import ireader.presentation.ui.home.library.updateerrors.LibraryUpdateErrorsViewModel
 import ireader.presentation.ui.home.library.viewmodel.LibraryViewModel
 import ireader.presentation.ui.home.sources.settings.BrowseSettingsViewModel
 import ireader.presentation.ui.home.sources.extension.ExtensionViewModel
@@ -99,6 +100,7 @@ val PresentationModules = module {
             changeNotifier = getOrNull()       // Signals when books change (for pagination reload)
         )
     }
+    factory { LibraryUpdateErrorsViewModel(get()) }
     // ExtensionViewModel - Simplified with ExtensionUseCases aggregate (Requirements: 1.3, 1.4, 1.5)
     // Reduced from 17 parameters to 5 using ExtensionUseCases aggregate
     factory { 

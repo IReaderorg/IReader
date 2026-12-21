@@ -1,19 +1,14 @@
 package ireader.presentation.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import ireader.core.icons.Icons
-import ireader.core.icons.automirrored.filled.MenuBook
 import ireader.core.icons.automirrored.outlined.Help
 import ireader.core.icons.automirrored.outlined.Label
-import ireader.core.icons.filled.AccountCircle
-import ireader.core.icons.filled.Info
-import ireader.core.icons.filled.Palette
 import ireader.core.icons.filled.People
 import ireader.core.icons.filled.Pets
 import ireader.core.icons.filled.Star
@@ -23,8 +18,6 @@ import ireader.core.icons.outlined.Favorite
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,316 +32,276 @@ import ireader.i18n.Images.incognito
 import ireader.i18n.localize
 import ireader.i18n.resources.Res
 import ireader.i18n.resources.*
-import ireader.presentation.ui.component.components.LogoHeader
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import ireader.i18n.Images.eternityLight
+import ireader.presentation.ui.component.animations.animateColorAsState
+import ireader.presentation.ui.component.animations.tween
+import ireader.presentation.ui.settings.components.SettingsSwitchItem
 import ireader.presentation.ui.component.components.PreferenceRow
-import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.presentation.ui.settings.components.SettingsItem
 import ireader.presentation.ui.settings.components.SettingsSectionHeader
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.State
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreScreen(
-    modifier: Modifier = Modifier,
-    vm: MainSettingScreenViewModel,
+    incognitoEnabled: Boolean,
+    cloudEnabled: Boolean,
+    onIncognitoChange: (Boolean) -> Unit,
     onDownloadScreen: () -> Unit,
     onBackupScreen: () -> Unit,
     onCategory: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
     onHelp: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLibraryUpdateErrors: () -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
+    windowInsets: WindowInsets = WindowInsets.safeDrawing,
     onDonation: () -> Unit = {},
     onWeb3Profile: () -> Unit = {},
     onCommunityHub: () -> Unit = {},
     onReadingBuddy: () -> Unit = {},
     onSpiritStoneShop: () -> Unit = {},
 ) {
-    val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
-
-    // Create list state with saved position from ViewModel
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = vm.savedScrollIndex,
-        initialFirstVisibleItemScrollOffset = vm.savedScrollOffset
-    )
-
-    // Save scroll position to ViewModel when it changes (with debounce to avoid too many saves)
-    androidx.compose.runtime.LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
-        kotlinx.coroutines.delay(100) // Debounce to avoid saving on every pixel
-        vm.saveScrollPosition(
-            listState.firstVisibleItemIndex,
-            listState.firstVisibleItemScrollOffset
-        )
-    }
-    
-    // Save position when leaving the screen
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose {
-            vm.saveScrollPosition(
-                listState.firstVisibleItemIndex,
-                listState.firstVisibleItemScrollOffset
-            )
-        }
-    }
-    
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.windowInsetsPadding(windowInsets),
         state = listState,
-        contentPadding = PaddingValues(bottom = 24.dp)
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        // App Logo and Header
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                LogoHeader()
-            }
+        item(key = "header") { MoreHeader() }
+        item(key = "preferences") {
+            MorePreferences(incognitoEnabled, onIncognitoChange, onSettings)
         }
-        
-        // Profile Section
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                    .padding(16.dp)
-            ) {
-                // App Name
-                Text(
-                    text = localizeHelper.localize(Res.string.website),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                
-                Spacer(modifier = Modifier.height(8.dp))
-                
-                // App Description
-                Text(
-                    text = localizeHelper.localize(Res.string.your_personal_book_reading_companion),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Incognito Mode Switch with enhanced UI
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(if (vm.incognitoMode.value) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface)
-                        .clickable { vm.incognitoMode.value = !vm.incognitoMode.value }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Incognito Icon in a circle
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (vm.incognitoMode.value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = incognito(),
-                            contentDescription = null,
-                            tint = if (vm.incognitoMode.value) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
-                        )
-                    }
-                    
-                    Spacer(modifier = Modifier.width(16.dp))
-                    
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = localize(Res.string.pref_incognito_mode),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (vm.incognitoMode.value) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                        )
-                        
-                        Spacer(modifier = Modifier.height(2.dp))
-                        
-                        Text(
-                            text = localize(Res.string.pref_incognito_mode_summary),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (vm.incognitoMode.value) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    
-                    Switch(
-                        checked = vm.incognitoMode.value,
-                        onCheckedChange = { vm.incognitoMode.value = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.primary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-                            checkedIconColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    )
-                }
-            }
+        item(key = "library") {
+            LibraryTools(onDownloadScreen, onCategory, onLibraryUpdateErrors, onBackupScreen)
         }
-        
-        // Profile Section
+        item(key = "profile") {
+            AccountTools(cloudEnabled, onWeb3Profile, onReadingBuddy, onCommunityHub, onSpiritStoneShop)
+        }
+        item(key = "support") {
+            SupportTools(onAbout, onHelp, onDonation)
+        }
+    }
+}
+
+@Composable
+private fun MorePreferences(
+    incognitoEnabled: Boolean,
+    onIncognitoChange: (Boolean) -> Unit,
+    onSettings: () -> Unit
+) {
+    MoreGroup {
         item {
-            SettingsSectionHeader(
-                title = localizeHelper.localize(Res.string.account),
-                icon = Icons.Filled.AccountCircle
+            val colors = MaterialTheme.colorScheme
+            val incognitoColor by animateColorAsState(
+                targetValue = if (incognitoEnabled) colors.primaryContainer else colors.surfaceContainerLow,
+                animationSpec = tween(160),
+                label = "Incognito mode"
+            )
+            SettingsSwitchItem(
+                title = localize(Res.string.pref_incognito_mode),
+                description = localize(Res.string.pref_incognito_mode_summary),
+                icon = incognito(),
+                checked = incognitoEnabled,
+                onCheckedChange = onIncognitoChange,
+                modifier = Modifier.background(incognitoColor)
             )
         }
-        
         item {
             SettingsItem(
-                title = localizeHelper.localize(Res.string.profile_sync),
-                description = localizeHelper.localize(Res.string.profile_sync_description),
+                title = localize(Res.string.settings),
+                description = localize(Res.string.settings_description),
+                icon = Icons.Outlined.Settings,
+                onClick = onSettings
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryTools(
+    onDownloadScreen: () -> Unit,
+    onCategory: () -> Unit,
+    onLibraryUpdateErrors: () -> Unit,
+    onBackupScreen: () -> Unit
+) {
+    SettingsSectionHeader(title = localize(Res.string.library_management))
+    MoreGroup {
+        item {
+            SettingsItem(
+                title = localize(Res.string.downloads),
+                description = localize(Res.string.download_description),
+                icon = Icons.Outlined.Download,
+                onClick = onDownloadScreen
+            )
+        }
+        item {
+            SettingsItem(
+                title = localize(Res.string.category),
+                description = localize(Res.string.category_description),
+                icon = Icons.AutoMirrored.Outlined.Label,
+                onClick = onCategory
+            )
+        }
+        item {
+            SettingsItem(
+                title = localize(Res.string.library_update_errors),
+                description = localize(Res.string.library_update_errors_description),
+                icon = Icons.Outlined.NewReleases,
+                onClick = onLibraryUpdateErrors
+            )
+        }
+        item {
+            SettingsItem(
+                title = localize(Res.string.backup_and_restore),
+                description = localize(Res.string.backup_and_restore_description),
+                icon = Icons.Outlined.SettingsBackupRestore,
+                onClick = onBackupScreen
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccountTools(
+    cloudEnabled: Boolean,
+    onWeb3Profile: () -> Unit,
+    onReadingBuddy: () -> Unit,
+    onCommunityHub: () -> Unit,
+    onSpiritStoneShop: () -> Unit
+) {
+    SettingsSectionHeader(title = localize(Res.string.account))
+    MoreGroup {
+        item {
+            SettingsItem(
+                title = localize(Res.string.profile_sync),
+                description = localize(Res.string.profile_sync_description),
                 icon = Icons.Outlined.AccountCircle,
                 onClick = onWeb3Profile
             )
         }
-        
-        // Community Hub Section (only visible when Supabase is enabled)
-        if (vm.supabaseEnabled.value) {
-            item {
-                SettingsSectionHeader(
-                    title = localizeHelper.localize(Res.string.community),
-                    icon = Icons.Filled.People
-                )
-            }
-            
-            item {
-                SettingsItem(
-                    title = localizeHelper.localize(Res.string.community),
-                    description = localizeHelper.localize(Res.string.community_description),
-                    icon = Icons.Filled.People,
-                    onClick = onCommunityHub
-                )
-            }
-        }
-
-        // Reading Hub Section
-        item {
-            SettingsSectionHeader(
-                title = localizeHelper.localize(Res.string.reading_hub),
-                icon = Icons.Filled.Pets
-            )
-        }
-        
         item {
             SettingsItem(
-                title = localizeHelper.localize(Res.string.reading_hub),
-                description = localizeHelper.localize(Res.string.reading_hub_description),
+                title = localize(Res.string.reading_hub),
+                description = localize(Res.string.reading_hub_description),
                 icon = Icons.Filled.Pets,
                 onClick = onReadingBuddy
             )
         }
-        
-        // Spirit Stone Shop
-        if (vm.supabaseEnabled.value) {
+        if (cloudEnabled) {
             item {
                 SettingsItem(
-                    title = localizeHelper.localize(Res.string.spirit_stone_shop),
-                    description = localizeHelper.localize(Res.string.spirit_stone_shop_description),
+                    title = localize(Res.string.community),
+                    description = localize(Res.string.community_description),
+                    icon = Icons.Filled.People,
+                    onClick = onCommunityHub
+                )
+            }
+            item {
+                SettingsItem(
+                    title = localize(Res.string.spirit_stone_shop),
+                    description = localize(Res.string.spirit_stone_shop_description),
                     icon = Icons.Filled.Star,
                     onClick = onSpiritStoneShop
                 )
             }
         }
-        
-        // Library Management Section
-        item {
-            SettingsSectionHeader(
-                title = localizeHelper.localize(Res.string.library_management),
-                icon = Icons.AutoMirrored.Filled.MenuBook
-            )
-        }
-        
-        item {
-            SettingsItem(
-                title = localizeHelper.localize(Res.string.download),
-                description = localizeHelper.localize(Res.string.download_description),
-                icon = Icons.Outlined.Download,
-                onClick = onDownloadScreen
-            )
-        }
-        
+    }
+}
+
+@Composable
+private fun SupportTools(
+    onAbout: () -> Unit,
+    onHelp: () -> Unit,
+    onDonation: () -> Unit
+) {
+    SettingsSectionHeader(title = localize(Res.string.information_support))
+    MoreGroup {
         item {
             SettingsItem(
-                title = localizeHelper.localize(Res.string.backup_and_restore),
-                description = localizeHelper.localize(Res.string.backup_and_restore_description),
-                icon = Icons.Outlined.SettingsBackupRestore,
-                onClick = onBackupScreen
-            )
-        }
-        
-        item {
-            SettingsItem(
-                title = localizeHelper.localize(Res.string.category),
-                description = localizeHelper.localize(Res.string.category_description),
-                icon = Icons.AutoMirrored.Outlined.Label,
-                onClick = onCategory
-            )
-        }
-        
-        // Appearance & Settings Section
-        item {
-            SettingsSectionHeader(
-                title = localizeHelper.localize(Res.string.appearance_settings),
-                icon = Icons.Filled.Palette
-            )
-        }
-        
-        item {
-            SettingsItem(
-                title = localizeHelper.localize(Res.string.settings),
-                description = localizeHelper.localize(Res.string.settings_description),
-                icon = Icons.Outlined.Settings,
-                onClick = onSettings
-            )
-        }
-        
-        // Information & Support Section
-        item {
-            SettingsSectionHeader(
-                title = localizeHelper.localize(Res.string.information_support),
-                icon = Icons.Filled.Info
-            )
-        }
-        
-        item {
-            SettingsItem(
-                title = localizeHelper.localize(Res.string.about),
-                description = localizeHelper.localize(Res.string.about_description),
+                title = localize(Res.string.about),
+                description = localize(Res.string.about_description),
                 icon = Icons.Outlined.Info,
                 onClick = onAbout
             )
         }
-        
         item {
             SettingsItem(
-                title = localizeHelper.localize(Res.string.help),
-                description = localizeHelper.localize(Res.string.help_description),
+                title = localize(Res.string.help),
+                description = localize(Res.string.help_description),
                 icon = Icons.AutoMirrored.Outlined.Help,
                 onClick = onHelp
             )
         }
-
-        
         item {
             SettingsItem(
-                title = localizeHelper.localize(Res.string.support_development),
-                description = localizeHelper.localize(Res.string.support_development_description),
+                title = localize(Res.string.support_development),
+                description = localize(Res.string.support_development_description),
                 icon = Icons.Outlined.Favorite,
                 onClick = onDonation
             )
+        }
+    }
+}
+
+@Composable
+private fun MoreHeader() {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = eternityLight(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(48.dp)
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = localize(Res.string.website),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = localize(Res.string.your_personal_book_reading_companion),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private class MoreGroupScope {
+    val rows = mutableListOf<@Composable () -> Unit>()
+
+    fun item(content: @Composable () -> Unit) {
+        rows += content
+    }
+}
+
+@Composable
+private fun MoreGroup(content: MoreGroupScope.() -> Unit) {
+    val rows = MoreGroupScope().apply(content).rows
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    )
+                }
+                row()
+            }
         }
     }
 }
@@ -368,7 +321,7 @@ fun SetupLayout(
     LazyColumn(
         modifier = if (padding != null) modifier.padding(padding) else modifier,
     ) {
-        items.map {
+        items.forEach {
             item {
                 PreferenceRow(
                     title = localize(it.titleRes),

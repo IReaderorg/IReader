@@ -712,6 +712,10 @@
     <string name="export_epub">Export ePub</string>
     <string name="update_library">Update Library</string>
     <string name="update_all_books">Update All Books</string>
+    <string name="library_update_errors">Library update errors</string>
+    <string name="library_update_errors_description">View errors from library updates</string>
+    <string name="library_update_errors_count">Library update errors (%1$d)</string>
+    <string name="no_library_update_errors">No library update errors</string>
     <string name="update_category">Update Category</string>
     <string name="import_epub">Import EPUB</string>
     <string name="import_pdf">Import PDF</string>
@@ -3568,3 +3572,4 @@
     <string name="chatgpt_webview_is_only_available_on_android">ChatGPT WebView is only available on Android</string>
     <string name="this_feature_uses_a_webview_to_log_into_chatgpt">This feature uses a WebView to log into ChatGPT directly</string>
 </resources>
+

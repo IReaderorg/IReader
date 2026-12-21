@@ -31,6 +31,7 @@ import ireader.presentation.core.ui.FontScreenSpec
 import ireader.presentation.core.ui.GeneralScreenSpec
 import ireader.presentation.core.ui.GlobalSearchScreenSpec
 import ireader.presentation.core.ui.GoogleDriveBackupScreenSpec
+import ireader.presentation.core.ui.LibraryUpdateErrorsScreenSpec
 import ireader.presentation.core.ui.ReaderScreenSpec
 import ireader.presentation.core.ui.ReaderSettingSpec
 import ireader.presentation.core.ui.RepositoryAddScreenSpec
@@ -113,6 +114,9 @@ fun CommonNavHost(
         }
         composable(NavigationRoutes.cloudBackup) {
             CloudBackupScreenSpec().Content()
+        }
+        composable(NavigationRoutes.libraryUpdateErrors) {
+            LibraryUpdateErrorsScreenSpec().Content()
         }
         composable(NavigationRoutes.googleDriveBackup) {
             GoogleDriveBackupScreenSpec().Content()
@@ -757,3 +761,4 @@ private fun String.decodeUrlParam(): String {
         .replace("%2F", "/")
         .replace("%20", " ")
 }
+

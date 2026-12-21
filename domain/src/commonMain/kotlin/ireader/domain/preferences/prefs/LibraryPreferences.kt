@@ -8,6 +8,8 @@ import ireader.domain.models.library.LibrarySort
 import ireader.domain.models.library.deserialize
 import ireader.domain.models.library.deserializeList
 import ireader.domain.models.library.serialize
+import ireader.domain.models.updates.LibraryUpdateErrorRecord
+import kotlinx.serialization.builtins.ListSerializer
 
 class LibraryPreferences(private val preferenceStore: PreferenceStore) {
 
@@ -74,26 +76,15 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
         return preferenceStore.getBoolean("show_count_in_category", true)
     }
 
-    /**
-     * Default columns for portrait mode.
-     * - Phone: 3 columns (better than 2 for most content)
-     * - Tablet/Desktop: Will be overridden by adaptive logic in UI
-     */
-    fun columnsInPortrait(): Preference<Int> {
-        return preferenceStore.getInt("columns_portrait", 3)
-    }
+    // An absent setting follows the current device. Existing explicit counts keep their original keys.
+    fun columnsInPortrait() = preferenceStore.getInt("columns_portrait", AUTO_COLUMNS)
+    fun columnsInLandscape() = preferenceStore.getInt("columns_landscape", AUTO_COLUMNS)
+    fun columnsInPortraitCompact() = preferenceStore.getInt("columns_portrait_compact", AUTO_COLUMNS)
 
-    /**
-     * Default columns for landscape mode.
-     * - Phone landscape: 5 columns
-     * - Tablet/Desktop: Will be overridden by adaptive logic in UI
-     */
-    fun columnsInLandscape(): Preference<Int> {
-        return preferenceStore.getInt("columns_landscape", 5)
-    }
-    
-    fun columnsInPortraitCompact(): Preference<Int> {
-        return preferenceStore.getInt("columns_portrait_compact", 3)
+    fun gridColumns(landscape: Boolean, compact: Boolean = false): Preference<Int> = when {
+        landscape -> columnsInLandscape()
+        compact -> columnsInPortraitCompact().takeIf { it.isSet() } ?: columnsInPortrait()
+        else -> columnsInPortrait()
     }
 
     // Badge preferences
@@ -102,7 +93,7 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
     }
 
     fun showUnreadChaptersBadge(): Preference<Boolean> {
-        return preferenceStore.getBoolean("show_unread_chapters_badge", true)
+        return preferenceStore.getBoolean("show_unread_chapters_badge", unreadBadges().get())
     }
 
     fun showLocalMangaBadge(): Preference<Boolean> {
@@ -127,5 +118,27 @@ class LibraryPreferences(private val preferenceStore: PreferenceStore) {
 
     fun showResumeReadingCard(): Preference<Boolean> {
         return preferenceStore.getBoolean("show_resume_reading_card", false)
+    }
+
+    fun libraryUpdateErrors(): Preference<List<LibraryUpdateErrorRecord>> {
+        return preferenceStore.getJsonObject(
+            "library_update_errors",
+            emptyList(),
+            ListSerializer(LibraryUpdateErrorRecord.serializer())
+        )
+    }
+
+    fun libraryUpdateNotifications(): Preference<Boolean> {
+        return preferenceStore.getBoolean("library_update_notifications", true)
+    }
+
+    companion object {
+        const val AUTO_COLUMNS = 0
+
+        fun resolveColumns(saved: Int, largeScreen: Boolean): Int = when {
+            saved > 0 -> saved
+            largeScreen -> AUTO_COLUMNS
+            else -> 2
+        }
     }
 }

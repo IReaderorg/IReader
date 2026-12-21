@@ -139,6 +139,9 @@ actual val DomainModule: Module = module {
         )
     }
     
+    single<ireader.domain.services.library_update_service.LibraryUpdateErrorStore> {
+        ireader.domain.services.library_update_service.LibraryUpdateErrorStore(get())
+    }
     single<StartLibraryUpdateServicesUseCase> {
         StartLibraryUpdateServicesUseCase(
             getBookUseCases = get(),
@@ -146,7 +149,8 @@ actual val DomainModule: Module = module {
             remoteUseCases = get(),
             getLocalCatalog = get(),
             insertUseCases = get(),
-            notificationManager = get()
+            notificationManager = get(),
+            errorStore = get()
         )
     }
     

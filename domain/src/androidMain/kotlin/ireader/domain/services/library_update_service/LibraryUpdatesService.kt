@@ -1,6 +1,7 @@
 package ireader.domain.services.library_update_service
 import ireader.domain.utils.DrawableResources
 
+import android.app.PendingIntent
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
@@ -8,8 +9,12 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import ireader.domain.catalogs.interactor.GetLocalCatalog
 import ireader.domain.notification.NotificationsIds
+import ireader.domain.notification.flags
 import ireader.domain.usecases.remote.RemoteUseCases
+import ireader.domain.utils.extensions.launchMainActivityIntent
+import ireader.i18n.SHORTCUTS
 import ireader.domain.notification.PlatformNotificationManager
+import ireader.domain.services.library_update_service.LibraryUpdateErrorStore
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.time.ExperimentalTime
@@ -25,6 +30,7 @@ class LibraryUpdatesService(
     private val getLocalCatalog: GetLocalCatalog by inject()
     private val insertUseCases: ireader.domain.usecases.local.LocalInsertUseCases by inject()
     private val notificationManager: PlatformNotificationManager by inject()
+    private val errorStore: LibraryUpdateErrorStore by inject()
 
     companion object {
         const val LibraryUpdateTag = "Library_Update_SERVICE"
@@ -51,6 +57,31 @@ class LibraryUpdatesService(
             }
         val forceUpdate = inputData.getBoolean(FORCE_UPDATE, false)
         val result = runLibraryUpdateService(
+            onErrors = { count ->
+                val intent = launchMainActivityIntent(applicationContext).apply {
+                    action = SHORTCUTS.SHORTCUT_LIBRARY_UPDATE_ERRORS
+                }
+                val pendingIntent = PendingIntent.getActivity(
+                    applicationContext,
+                    0,
+                    intent,
+                    flags
+                )
+                notificationManager.showPlatformNotification(
+                    NotificationsIds.ID_LIBRARY_UPDATE_ERRORS,
+                    NotificationCompat.Builder(
+                        applicationContext,
+                        NotificationsIds.CHANNEL_LIBRARY_ERROR
+                    ).apply {
+                        setContentTitle("Library update errors ($count)")
+                        setContentText("Tap to view details")
+                        setSmallIcon(DrawableResources.ic_update)
+                        priority = NotificationCompat.PRIORITY_DEFAULT
+                        setAutoCancel(true)
+                        setContentIntent(pendingIntent)
+                    }.build()
+                )
+            },
             onCancel = {e ->
                 notificationManager.showPlatformNotification(
                     NotificationsIds.ID_LIBRARY_ERROR,
@@ -109,7 +140,8 @@ class LibraryUpdatesService(
             forceUpdate = forceUpdate,
             getBookUseCases = getBookUseCases,
             getChapterUseCase = getChapterUseCase,
-            getLocalCatalog = getLocalCatalog
+            getLocalCatalog = getLocalCatalog,
+            errorStore = errorStore
         )
         return if (result) Result.success() else Result.failure()
     }
