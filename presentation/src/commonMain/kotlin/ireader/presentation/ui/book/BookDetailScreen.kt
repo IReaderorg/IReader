@@ -257,6 +257,7 @@ fun BookDetailScreen(
         EpubExportDialog(
             book = book,
             chapters = chapters.value,
+            defaultSort = vm.sorting.value,
             hasTranslations = vm.hasTranslationsForExport,
             translationTargetLanguage = vm.translationExportTargetLanguage,
             onExport = { options ->

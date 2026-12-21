@@ -10,6 +10,8 @@ import ireader.core.util.IO
 import ireader.core.util.randomUUID
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
+import ireader.domain.models.entities.ChapterSorting
+import ireader.domain.models.epub.ChapterExportSort
 import ireader.domain.models.epub.EpubChapter
 import ireader.domain.models.epub.EmbeddedImage
 import ireader.domain.models.epub.EpubMetadata
@@ -166,10 +168,18 @@ class EpubBuilder(
         options: ExportOptions,
         translationsMap: Map<Long, ireader.domain.models.entities.TranslatedChapter> = emptyMap()
     ): List<EpubChapter> {
-        val selectedChapters = if (options.selectedChapters.isEmpty()) {
+        val preSorted = if (options.selectedChapters.isEmpty()) {
             chapters
         } else {
             chapters.filter { it.id in options.selectedChapters }
+        }.sortedWith(ChapterSorting.comparatorFor(options.sortType, options.sortAscending))
+
+        // Default descending has no meaningful comparator (compareBy{0}.reversed() is still identity),
+        // so reverse the input order explicitly.
+        val selectedChapters = if (options.sortType == ChapterExportSort.Default && !options.sortAscending) {
+            preSorted.reversed()
+        } else {
+            preSorted
         }
         
         val result = mutableListOf<EpubChapter>()

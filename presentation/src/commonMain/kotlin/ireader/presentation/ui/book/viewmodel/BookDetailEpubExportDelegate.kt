@@ -9,6 +9,7 @@ import ireader.domain.models.common.Uri
 import ireader.domain.models.entities.Book
 import ireader.domain.models.entities.Chapter
 import ireader.domain.models.entities.TranslatedChapter
+import ireader.domain.models.epub.ChapterExportSort
 import ireader.presentation.ui.book.components.EpubExportProgress
 import ireader.presentation.ui.book.components.ExportOptions
 import ireader.presentation.ui.book.components.Typography
@@ -101,6 +102,8 @@ class BookDetailEpubExportDelegate(
                     fontSize = 16,
                     useTranslatedContent = options.useTranslatedContent,
                     translationTargetLanguage = options.translationTargetLanguage,
+                    sortType = options.sortType,
+                    sortAscending = options.sortAscending,
                 )
 
                 val totalChapters = if (options.selectedChapters.isEmpty()) {

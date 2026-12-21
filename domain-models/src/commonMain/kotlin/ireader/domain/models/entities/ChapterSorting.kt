@@ -1,6 +1,7 @@
 package ireader.domain.models.entities
 
 import ireader.core.source.model.ChapterInfo
+import ireader.domain.models.epub.ChapterExportSort
 
 /**
  * Comparators for chapter lists.
@@ -28,6 +29,53 @@ object ChapterSorting {
         compareValues(a.sortNumber, b.sortNumber)
             .then { naturalCompare(a.name, b.name) }
             .then { compareValues(a.id, b.id) }
+    }
+
+    /** Sort by date fetched ascending, then source order, then id. */
+    val DateFetched: Comparator<Chapter> = Comparator { a, b ->
+        compareValues(a.dateFetch, b.dateFetch)
+            .then { compareValues(a.sourceOrder, b.sourceOrder) }
+            .then { compareValues(a.id, b.id) }
+    }
+
+    /** Sort by date uploaded ascending, then source order, then id. */
+    val DateUpload: Comparator<Chapter> = Comparator { a, b ->
+        compareValues(a.dateUpload, b.dateUpload)
+            .then { compareValues(a.sourceOrder, b.sourceOrder) }
+            .then { compareValues(a.id, b.id) }
+    }
+
+    /** Sort by bookmark descending, then source order, then id. */
+    val Bookmark: Comparator<Chapter> = Comparator { a, b ->
+        compareValues(b.bookmark, a.bookmark)
+            .then { compareValues(a.sourceOrder, b.sourceOrder) }
+            .then { compareValues(a.id, b.id) }
+    }
+
+    /** Sort by read status descending, then source order, then id. */
+    val Read: Comparator<Chapter> = Comparator { a, b ->
+        compareValues(b.read, a.read)
+            .then { compareValues(a.sourceOrder, b.sourceOrder) }
+            .then { compareValues(a.id, b.id) }
+    }
+
+    /**
+     * Returns the [Comparator] for a [ChapterExportSort], honouring [isAscending].
+     * [Default] returns a no-op comparator that keeps the input order (repository default order).
+     * When [isAscending] is false, the comparator is reversed.
+     */
+    fun comparatorFor(sort: ChapterExportSort, isAscending: Boolean = true): Comparator<Chapter> {
+        val base = when (sort) {
+            ChapterExportSort.Default -> compareBy<Chapter> { 0 }
+            ChapterExportSort.BySource -> BySource
+            ChapterExportSort.ByName -> ByName
+            ChapterExportSort.ByChapterNumber -> ByNumber
+            ChapterExportSort.DateFetched -> DateFetched
+            ChapterExportSort.DateUpload -> DateUpload
+            ChapterExportSort.Bookmark -> Bookmark
+            ChapterExportSort.Read -> Read
+        }
+        return if (isAscending) base else base.reversed()
     }
 }
 
