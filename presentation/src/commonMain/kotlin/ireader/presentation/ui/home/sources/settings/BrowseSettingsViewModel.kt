@@ -25,15 +25,25 @@ class BrowseSettingsViewModel(
     init {
         // Load initial selected languages from preferences synchronously
         val initialSelectedLanguages = browsePreferences.selectedLanguages().get()
-        state = state.copy(selectedLanguages = initialSelectedLanguages)
-        
+        val initialExcludeRemote = browsePreferences.excludeRemoteInstalledCatalogs().get()
+        state = state.copy(
+            selectedLanguages = initialSelectedLanguages,
+            excludeRemoteInstalled = initialExcludeRemote
+        )
+
         // Then observe changes
         browsePreferences.selectedLanguages().changes()
             .onEach { languages ->
                 state = state.copy(selectedLanguages = languages)
             }
             .launchIn(scope)
-        
+
+        browsePreferences.excludeRemoteInstalledCatalogs().changes()
+            .onEach { excludeRemote ->
+                state = state.copy(excludeRemoteInstalled = excludeRemote)
+            }
+            .launchIn(scope)
+
         // Load available languages from installed extensions
         scope.launch {
             getCatalogsByType.subscribe(excludeRemoteInstalled = false)
@@ -51,7 +61,7 @@ class BrowseSettingsViewModel(
                             add(catalog.lang)
                         }
                     }.sorted()
-                    
+
                     state = state.copy(availableLanguages = allLanguages)
                 }
         }
@@ -91,10 +101,15 @@ class BrowseSettingsViewModel(
             showSnackBar(UiText.DynamicString("All languages selected"))
         }
     }
+
+    fun toggleExcludeRemoteInstalled(exclude: Boolean) {
+        browsePreferences.excludeRemoteInstalledCatalogs().set(exclude)
+    }
 }
 
 @Stable
 data class BrowseSettingsState(
     val availableLanguages: List<String> = emptyList(),
-    val selectedLanguages: Set<String> = emptySet() // Empty = all languages
+    val selectedLanguages: Set<String> = emptySet(), // Empty = all languages
+    val excludeRemoteInstalled: Boolean = true
 )

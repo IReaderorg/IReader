@@ -15,17 +15,18 @@ import org.koin.compose.koinInject
  * - Persists selections to BrowsePreferences
  */
 class BrowseSettingsScreenSpec {
-    
+
     @Composable
     fun Content() {
         val vm: BrowseSettingsViewModel = koinInject()
         val navigator = ireader.presentation.core.LocalNavigator.current
         val snackbarHostState = remember { SnackbarHostState() }
-        
+
         BrowseSettingsScreen(
             onBackPressed = { navigator?.safePopBackStack() },
             availableLanguages = vm.state.availableLanguages,
             selectedLanguages = vm.state.selectedLanguages,
+            excludeRemoteInstalled = vm.state.excludeRemoteInstalled,
             onLanguageToggled = { languageCode ->
                 vm.toggleLanguage(languageCode)
             },
@@ -34,6 +35,9 @@ class BrowseSettingsScreenSpec {
             },
             onDeselectAll = {
                 vm.deselectAll()
+            },
+            onExcludeRemoteInstalledToggled = {
+                vm.toggleExcludeRemoteInstalled(it)
             }
         )
     }

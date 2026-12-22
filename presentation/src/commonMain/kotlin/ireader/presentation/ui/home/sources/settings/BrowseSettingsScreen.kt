@@ -38,6 +38,8 @@ import ireader.presentation.ui.core.theme.LocalLocalizeHelper
 import ireader.i18n.resources.*
 import ireader.i18n.resources.Res
 import ireader.i18n.localize
+import ireader.presentation.ui.settings.components.SettingsSwitchItem
+import ireader.core.icons.outlined.Extension
 
 /**
  * Browse Settings Screen - Modern UI
@@ -51,14 +53,16 @@ fun BrowseSettingsScreen(
     onBackPressed: () -> Unit,
     availableLanguages: List<String>,
     selectedLanguages: Set<String>,
+    excludeRemoteInstalled: Boolean,
     onLanguageToggled: (String) -> Unit,
     onSelectAll: () -> Unit,
     onDeselectAll: () -> Unit,
+    onExcludeRemoteInstalledToggled: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val localizeHelper = requireNotNull(LocalLocalizeHelper.current) { "LocalLocalizeHelper not provided" }
     var searchQuery by remember { mutableStateOf("") }
-    
+
     // Remove duplicates and sort languages
     // Update when availableLanguages changes
     val uniqueLanguages = remember(availableLanguages) {
@@ -66,7 +70,7 @@ fun BrowseSettingsScreen(
             LocaleHelper.getDisplayName(code)
         }
     }
-    
+
     val filteredLanguages = remember(searchQuery, uniqueLanguages) {
         if (searchQuery.isBlank()) {
             uniqueLanguages
@@ -78,15 +82,15 @@ fun BrowseSettingsScreen(
             }
         }
     }
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { 
+                title = {
                     Text(
                         text = localizeHelper.localize(Res.string.language_preferences),
                         fontWeight = FontWeight.SemiBold
-                    ) 
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackPressed) {
@@ -143,7 +147,17 @@ fun BrowseSettingsScreen(
                     }
                 }
             }
-            
+
+            item {
+                SettingsSwitchItem(
+                    title = "Exclude Installed Remote Catalogs",
+                    description = "Hide remote extensions that are already installed",
+                    icon = Icons.Outlined.Extension,
+                    checked = excludeRemoteInstalled,
+                    onCheckedChange = onExcludeRemoteInstalledToggled
+                )
+            }
+
             // Language selection container
             item {
                 Column(
@@ -161,7 +175,7 @@ fun BrowseSettingsScreen(
                         onSelectAll = onSelectAll,
                         onDeselectAll = onDeselectAll
                     )
-                    
+
                     // Search bar
                     OutlinedTextField(
                         value = searchQuery,
@@ -183,7 +197,7 @@ fun BrowseSettingsScreen(
                     )
                 }
             }
-            
+
             // Language chips
             if (filteredLanguages.isNotEmpty()) {
                 items(
@@ -202,7 +216,7 @@ fun BrowseSettingsScreen(
                     EmptySearchState()
                 }
             }
-            
+
             // Empty state
             if (uniqueLanguages.isEmpty()) {
                 item {
@@ -290,7 +304,7 @@ private fun ModernLanguageCard(
     val language = Language(languageCode)
     val emoji = language.toEmoji() ?: "🌐"
     val displayName = LocaleHelper.getDisplayName(languageCode)
-    
+
     val backgroundColor by animateColorAsState(
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer
