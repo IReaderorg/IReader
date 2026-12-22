@@ -33,4 +33,8 @@ class BrowsePreferences(private val preferenceStore: PreferenceStore) {
             MapSerializer(Long.serializer(), Int.serializer())
         )
     }
+
+    fun excludeRemoteInstalledCatalogs(): Preference<Boolean> {
+        return preferenceStore.getBoolean("browse_exclude_remote_installed", true)
+    }
 }

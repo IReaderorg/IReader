@@ -188,9 +188,14 @@ class ExtensionViewModel(
 
     private fun subscribeToCatalogs() {
         scope.launch {
-            snapshotFlow { _state.value.selectedRepositoryType }
-                .flatMapConcat { repoType ->
-                    getCatalogsByType.subscribe(excludeRemoteInstalled = true, repositoryType = repoType)
+            combine(
+                snapshotFlow { _state.value.selectedRepositoryType },
+                browsePreferences.excludeRemoteInstalledCatalogs().changes()
+            ) { repoType, excludeRemote ->
+                repoType to excludeRemote
+            }
+                .flatMapConcat { (repoType, excludeRemote) ->
+                    getCatalogsByType.subscribe(excludeRemoteInstalled = excludeRemote, repositoryType = repoType)
                 }
                 .collect { catalogs ->
                     val choices = getLanguageChoices(catalogs.remote, catalogs.pinned + catalogs.unpinned)
