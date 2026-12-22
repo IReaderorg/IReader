@@ -30,7 +30,7 @@ data class Chapter(
 ) {
 
     val isRecognizedNumber get() = number >= 0
-    
+
     /**
      * Check if the chapter has no actual text content.
      * This properly handles placeholder content (empty Text objects) from light queries,
@@ -38,17 +38,17 @@ data class Chapter(
      */
     fun isEmpty(): Boolean {
         if (content.isEmpty()) return true
-        
+
         // Extract actual text content from Text pages
         val textContent = content.mapNotNull { page ->
             when (page) {
-                is ireader.core.source.model.Text -> page.text.takeIf { 
+                is ireader.core.source.model.Text -> page.text.takeIf {
                     it.isNotBlank() && !it.contains("PLACEHOLDER_DO_NOT_DISPLAY_THIS_TEXT_TO_USER")
                 }
                 else -> null
             }
         }
-        
+
         return textContent.isEmpty()
     }
 }
@@ -112,31 +112,33 @@ private fun sameChapterName(a: String, b: String): Boolean {
     if (a.equals(b, ignoreCase = true)) return true
     val first = a.trim().lowercase()
     val second = b.trim().lowercase()
-    return first.startsWith(second) || second.startsWith(first)
+    return first == second ||
+           first.startsWith("$second ") || first.startsWith("$second:") || first.startsWith("$second-") ||
+           second.startsWith("$first ") || second.startsWith("$first:") || second.startsWith("$first-")
 }
 
 /**
  * Check if the chapter is locked/premium.
- * 
+ *
  * A chapter is considered locked if its name contains:
  * - Lock emoji (🔒)
  * - "locked" text (case-insensitive)
  */
 fun Chapter.isLockedChapter(): Boolean {
     if (name.isEmpty()) return false
-    
+
     // Check for lock emoji
     if (name.contains("🔒")) return true
-    
+
     // Check for "locked" but not when part of "unlocked"
     val lowerName = name.lowercase()
     val lockedIndex = lowerName.indexOf("locked")
     if (lockedIndex == -1) return false
-    
+
     // Check if preceded by "un" to exclude "unlocked"
     if (lockedIndex >= 2 && lowerName.substring(lockedIndex - 2, lockedIndex) == "un") {
         return false
     }
-    
+
     return true
 }
