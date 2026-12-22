@@ -247,7 +247,17 @@ class DownloadRepositoryImpl(private val handler: DatabaseHandler) :
                 .filter { it.value == DownloadStatus.COMPLETED }
                 .map { it.key }
         }
-        
+
+        // Delete from database so the reactive subscribeAllDownloads() flow re-emits
+        // and the UI refreshes without requiring a screen re-entry.
+        if (completedChapterIds.isNotEmpty()) {
+            handler.await(true) {
+                completedChapterIds.forEach { chapterId ->
+                    downloadQueries.deleteByChapterId(chapterId)
+                }
+            }
+        }
+
         synchronized(lock) {
             completedChapterIds.forEach { chapterId ->
                 downloadStatusMap.remove(chapterId)
