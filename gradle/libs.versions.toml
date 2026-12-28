@@ -20,7 +20,7 @@ kotlinxCoroutinesSwing = "1.11.0"
 navigation = "2.10.0"
 filekit = "0.17.1"
 # voyager removed - using pure Compose Navigation
-zxing = "3.5.4"
+zxing = "3.6.0"
 # Android
 proguard = "7.2.2"
 # Dependency Injection
