@@ -38,7 +38,7 @@ supabase = "3.9.0"
 
 # Localization - Migrated to Compose Multiplatform Resources (built into Compose plugin)
 # BuildConfigs
-buildkonfig = "0.24.1"
+buildkonfig = "0.25.0"
 okhttp = "5.5.1"
 
 jsoup = "1.24.1"
